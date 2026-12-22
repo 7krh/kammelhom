@@ -1,0 +1,115 @@
+import React, { useEffect, useState } from 'react';
+import { DiscordIdentity, initDiscordIdentity } from './discord/sdk';
+import { useGameSocket } from './net/useGameSocket';
+import { DiscordOnlyGate } from './components/lobby/DiscordOnlyGate';
+import { LobbyScreen } from './components/lobby/LobbyScreen';
+import { GameTable } from './components/table/GameTable';
+
+export const App: React.FC = () => {
+  const [identity, setIdentity] = useState<DiscordIdentity | null>(null);
+  const [signInFailed, setSignInFailed] = useState(false);
+  const game = useGameSocket(identity?.session ?? null);
+
+  useEffect(() => {
+    initDiscordIdentity().then(setIdentity, (err) => {
+      console.error('Sign-in failed:', err);
+      setSignInFailed(true);
+    });
+  }, []);
+
+  // Automatically sync Discord account & saved voice/audio preferences upon connection
+  useEffect(() => {
+    if (!identity || identity.discordOnlyBlocked || !game.connected) return;
+    void game.syncAccount({ displayName: identity.username });
+  }, [identity, game.connected, game.syncAccount]);
+
+  if (!identity) {
+    return (
+      <div
+        dir="rtl"
+        className="kammelhom-lobby-bg min-h-screen w-screen flex flex-col gap-4 items-center justify-center text-[#4a3a2c] font-bold text-base"
+      >
+        {signInFailed ? (
+          <>
+            تعذر تسجيل الدخول
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="btn-gold px-5 py-2 rounded-xl cursor-pointer"
+            >
+              حاول مرة ثانية
+            </button>
+          </>
+        ) : (
+          'جاري التحميل...'
+        )}
+      </div>
+    );
+  }
+
+  if (identity.discordOnlyBlocked) {
+    return <DiscordOnlyGate />;
+  }
+
+  return (
+    <>
+      {game.toast && (
+        <div
+          dir="rtl"
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-[60] animate-modal-in bg-slate-950/95 border border-amber-400/70 text-amber-200 px-5 py-2 rounded-full text-xs sm:text-sm font-bold shadow-2xl"
+        >
+          {game.toast}
+        </div>
+      )}
+
+      {!game.match ? (
+        <LobbyScreen
+          connected={game.connected}
+          account={game.account}
+          discordName={identity.username}
+          discordAvatarUrl={identity.avatarUrl}
+          discordInstanceId={identity.instanceId}
+          activeRoomId={game.activeRoomId}
+          rooms={game.rooms}
+          onRefreshRooms={game.refreshRooms}
+          onUpdatePrefs={game.updatePreferences}
+          onJoinRoom={game.joinRoom}
+        />
+      ) : (
+        <GameTable
+          match={game.match}
+          meta={game.meta}
+          connected={game.connected}
+          inDiscord={identity.inDiscord}
+          preferences={game.account?.preferences}
+          onUpdatePrefs={game.updatePreferences}
+          onUpdateSettings={game.updateSettings}
+          onSwitchSeat={game.switchSeat}
+          onStartGame={game.startGame}
+          onCut={game.cutDeckAction}
+          onBid={game.bid}
+          onDouble={game.doubleAction}
+          onDeclareProjects={game.declareProjectsAction}
+          onPlayCard={game.playCardAction}
+          onClaimSawa={game.claimSawaAction}
+          onAcceptSawa={game.acceptSawaAction}
+          onTakeTrick={game.takeTrickAction}
+          onOpenQayd={game.openQaydAction}
+          onCancelQayd={game.cancelQaydAction}
+          onSubmitQayd={game.submitQaydAction}
+          onQuickQayd={game.quickQaydAction}
+          onDismissQaydVerdict={game.dismissQaydVerdictAction}
+          onNextRound={game.nextRound}
+          onToggleAutoPlay={game.toggleAutoPlay}
+          onReturnFromAfk={game.returnFromAfk}
+          onSendChat={game.sendChat}
+          onSendEmote={game.sendEmote}
+          onLeave={game.leaveRoom}
+          onNotify={game.showToast}
+        />
+      )}
+    </>
+  );
+};
+
+export default App;

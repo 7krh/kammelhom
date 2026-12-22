@@ -1,0 +1,7 @@
+UI sound effects (button clicks, user feedback, notifications) by Robin Lamb
+https://opengameart.org/content/ui-sound-effects-button-clicks-user-feedback-notifications
+License: CC0 (public domain). Made from the VCSL and VSCO 2 CE sample libraries.
+
+string-1..4 (Dan Tranh zither) and darbuka-low/high: Versilian Community Sample Library (VCSL)
+https://github.com/sgossner/VCSL
+License: CC0 (public domain).

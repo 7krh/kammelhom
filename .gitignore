@@ -1,0 +1,25 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Environment, secrets & local data (never commit)
+.env
+.env.*
+!.env.example
+.kammelhom-data/
+
+# Voice clips: the game runs without them; record your own with `npm run voices`
+client/public/assets/audio/voices/
+
+# Test artifacts
+playwright-report/
+test-results/
+
+# OS, editor & local tooling
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.claude/

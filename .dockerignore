@@ -1,0 +1,16 @@
+.git
+.github
+.claude
+node_modules
+**/node_modules
+**/dist
+.env
+.env.*
+.kammelhom-data
+**/.kammelhom-data
+client/public/assets/audio/voices
+*.log
+docs
+e2e
+playwright-report
+test-results

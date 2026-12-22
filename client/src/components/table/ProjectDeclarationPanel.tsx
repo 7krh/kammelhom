@@ -1,0 +1,218 @@
+import React from 'react';
+import {
+  GameMode,
+  Project,
+  ProjectType,
+  Seat,
+} from '@kammelhom/engine';
+import { StageRegion } from '../../layout/stageAdapter';
+import {
+  MAX_PROJECTS_IN_HAND,
+  ProjectSelectionCounts,
+  getOrderedProjectTypes,
+  getTotalSelectedProjects,
+} from '../../gameplay/projectSelection';
+import { PlayingCard } from '../cards/PlayingCard';
+
+const TRAY_LABELS: Record<ProjectType, string> = {
+  sira: 'سرا',
+  '50': '50',
+  '100': '100',
+  '400': '400',
+};
+
+interface ProjectDeclarationPanelProps {
+  mode: GameMode;
+  selectedCounts: ProjectSelectionCounts;
+  onSelectType: (type: ProjectType) => void;
+}
+
+/**
+ * Pure NO-HINT `المشاريع` tray docked directly above the bottom Userbox:
+ * - Sun (`صن`):  400 [0] | 100 [0] | 50 [0] | سرا [0]  (ALL 4 clickable — zero hints!)
+ * - Hokm (`حكم`): 100 [0] | 50 [0] | سرا [0]            (400 NEVER in Hokm!)
+ * - Player chooses their own counts freely up to the mathematical 8-card hand cap (2 total).
+ * - Validated on the server against the player's actual hand on Trick 1 play, then compared & placed on Trick 2.
+ */
+export const ProjectDeclarationPanel: React.FC<ProjectDeclarationPanelProps> = ({
+  mode,
+  selectedCounts,
+  onSelectType,
+}) => {
+  const orderedTypes = getOrderedProjectTypes(mode);
+  const totalSelected = getTotalSelectedProjects(selectedCounts);
+
+  return (
+    <div
+      dir="ltr"
+      data-testid="projects-panel"
+      className="animate-sawa-slide relative w-full bg-[#36383c]/95 border-2 border-white/20 rounded-t-[24px] rounded-b-[14px] px-4 py-3 shadow-[0_-8px_28px_rgba(0,0,0,0.45)] flex items-center justify-center gap-3 select-none"
+    >
+      {orderedTypes.map((type) => {
+        const selectedCount = selectedCounts[type];
+        const isSelected = selectedCount > 0;
+        const atGlobalCapElsewhere =
+          totalSelected >= MAX_PROJECTS_IN_HAND && selectedCount === 0;
+
+        return (
+          <button
+            key={type}
+            type="button"
+            disabled={atGlobalCapElsewhere}
+            data-testid={`project-btn-${type}`}
+            data-selected-count={selectedCount}
+            onClick={() => onSelectType(type)}
+            className={[
+              'flex-1 h-[84px] rounded-2xl px-4 flex items-center justify-between gap-2',
+              atGlobalCapElsewhere
+                ? 'btn-night opacity-45 cursor-not-allowed'
+                : isSelected
+                  ? 'btn-gold cursor-pointer'
+                  : 'btn-sand cursor-pointer',
+            ].join(' ')}
+          >
+            {/* Square White/Emerald Counter Box */}
+            <span
+              data-testid={`project-counter-${type}`}
+              className={[
+                'min-w-[46px] h-[52px] px-2 rounded-xl flex items-center justify-center text-[28px] font-bold shadow-inner border-2',
+                isSelected
+                  ? 'bg-emerald-500 text-white border-emerald-200'
+                  : 'bg-white text-slate-900 border-slate-300',
+              ].join(' ')}
+            >
+              {selectedCount}
+            </span>
+
+            <span className="flex-1 text-center text-[32px] font-bold leading-none">
+              {TRAY_LABELS[type]}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+};
+
+type TablePosition = 'bottom' | 'right' | 'top' | 'left';
+
+const FAN_CARD_W = 124;
+const FAN_CARD_H = 184;
+
+interface FanSlot {
+  x: number;
+  y: number;
+  /** Direction the cards point, in degrees. */
+  rot: number;
+  /** Where the cards slide out from, relative to the fan. */
+  from: { x: number; y: number };
+}
+
+/** A seat's fans sit beside it, clear of the trick. Only one team ever reveals projects. */
+function fanSlots(region: StageRegion, position: TablePosition, count: number): FanSlot[] {
+  const { playgroundCenterX: cx, playgroundCenterY: cy } = region;
+  const phone = region.canvasW < 1200;
+  if (position === 'left' || position === 'right') {
+    const side = position === 'left' ? 1 : -1;
+    const seatX = position === 'left' ? region.leftSeatLeft : region.rightSeatLeft;
+    const x = seatX + side * (phone ? 138 : 196);
+    const ys = phone ? [196, -226] : count > 1 ? [60, -190] : [20];
+    return ys.map((dy) => ({ x, y: cy + dy, rot: side * 90, from: { x: -side * 150, y: 0 } }));
+  }
+  if (position === 'top') {
+    const y = region.topSeatTop + 150 * region.seatScale;
+    return [-1, 1].map((side) => ({
+      x: cx + side * 240,
+      y,
+      rot: 0,
+      from: { x: -side * 170, y: 0 },
+    }));
+  }
+  const y = cy + (phone ? 226 : 95);
+  return [1, -1].map((side) => ({
+    x: cx + side * (phone ? 320 : 340),
+    y,
+    rot: 0,
+    from: { x: -side * 60, y: 260 },
+  }));
+}
+
+interface ProjectRevealLayerProps {
+  region: StageRegion;
+  projectsBySeat?: Partial<Record<Seat, Project[]>>;
+  getRelativePosition: (seat: Seat) => TablePosition;
+}
+
+/** Winning projects on the table (Trick 2+): one labelled fan per project, opening from its seat. */
+export const ProjectRevealLayer: React.FC<ProjectRevealLayerProps> = ({
+  region,
+  projectsBySeat,
+  getRelativePosition,
+}) => (
+  <>
+    {([0, 1, 2, 3] as Seat[]).map((seat) => {
+      const projects = projectsBySeat?.[seat];
+      if (!projects?.length) return null;
+      const position = getRelativePosition(seat);
+      const slots = fanSlots(region, position, projects.length);
+      return (
+        <div
+          key={seat}
+          dir="ltr"
+          data-testid={`revealed-projects-${position}`}
+          className="pointer-events-none absolute left-0 top-0 z-[15]"
+        >
+          {projects.map((project, p) => {
+            const slot = slots[p % slots.length];
+            const n = project.cards.length;
+            const spread = n > 4 ? 40 : n > 3 ? 46 : 56;
+            const sideways = slot.rot !== 0;
+            return (
+              <div
+                key={project.id}
+                data-testid="cards-revealer"
+                className="absolute"
+                style={{ left: slot.x, top: slot.y }}
+              >
+                {project.cards.map((card, i) => {
+                  const o = i - (n - 1) / 2;
+                  const step = o * spread;
+                  return (
+                    <div
+                      key={card.id}
+                      className="project-fan-card absolute"
+                      style={
+                        {
+                          left: -FAN_CARD_W / 2,
+                          top: -FAN_CARD_H / 2,
+                          animationDelay: `${i * 70}ms`,
+                          transform: sideways
+                            ? `translate(0px, ${step * Math.sign(slot.rot)}px) rotate(${slot.rot + o * 8}deg)`
+                            : `translate(${step}px, ${o * o * 4}px) rotate(${o * 8}deg)`,
+                          '--fan-from': `translate(${slot.from.x}px, ${slot.from.y}px) rotate(${slot.rot}deg) scale(0.7)`,
+                        } as React.CSSProperties
+                      }
+                    >
+                      <PlayingCard
+                        card={card}
+                        className="shadow-[0_3px_8px_rgba(0,0,0,0.4)]"
+                        style={{ width: FAN_CARD_W, height: FAN_CARD_H }}
+                      />
+                    </div>
+                  );
+                })}
+                <span
+                  dir="rtl"
+                  className="animate-pop-in absolute z-10 whitespace-nowrap rounded-full say px-5 text-[26px] font-bold leading-[40px]"
+                  style={{ translate: '-50% 0', top: sideways ? Math.sign(slot.rot) * (((n - 1) / 2) * spread + 64) - 20 : 66 }}
+                >
+                  {TRAY_LABELS[project.type]}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      );
+    })}
+  </>
+);

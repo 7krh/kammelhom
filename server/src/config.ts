@@ -1,0 +1,45 @@
+import { randomBytes } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import dotenv from 'dotenv';
+
+dotenv.config();
+
+const nodeEnv = process.env.NODE_ENV || 'development';
+
+export const dataDir =
+  process.env.DATA_DIR ?? (fs.existsSync('/data') ? '/data' : path.resolve(process.cwd(), '.kammelhom-data'));
+
+/** Signs session tokens. Production must provide one; development keeps a generated one on disk. */
+function loadSessionSecret(): string {
+  const fromEnv = (process.env.SESSION_SECRET || '').trim();
+  if (fromEnv.length >= 32) return fromEnv;
+  if (nodeEnv === 'production') {
+    throw new Error('SESSION_SECRET must be set to at least 32 characters in production');
+  }
+  const file = path.join(dataDir, 'dev-session-secret');
+  try {
+    return fs.readFileSync(file, 'utf8');
+  } catch {
+    const secret = randomBytes(32).toString('hex');
+    try {
+      fs.mkdirSync(dataDir, { recursive: true });
+      fs.writeFileSync(file, secret, { mode: 0o600 });
+    } catch {
+      // read-only disk: sessions simply end when the server restarts
+    }
+    return secret;
+  }
+}
+
+export const config = {
+  port: Number(process.env.PORT || 3001),
+  nodeEnv,
+  sessionSecret: loadSessionSecret(),
+  /** Only Discord players may join (default in production until website accounts exist). */
+  discordOnly: process.env.DISCORD_ONLY ? process.env.DISCORD_ONLY === 'true' : nodeEnv === 'production',
+  /** How many proxies in front of the server are ours, so client addresses can be trusted. */
+  trustProxy: Number(process.env.TRUST_PROXY || 0),
+  discordClientId: (process.env.DISCORD_CLIENT_ID || '').trim(),
+  discordClientSecret: (process.env.DISCORD_CLIENT_SECRET || '').trim(),
+};

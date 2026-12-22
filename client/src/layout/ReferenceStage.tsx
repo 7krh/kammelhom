@@ -1,0 +1,110 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { StageDimensions, computeStageMetrics } from './stageAdapter';
+
+interface ReferenceStageProps {
+  children: (stage: StageDimensions) => React.ReactNode;
+  backdropClassName?: string;
+  /** Unscaled height of the top bar; its surface runs across the whole window, past the stage. */
+  topbarHeight: (stage: StageDimensions) => number;
+}
+
+/**
+ * Renders the game into a fixed-size design canvas
+ * (1080x1920 Phone Portrait OR 2560x1920 Tablet/Desktop Landscape),
+ * observed via ResizeObserver and uniformly scaled with
+ * `scale = Math.min(availableWidth / designWidth, availableHeight / designHeight)`.
+ * Respects mobile safe-area insets and fills letterbox margins cleanly without stretching.
+ */
+export const ReferenceStage: React.FC<ReferenceStageProps> = ({
+  children,
+  backdropClassName = 'bg-[#36383a]',
+  topbarHeight,
+}) => {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [stage, setStage] = useState<StageDimensions>(() =>
+    computeStageMetrics(
+      typeof window !== 'undefined' ? window.innerWidth : 1280,
+      typeof window !== 'undefined' ? window.innerHeight : 800
+    )
+  );
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const update = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        setStage(computeStageMetrics(rect.width, rect.height));
+      }
+    };
+
+    update();
+    const observer = new ResizeObserver(() => update());
+    observer.observe(el);
+    window.addEventListener('orientationchange', update);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('orientationchange', update);
+    };
+  }, []);
+
+  const scaledWidth = stage.designWidth * stage.scale;
+  const scaledHeight = stage.designHeight * stage.scale;
+
+  return (
+    <div
+      ref={containerRef}
+      dir="ltr"
+      className={`fixed inset-0 w-screen h-screen flex items-center justify-center ${backdropClassName}`}
+      style={{
+        overflow: 'clip',
+        paddingTop: 'env(safe-area-inset-top, 0px)',
+        paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+        paddingLeft: 'env(safe-area-inset-left, 0px)',
+        paddingRight: 'env(safe-area-inset-right, 0px)',
+      }}
+    >
+      {/* Seamless warm Kammelhom Majlis cream backdrop across full viewport (no dark grey letterbox bars!) */}
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            'radial-gradient(ellipse at 50% 45%, #e3d3b8 0%, #d4c09d 68%, #bfa67e 100%)',
+        }}
+      />
+
+      <div
+        className="topbar-surface pointer-events-none absolute inset-x-0"
+        style={{
+          top: `calc((100% - ${scaledHeight}px + env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) / 2)`,
+          height: topbarHeight(stage) * stage.scale,
+        }}
+      />
+
+      {/* Exact scaled-pixel bounding wrapper prevents browser focus-scroll shifting of the unscaled stage */}
+      <div
+        className="relative shrink-0"
+        style={{
+          width: `${scaledWidth}px`,
+          height: `${scaledHeight}px`,
+          overflowX: 'visible', overflowY: 'clip',
+        }}
+      >
+        {/* Fixed-design-size stage uniformly scaled from top-left inside its exact visual footprint */}
+        <div
+          className="absolute top-0 left-0"
+          style={{
+            width: `${stage.designWidth}px`,
+            height: `${stage.designHeight}px`,
+            transform: `scale(${stage.scale})`,
+            transformOrigin: 'top left',
+            overflowX: 'visible', overflowY: 'clip',
+          }}
+        >
+          {children(stage)}
+        </div>
+      </div>
+    </div>
+  );
+};

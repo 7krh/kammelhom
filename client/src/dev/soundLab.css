@@ -1,0 +1,24 @@
+.lab { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) 390px; height: 100vh; background: var(--night-900); font: 400 15px/1.5 "Segoe UI", Tahoma, sans-serif; color: var(--night-800); }
+/* The table is built for the whole window; the transform keeps its fixed layers inside this pane. */
+.lab-table { position: relative; overflow: hidden; transform: translateZ(0); font-family: Cairo, sans-serif; }
+.lab-table > .fixed, .lab-table > * > .fixed { width: 100% !important; height: 100% !important; }
+.lab-empty { display: grid; place-items: center; height: 100%; color: var(--night-ink); font-size: 18px; }
+.lab-panel { grid-area: 1 / 2 / 3 / 3; overflow-y: auto; background: #fff7e4; padding: 18px 18px 0; border-left: 4px solid #e3ac36; }
+.lab-panel h1 { font-size: 24px; font-weight: 700; }
+:is(.lab-panel, .lab-sounds) h2 { font-size: 16px; font-weight: 700; margin: 16px 0 6px; }
+.lab-sounds h3 { font-size: 14px; font-weight: 600; margin: 10px 0 5px; }
+.lab-row { display: flex; flex-wrap: wrap; gap: 6px; }
+:is(.lab-panel, .lab-sounds) button { border: 1.5px solid #b98f4e; border-bottom-width: 3px; border-radius: 9px; background: #f8ebcf; padding: 7px 11px; font-weight: 600; font-size: 14px; min-height: 38px; cursor: pointer; }
+:is(.lab-panel, .lab-sounds) button[aria-pressed='true'] { background: var(--accent); border-color: var(--accent-deep); color: #fff; }
+:is(.lab-panel, .lab-sounds) button:focus-visible { outline: 3px solid #a3312b; outline-offset: 2px; }
+.lab-sounds { max-height: 36vh; overflow-y: auto; background: #fff7e4; border-top: 4px solid #e3ac36; padding: 0 18px 14px; }
+.lab-log { font-size: 13px; columns: 2; min-height: 60px; }
+.lab-log span { display: inline-block; min-width: 52px; font-variant-numeric: tabular-nums; color: #a3312b; }
+.lab-panel footer { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: #fff7e4; border-top: 2px solid #e3ac36; padding: 12px 0; margin-top: 16px; }
+.lab-panel .lab-save { background: #e3ac36; border-color: #94681a; }
+@media (max-width: 900px) {
+  .lab { display: block; height: auto; min-height: 100vh; }
+  .lab-table { height: 62vh; position: sticky; top: 0; z-index: 2; }
+  .lab-sounds { max-height: none; }
+  .lab-panel { border-left: 0; border-top: 4px solid #e3ac36; }
+}

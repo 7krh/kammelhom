@@ -1,0 +1,88 @@
+import type { MatchState, Seat, TrickPlay } from '@kammelhom/engine';
+import type { MatchShuffle } from '../fair/shuffle.js';
+import type { TokenBucket } from '../net/rateLimit.js';
+
+export interface ChatMessage {
+  id: string;
+  senderName: string;
+  seat?: Seat;
+  text: string;
+  isSystem?: boolean;
+  createdAt: number;
+}
+
+export interface SpectatorInfo {
+  /** Random label for this visit, not the account id. */
+  id: string;
+  name: string;
+  avatarUrl?: string;
+}
+
+export interface PublicRoomSummary {
+  roomId: string;
+  hostName: string;
+  hostAvatarUrl?: string;
+  playerCount: number;
+  maxPlayers: 4;
+  spectatorCount: number;
+  phase: MatchState['phase'];
+  ruleMode: 'qayd' | 'guided';
+  turnTimeoutSec: number;
+  targetScore: number;
+  isPrivate: boolean;
+  hasPassword: boolean;
+  discordInstanceId?: string;
+  createdAt: number;
+}
+
+export interface RoomMetaPayload {
+  turnDeadlineAt: number | null;
+  turnTotalSec: number;
+  afkUntilBySeat: Partial<Record<Seat, number>>;
+  autoPlaySeats: Seat[];
+  trickReveal: {
+    plays: TrickPlay[];
+    winnerSeat: Seat;
+    trickIndex: number;
+    sweeping: boolean;
+    isLastTrick: boolean;
+    tapDeadlineAt: number;
+    tappedSeats: Seat[];
+  } | null;
+  chat: ChatMessage[];
+  spectators: SpectatorInfo[];
+  spectatorCount: number;
+  isPrivate: boolean;
+  hasPassword: boolean;
+  isSpectator?: boolean;
+  /** Proof of a fair deal: the seed's SHA-256 from the start, the seed once the match is over. */
+  fairness: { commitment: string; seed: string | null };
+}
+
+export interface RoomContext {
+  state: MatchState;
+  shuffle: MatchShuffle;
+  hostName: string;
+  hostAvatarUrl?: string;
+  isPrivate: boolean;
+  password: string | null;
+  passwordTries: TokenBucket;
+  discordInstanceId?: string;
+  createdAt: number;
+  statsRecorded: boolean;
+  socketBySeat: Partial<Record<Seat, string>>;
+  seatBySocket: Map<string, Seat>;
+  spectators: Map<string, SpectatorInfo>;
+  botTimer: NodeJS.Timeout | null;
+  turnTimer: NodeJS.Timeout | null;
+  trickRevealTimer: NodeJS.Timeout | null;
+  qaydTimer: NodeJS.Timeout | null;
+  sawaTimer: NodeJS.Timeout | null;
+  turnDeadlineAt: number | null;
+  afkUntilBySeat: Partial<Record<Seat, number>>;
+  autoPlaySeats: Set<Seat>;
+  sawaTappedSeats: Set<Seat>;
+  trickReveal: RoomMetaPayload['trickReveal'];
+  chat: ChatMessage[];
+  lastActivityAt: number;
+}

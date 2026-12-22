@@ -1,0 +1,28 @@
+{
+  "name": "kammelhom",
+  "version": "1.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "description": "كملهم — Saudi Baloot Discord Activity & Web Multiplayer",
+  "workspaces": [
+    "packages/engine",
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "dev": "concurrently -n server,client -c cyan,green \"npm --workspace=server run dev\" \"npm --workspace=client run dev\"",
+    "voices": "node tools/audio/voice-recorder.mjs",
+    "sounds": "npm --workspace=client run dev -- --open /sound-lab.html",
+    "verify:shuffle": "node scripts/verify-shuffle.mjs",
+    "check:assets": "node scripts/check-assets.mjs",
+    "typecheck": "npm --workspace=packages/engine run build && npm --workspace=client exec tsc -- --noEmit && npm --workspace=server exec tsc -- --noEmit",
+    "test": "npm --workspace=packages/engine run test && npm --workspace=client run test && npm --workspace=server run test",
+    "build": "npm --workspace=packages/engine run build && npm --workspace=client run build && npm --workspace=server run build",
+    "ci": "npm run check:assets && npm run typecheck && npm test && npm run build",
+    "start": "npm --workspace=server run start"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "typescript": "^5.8.2"
+  }
+}

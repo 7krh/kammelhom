@@ -1,0 +1,109 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  quality-and-tests:
+    name: Hygiene, Typecheck & Unit/Integration Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run asset & branding hygiene guard
+        run: npm run check:assets
+
+      - name: Typecheck engine, client & server
+        run: npm run typecheck
+
+      - name: Run all Vitest suites (engine, client, server)
+        run: npm test
+
+      - name: Build production bundles
+        run: npm run build
+
+  docker-smoke:
+    name: Docker Build & Container Health Smoke
+    runs-on: ubuntu-latest
+    needs: quality-and-tests
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build production Docker image
+        run: docker build -t kammelhom:ci .
+
+      - name: Smoke test container (/api/health & immutable asset caching)
+        run: |
+          docker run -d --name kammelhom-smoke -p 3001:3001 -e SESSION_SECRET=ci-only-not-a-real-secret-0123456789 kammelhom:ci
+          trap "docker logs kammelhom-smoke; docker rm -f kammelhom-smoke" EXIT
+          for i in $(seq 1 20); do
+            if curl -sf http://127.0.0.1:3001/api/health | grep -q '"ok":true'; then
+              echo "✅ Container /api/health healthy"
+              break
+            fi
+            sleep 1
+          done
+          HEALTH_JSON=$(curl -sf http://127.0.0.1:3001/api/health)
+          echo "Health response: $HEALTH_JSON"
+          echo "$HEALTH_JSON" | grep -q '"ok":true'
+          ASSET_HEADERS=$(curl -sfI http://127.0.0.1:3001/assets/cards/kammelhom-back.webp)
+          echo "$ASSET_HEADERS" | grep -qi "immutable"
+          echo "✅ Immutable Cache-Control verified on /assets/*"
+
+  browser-e2e:
+    name: Playwright Browser Smoke (Phone & Desktop)
+    runs-on: ubuntu-24.04
+    needs: quality-and-tests
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies & build
+        run: |
+          npm ci
+          npm run build
+
+      - name: Install Playwright Chromium for E2E
+        run: |
+          npm install --no-save playwright@latest
+          npx playwright install --with-deps chromium
+
+      - name: Start server & run Phone + Desktop E2E smoke
+        run: |
+          node server/dist/index.js &
+          SERVER_PID=$!
+          trap "kill $SERVER_PID 2>/dev/null || true" EXIT
+          for i in $(seq 1 20); do
+            if curl -sf http://127.0.0.1:3001/api/health >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          node e2e/smoke.spec.mjs

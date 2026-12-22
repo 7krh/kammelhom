@@ -1,0 +1,182 @@
+/**
+ * Headless Chromium E2E Smoke Suite for Kammelhom (runs in GitHub Actions CI).
+ * Verifies both Desktop (1280x800) and Phone (390x844):
+ * - Zero console errors, zero page errors, zero failed network requests
+ * - Unclipped reference stage (y >= 0, bottom <= viewport height)
+ * - Clean lobby -> Quick Play match launch -> card table & 3-button Qayd open/close
+ */
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+
+const BASE_URL = process.env.E2E_BASE_URL || 'http://127.0.0.1:3001';
+
+async function verifyViewport(browser, { name, width, height, expectedMode }) {
+  const context = await browser.newContext({ viewport: { width, height } });
+  const page = await context.newPage();
+
+  const consoleErrors = [];
+  const pageErrors = [];
+  const failedRequests = [];
+
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') consoleErrors.push(msg.text());
+  });
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+  page.on('response', (res) => {
+    if (res.status() >= 400 && !res.url().includes('/api/token')) {
+      failedRequests.push(`${res.status()} ${res.url()}`);
+    }
+  });
+
+  console.log(`[${name}] Opening ${BASE_URL} (${width}x${height})...`);
+  await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
+
+  // Wait until Socket.IO connects and enables Quick Play
+  const quickPlayBtn = page.locator('[data-testid="lobby-quick-play"]');
+  await quickPlayBtn.waitFor({ state: 'visible', timeout: 15000 });
+  await page.waitForFunction(
+    () => {
+      const btn = document.querySelector('[data-testid="lobby-quick-play"]');
+      return btn && !btn.hasAttribute('disabled');
+    },
+    { timeout: 15000 }
+  );
+  await quickPlayBtn.click();
+  console.log(`[${name}] Quick Play clicked`);
+
+  // Wait for game reference stage to mount
+  const stage = page.locator('[data-testid="game-reference-stage"]');
+  await stage.waitFor({ state: 'visible', timeout: 15000 });
+
+  const layoutMode = await stage.getAttribute('data-layout-mode');
+  assert.equal(layoutMode, expectedMode, `[${name}] expected layout mode ${expectedMode}, got ${layoutMode}`);
+
+  const stageBox = await stage.boundingBox();
+  assert.ok(stageBox, `[${name}] missing stage bounding box`);
+  assert.ok(stageBox.y >= -1, `[${name}] stage clipped at top: y=${stageBox.y}`);
+  assert.ok(
+    stageBox.y + stageBox.height <= height + 1,
+    `[${name}] stage clipped at bottom: bottom=${stageBox.y + stageBox.height} > ${height}`
+  );
+  console.log(`[${name}] Stage verified (mode=${layoutMode}, y=${stageBox.y.toFixed(1)}, h=${stageBox.height.toFixed(1)})`);
+
+  // Dismiss or wait for VS intro overlay so it never intercepts bidding/table clicks
+  const vsOverlay = page.locator('[data-testid="vs-intro-overlay"]');
+  if (await vsOverlay.isVisible().catch(() => false)) {
+    await vsOverlay.click({ force: true }).catch(() => {});
+    await vsOverlay.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+  }
+
+  // Advance past bidding into playing phase (supports all 12 bidding sub-states!)
+  for (let i = 0; i < 20; i++) {
+    if (await vsOverlay.isVisible().catch(() => false)) {
+      await vsOverlay.click({ force: true }).catch(() => {});
+      await page.waitForTimeout(250);
+      continue;
+    }
+
+    const playingBtns = page.locator('[data-testid="playing-buttons"]');
+    if (await playingBtns.isVisible().catch(() => false)) break;
+
+    const clickPriority = [
+      '[data-testid="bid-btn-confirm-hokm"]',
+      '[data-testid="bid-btn-qablak"]',
+      '[data-testid="bid-btn-hokm-open"]',
+      '[data-testid="bid-suit-spades"]',
+      '[data-testid="bid-suit-hearts"]',
+      '[data-testid="bid-suit-diamonds"]',
+      '[data-testid="bid-suit-clubs"]',
+      '[data-testid="bid-btn-pass"]',
+      '[data-testid="bid-btn-wala"]',
+      '[data-testid="bid-btn-sun"]',
+    ];
+    for (const selector of clickPriority) {
+      const btn = page.locator(selector).first();
+      if (await btn.isVisible().catch(() => false)) {
+        await btn.click({ timeout: 3000 }).catch(() => {});
+        break;
+      }
+    }
+    await page.waitForTimeout(700);
+  }
+
+  // Verify Qayd Catch Tray -> `اكشف الورق` Trick Inspection Modal -> `إغلاق`
+  const qaydBtn = page.locator('[data-testid="btn-qayd"]');
+  if (await qaydBtn.isVisible().catch(() => false)) {
+    // Wait until at least 1 card has been played so `قيدها` enables
+    for (let t = 0; t < 12; t++) {
+      const disabled = await qaydBtn.isDisabled().catch(() => true);
+      if (!disabled) break;
+      // If it's viewer's turn to lead Trick 1, click rightmost playable hand card (topmost z-index in fan)
+      const playableCard = page.locator('[data-testid="player-hand"] button:not([disabled])').last();
+      if (await playableCard.isVisible().catch(() => false)) {
+        await playableCard.click({ timeout: 2000 }).catch(() => {});
+      }
+      await page.waitForTimeout(750);
+    }
+
+    if (!(await qaydBtn.isDisabled().catch(() => true))) {
+      await qaydBtn.click();
+      const panel = page.locator('[data-testid="qayd-catching-panel"]');
+      await panel.waitFor({ state: 'visible', timeout: 5000 });
+      const rangeCount = await panel.locator('input[type="range"]').count();
+      assert.equal(rangeCount, 0, `[${name}] Qayd panel must not contain any range slider input`);
+      const buttonCount = await panel.locator('button').count();
+      assert.ok(
+        buttonCount === 2 || buttonCount === 3,
+        `[${name}] Qayd tray must have only 2 (Sun) or 3 (Hokm) buttons, found ${buttonCount}`
+      );
+
+      // Click `اكشف الورق` to open real server-paused 2-Card Qayd Modal with 4 revealed hands
+      const openCardsBtn = panel.locator('[data-testid="catch-btn-open-cards"]');
+      await openCardsBtn.click();
+      const inspectModal = page.locator('[data-testid="qayd-inspect-modal"]');
+      await inspectModal.waitFor({ state: 'visible', timeout: 5000 });
+      await inspectModal.locator('[data-testid="qayd-trick-0"]').waitFor({ state: 'visible', timeout: 5000 });
+      const trickRowCount = await inspectModal.locator('[data-testid^="qayd-trick-"]').count();
+      assert.ok(trickRowCount >= 1, `[${name}] Expected at least 1 trick row in Qayd inspection modal`);
+      const handSeatCount = await inspectModal.locator('[data-testid^="qayd-hand-seat-"]').count();
+      assert.equal(handSeatCount, 4, `[${name}] Expected all 4 revealed player hands in Qayd modal`);
+
+      // Click `لا يوجد غش` -> Verdict banner -> `إغلاق` -> Round Summary (`النشرة`)
+      await inspectModal.locator('[data-testid="qayd-no-cheat-btn"]').click();
+      await inspectModal.locator('[data-testid="qayd-verdict-banner"]').waitFor({ state: 'visible', timeout: 5000 });
+      await inspectModal.locator('[data-testid="qayd-close-btn"]').click();
+      await inspectModal.waitFor({ state: 'hidden', timeout: 5000 });
+      console.log(`[${name}] Verified ${buttonCount}-button Qayd tray, 4-hand modal (${trickRowCount} tricks), & verdict flow`);
+    }
+  }
+
+  // Wait briefly for all visible <img> elements to finish decoding before asserting
+  await page
+    .waitForFunction(
+      () =>
+        Array.from(document.querySelectorAll('img'))
+          .filter((img) => img.getAttribute('src'))
+          .every((img) => img.complete),
+      { timeout: 5000 }
+    )
+    .catch(() => {});
+
+  const brokenImages = await page.evaluate(() =>
+    Array.from(document.querySelectorAll('img'))
+      .filter((img) => img.getAttribute('src') && (!img.complete || img.naturalWidth === 0))
+      .map((img) => img.getAttribute('src'))
+  );
+
+  assert.deepEqual(brokenImages, [], `[${name}] broken images: ${brokenImages.join(', ')}`);
+  assert.deepEqual(failedRequests, [], `[${name}] failed requests: ${failedRequests.join(', ')}`);
+  assert.deepEqual(consoleErrors, [], `[${name}] console errors: ${consoleErrors.join(', ')}`);
+  assert.deepEqual(pageErrors, [], `[${name}] page errors: ${pageErrors.join(', ')}`);
+
+  await context.close();
+  console.log(`✅ E2E [${name}] (${width}x${height}, mode=${layoutMode}) PASSED`);
+}
+
+const browser = await chromium.launch();
+try {
+  await verifyViewport(browser, { name: 'Desktop', width: 1280, height: 800, expectedMode: 'tablet' });
+  await verifyViewport(browser, { name: 'Phone', width: 390, height: 844, expectedMode: 'phone' });
+} finally {
+  await browser.close();
+}

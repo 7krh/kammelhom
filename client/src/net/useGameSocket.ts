@@ -1,0 +1,463 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { io, Socket } from 'socket.io-client';
+import {
+  BidActionType,
+  BiddingPhase,
+  Callout,
+  ClientMatchView,
+  DoubleActionType,
+  HokmOpenMode,
+  MatchSettings,
+  Phase,
+  ProjectType,
+  QaydClaim,
+  Seat,
+  Suit,
+  TrickPlay,
+  teamOf,
+} from '@kammelhom/engine';
+import { isRunningInsideDiscord } from '../discord/sdk';
+import { createGameAudio } from '../audio/gameAudio';
+import { soundEngine } from '../audio/sounds';
+import type { VoiceActorId } from '../audio/voiceActors';
+
+export interface ChatMessage {
+  id: string;
+  senderName: string;
+  seat?: Seat;
+  text: string;
+  isSystem?: boolean;
+  createdAt: number;
+}
+
+export interface SpectatorInfo {
+  id: string;
+  name: string;
+  avatarUrl?: string;
+}
+
+export interface PublicRoomSummary {
+  roomId: string;
+  hostName: string;
+  hostAvatarUrl?: string;
+  playerCount: number;
+  maxPlayers: 4;
+  spectatorCount: number;
+  phase: Phase;
+  ruleMode: 'qayd' | 'guided';
+  turnTimeoutSec: number;
+  targetScore: number;
+  isPrivate: boolean;
+  hasPassword: boolean;
+  discordInstanceId?: string;
+  createdAt: number;
+}
+
+export interface UserPreferences {
+  voiceActor: VoiceActorId;
+  sfxEnabled: boolean;
+  voiceEnabled: boolean;
+  defaultRuleMode: 'qayd' | 'guided';
+  defaultTurnTimeoutSec: 0 | 10 | 15 | 30;
+  biddingPredetermination?: boolean;
+  sawaConfirmation?: boolean;
+}
+
+export interface UserAccount {
+  userId: string;
+  displayName: string;
+  avatarUrl?: string;
+  stats: {
+    played: number;
+    wins: number;
+    losses: number;
+  };
+  preferences: UserPreferences;
+  createdAt: number;
+  lastSeenAt: number;
+}
+
+export interface RoomMeta {
+  turnDeadlineAt: number | null;
+  turnTotalSec: number;
+  afkUntilBySeat: Partial<Record<Seat, number>>;
+  autoPlaySeats: Seat[];
+  trickReveal: {
+    plays: TrickPlay[];
+    winnerSeat: Seat;
+    trickIndex: number;
+    sweeping: boolean;
+    isLastTrick: boolean;
+    tapDeadlineAt: number;
+    tappedSeats: Seat[];
+  } | null;
+  chat: ChatMessage[];
+  spectators: SpectatorInfo[];
+  spectatorCount: number;
+  isPrivate: boolean;
+  hasPassword: boolean;
+  isSpectator?: boolean;
+  /** Proof of a fair deal: the seed's SHA-256 from the start, the seed once the match is over. */
+  fairness?: { commitment: string; seed: string | null };
+}
+
+export interface JoinParams {
+  roomId?: string;
+  playerName: string;
+  voiceActor?: VoiceActorId;
+  soloBots?: boolean;
+  isPrivate?: boolean;
+  password?: string;
+  discordInstanceId?: string;
+  spectate?: boolean;
+  settings?: Partial<MatchSettings>;
+}
+
+export const EMPTY_META: RoomMeta = {
+  turnDeadlineAt: null,
+  turnTotalSec: 15,
+  afkUntilBySeat: {},
+  autoPlaySeats: [],
+  trickReveal: null,
+  chat: [],
+  spectators: [],
+  spectatorCount: 0,
+  isPrivate: false,
+  hasPassword: false,
+  isSpectator: false,
+};
+
+/** Connects once the player has a session (`null` while signing in). */
+export function useGameSocket(session: string | null) {
+  const socketRef = useRef<Socket | null>(null);
+  const [connected, setConnected] = useState(false);
+  const [account, setAccount] = useState<UserAccount | null>(null);
+  const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
+  const [rooms, setRooms] = useState<PublicRoomSummary[]>([]);
+  const [match, setMatch] = useState<ClientMatchView | null>(null);
+  const [meta, setMeta] = useState<RoomMeta>(EMPTY_META);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const audioRef = useRef(createGameAudio());
+  const prevChatLenRef = useRef<number>(0);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => {
+      setToast((cur) => (cur === msg ? null : cur));
+    }, 3200);
+  }, []);
+
+  // Unlock Web Audio strictly after first user interaction
+  useEffect(() => {
+    const unlock = () => soundEngine.unlock();
+    window.addEventListener('pointerdown', unlock, { once: true });
+    window.addEventListener('keydown', unlock, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!session) return;
+    const socketPath = isRunningInsideDiscord()
+      ? '/.proxy/socket.io'
+      : '/socket.io';
+
+    const socket = io({
+      path: socketPath,
+      transports: ['websocket', 'polling'],
+      auth: { session },
+    });
+    socketRef.current = socket;
+
+    socket.on('connect', () => {
+      setConnected(true);
+      socket.emit('rooms:list');
+    });
+    socket.on('disconnect', () => setConnected(false));
+    socket.on('connect_error', (err) => {
+      if (err.message === 'unauthorized') showToast('انتهت جلستك، حدّث الصفحة');
+    });
+
+    socket.on('rooms:updated', (list: PublicRoomSummary[]) => {
+      setRooms(Array.isArray(list) ? list : []);
+    });
+
+    socket.on('game:state', (view: ClientMatchView) => {
+      audioRef.current.onState(view);
+      setMatch(view);
+      setActiveRoomId(view.phase === 'match_over' ? null : view.roomId);
+    });
+
+    socket.on('room:meta', (incomingMeta: RoomMeta) => {
+      if (incomingMeta.chat.length > prevChatLenRef.current) {
+        const latest = incomingMeta.chat[incomingMeta.chat.length - 1];
+        if (latest && !latest.isSystem) {
+          soundEngine.playChatPing();
+        }
+      }
+      prevChatLenRef.current = incomingMeta.chat.length;
+      audioRef.current.onMeta(incomingMeta);
+      setMeta(incomingMeta);
+    });
+
+    return () => {
+      soundEngine.cancelAll();
+      socket.disconnect();
+    };
+  }, [session, showToast]);
+
+  const emitWithAck = useCallback(
+    <T = { ok: boolean; error?: string }>(event: string, payload?: unknown): Promise<T> => {
+      return new Promise((resolve) => {
+        const sock = socketRef.current;
+        if (!sock) {
+          resolve({ ok: false, error: 'غير متصل بالسيرفر' } as T);
+          return;
+        }
+        const cb = (res: T & { ok?: boolean; error?: string }) => {
+          if (res && res.ok === false && res.error) {
+            showToast(res.error);
+          }
+          resolve(res);
+        };
+        if (payload !== undefined) {
+          sock.emit(event, payload, cb);
+        } else {
+          sock.emit(event, cb);
+        }
+      });
+    },
+    [showToast]
+  );
+
+  const syncAccount = useCallback(
+    async (params: { displayName: string }) => {
+      const res = await emitWithAck<{
+        ok: boolean;
+        account?: UserAccount;
+        activeRoomId?: string | null;
+      }>('account:sync', params);
+      if (res.ok && res.account) {
+        setAccount(res.account);
+        setActiveRoomId(res.activeRoomId ?? null);
+        soundEngine.sfxEnabled = res.account.preferences.sfxEnabled;
+        soundEngine.voiceEnabled = res.account.preferences.voiceEnabled;
+      }
+      return res;
+    },
+    [emitWithAck]
+  );
+
+  const updatePreferences = useCallback(
+    async (patch: Partial<UserPreferences>) => {
+      const res = await emitWithAck<{ ok: boolean; account?: UserAccount }>(
+        'account:update_prefs',
+        patch
+      );
+      if (res.ok && res.account) {
+        setAccount(res.account);
+        soundEngine.sfxEnabled = res.account.preferences.sfxEnabled;
+        soundEngine.voiceEnabled = res.account.preferences.voiceEnabled;
+      }
+      return res;
+    },
+    [emitWithAck]
+  );
+
+  const refreshRooms = useCallback(() => {
+    socketRef.current?.emit('rooms:list', (list: PublicRoomSummary[]) => {
+      if (Array.isArray(list)) setRooms(list);
+    });
+  }, []);
+
+  const joinRoom = useCallback(
+    (params: JoinParams) => {
+      soundEngine.unlock();
+      soundEngine.cancelAll();
+      audioRef.current.reset();
+      prevChatLenRef.current = 0;
+      return emitWithAck<{
+        ok: boolean;
+        roomId?: string;
+        seat?: Seat;
+        spectator?: boolean;
+        needsPassword?: boolean;
+        error?: string;
+      }>('room:join', params);
+    },
+    [emitWithAck]
+  );
+
+  const updateSettings = useCallback((settings: Partial<MatchSettings>) => {
+    socketRef.current?.emit('room:update_settings', settings);
+  }, []);
+
+  const switchSeat = useCallback((seat: Seat) => {
+    socketRef.current?.emit('room:switch_seat', seat);
+  }, []);
+
+  const startGame = useCallback(() => {
+    soundEngine.unlock();
+    soundEngine.cancelAll();
+    socketRef.current?.emit('game:start');
+  }, []);
+
+  const cutDeckAction = useCallback(
+    (cutIndex: number) => emitWithAck('game:cut', cutIndex),
+    [emitWithAck]
+  );
+
+  const bid = useCallback(
+    (action: BidActionType, suit?: Suit) => {
+      return emitWithAck('game:bid', { action, suit });
+    },
+    [emitWithAck]
+  );
+
+  const doubleAction = useCallback(
+    (action: DoubleActionType, openMode?: HokmOpenMode) => {
+      return emitWithAck('game:double', { action, openMode });
+    },
+    [emitWithAck]
+  );
+
+  const declareProjectsAction = useCallback(
+    (input?: string[] | Partial<Record<ProjectType, number>>) => {
+      return emitWithAck('game:declare_projects', input);
+    },
+    [emitWithAck]
+  );
+
+  const playCardAction = useCallback(
+    (
+      cardId: string,
+      options?: {
+        projectCounts?: Partial<Record<ProjectType, number>>;
+        declareEkka?: boolean;
+      }
+    ) => {
+      const hasCounts =
+        options?.projectCounts &&
+        Object.values(options.projectCounts).some((v) => typeof v === 'number' && v > 0);
+      if (hasCounts || options?.declareEkka) {
+        return emitWithAck('game:play_card', {
+          cardId,
+          projectCounts: hasCounts ? options?.projectCounts : undefined,
+          declareEkka: options?.declareEkka || undefined,
+        });
+      }
+      return emitWithAck('game:play_card', cardId);
+    },
+    [emitWithAck]
+  );
+
+  const claimSawaAction = useCallback(
+    () => emitWithAck('game:sawa'),
+    [emitWithAck]
+  );
+
+  const acceptSawaAction = useCallback(
+    () => emitWithAck('game:sawa_accept'),
+    [emitWithAck]
+  );
+
+  const takeTrickAction = useCallback(() => {
+    return emitWithAck('game:take_trick');
+  }, [emitWithAck]);
+
+  const openQaydAction = useCallback(
+    () => emitWithAck('game:qayd_open'),
+    [emitWithAck]
+  );
+
+  const cancelQaydAction = useCallback(() => {
+    soundEngine.cancelAll();
+    return emitWithAck('game:qayd_cancel');
+  }, [emitWithAck]);
+
+  const submitQaydAction = useCallback(
+    (claim: QaydClaim) => emitWithAck('game:qayd_submit', claim),
+    [emitWithAck]
+  );
+
+  const quickQaydAction = useCallback(
+    (kind: 'wrong_sawa' | 'wrong_ekka') => emitWithAck('game:qayd_quick', kind),
+    [emitWithAck]
+  );
+
+  const dismissQaydVerdictAction = useCallback(() => {
+    return emitWithAck('game:qayd_dismiss');
+  }, [emitWithAck]);
+
+  const nextRound = useCallback(() => {
+    soundEngine.cancelAll();
+    socketRef.current?.emit('game:next_round');
+  }, []);
+
+  const toggleAutoPlay = useCallback(() => {
+    socketRef.current?.emit('game:toggle_auto_play');
+  }, []);
+
+  const returnFromAfk = useCallback(() => {
+    socketRef.current?.emit('game:return_from_afk');
+  }, []);
+
+  const sendChat = useCallback(
+    (text: string) => emitWithAck<{ ok: boolean; error?: string }>('chat:send', text),
+    [emitWithAck]
+  );
+
+  const sendEmote = useCallback((text: string) => {
+    socketRef.current?.emit('emote:send', text);
+  }, []);
+
+  const leaveRoom = useCallback(() => {
+    soundEngine.cancelAll();
+    socketRef.current?.emit('room:leave');
+    setMatch(null);
+    setMeta(EMPTY_META);
+    setActiveRoomId(null);
+    audioRef.current.reset();
+    prevChatLenRef.current = 0;
+  }, []);
+
+  return {
+    connected,
+    account,
+    activeRoomId,
+    rooms,
+    match,
+    meta,
+    toast,
+    showToast,
+    syncAccount,
+    updatePreferences,
+    refreshRooms,
+    joinRoom,
+    updateSettings,
+    switchSeat,
+    startGame,
+    cutDeckAction,
+    bid,
+    doubleAction,
+    declareProjectsAction,
+    playCardAction,
+    claimSawaAction,
+    acceptSawaAction,
+    takeTrickAction,
+    openQaydAction,
+    cancelQaydAction,
+    submitQaydAction,
+    quickQaydAction,
+    dismissQaydVerdictAction,
+    nextRound,
+    toggleAutoPlay,
+    returnFromAfk,
+    sendChat,
+    sendEmote,
+    leaveRoom,
+  };
+}

@@ -1,0 +1,211 @@
+import { describe, expect, it } from 'vitest';
+import {
+  chooseBotAction,
+  createCard,
+  createClientView,
+  createMatchState,
+  getAllowedBidActions,
+  placeBid,
+  playCard,
+  startMatch,
+  startRound,
+  teamOf,
+} from '../src/index.js';
+import type { BidActionType, MatchState, Rank, Seat, SeatPlayer, Suit } from '../src/index.js';
+
+const SEATS: Seat[] = [0, 1, 2, 3];
+const order = (dealer: Seat, seat: Seat) => (seat - dealer + 3) % 4;
+
+function makeState(dealer: Seat, ruleMode: 'qayd' | 'guided' = 'qayd'): MatchState {
+  const players = Object.fromEntries(
+    SEATS.map((s) => [s, { seat: s, id: `p${s}`, name: `p${s}`, isBot: false, connected: true }])
+  ) as Record<Seat, SeatPlayer>;
+  const state = createMatchState('bid', players, { ruleMode, enableDeckCut: false });
+  startMatch(state, () => 0.42);
+  startRound(state, dealer, () => 0.42);
+  return state;
+}
+
+/** Everyone before `caller` (and, for a live Hokm, everyone asked before them) passes. */
+function callSun(state: MatchState, caller: Seat, hokmBy: Seat | null, round: 1 | 2): void {
+  const r = () => state.round!;
+  const pass = () => expect(placeBid(state, r().turnSeat, 'pass').ok).toBe(true);
+  while (r().biddingRound < round) pass();
+  if (hokmBy !== null) {
+    while (r().turnSeat !== hokmBy) pass();
+    expect(placeBid(state, hokmBy, round === 1 ? 'hokm' : 'hokm2').ok).toBe(true);
+  }
+  while (r().turnSeat !== caller) pass();
+  expect(placeBid(state, caller, 'sun').ok).toBe(true);
+}
+
+/** Every dealer x round x caller, over a fresh auction and over every other seat's live Hokm. */
+function eachCase(fn: (dealer: Seat, caller: Seat, hokmBy: Seat | null, round: 1 | 2) => void) {
+  for (const dealer of SEATS)
+    for (const round of [1, 2] as const)
+      for (const caller of SEATS)
+        for (const hokmBy of [null, ...SEATS.filter((s) => s !== caller)])
+          fn(dealer, caller, hokmBy, round);
+}
+
+describe('قبلك follows bid order', () => {
+  it('asks every earlier opponent, highest priority first, and nobody else', () => {
+    let cases = 0;
+    eachCase((dealer, caller, hokmBy, round) => {
+      const state = makeState(dealer);
+      callSun(state, caller, hokmBy, round);
+      const asked: Seat[] = [];
+      while (state.round!.biddingPhase === 'qablak') {
+        const seat = state.round!.turnSeat;
+        asked.push(seat);
+        for (const s of SEATS) {
+          if (s !== seat) expect(getAllowedBidActions(state, s).actions).toEqual([]);
+        }
+        expect(placeBid(state, seat, 'pass').ok).toBe(true);
+      }
+      const expected = SEATS.filter(
+        (s) => teamOf(s) !== teamOf(caller) && order(dealer, s) < order(dealer, caller)
+      ).sort((a, b) => order(dealer, a) - order(dealer, b));
+      expect(asked).toEqual(expected);
+      expect(state.round!.buyerSeat).toBe(caller);
+      expect(state.phase).toBe('playing');
+      cases++;
+    });
+    expect(cases).toBe(128);
+  });
+
+  it('gives the buy to the best-placed taker for every combination of takers', () => {
+    eachCase((dealer, caller, hokmBy, round) => {
+      for (let mask = 0; mask < 16; mask++) {
+        const state = makeState(dealer);
+        callSun(state, caller, hokmBy, round);
+        const asked: Seat[] = [];
+        let holder = caller;
+        while (state.round!.biddingPhase === 'qablak') {
+          const seat = state.round!.turnSeat;
+          expect(asked).not.toContain(seat); // never asked twice
+          expect(order(dealer, seat)).toBeLessThan(order(dealer, holder));
+          asked.push(seat);
+          const takes = Boolean(mask & (1 << seat));
+          expect(placeBid(state, seat, takes ? 'qablak' : 'pass').ok).toBe(true);
+          if (takes) holder = seat;
+        }
+        expect(state.round!.buyerSeat).toBe(holder);
+        expect(SEATS.every((s) => state.round!.hands[s].length === 8)).toBe(true);
+      }
+    });
+  });
+});
+
+describe('كاشو', () => {
+  const low = (...c: [Suit, Rank][]) => c.map(([s, r]) => createCard(s, r));
+  const KASHO = () =>
+    low(['spades', '7'], ['spades', '8'], ['hearts', '9'], ['clubs', '7'], ['diamonds', '9']);
+
+  it('redeals with the same dealer and unchanged scores', () => {
+    const state = makeState(0);
+    state.scoreUs = 40;
+    state.scoreThem = 22;
+    const { roundNumber, dealNumber } = state.round!;
+    expect(placeBid(state, 1, 'pass').ok).toBe(true);
+    state.round!.hands[2] = KASHO();
+    expect(getAllowedBidActions(state, 2).actions).toContain('kasho');
+    expect(getAllowedBidActions(state, 3).actions).toEqual([]);
+    expect(chooseBotAction(state, 2)).toEqual({ kind: 'bid', action: 'kasho' });
+    expect(placeBid(state, 2, 'kasho').ok).toBe(true);
+    const r = state.round!;
+    expect(state.phase).toBe('bidding_r1');
+    expect([r.dealerSeat, r.turnSeat, r.roundNumber]).toEqual([0, 1, roundNumber]);
+    expect(r.dealNumber).toBe(dealNumber + 1);
+    expect(r.bids).toEqual([]);
+    expect([state.scoreUs, state.scoreThem]).toEqual([40, 22]);
+  });
+
+  it('is refused with any higher card, out of turn, once Hokm is live, and in round 2', () => {
+    const state = makeState(0);
+    state.round!.hands[1] = [...KASHO().slice(0, 4), createCard('hearts', '10')];
+    expect(placeBid(state, 1, 'kasho').ok).toBe(false);
+    state.round!.hands[2] = KASHO();
+    expect(placeBid(state, 2, 'kasho').ok).toBe(false);
+    expect(placeBid(state, 1, 'hokm').ok).toBe(true);
+    expect(getAllowedBidActions(state, 2).actions).not.toContain('kasho');
+    expect(placeBid(state, 2, 'kasho').ok).toBe(false);
+
+    const r2 = makeState(0);
+    for (const s of [1, 2, 3, 0] as Seat[]) placeBid(r2, s, 'pass');
+    r2.round!.hands[1] = KASHO();
+    expect(placeBid(r2, 1, 'kasho').ok).toBe(false);
+  });
+});
+
+describe('every advertised bid is accepted, and every auction ends', () => {
+  it('survives 3000 random auctions', () => {
+    let seed = 7;
+    const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 3000; i++) {
+      const state = makeState(SEATS[i % 4]);
+      state.scoreUs = i % 3 === 0 ? 120 : 10;
+      let steps = 0;
+      while (state.phase !== 'playing' && steps++ < 400) {
+        const seat =
+          state.phase === 'doubling' ? state.round!.doubleTurnSeat! : state.round!.turnSeat;
+        const { actions, suits } = getAllowedBidActions(state, seat);
+        expect(actions.length).toBeGreaterThan(0);
+        const action: BidActionType = actions[Math.floor(rng() * actions.length)];
+        const suit = suits[Math.floor(rng() * suits.length)];
+        expect(placeBid(state, seat, action, suit, rng).ok).toBe(true);
+      }
+      const r = state.round!;
+      expect(state.phase).toBe('playing');
+      expect(new Set(SEATS.flatMap((s) => r.hands[s].map((c) => c.id))).size).toBe(32);
+      expect(r.mode === 'sun' ? r.trumpSuit === null : r.trumpSuit !== null).toBe(true);
+      if (r.doublerSeat !== null) expect(teamOf(r.doublerSeat)).not.toBe(r.buyerTeam);
+    }
+  });
+});
+
+describe('إكة and hidden information', () => {
+  const hokm = (ruleMode: 'qayd' | 'guided') => {
+    const state = makeState(0, ruleMode);
+    state.round!.floorCard = createCard('hearts', '7');
+    placeBid(state, 1, 'hokm');
+    for (const s of [2, 3, 0] as Seat[]) placeBid(state, s, 'pass');
+    placeBid(state, 1, 'confirm_hokm');
+    state.round!.hands[1] = [createCard('spades', 'A'), createCard('clubs', '7')];
+    return state;
+  };
+
+  it('is automatic in Limited and never automatic in Free', () => {
+    const guided = hokm('guided');
+    expect(playCard(guided, 1, 'A-spades').ok).toBe(true);
+    expect(guided.callouts.some((c) => c.kind === 'ekka')).toBe(true);
+    const free = hokm('qayd');
+    expect(playCard(free, 1, 'A-spades', { autoEkka: true } as never).ok).toBe(true);
+    expect(free.callouts.some((c) => c.kind === 'ekka')).toBe(false);
+  });
+
+  it('hides other seats project cards and the Baloot holder until they are public', () => {
+    const state = hokm('qayd');
+    const r = state.round!;
+    const project = {
+      id: 'x', type: 'sira' as const, seat: 3 as Seat, abnat: 20, isFourOfAKind: false, topRankOrder: 7,
+      cards: [createCard('spades', 'Q'), createCard('spades', 'K'), createCard('spades', 'A')],
+    };
+    r.declaredProjects[3] = [project];
+    r.winningProjects = [project];
+    r.balootHolderSeat = 3;
+    r.balootDeclaredCount = 1;
+    const other = createClientView(state, 0).round!;
+    expect(other.declaredProjects[3]).toEqual([]);
+    expect(other.winningProjects).toEqual([]);
+    expect([other.balootHolderSeat, other.balootDeclaredCount]).toEqual([null, 0]);
+    const own = createClientView(state, 3).round!;
+    expect(own.declaredProjects[3]).toHaveLength(1);
+    expect(own.balootHolderSeat).toBe(3);
+    r.placedProjectSeats = [3];
+    r.balootDeclaredCount = 2;
+    const later = createClientView(state, 0).round!;
+    expect(later.winningProjects).toHaveLength(1);
+    expect(later.balootHolderSeat).toBe(3);
+  });
+});

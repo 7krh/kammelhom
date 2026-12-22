@@ -1,0 +1,158 @@
+import {
+  BiddingPhase,
+  Callout,
+  ClientMatchView,
+  Phase,
+  Seat,
+  TrickPlay,
+  teamOf,
+} from '@kammelhom/engine';
+import { soundEngine } from './sounds';
+
+/**
+ * Maps server-accepted callouts strictly to the seat's locked named Baloot actor clip
+ * and the matching sound effects.
+ * Never fires on hover/pointer-down.
+ */
+export function triggerAcceptedVoiceForCallout(c: Callout, view: ClientMatchView): void {
+  const t = c.text;
+  if (c.kind === 'bid') {
+    if (t.includes('قبلك')) {
+      soundEngine.playVoice(c.seat, 'beforeyou');
+    } else if (t.includes('يقلب صن') || t.includes('قلب صن')) {
+      soundEngine.playVoice(c.seat, 'turntosun');
+    } else if (t.includes('تأكيد حكم')) {
+      // The buyer already said `حكم`: confirming it is silent.
+    } else if (t.includes('صن')) {
+      soundEngine.playVoice(c.seat, 'sun');
+    } else if (t.includes('أشكل') || t.includes('أشكال')) {
+      soundEngine.playVoice(c.seat, 'ashkal');
+    } else if (t.includes('حكم ثاني')) {
+      soundEngine.playVoice(c.seat, 'hokom2');
+    } else if (t.includes('حكم')) {
+      soundEngine.playVoice(c.seat, 'hokom');
+    } else if (t.includes('سبيت')) {
+      soundEngine.playVoice(c.seat, 'spades');
+    } else if (t.includes('هاص')) {
+      soundEngine.playVoice(c.seat, 'hearts');
+    } else if (t.includes('ديمن')) {
+      soundEngine.playVoice(c.seat, 'diamonds');
+    } else if (t.includes('شيريا')) {
+      soundEngine.playVoice(c.seat, 'clubs');
+    } else if (t === 'ولا') {
+      soundEngine.playVoice(c.seat, 'wala');
+    } else if (t === 'بس') {
+      soundEngine.playVoice(c.seat, 'pass');
+    }
+  } else if (c.kind === 'double') {
+    if (t.includes('قهوة')) {
+      soundEngine.playVoice(c.seat, 'qahwa');
+      soundEngine.playQahwa();
+    } else if (t.includes('مقفول') || t.includes('مقفل')) {
+      soundEngine.playVoice(c.seat, 'hokomclose');
+    } else if (t.includes('مفتوح')) {
+      soundEngine.playVoice(c.seat, 'hokomopen');
+    } else if (t.includes('فور')) {
+      soundEngine.playVoice(c.seat, 'four');
+    } else if (t.includes('ثري')) {
+      soundEngine.playVoice(c.seat, 'triple');
+    } else if (t.includes('دبل')) {
+      soundEngine.playVoice(c.seat, 'double');
+    }
+  } else if (c.kind === 'project') {
+    if (t.includes('أربعمية')) soundEngine.playVoice(c.seat, '400');
+    else if (t.includes('مية')) soundEngine.playVoice(c.seat, '100');
+    else if (t.includes('خمسين')) soundEngine.playVoice(c.seat, '50');
+    else if (t.includes('سرا')) soundEngine.playVoice(c.seat, 'sira');
+  } else if (c.kind === 'baloot') {
+    soundEngine.playVoice(c.seat, 'baloot');
+  } else if (c.kind === 'ekka') {
+    soundEngine.playVoice(c.seat, 'ekkah');
+  } else if (c.kind === 'sawa') {
+    soundEngine.playSawa();
+  } else if (c.kind === 'qayd') {
+    if (t.includes('صحيح')) soundEngine.playQaydVerdict(true);
+    else if (t.includes('باطل') || t.includes('خاطئ')) soundEngine.playQaydVerdict(false);
+    else if (view.phase === 'qayd_review') soundEngine.playCatchBoardOpen();
+  }
+}
+
+interface AudioMeta {
+  trickReveal: { sweeping: boolean } | null;
+}
+
+/**
+ * Decides which sound belongs to each server update. The game and the sound lab both use it,
+ * so what you hear in the lab is what players hear.
+ */
+export function createGameAudio() {
+  let round = { key: '', total: 0 };
+  let phase: Phase | null = null;
+  let biddingPhase: BiddingPhase | null = null;
+  let seenCallouts = new Set<string>();
+  let wasSweeping = false;
+
+  /** Returns true when Sawa took the remaining cards in one go. */
+  const playNewCards = (v: ClientMatchView): boolean => {
+    const r = v.round;
+    if (!r) return false;
+    const key = `${v.roomId}:${r.roundNumber}:${r.dealNumber}`;
+    const plays: TrickPlay[] = [...r.completedTricks.flatMap((t) => t.plays), ...r.currentTrick];
+    // First sight of a round sets the baseline: never replay old cards.
+    const added = round.key === key ? plays.slice(round.total) : [];
+    round = { key, total: plays.length };
+    if (added.length === 1) soundEngine.playCardLanding(added[0].seat === v.viewerSeat);
+    else if (added.length > 1) soundEngine.playCollect();
+    return added.length > 1;
+  };
+
+  return {
+    reset(): void {
+      round = { key: '', total: 0 };
+      phase = null;
+      biddingPhase = null;
+      seenCallouts = new Set();
+      wasSweeping = false;
+    },
+
+    /** Call for every `game:state`, before `onMeta`. */
+    onState(v: ClientMatchView): void {
+      soundEngine.syncSeatActors(v.roomId, v.players);
+      const resultDelay = playNewCards(v) ? 0.6 : 0.4; // after the last cards are gathered
+
+      for (const c of v.callouts) {
+        if (seenCallouts.has(c.id)) continue;
+        seenCallouts.add(c.id);
+        if (Date.now() - c.createdAt < 4000) triggerAcceptedVoiceForCallout(c, v);
+      }
+
+      const nextBidding = v.round?.biddingPhase ?? null;
+      if (nextBidding === 'r2_fresh' && biddingPhase !== 'r2_fresh' && v.round) {
+        soundEngine.playVoice(v.round.dealerSeat, 'thany');
+      }
+      biddingPhase = nextBidding;
+
+      if (phase !== v.phase) {
+        const myTeam = teamOf(v.viewerSeat);
+        const summary = v.round?.summary;
+        if (v.phase === 'round_over' && summary) {
+          const weWon = summary.pointsUs > summary.pointsThem === (myTeam === 'us');
+          if (summary.outcome === 'kaboot') soundEngine.playKaboot(weWon, resultDelay);
+          else if (summary.outcome !== 'qayd_valid' && summary.outcome !== 'qayd_false') {
+            soundEngine.playRoundResult(weWon, resultDelay);
+          }
+        } else if (v.phase === 'match_over' && v.winnerTeam) {
+          soundEngine.playMatchResult(v.winnerTeam === myTeam);
+        }
+        phase = v.phase;
+      }
+    },
+
+    /** Call for every `room:meta`. Cards being gathered are heard here; nothing else plays over cards. */
+    onMeta(meta: AudioMeta): void {
+      const sweeping = Boolean(meta.trickReveal?.sweeping);
+      if (sweeping && !wasSweeping) soundEngine.playCollect();
+      wasSweeping = sweeping;
+    },
+  };
+}

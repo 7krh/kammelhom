@@ -1,0 +1,39 @@
+import type { RequestHandler } from 'express';
+
+/** Allows short bursts up to `capacity`, then `perSecond` on average. */
+export class TokenBucket {
+  private tokens: number;
+  private last = Date.now();
+
+  constructor(private capacity: number, private perSecond: number) {
+    this.tokens = capacity;
+  }
+
+  take(now = Date.now()): boolean {
+    this.tokens = Math.min(this.capacity, this.tokens + ((now - this.last) / 1000) * this.perSecond);
+    this.last = now;
+    if (this.tokens < 1) return false;
+    this.tokens -= 1;
+    return true;
+  }
+
+  get idle(): boolean {
+    return (Date.now() - this.last) / 1000 > this.capacity / this.perSecond;
+  }
+}
+
+/** Limits sign-in requests per address. Generous, because Discord players can share one. */
+export function limitByAddress(capacity = 60, perSecond = 5): RequestHandler {
+  const buckets = new Map<string, TokenBucket>();
+  setInterval(() => {
+    for (const [ip, bucket] of buckets) if (bucket.idle) buckets.delete(ip);
+  }, 60_000).unref();
+
+  return (req, res, next) => {
+    const ip = req.ip ?? 'unknown';
+    let bucket = buckets.get(ip);
+    if (!bucket) buckets.set(ip, (bucket = new TokenBucket(capacity, perSecond)));
+    if (bucket.take()) next();
+    else res.status(429).json({ error: 'Too many requests' });
+  };
+}
