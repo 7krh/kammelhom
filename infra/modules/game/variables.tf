@@ -16,6 +16,22 @@ variable "image" {
   type        = string
 }
 
+variable "awake" {
+  description = "False removes everything that costs money by the hour. Accounts and the address stay"
+  type        = bool
+}
+
+variable "mail_from" {
+  description = "Address the game sends mail from. It must be confirmed in SES. Empty: no mail"
+  type        = string
+  default     = ""
+}
+
+variable "backups" {
+  description = "Keep 35 days of database history"
+  type        = bool
+}
+
 variable "cidr" {
   type    = string
   default = "10.20.0.0/16"

@@ -1,12 +1,12 @@
 # Kammelhom on AWS: architecture and delivery plan
 
-**Status: nothing is deployed.** Facts and prices were checked on 22 December 2026; sources are in [section 17](#17-sources).
+**Status:** the permanent part of dev exists on AWS and sleeps (network, database, secrets, address), and no game server has run there yet. [Section 8](#8-network-and-edge) lists what `infra/` builds now; the rest of this document is the full plan. Facts and prices were checked on 22 December 2026; sources are in [section 17](#17-sources).
 
 | Label | Meaning |
 |---|---|
 | **Decided** | Set by the owner, or already true in the code |
 | **Proposed** | My recommendation, waiting for the owner (see [section 15](#15-decisions-for-the-owner)) |
-| **Not built** | Needs new code or infrastructure. Every AWS resource here is "not built" |
+| **Not built** | Needs new code or infrastructure |
 
 ## 1. Summary
 
@@ -223,8 +223,11 @@ These are Terraform values. **How many players one server can hold is unknown un
 | Who can open dev | A secret link, checked by a CloudFront function. `/assets/*` is open | Cognito login, once there is a domain |
 | Static files | From the container, cached by CloudFront | S3 |
 | AWS account | One | Dev and prod apart |
-| Accounts of players | In the container, **lost at every release** | DynamoDB |
-| Cost, always on | About $38 a month | Sleeps at night |
+| Accounts, ranks, seasons | One DynamoDB table | The same, with backups in prod |
+| Results and mail | Written and sent by the game server itself | Lambda only if a real need appears |
+| Cost | About 5 cents an hour awake, almost nothing asleep (about $38 a month if it never slept) | The same |
+
+**Sleeping.** `awake = false` removes only what costs money by the hour: load balancer, servers, Valkey and the road from CloudFront. Accounts, secrets and the address stay, so Discord and Google keep working with the same links. A push or the "Dev site" workflow wakes it, and it sleeps again after two hours without players. A match still running when someone puts it to sleep by hand is lost.
 
 
 ```mermaid
@@ -520,10 +523,10 @@ Decided: AWS only, the mix of always-on servers and serverless parts, Valkey, Dy
 | 1 | Region | Decided: Stockholm. Review Saudi Arabia after launch |
 | 2 | AWS accounts | Three: management, dev, prod |
 | 3 | Prod approval | One click at first. Automatic after about ten clean releases |
-| 4 | Dev schedule | Wake on push, sleep at night |
+| 4 | Dev schedule | Decided: wakes on a push or a button, sleeps after two unused hours |
 | 5 | Domain name | Buy one in Route 53 or move an existing one. Needed by stage 4 |
 | 6 | Browser play in prod | `DISCORD_ONLY` defaults to true in production. Keep it until website sign-in exists |
-| 7 | Monthly limit | $80 across all accounts |
+| 7 | Monthly limit | Decided for dev: warnings from $10, limit $20 |
 
 ## 16. Building it
 

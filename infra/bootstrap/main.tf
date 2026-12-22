@@ -33,7 +33,7 @@ variable "budget_email" {
 
 variable "monthly_budget_usd" {
   type    = number
-  default = 80
+  default = 20
 }
 
 data "aws_caller_identity" "me" {}
@@ -125,8 +125,13 @@ resource "aws_iam_role_policy_attachment" "deploy" {
 resource "aws_iam_policy" "boundary" {
   name = "kammelhom-boundary"
   policy = jsonencode({ Version = "2012-10-17", Statement = [{
+    Effect   = "Allow"
+    Action   = ["dynamodb:GetItem", "dynamodb:Query", "dynamodb:PutItem", "dynamodb:DeleteItem", "dynamodb:ConditionCheckItem"]
+    Resource = "arn:${data.aws_partition.current.partition}:dynamodb:*:${local.account}:table/kammelhom-*"
+    }, {
     Effect = "Allow"
     Action = [
+      "ses:SendEmail",
       "ecr:GetAuthorizationToken", "ecr:BatchCheckLayerAvailability", "ecr:GetDownloadUrlForLayer", "ecr:BatchGetImage",
       "logs:CreateLogStream", "logs:PutLogEvents", "ssm:GetParameters",
     ]

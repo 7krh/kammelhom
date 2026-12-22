@@ -1,0 +1,31 @@
+// Runs on CloudFront before anything else. Opening https://<address>/?key=<key> once lets a browser in.
+// Discord can't open that link, so its URL mapping points to <address>/activity-<key> instead.
+function handler(event) {
+  var request = event.request;
+  var key = '${key}';
+  var awake = ${awake};
+  var inside = '/activity-' + key;
+  var fromDiscord = key && (request.uri === inside || request.uri.indexOf(inside + '/') === 0);
+  if (!awake) {
+    return {
+      statusCode: 503,
+      statusDescription: 'Asleep',
+      headers: { 'content-type': { value: 'text/html; charset=utf-8' }, 'cache-control': { value: 'no-store' } },
+      body: '<!doctype html><meta name="viewport" content="width=device-width"><title>Kammelhom</title><body style="display:grid;place-items:center;min-height:90vh;font:20px sans-serif;background:#dcc9a3;color:#3a2f27"><p>The test site is asleep.</p>',
+    };
+  }
+  if (fromDiscord) {
+    request.uri = request.uri.slice(inside.length) || '/';
+    return request;
+  }
+  if (!key || (request.cookies.dev_key && request.cookies.dev_key.value === key)) return request;
+  if (request.querystring.key && request.querystring.key.value === key) {
+    return {
+      statusCode: 302,
+      statusDescription: 'Found',
+      headers: { location: { value: '/' }, 'cache-control': { value: 'no-store' } },
+      cookies: { dev_key: { value: key, attributes: 'Path=/; Max-Age=2592000; Secure; HttpOnly; SameSite=Lax' } },
+    };
+  }
+  return { statusCode: 403, statusDescription: 'Forbidden', body: 'Developers only' };
+}

@@ -138,7 +138,7 @@ jobs:
             terraform -chdir=$dir validate
           done
 
-  # Every push that passes the tests goes to the dev site, with any change to AWS itself.
+  # Every push that passes the tests wakes the dev site and goes to it, with any change to AWS itself.
   # Skipped until infra/bootstrap was applied and its outputs are set as repository variables.
   deploy-dev:
     name: Deploy to Dev
@@ -154,6 +154,9 @@ jobs:
     env:
       TF_IN_AUTOMATION: 'true'
       TF_VAR_region: ${{ vars.AWS_REGION }}
+      TF_VAR_awake: 'true'
+      TF_VAR_settings: ${{ vars.DEV_SETTINGS || '{}' }}
+      TF_VAR_mail_from: ${{ vars.DEV_MAIL_FROM }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -178,6 +181,7 @@ jobs:
           platforms: linux/arm64
           push: true
           provenance: false
+          build-args: VITE_DISCORD_CLIENT_ID=${{ vars.DISCORD_CLIENT_ID }}
           tags: ${{ vars.ECR_REPOSITORY }}:${{ github.sha }}-${{ github.run_attempt }}
 
       - name: Setup Terraform

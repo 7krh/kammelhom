@@ -14,6 +14,19 @@ terraform {
 
 variable "region" { type = string }
 variable "image" { type = string }
+variable "awake" {
+  description = "Dev sleeps when nobody needs it: about $0 an hour instead of 5 cents"
+  type        = bool
+}
+variable "settings" {
+  description = "Public settings such as DISCORD_CLIENT_ID, from the repository variable DEV_SETTINGS"
+  type        = map(string)
+  default     = {}
+}
+variable "mail_from" {
+  type    = string
+  default = ""
+}
 
 provider "aws" {
   region = var.region
@@ -24,9 +37,12 @@ module "game" {
   source          = "../../modules/game"
   name            = "kammelhom-dev"
   image           = var.image
+  awake           = var.awake
   developers_only = true
+  backups         = false
+  mail_from       = var.mail_from
   servers         = { min = 1, max = 3, cpu_percent = 60 }
-  settings        = { DISCORD_ONLY = "false" }
+  settings        = merge({ DISCORD_ONLY = "false" }, var.settings)
 }
 
 output "url" { value = module.game.url }
@@ -34,3 +50,5 @@ output "developer_key" {
   value     = module.game.developer_key
   sensitive = true
 }
+# Waking up needs to know what ran before
+output "image" { value = var.image }
