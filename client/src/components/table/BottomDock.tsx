@@ -601,7 +601,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
               <button
                 type="button"
                 onClick={() => onSendEmote(HYPE_EMOTE)}
-                className="btn-sand w-[64px] h-[48px] rounded-xl flex items-center justify-center cursor-pointer shrink-0"
+                className="btn-sand relative after:absolute after:-inset-5 w-[64px] h-[48px] rounded-xl flex items-center justify-center cursor-pointer shrink-0"
                 title={t('حماس')}
               >
                 <Flame className="w-7 h-7 text-slate-800" />

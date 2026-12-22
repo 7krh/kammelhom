@@ -38,7 +38,7 @@ export function createKammelhomServer(options?: {
   // API routes (also reachable via Discord's /.proxy/api/*)
   app.use('/api', createAuthRouter(sessions));
 
-  // Serve built React client with aggressive caching for immutable assets
+  // Serve the built client
   const clientDistPath =
     options?.clientDistPath ?? path.resolve(__dirname, '../../client/dist');
 
@@ -49,15 +49,18 @@ export function createKammelhomServer(options?: {
           const normalized = filePath.replace(/\\/g, '/');
           if (normalized.endsWith('/index.html')) {
             res.setHeader('Cache-Control', 'no-cache');
-          } else if (normalized.includes('/assets/')) {
+          } else if (/\/assets\/[^/]+-[\w-]{8}\.(js|css)$/.test(normalized)) {
+            // The name changes with the content
             res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          } else {
+            res.setHeader('Cache-Control', 'public, max-age=86400');
           }
         },
       })
     );
 
     app.get('*', (req, res, next) => {
-      if (req.path.startsWith('/api') || req.path.startsWith('/socket.io')) {
+      if (/^\/(api|socket\.io|assets)(\/|$)/.test(req.path)) {
         next();
         return;
       }

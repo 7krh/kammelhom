@@ -13,6 +13,7 @@ interface RoundSummaryModalProps {
   match: ClientMatchView;
   onNextRound: () => void;
   onRematch: () => void;
+  onLeave: () => void;
 }
 
 /**
@@ -26,6 +27,7 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
   match,
   onNextRound,
   onRematch,
+  onLeave,
 }) => {
   const [delayedVisible, setDelayedVisible] = useState(false);
 
@@ -97,6 +99,14 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
             className="btn-go w-full py-5 rounded-3xl text-white font-black text-[34px] cursor-pointer"
           >
             {t('صكة جديدة')}
+          </button>
+          <button
+            type="button"
+            data-testid="match-over-leave"
+            onClick={onLeave}
+            className="btn-sand w-full mt-4 py-4 rounded-3xl font-black text-[30px] cursor-pointer"
+          >
+            {t('خروج')}
           </button>
         </div>
       </div>

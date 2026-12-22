@@ -67,9 +67,10 @@ jobs:
           HEALTH_JSON=$(curl -sf http://127.0.0.1:3001/api/health)
           echo "Health response: $HEALTH_JSON"
           echo "$HEALTH_JSON" | grep -q '"ok":true'
-          ASSET_HEADERS=$(curl -sfI http://127.0.0.1:3001/assets/cards/kammelhom-back.webp)
+          SCRIPT=$(curl -sf http://127.0.0.1:3001/ | grep -o '/assets/index-[^"]*\.js' | head -1)
+          ASSET_HEADERS=$(curl -sfI "http://127.0.0.1:3001$SCRIPT")
           echo "$ASSET_HEADERS" | grep -qi "immutable"
-          echo "✅ Immutable Cache-Control verified on /assets/*"
+          echo "✅ Hashed scripts are cached for good"
 
   browser-e2e:
     name: Playwright Browser Smoke (Phone & Desktop)

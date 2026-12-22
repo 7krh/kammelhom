@@ -131,6 +131,7 @@ export const EMPTY_META: RoomMeta = {
 export function useGameSocket(session: string | null) {
   const socketRef = useRef<Socket | null>(null);
   const [connected, setConnected] = useState(false);
+  const [sessionExpired, setSessionExpired] = useState(false);
   const [account, setAccount] = useState<UserAccount | null>(null);
   const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
   const [rooms, setRooms] = useState<PublicRoomSummary[]>([]);
@@ -176,9 +177,13 @@ export function useGameSocket(session: string | null) {
       setConnected(true);
       socket.emit('rooms:list', (list: PublicRoomSummary[]) => setRooms(list));
     });
-    socket.on('disconnect', () => setConnected(false));
+    socket.on('disconnect', (reason) => {
+      setConnected(false);
+      // Socket.IO reconnects by itself, except when the server closed the connection
+      if (reason === 'io server disconnect') window.setTimeout(() => socket.connect(), 5000);
+    });
     socket.on('connect_error', (err) => {
-      if (err.message === 'unauthorized') showToast('انتهت جلستك، حدّث الصفحة');
+      if (err.message === 'unauthorized') setSessionExpired(true);
     });
 
     socket.on('rooms:updated', (list: PublicRoomSummary[]) => {
@@ -434,6 +439,7 @@ export function useGameSocket(session: string | null) {
 
   return {
     connected,
+    sessionExpired,
     account,
     activeRoomId,
     rooms,

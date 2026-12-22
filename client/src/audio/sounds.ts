@@ -170,6 +170,9 @@ class SoundEngine {
     return this.ctx;
   }
 
+  /** Clips the server doesn't have (voices are not part of the source), so they are asked for once. */
+  private missing = new Set<string>();
+
   private async loadBuffer(url: string): Promise<AudioBuffer | null> {
     const existing = this.bufferCache.get(url);
     if (existing) return existing;
@@ -178,10 +181,13 @@ class SoundEngine {
     if (inFlight) return inFlight;
 
     const ctx = this.ctx;
-    if (!ctx) return null;
+    if (!ctx || this.missing.has(url)) return null;
 
     const promise = fetch(url)
-      .then((res) => (res.ok ? res.arrayBuffer() : null))
+      .then((res) => {
+        if (res.status === 404) this.missing.add(url);
+        return res.ok ? res.arrayBuffer() : null;
+      })
       .then((arr) => (arr ? ctx.decodeAudioData(arr) : null))
       .then((buf) => {
         if (buf) this.bufferCache.set(url, buf);

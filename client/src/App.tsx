@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { DiscordIdentity, initDiscordIdentity } from './discord/sdk';
 import { useGameSocket } from './net/useGameSocket';
 import { DiscordOnlyGate } from './components/lobby/DiscordOnlyGate';
@@ -19,19 +19,37 @@ export const App: React.FC = () => {
     });
   }, []);
 
+  // Read when the connection comes back, without running the effect on every move
+  const liveRef = useRef(game);
+  liveRef.current = game;
+
   // Automatically sync Discord account & saved voice/audio preferences upon connection
   useEffect(() => {
     if (!identity || identity.discordOnlyBlocked || !game.connected) return;
-    void game.syncAccount({ displayName: identity.username });
+    void game.syncAccount({ displayName: identity.username }).then(async ({ ok, activeRoomId }) => {
+      // Reconnected during a game: the new connection has to take its seat again
+      const { match, meta, joinRoom, leaveRoom, showToast } = liveRef.current;
+      if (!ok || !match) return;
+      const { roomId, phase } = match;
+      const spectate = Boolean(meta.isSpectator);
+      const stillThere =
+        spectate || activeRoomId === roomId || phase === 'waiting' || phase === 'match_over';
+      if (stillThere) {
+        const joined = await joinRoom({ roomId, playerName: identity.username, spectate });
+        if (joined.ok) return;
+      }
+      leaveRoom();
+      showToast('انتهت الجلسة أثناء انقطاع الاتصال');
+    });
   }, [identity, game.connected, game.syncAccount]);
 
-  if (!identity) {
+  if (!identity || game.sessionExpired) {
     return (
       <div
         dir={dir()}
         className="kammelhom-lobby-bg min-h-screen w-screen flex flex-col gap-4 items-center justify-center text-[#4a3a2c] font-bold text-base"
       >
-        {signInFailed ? (
+        {signInFailed || game.sessionExpired ? (
           <>
             {t('تعذر تسجيل الدخول')}
             <button
@@ -55,9 +73,20 @@ export const App: React.FC = () => {
 
   return (
     <>
+      {game.match && !game.connected && (
+        <div
+          dir={dir()}
+          role="status"
+          className="fixed top-20 left-1/2 -translate-x-1/2 z-[60] animate-modal-in bg-slate-950/95 border border-amber-400/70 text-amber-200 px-5 py-2 rounded-full text-sm font-bold shadow-2xl whitespace-nowrap"
+        >
+          {t('انقطع الاتصال، جاري الرجوع...')}
+        </div>
+      )}
+
       {game.toast && (
         <div
           dir={dir()}
+          role="status"
           className="fixed top-4 left-1/2 -translate-x-1/2 z-[60] animate-modal-in bg-slate-950/95 border border-amber-400/70 text-amber-200 px-5 py-2 rounded-full text-xs sm:text-sm font-bold shadow-2xl"
         >
           {t(game.toast)}

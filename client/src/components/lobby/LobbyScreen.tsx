@@ -261,7 +261,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
 
           <div className="flex items-center gap-2 shrink-0">
             <img
-              src="/assets/kammelhom-logo.png"
+              src="/assets/kammelhom-logo.webp"
+              loading="lazy"
               alt={t('كمّلهم')}
               draggable={false}
               className="hidden sm:block h-10 w-auto object-contain ml-1"

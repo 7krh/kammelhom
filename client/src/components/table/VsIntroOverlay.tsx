@@ -30,14 +30,12 @@ export const VsIntroOverlay: React.FC<VsIntroOverlayProps> = ({
     return () => window.clearTimeout(id);
   }, []);
 
-  const PlayerSlot: React.FC<{ seat: Seat; side: 'us' | 'them'; delayMs: number }> = ({
-    seat,
-    side,
-    delayMs,
-  }) => {
+  // A plain function, not a component: a component made here would restart on every update
+  const playerSlot = (seat: Seat, side: 'us' | 'them', delayMs: number) => {
     const p = match.players[seat];
     return (
       <div
+        key={seat}
         dir={dir()}
         className={[
           'relative flex items-center gap-4 seat-plate rounded-3xl px-6 py-4 shadow-2xl w-[360px]',
@@ -77,9 +75,7 @@ export const VsIntroOverlay: React.FC<VsIntroOverlayProps> = ({
     >
       <div className="relative flex flex-col items-center justify-center gap-8">
         <div className="flex items-center justify-center gap-6 flex-wrap">
-          {usSeats.map((s, idx) => (
-            <PlayerSlot key={s} seat={s} side="us" delayMs={idx * 100} />
-          ))}
+          {usSeats.map((s, idx) => playerSlot(s, 'us', idx * 100))}
         </div>
 
         <div
@@ -102,9 +98,7 @@ export const VsIntroOverlay: React.FC<VsIntroOverlayProps> = ({
         </div>
 
         <div className="flex items-center justify-center gap-6 flex-wrap">
-          {themSeats.map((s, idx) => (
-            <PlayerSlot key={s} seat={s} side="them" delayMs={idx * 100} />
-          ))}
+          {themSeats.map((s, idx) => playerSlot(s, 'them', idx * 100))}
         </div>
       </div>
     </div>

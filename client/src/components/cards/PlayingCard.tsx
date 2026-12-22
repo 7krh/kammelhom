@@ -163,7 +163,7 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
         {!flat && <span className="card-face card-face-back rounded-[inherit] overflow-hidden shadow-[0_5px_14px_rgba(0,0,0,0.38)] border border-[#f5e7cc]/80">
           <img
             src={backImage}
-            alt={t('ظهر ورقة كمّلهم')}
+            alt=""
             draggable={false}
             className="w-full h-full object-cover block"
           />
@@ -190,7 +190,7 @@ export const CardBack: React.FC<{
     >
       <img
         src={backImage}
-        alt={t('ظهر ورقة كمّلهم')}
+        alt=""
         draggable={false}
         className="w-full h-full object-cover block"
       />

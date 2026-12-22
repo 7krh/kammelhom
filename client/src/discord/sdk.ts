@@ -1,5 +1,3 @@
-import { DiscordSDK } from '@discord/embedded-app-sdk';
-
 export interface DiscordIdentity {
   inDiscord: boolean;
   /** True in production when opened outside Discord (shows Discord-only gate). */
@@ -89,6 +87,8 @@ export async function initDiscordIdentity(): Promise<DiscordIdentity> {
     };
   }
 
+  // Loaded only inside Discord: it is a quarter of the app's code
+  const { DiscordSDK } = await import('@discord/embedded-app-sdk');
   const discordSdk = new DiscordSDK(clientId);
   await discordSdk.ready();
 

@@ -10,6 +10,38 @@ import { chromium } from 'playwright';
 
 const BASE_URL = process.env.E2E_BASE_URL || 'http://127.0.0.1:3001';
 
+/** A dropped connection must give the player their seat back, without a reload. */
+async function verifyReconnect(browser) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  let drop;
+  let states = 0;
+  await page.routeWebSocket(/\/socket\.io\//, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((m) => server.send(m));
+    server.onMessage((m) => {
+      if (String(m).includes('"game:state"')) states += 1;
+      ws.send(m);
+    });
+    drop = async () => {
+      await server.close();
+      await ws.close();
+    };
+  });
+  await page.goto(BASE_URL);
+  await page.click('[data-testid="lobby-quick-play"]:not([disabled])');
+  await page.locator('[data-testid="game-reference-stage"]').waitFor();
+  await page.waitForTimeout(1500);
+  await drop();
+  await page.getByText('انقطع الاتصال').waitFor({ timeout: 3000 });
+  states = 0;
+  await page.getByText('انقطع الاتصال').waitFor({ state: 'detached', timeout: 10000 });
+  await page.waitForTimeout(5000);
+  assert.ok(states >= 2, `[Reconnect] the table stayed frozen (${states} updates)`);
+  assert.equal(await page.locator('[data-testid="game-reference-stage"]').count(), 1);
+  await page.close();
+  console.log('[Reconnect] back at the same table');
+}
+
 async function verifyViewport(browser, { name, width, height, expectedMode }) {
   const context = await browser.newContext({ viewport: { width, height } });
   const page = await context.newPage();
@@ -19,11 +51,13 @@ async function verifyViewport(browser, { name, width, height, expectedMode }) {
   const failedRequests = [];
 
   page.on('console', (msg) => {
-    if (msg.type() === 'error') consoleErrors.push(msg.text());
+    // Failed requests are checked below, with their address
+    if (msg.type() === 'error' && !msg.text().startsWith('Failed to load resource')) consoleErrors.push(msg.text());
   });
   page.on('pageerror', (err) => pageErrors.push(String(err)));
   page.on('response', (res) => {
-    if (res.status() >= 400 && !res.url().includes('/api/token')) {
+    // Voice clips are not part of the public source
+    if (res.status() >= 400 && !/\/api\/token|\/audio\/voices\//.test(res.url())) {
       failedRequests.push(`${res.status()} ${res.url()}`);
     }
   });
@@ -177,6 +211,7 @@ const browser = await chromium.launch();
 try {
   await verifyViewport(browser, { name: 'Desktop', width: 1280, height: 800, expectedMode: 'tablet' });
   await verifyViewport(browser, { name: 'Phone', width: 390, height: 844, expectedMode: 'phone' });
+  await verifyReconnect(browser);
 } finally {
   await browser.close();
 }

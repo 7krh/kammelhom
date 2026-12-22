@@ -586,6 +586,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                   match={match}
                   onNextRound={onNextRound}
                   onRematch={onStartGame}
+                  onLeave={onLeave}
                 />
               )}
             </div>

@@ -21,7 +21,7 @@ export const DiscordOnlyGate: React.FC = () => {
       >
         <div className="absolute -top-20 left-1/2 -translate-x-1/2 w-56 pointer-events-none select-none drop-shadow-[0_12px_20px_rgba(0,0,0,0.4)]">
           <img
-            src="/assets/kammelhom-logo.png"
+            src="/assets/kammelhom-logo.webp"
             alt={t('كمّلهم')}
             draggable={false}
             className="w-full h-auto object-contain"
