@@ -4,15 +4,16 @@ import {
   Bot,
   Clock,
   Eye,
+  LoaderCircle,
   Lock,
   Play,
   Plus,
   RefreshCw,
   Settings,
+  TriangleAlert,
   Users,
   Volume2,
   VolumeX,
-  X,
 } from 'lucide-react';
 import { soundEngine } from '../../audio/sounds';
 import {
@@ -22,6 +23,7 @@ import {
   UserPreferences,
 } from '../../net/useGameSocket';
 import { AccountSettingsModal } from './AccountSettingsModal';
+import { Avatar, Choice, LobbyDialog } from './LobbyParts';
 import { dir, setLang, t, useLang } from '../../i18n';
 
 interface LobbyScreenProps {
@@ -41,7 +43,6 @@ interface LobbyScreenProps {
   }>;
 }
 
-type LobbyTab = 'browse' | 'create';
 type RoomFilter = 'all' | 'qayd' | 'guided' | 'open' | 'locked';
 
 const TIMER_OPTIONS: Array<{ value: 0 | 10 | 15 | 30; label: string }> = [
@@ -50,6 +51,43 @@ const TIMER_OPTIONS: Array<{ value: 0 | 10 | 15 | 30; label: string }> = [
   { value: 30, label: '30ث' },
   { value: 0, label: 'مفتوح' },
 ];
+
+const mainButton =
+  'h-16 lg:h-20 rounded-2xl text-xl lg:text-2xl font-bold flex items-center justify-center gap-x-2.5 cursor-pointer';
+
+const Options: React.FC<{ label: string; className: string; children: React.ReactNode }> = ({
+  label,
+  className,
+  children,
+}) => (
+  <div role="group" aria-label={label}>
+    <div className="text-sm font-bold text-[#d9c7a4] mb-1.5">{label}</div>
+    <div className={`grid gap-2 ${className}`}>{children}</div>
+  </div>
+);
+
+const DialogError: React.FC<{ text: string }> = ({ text }) => (
+  <div role="alert" className="flex items-center gap-2 text-sm font-bold text-[#f0c662]">
+    <TriangleAlert className="w-4 h-4 shrink-0" />
+    {t(text)}
+  </div>
+);
+
+/** A small rug with its four places empty. */
+const EmptyTable: React.FC = () => (
+  <svg viewBox="0 0 120 120" className="h-24 lg:h-44 shrink-0" aria-hidden="true" fill="none">
+    <g stroke="#7d684c" strokeWidth="2" strokeDasharray="4 4">
+      <circle cx="60" cy="12" r="10" />
+      <circle cx="60" cy="108" r="10" />
+      <circle cx="12" cy="60" r="10" />
+      <circle cx="108" cy="60" r="10" />
+    </g>
+    <rect x="30" y="30" width="60" height="60" rx="3" fill="#17110d" stroke="#c9973a" strokeWidth="2" />
+    <path d="M60 37 83 60 60 83 37 60z" stroke="#c9973a" strokeWidth="2" />
+    <path d="M60 47 73 60 60 73 47 60z" fill="#e3ac36" />
+    <path d="M60 54 66 60 60 66 54 60z" fill="#f8ebcf" />
+  </svg>
+);
 
 export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   connected,
@@ -64,13 +102,14 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   onJoinRoom,
 }) => {
   const lang = useLang();
-  const [tab, setTab] = useState<LobbyTab>('browse');
   const [filter, setFilter] = useState<RoomFilter>('all');
   const [joinCode, setJoinCode] = useState('');
   const [showSettings, setShowSettings] = useState(false);
   const [muted, setMuted] = useState(soundEngine.muted);
 
-  // Create session form state (clean, zero over-explaining, no deck cut!)
+  // Create session form state
+  const [showCreate, setShowCreate] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
   const [ruleMode, setRuleMode] = useState<'qayd' | 'guided'>(
     account?.preferences.defaultRuleMode ?? 'qayd'
   );
@@ -133,7 +172,12 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
     });
   };
 
-  const handleCreateSession = (e: React.FormEvent) => {
+  const openCreate = () => {
+    setCreateError(null);
+    setShowCreate(true);
+  };
+
+  const handleCreateSession = async (e: React.FormEvent) => {
     e.preventDefault();
     const settings: Partial<MatchSettings> = {
       ruleMode,
@@ -141,13 +185,14 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       enableDeckCut: false,
       targetScore: 152,
     };
-    void onJoinRoom({
+    const res = await onJoinRoom({
       ...baseIdentity,
       soloBots,
       isPrivate,
       password: isPrivate ? createPassword.trim() : undefined,
       settings,
     });
+    if (!res.ok) setCreateError(res.error ?? 'حدث خطأ غير متوقع');
   };
 
   const handleRoomClick = async (room: PublicRoomSummary, spectate = false) => {
@@ -178,7 +223,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       setEnteredPassword('');
       setPasswordError(null);
     } else {
-      setPasswordError(res.error || t('كلمة المرور غير صحيحة'));
+      setPasswordError(res.error || 'كلمة المرور غير صحيحة');
     }
   };
 
@@ -223,490 +268,283 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
     <div
       dir={dir()}
       data-testid="lobby-screen"
-      className="kammelhom-lobby-bg min-h-screen w-screen flex flex-col items-center p-3 sm:p-5 overflow-y-auto"
+      className="kammelhom-lobby-bg h-dvh w-screen overflow-y-auto flex flex-col"
     >
-      <div className="w-full max-w-2xl flex flex-col gap-3.5 my-auto">
-        {/* Top Account & Utility Bar */}
-        <header
-          className="rounded-2xl border-2 border-[#c9973a] px-3.5 py-2.5 flex items-center justify-between gap-3 shadow-lg"
-          style={{
-            background: 'linear-gradient(180deg, var(--night-500) 0%, var(--night-600) 100%)',
-          }}
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-full border-2 border-[#e5c998] bg-[var(--night-900)] overflow-hidden shrink-0 flex items-center justify-center shadow">
-              {avatarUrl ? (
-                <img src={avatarUrl} alt={displayName} className="w-full h-full object-cover" />
-              ) : (
-                <span className="text-lg font-bold text-[#f3dfb9]">
-                  {displayName.slice(0, 1)}
-                </span>
-              )}
-            </div>
-            <div className="min-w-0">
-              <div className="text-sm sm:text-base font-bold text-white truncate">
-                {displayName}
-              </div>
-              <div className="flex items-center gap-2 text-[11px] font-semibold text-[#e6d3b3]">
+      <header className="topbar-surface shrink-0 py-2">
+        <div className="w-full max-w-6xl mx-auto px-3 sm:px-5 lg:px-8 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0 text-[#f8ebcf]">
+            <Avatar name={displayName} url={avatarUrl} />
+            <div className="min-w-0 leading-tight">
+              <div className="text-sm sm:text-base font-bold truncate">{displayName}</div>
+              <div
+                role="status"
+                className="mt-0.5 flex items-center gap-1.5 text-xs font-semibold text-[#d9c7a4] whitespace-nowrap"
+              >
                 <span
-                  className={`w-2 h-2 rounded-full ${connected ? 'bg-lime-400' : 'bg-amber-300 animate-pulse'}`}
+                  className={`w-2 h-2 rounded-full ${connected ? 'bg-lime-400' : 'bg-amber-300 animate-pulse motion-reduce:animate-none'}`}
                 />
-                <span>{connected ? t('متصل') : t('جاري الاتصال...')}</span>
-                {account && account.stats.played > 0 && (
-                  <span className="text-emerald-300">{t('• فوز')} {account.stats.wins}</span>
+                {connected ? t('متصل') : t('جاري الاتصال...')}
+                {connected && account && account.stats.played > 0 && (
+                  <span className="text-[#f0c662]">
+                    {t('فوز')} {account.stats.wins}
+                  </span>
                 )}
               </div>
             </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <img
-              src="/assets/kammelhom-logo.webp"
-              loading="lazy"
-              alt={t('كمّلهم')}
-              draggable={false}
-              className="hidden sm:block h-10 w-auto object-contain ml-1"
-            />
             <button
               type="button"
               data-testid="lobby-language-btn"
               onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}
               lang={lang === 'ar' ? 'en' : 'ar'}
-              className="btn-sand px-3 py-2 rounded-xl text-xs sm:text-sm font-bold cursor-pointer"
+              className="btn-sand h-11 px-3 rounded-xl text-sm font-bold cursor-pointer"
             >
               {lang === 'ar' ? 'English' : 'العربية'}
             </button>
             <button
               type="button"
-              data-testid="lobby-settings-btn" aria-label={t('الإعدادات')}
+              data-testid="lobby-settings-btn"
+              aria-label={t('الإعدادات')}
               onClick={() => setShowSettings(true)}
-              className="btn-sand px-3 py-2 rounded-xl flex items-center gap-1.5 text-xs sm:text-sm font-bold cursor-pointer"
+              className="btn-sand h-11 min-w-11 sm:px-3 rounded-xl flex items-center justify-center gap-1.5 text-sm font-bold cursor-pointer"
             >
-              <Settings className="w-4 h-4" />
+              <Settings className="w-5 h-5" />
               <span className="hidden sm:inline">{t('الإعدادات')}</span>
             </button>
             <button
               type="button"
               onClick={toggleMute}
-              className="btn-sand w-10 h-10 rounded-xl flex items-center justify-center cursor-pointer"
+              className="btn-sand w-11 h-11 rounded-xl flex items-center justify-center cursor-pointer"
               aria-label={t('الصوت')}
+              aria-pressed={!muted}
             >
-              {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+              {muted ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
             </button>
           </div>
-        </header>
+        </div>
+      </header>
 
-        {/* Contextual Smart Banners (only rendered when applicable) */}
-        {activeRoomId && (
-          <div className="animate-fade-in rounded-2xl bg-[var(--night-800)] border-2 border-amber-400/80 px-4 py-3 flex items-center justify-between gap-3 shadow-lg">
-            <div className="text-sm font-bold text-amber-200">
-              {t('لديك جلسة جارية')} <span dir="ltr">#{activeRoomId}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => void onJoinRoom({ ...baseIdentity, roomId: activeRoomId })}
-              className="btn-go px-4 py-1.5 rounded-xl text-xs sm:text-sm font-bold text-white cursor-pointer"
-            >
-              {t('عودة للجلسة')}
-            </button>
+      <main className="flex-1 w-full max-w-6xl mx-auto p-3 sm:px-5 lg:p-8 flex flex-col gap-3 sm:grid sm:grid-cols-[minmax(270px,2fr)_3fr] sm:gap-5 lg:gap-8 sm:max-h-[780px] sm:my-auto">
+        {/* Play: alone, with friends, or by code */}
+        <section className="flex flex-col gap-3">
+          <div className="flex-1 flex items-center justify-center">
+            <img
+              src="/assets/kammelhom-logo.webp"
+              alt={t('كمّلهم')}
+              draggable={false}
+              className="lobby-logo w-auto"
+            />
           </div>
-        )}
 
-        {voiceChannelRoom && voiceChannelRoom.roomId !== activeRoomId && (
-          <div className="animate-fade-in rounded-2xl bg-[var(--night-800)] border-2 border-emerald-400/70 px-4 py-3 flex items-center justify-between gap-3 shadow-lg">
-            <div className="text-sm font-bold text-emerald-200">
-              {t('جلسة القناة الصوتية (')}{voiceChannelRoom.playerCount}/4)
-            </div>
-            <button
-              type="button"
-              onClick={() => void handleRoomClick(voiceChannelRoom)}
-              className="btn-go px-4 py-1.5 rounded-xl text-xs sm:text-sm font-bold text-white cursor-pointer"
-            >
-              {t('انضمام')}
-            </button>
-          </div>
-        )}
+          <div className="lobby-panel shrink-0">
+            <div className="lobby-weave" />
+            <div className="p-3 pb-4 lg:p-5 flex flex-col gap-3 lg:gap-4">
+              {activeRoomId && (
+                <button
+                  type="button"
+                  disabled={!connected}
+                  onClick={() => void onJoinRoom({ ...baseIdentity, roomId: activeRoomId })}
+                  className={`${mainButton} btn-go flex-col`}
+                >
+                  <span>{t('عودة للجلسة')}</span>
+                  <span className="text-xs leading-none">
+                    {t('لديك جلسة جارية')} <span dir="ltr">#{activeRoomId}</span>
+                  </span>
+                </button>
+              )}
 
-        {/* Main Hub Card */}
-        <main
-          className="rounded-[26px] border-2 border-[#c9973a] shadow-[0_20px_55px_rgba(64,42,16,0.4)] overflow-hidden"
-          style={{
-            background: 'linear-gradient(180deg, var(--night-500) 0%, var(--night-700) 100%)',
-          }}
-        >
-          {/* Navigation Tabs + 1-Tap Quick Play */}
-          <div className="p-3 sm:p-4 bg-black/20 border-b border-white/15 flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex items-center gap-2">
+              {voiceChannelRoom && voiceChannelRoom.roomId !== activeRoomId && (
+                <div className="flex items-center justify-between gap-3 text-sm font-bold">
+                  <span>
+                    {t('جلسة القناة الصوتية (')}
+                    {voiceChannelRoom.playerCount}/4)
+                  </span>
+                  <button
+                    type="button"
+                    disabled={!connected}
+                    onClick={() => void handleRoomClick(voiceChannelRoom)}
+                    className="btn-sand h-11 px-5 rounded-xl cursor-pointer"
+                  >
+                    {t('انضمام')}
+                  </button>
+                </div>
+              )}
+
               <button
                 type="button"
-                data-testid="tab-browse"
-                onClick={() => {
-                  setTab('browse');
-                  onRefreshRooms();
-                }}
-                className={[
-                  'px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-1.5 transition cursor-pointer',
-                  tab === 'browse'
-                    ? 'bg-[#f7ead1] text-slate-900 shadow'
-                    : 'bg-black/25 text-[#f0dec0] hover:bg-black/35',
-                ].join(' ')}
+                data-testid="lobby-quick-play"
+                disabled={!connected}
+                onClick={handleQuickPlay}
+                className={`${mainButton} ${activeRoomId ? 'btn-sand' : 'btn-go'}`}
               >
-                <Users className="w-4 h-4" />
-                <span>{t('الجلسات')}</span>
-                <span
-                  className={[
-                    'text-xs px-1.5 py-0.5 rounded-md',
-                    tab === 'browse' ? 'bg-amber-900/15 text-slate-800' : 'bg-white/10',
-                  ].join(' ')}
-                >
-                  {rooms.length}
-                </span>
+                {connected ? (
+                  <Play className="w-6 h-6 fill-current" />
+                ) : (
+                  <LoaderCircle className="w-6 h-6 animate-spin motion-reduce:animate-none" />
+                )}
+                {t('لعب سريع')}
               </button>
 
               <button
                 type="button"
                 data-testid="tab-create"
-                onClick={() => setTab('create')}
-                className={[
-                  'px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-1.5 transition cursor-pointer',
-                  tab === 'create'
-                    ? 'bg-[#f7ead1] text-slate-900 shadow'
-                    : 'bg-black/25 text-[#f0dec0] hover:bg-black/35',
-                ].join(' ')}
+                onClick={openCreate}
+                className="btn-sand h-12 lg:h-14 rounded-xl text-base lg:text-lg font-bold flex items-center justify-center gap-2 cursor-pointer"
               >
-                <Plus className="w-4 h-4" />
-                <span>{t('إنشاء جلسة')}</span>
+                <Plus className="w-5 h-5" />
+                {t('إنشاء جلسة')}
               </button>
-            </div>
 
+              <form onSubmit={handleJoinByCode} className="flex gap-2">
+                <input
+                  type="text"
+                  dir="ltr"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  value={joinCode}
+                  onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                  placeholder={t('كود الجلسة')}
+                  aria-label={t('كود الجلسة')}
+                  maxLength={10}
+                  className="lobby-field flex-1 min-w-0 h-11 lg:h-12 rounded-xl px-3 text-base font-bold text-center"
+                />
+                <button
+                  type="submit"
+                  disabled={!connected || !joinCode.trim()}
+                  className="btn-sand h-11 lg:h-12 px-5 rounded-xl text-sm font-bold cursor-pointer"
+                >
+                  {t('دخول')}
+                </button>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        {/* Open tables */}
+        <section className="lobby-panel flex-1 basis-0 min-h-[250px] sm:h-0 sm:min-h-full flex flex-col">
+          <div className="lobby-weave" />
+          <div className="ps-4 pe-2 py-1.5 lg:ps-5 lg:pe-3 lg:py-2.5 flex items-center justify-between shrink-0">
+            <h2 className="text-base lg:text-lg font-bold">
+              {t('الجلسات')}
+              {rooms.length > 0 && <span className="ms-2 text-[#f0c662]">{rooms.length}</span>}
+            </h2>
             <button
               type="button"
-              data-testid="lobby-quick-play"
+              data-testid="tab-browse"
               disabled={!connected}
-              onClick={handleQuickPlay}
-              className="btn-go px-4 py-2 rounded-xl text-white text-sm font-bold flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+              onClick={onRefreshRooms}
+              className="lobby-quiet w-11 h-11 rounded-xl flex items-center justify-center cursor-pointer disabled:opacity-40"
+              aria-label={t('تحديث')}
             >
-              <Play className="w-4 h-4 fill-current" />
-              <span>{t('لعب سريع')}</span>
+              <RefreshCw className="w-5 h-5" />
             </button>
           </div>
 
-          {/* TAB 1: Open & Locked Sessions Browser */}
-          {tab === 'browse' && (
-            <div className="animate-fade-in p-3.5 sm:p-4 flex flex-col gap-3">
-              {/* Filter Bar + Direct Code Input */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  {(
-                    [
-                      ['all', t('الكل')],
-                      ['qayd', t('حر')],
-                      ['guided', t('محدود')],
-                      ['open', t('عامة')],
-                      ['locked', t('خاصة')],
-                    ] as const
-                  ).map(([key, label]) => (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => setFilter(key)}
-                      className={[
-                        'px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer',
-                        filter === key
-                          ? 'bg-[#f7ead1] text-slate-900'
-                          : 'bg-black/25 text-[#ebd8b7] hover:bg-black/35',
-                      ].join(' ')}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={onRefreshRooms}
-                    className="w-7 h-7 rounded-lg bg-black/25 hover:bg-black/40 text-[#ebd8b7] flex items-center justify-center cursor-pointer"
-                    aria-label={t('تحديث')}
-                  >
-                    <RefreshCw className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-
-                <form onSubmit={handleJoinByCode} className="flex items-center gap-1.5">
-                  <input
-                    type="text"
-                    dir="ltr"
-                    value={joinCode}
-                    onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-                    placeholder={t('كود الجلسة')}
-                    maxLength={10}
-                    className="w-28 rounded-lg bg-[var(--night-900)]/90 border border-white/15 focus:border-amber-300 outline-none px-2.5 py-1.5 text-xs font-bold text-center text-white"
-                  />
-                  <button
-                    type="submit"
-                    disabled={!connected || !joinCode.trim()}
-                    className="btn-sand px-3 py-1.5 rounded-lg text-xs font-bold disabled:opacity-45 cursor-pointer"
-                  >
-                    {t('دخول')}
-                  </button>
-                </form>
-              </div>
-
-              {/* Sessions List */}
-              <div
-                data-testid="sessions-list"
-                className="min-h-[240px] max-h-[380px] overflow-y-auto rounded-2xl bg-[var(--night-900)]/80 border border-white/10 p-2.5 flex flex-col gap-2"
-              >
-                {filteredRooms.length === 0 ? (
-                  <div className="flex-1 flex flex-col items-center justify-center gap-3 py-10 text-center">
-                    <div className="text-sm font-semibold text-slate-300">
-                      {t('لا توجد جلسات حالياً')}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setTab('create')}
-                      className="btn-sand px-4 py-2 rounded-xl text-xs font-bold cursor-pointer"
-                    >
-                      {t('إنشاء جلسة جديدة')}
-                    </button>
-                  </div>
-                ) : (
-                  filteredRooms.map((room) => {
-                    const isFull = room.playerCount >= 4;
-                    return (
-                      <div
-                        key={room.roomId}
-                        data-testid={`session-card-${room.roomId}`}
-                        className="rounded-xl bg-[var(--night-500)] border border-white/10 px-3.5 py-2.5 flex items-center justify-between gap-3 transition hover:border-amber-300/50"
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-10 h-10 rounded-full bg-[var(--night-900)] border border-white/20 overflow-hidden shrink-0 flex items-center justify-center">
-                            {room.hostAvatarUrl ? (
-                              <img
-                                src={room.hostAvatarUrl}
-                                alt={room.hostName}
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              <span className="text-sm font-bold text-amber-200">
-                                {room.hostName.slice(0, 1)}
-                              </span>
-                            )}
-                          </div>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              {room.hasPassword && (
-                                <Lock
-                                  data-testid={`lock-icon-${room.roomId}`}
-                                  className="w-3.5 h-3.5 text-amber-300 shrink-0"
-                                />
-                              )}
-                              <span className="text-sm font-bold text-white truncate">
-                                {room.hostName}
-                              </span>
-                              <span
-                                dir="ltr"
-                                className="text-xs font-semibold text-slate-300 bg-black/30 px-1.5 py-0.5 rounded"
-                              >
-                                #{room.roomId}
-                              </span>
-                            </div>
-                            <div className="mt-1 flex items-center gap-2 text-[11px] font-semibold text-slate-300">
-                              <span className="px-1.5 py-0.5 rounded bg-black/25 text-amber-200">
-                                {room.ruleMode === 'qayd' ? t('حر') : t('محدود')}
-                              </span>
-                              <span className="flex items-center gap-0.5">
-                                <Clock className="w-3 h-3" />
-                                {formatTimer(room.turnTimeoutSec)}
-                              </span>
-                              <span>{room.playerCount}/4</span>
-                              {room.spectatorCount > 0 && (
-                                <span className="flex items-center gap-0.5 text-slate-400">
-                                  <Eye className="w-3 h-3" />
-                                  {room.spectatorCount}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-
-                        <button
-                          type="button"
-                          disabled={!connected}
-                          onClick={() => void handleRoomClick(room, isFull)}
-                          className={[
-                            'px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 cursor-pointer disabled:opacity-45',
-                            isFull ? 'btn-night text-slate-100' : 'btn-sand',
-                          ].join(' ')}
-                        >
-                          {isFull ? t('مشاهدة') : t('انضمام')}
-                        </button>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
+          {rooms.length > 0 && (
+            <div className="px-3 pb-3 lg:px-5 grid grid-cols-5 gap-1.5 shrink-0">
+              {(
+                [
+                  ['all', t('الكل')],
+                  ['qayd', t('حر')],
+                  ['guided', t('محدود')],
+                  ['open', t('عامة')],
+                  ['locked', t('خاصة')],
+                ] as const
+              ).map(([key, label]) => (
+                <Choice
+                  key={key}
+                  selected={filter === key}
+                  onClick={() => setFilter(key)}
+                  className="px-0"
+                >
+                  {label}
+                </Choice>
+              ))}
             </div>
           )}
 
-          {/* TAB 2: Create Session (Compact, Zero Over-Explaining) */}
-          {tab === 'create' && (
-            <form
-              onSubmit={handleCreateSession}
-              data-testid="create-session-form"
-              className="animate-fade-in p-4 flex flex-col gap-4"
-            >
-              {/* Rule Mode */}
-              <div>
-                <div className="text-xs font-bold text-[#f5dfb8] mb-1.5">{t('نوع اللعب')}</div>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    data-testid="create-mode-qayd"
-                    onClick={() => setRuleMode('qayd')}
-                    className={[
-                      'py-2.5 rounded-xl border text-sm font-bold transition cursor-pointer',
-                      ruleMode === 'qayd'
-                        ? 'bg-[#f7ead1] border-amber-400 text-slate-900 shadow'
-                        : 'bg-black/25 border-white/15 text-[#f0dec0]',
-                    ].join(' ')}
-                  >
-                    {t('حر')}
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="create-mode-guided"
-                    onClick={() => setRuleMode('guided')}
-                    className={[
-                      'py-2.5 rounded-xl border text-sm font-bold transition cursor-pointer',
-                      ruleMode === 'guided'
-                        ? 'bg-[#f7ead1] border-amber-400 text-slate-900 shadow'
-                        : 'bg-black/25 border-white/15 text-[#f0dec0]',
-                    ].join(' ')}
-                  >
-                    {t('محدود')}
-                  </button>
-                </div>
+          <div
+            data-testid="sessions-list"
+            className="flex-1 min-h-0 overflow-y-auto border-t border-[var(--night-400)] bg-black/15 p-2 lg:p-4 flex flex-col gap-2 lg:gap-3"
+          >
+            {filteredRooms.length === 0 ? (
+              <div className="flex-1 flex flex-col items-center justify-center gap-3 p-4 text-center text-sm lg:text-base font-semibold text-[#d9c7a4]">
+                <EmptyTable />
+                {!connected
+                  ? t('جاري الاتصال...')
+                  : rooms.length > 0
+                    ? t('لا توجد جلسات من هذا النوع')
+                    : t('لا توجد جلسات حالياً')}
               </div>
+            ) : (
+              filteredRooms.map((room) => {
+                const isFull = room.playerCount >= 4;
+                return (
+                  <div
+                    key={room.roomId}
+                    data-testid={`session-card-${room.roomId}`}
+                    className="shrink-0 rounded-xl bg-[var(--night-500)] px-2.5 lg:px-4 py-2 lg:py-3.5 flex items-center gap-2.5 lg:gap-4"
+                  >
+                    <Avatar name={room.hostName} url={room.hostAvatarUrl} />
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-1.5 text-sm lg:text-base font-bold">
+                        {room.hasPassword && (
+                          <Lock
+                            data-testid={`lock-icon-${room.roomId}`}
+                            aria-label={t('خاصة')}
+                            className="w-4 h-4 text-[#f0c662] shrink-0"
+                          />
+                        )}
+                        <span className="truncate">{room.hostName}</span>
+                        <span dir="ltr" className="text-xs font-semibold text-[#bba988]">
+                          #{room.roomId}
+                        </span>
+                      </div>
+                      <div className="mt-1 flex items-center gap-2.5 text-xs font-semibold text-[#d9c7a4] whitespace-nowrap">
+                        <span
+                          role="img"
+                          aria-label={`${room.playerCount}/4`}
+                          className="flex items-center gap-1"
+                        >
+                          {[0, 1, 2, 3].map((i) => (
+                            <span
+                              key={i}
+                              className={`w-2.5 h-2.5 rotate-45 border border-[#e3ac36] ${i < room.playerCount ? 'bg-[#e3ac36]' : ''}`}
+                            />
+                          ))}
+                        </span>
+                        <span>{room.ruleMode === 'qayd' ? t('حر') : t('محدود')}</span>
+                        <span className="flex items-center gap-1">
+                          <Clock className="w-3.5 h-3.5" />
+                          {formatTimer(room.turnTimeoutSec)}
+                        </span>
+                        {room.spectatorCount > 0 && (
+                          <span className="flex items-center gap-1">
+                            <Eye className="w-3.5 h-3.5" />
+                            {room.spectatorCount}
+                          </span>
+                        )}
+                      </div>
+                    </div>
 
-              {/* Turn Timer */}
-              <div>
-                <div className="text-xs font-bold text-[#f5dfb8] mb-1.5">{t('وقت الدور')}</div>
-                <div className="grid grid-cols-4 gap-2">
-                  {TIMER_OPTIONS.map((opt) => (
                     <button
-                      key={opt.value}
                       type="button"
-                      data-testid={`create-timer-${opt.value}`}
-                      onClick={() => setTurnTimeoutSec(opt.value)}
-                      className={[
-                        'py-2.5 rounded-xl border text-sm font-bold transition cursor-pointer',
-                        turnTimeoutSec === opt.value
-                          ? 'bg-[#f7ead1] border-amber-400 text-slate-900 shadow'
-                          : 'bg-black/25 border-white/15 text-[#f0dec0]',
-                      ].join(' ')}
+                      disabled={!connected}
+                      onClick={() => void handleRoomClick(room, isFull)}
+                      className={`${isFull ? 'btn-night' : 'btn-sand'} h-11 px-4 rounded-xl text-sm font-bold shrink-0 cursor-pointer`}
                     >
-                      {t(opt.label)}
+                      {isFull ? t('مشاهدة') : t('انضمام')}
                     </button>
-                  ))}
-                </div>
-              </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </section>
+      </main>
 
-              {/* Privacy (Public vs Locked Private with PIN) */}
-              <div>
-                <div className="text-xs font-bold text-[#f5dfb8] mb-1.5">{t('الخصوصية')}</div>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    data-testid="create-privacy-public"
-                    onClick={() => {
-                      setIsPrivate(false);
-                      setCreatePassword('');
-                    }}
-                    className={[
-                      'py-2.5 rounded-xl border text-sm font-bold transition cursor-pointer',
-                      !isPrivate
-                        ? 'bg-[#f7ead1] border-amber-400 text-slate-900 shadow'
-                        : 'bg-black/25 border-white/15 text-[#f0dec0]',
-                    ].join(' ')}
-                  >
-                    {t('عامة')}
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="create-privacy-private"
-                    onClick={() => setIsPrivate(true)}
-                    className={[
-                      'py-2.5 rounded-xl border text-sm font-bold flex items-center justify-center gap-1.5 transition cursor-pointer',
-                      isPrivate
-                        ? 'bg-[#f7ead1] border-amber-400 text-slate-900 shadow'
-                        : 'bg-black/25 border-white/15 text-[#f0dec0]',
-                    ].join(' ')}
-                  >
-                    <Lock className="w-4 h-4" />
-                    <span>{t('خاصة')}</span>
-                  </button>
-                </div>
-
-                {isPrivate && (
-                  <input
-                    type="password"
-                    data-testid="create-password-input"
-                    value={createPassword}
-                    onChange={(e) => setCreatePassword(e.target.value)}
-                    placeholder={t('كلمة مرور الجلسة')}
-                    maxLength={20}
-                    required
-                    className="animate-fade-in mt-2 w-full rounded-xl bg-[var(--night-900)]/90 border border-amber-300/60 focus:border-amber-300 outline-none px-3.5 py-2.5 text-sm font-bold text-white"
-                  />
-                )}
-              </div>
-
-              {/* Start Mode */}
-              <div>
-                <div className="text-xs font-bold text-[#f5dfb8] mb-1.5">{t('المقاعد')}</div>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setSoloBots(false)}
-                    className={[
-                      'py-2.5 rounded-xl border text-sm font-bold flex items-center justify-center gap-1.5 transition cursor-pointer',
-                      !soloBots
-                        ? 'bg-[#f7ead1] border-amber-400 text-slate-900 shadow'
-                        : 'bg-black/25 border-white/15 text-[#f0dec0]',
-                    ].join(' ')}
-                  >
-                    <Users className="w-4 h-4" />
-                    <span>{t('انتظار لاعبين')}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSoloBots(true)}
-                    className={[
-                      'py-2.5 rounded-xl border text-sm font-bold flex items-center justify-center gap-1.5 transition cursor-pointer',
-                      soloBots
-                        ? 'bg-[#f7ead1] border-amber-400 text-slate-900 shadow'
-                        : 'bg-black/25 border-white/15 text-[#f0dec0]',
-                    ].join(' ')}
-                  >
-                    <Bot className="w-4 h-4" />
-                    <span>{t('ضد بوتات')}</span>
-                  </button>
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                data-testid="create-session-submit"
-                disabled={!connected || (isPrivate && !createPassword.trim())}
-                className="btn-go w-full py-3 rounded-2xl text-white font-bold text-base disabled:opacity-50 cursor-pointer"
-              >
-                {t('إنشاء الجلسة')}
-              </button>
-            </form>
-          )}
-        </main>
-      </div>
-
-      {/* Account & Voice Settings Modal */}
       <AccountSettingsModal
         open={showSettings}
         account={account}
@@ -716,38 +554,128 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
         onClose={() => setShowSettings(false)}
       />
 
-      {/* Password Prompt Modal for Locked Private Sessions */}
-      {passwordPromptRoom && (
-        <div
-          dir={dir()}
-          data-testid="room-password-modal"
-          onClick={() => setPasswordPromptRoom(null)}
-          className="animate-fade-in fixed inset-0 z-50 bg-black/65 backdrop-blur-[2px] flex items-center justify-center p-4"
+      {showCreate && (
+        <LobbyDialog
+          title={t('إنشاء جلسة')}
+          testId="create-session-dialog"
+          maxWidth="max-w-md"
+          onClose={() => setShowCreate(false)}
         >
           <form
-            onSubmit={handleSubmitRoomPassword}
-            onClick={(e) => e.stopPropagation()}
-            className="animate-modal-in w-full max-w-xs rounded-2xl border-2 border-[#c9973a] p-5 shadow-2xl flex flex-col gap-3"
-            style={{
-              background: 'linear-gradient(180deg, var(--night-500) 0%, var(--night-700) 100%)',
-            }}
+            onSubmit={handleCreateSession}
+            data-testid="create-session-form"
+            className="flex flex-col gap-4"
           >
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-base font-bold text-white">
-                <Lock className="w-4 h-4 text-amber-300" />
-                <span>{t('جلسة خاصة #')}{passwordPromptRoom.roomId}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPasswordPromptRoom(null)}
-                className="w-8 h-8 rounded-lg bg-black/30 flex items-center justify-center cursor-pointer"
+            <Options label={t('نوع اللعب')} className="grid-cols-2">
+              <Choice
+                data-testid="create-mode-qayd"
+                selected={ruleMode === 'qayd'}
+                onClick={() => setRuleMode('qayd')}
               >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+                {t('حر')}
+              </Choice>
+              <Choice
+                data-testid="create-mode-guided"
+                selected={ruleMode === 'guided'}
+                onClick={() => setRuleMode('guided')}
+              >
+                {t('محدود')}
+              </Choice>
+            </Options>
+
+            <Options label={t('وقت الدور')} className="grid-cols-4">
+              {TIMER_OPTIONS.map((opt) => (
+                <Choice
+                  key={opt.value}
+                  data-testid={`create-timer-${opt.value}`}
+                  selected={turnTimeoutSec === opt.value}
+                  onClick={() => setTurnTimeoutSec(opt.value)}
+                >
+                  {t(opt.label)}
+                </Choice>
+              ))}
+            </Options>
+
+            <Options label={t('المقاعد')} className="grid-cols-2">
+              <Choice selected={!soloBots} onClick={() => setSoloBots(false)}>
+                <Users className="w-4 h-4" />
+                {t('انتظار لاعبين')}
+              </Choice>
+              <Choice selected={soloBots} onClick={() => setSoloBots(true)}>
+                <Bot className="w-4 h-4" />
+                {t('ضد بوتات')}
+              </Choice>
+            </Options>
+
+            <Options label={t('الخصوصية')} className="grid-cols-2">
+              <Choice
+                data-testid="create-privacy-public"
+                selected={!isPrivate}
+                onClick={() => {
+                  setIsPrivate(false);
+                  setCreatePassword('');
+                }}
+              >
+                {t('عامة')}
+              </Choice>
+              <Choice
+                data-testid="create-privacy-private"
+                selected={isPrivate}
+                onClick={() => setIsPrivate(true)}
+              >
+                <Lock className="w-4 h-4" />
+                {t('خاصة')}
+              </Choice>
+              {isPrivate && (
+                <input
+                  type="password"
+                  autoFocus
+                  autoComplete="off"
+                  data-testid="create-password-input"
+                  value={createPassword}
+                  onChange={(e) => setCreatePassword(e.target.value)}
+                  placeholder={t('كلمة مرور الجلسة')}
+                  aria-label={t('كلمة مرور الجلسة')}
+                  maxLength={20}
+                  required
+                  className="lobby-field animate-fade-in col-span-2 h-11 rounded-xl px-3.5 text-base font-bold"
+                />
+              )}
+            </Options>
+
+            {createError && <DialogError text={createError} />}
+
+            <button
+              type="submit"
+              data-testid="create-session-submit"
+              disabled={!connected || (isPrivate && !createPassword.trim())}
+              className="btn-go h-14 mb-1 rounded-xl font-bold text-lg shrink-0 cursor-pointer"
+            >
+              {t('إنشاء الجلسة')}
+            </button>
+          </form>
+        </LobbyDialog>
+      )}
+
+      {passwordPromptRoom && (
+        <LobbyDialog
+          title={
+            <>
+              <Lock className="w-5 h-5 text-[#f0c662]" />
+              <span>
+                {t('جلسة خاصة #')}
+                {passwordPromptRoom.roomId}
+              </span>
+            </>
+          }
+          testId="room-password-modal"
+          maxWidth="max-w-xs"
+          onClose={() => setPasswordPromptRoom(null)}
+        >
+          <form onSubmit={handleSubmitRoomPassword} className="flex flex-col gap-3">
             <input
               type="password"
-              autoFocus
+              autoComplete="off"
               data-testid="join-password-input"
               value={enteredPassword}
               onChange={(e) => {
@@ -755,21 +683,20 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                 setPasswordError(null);
               }}
               placeholder={t('أدخل كلمة المرور')}
-              className="w-full rounded-xl bg-[var(--night-900)] border border-white/20 focus:border-amber-300 outline-none px-3.5 py-2.5 text-sm font-bold text-white"
+              aria-label={t('أدخل كلمة المرور')}
+              className="lobby-field h-12 rounded-xl px-3.5 text-base font-bold"
             />
-            {passwordError && (
-              <div className="text-xs font-bold text-rose-300">{passwordError}</div>
-            )}
+            {passwordError && <DialogError text={passwordError} />}
             <button
               type="submit"
               data-testid="join-password-submit"
               disabled={!enteredPassword.trim()}
-              className="btn-go w-full py-2.5 rounded-xl text-white text-sm font-bold disabled:opacity-45 cursor-pointer"
+              className="btn-go h-12 mb-1 rounded-xl text-base font-bold cursor-pointer"
             >
               {t('دخول')}
             </button>
           </form>
-        </div>
+        </LobbyDialog>
       )}
     </div>
   );

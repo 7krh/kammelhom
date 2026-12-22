@@ -202,7 +202,8 @@ const CornerIndex: React.FC<{ rank: Rank; suit: Suit; inverted?: boolean }> = ({
 /**
  * Clean 4K-sharp Vector Baloot Card Face (exact 200x296 = 78:116 ratio).
  */
-export const PlayingCardFace: React.FC<PlayingCardFaceProps> = ({ card, className = '' }) => {
+/** Every server update brings new card objects, so the drawing is kept while the card itself is the same. */
+export const PlayingCardFace = React.memo(function PlayingCardFace({ card, className = '' }: PlayingCardFaceProps) {
   const { rank, suit } = card;
   const isCourt = rank === 'J' || rank === 'Q' || rank === 'K';
   const isAce = rank === 'A';
@@ -264,4 +265,4 @@ export const PlayingCardFace: React.FC<PlayingCardFaceProps> = ({ card, classNam
       )}
     </svg>
   );
-};
+}, (a, b) => a.card.id === b.card.id && a.className === b.className);

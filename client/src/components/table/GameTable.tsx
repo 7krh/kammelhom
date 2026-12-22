@@ -430,26 +430,23 @@ export const GameTable: React.FC<GameTableProps> = ({
               {/* COMPACT WAITING ROOM START CARD (NO duplicate settings toggles — already chosen in Lobby!) */}
               {match.phase === 'waiting' && (
                 <div
-                  className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center"
-                  style={{
-                    paddingTop: `${region.topbarHeight}px`,
-                    paddingBottom: '200px',
-                  }}
+                  className="absolute z-30 -translate-x-1/2 -translate-y-1/2"
+                  style={{ left: region.playgroundCenterX, top: region.playgroundCenterY }}
                 >
                   <div
                     dir={dir()}
                     data-testid="waiting-room-card"
-                    className="pointer-events-auto animate-modal-in bg-[#f7ead1]/96 border-4 border-[#c8a972] rounded-[34px] p-8 w-[560px] shrink-0 text-center shadow-[0_24px_60px_rgba(45,28,10,0.45)] flex flex-col gap-5 text-slate-900"
+                    className="paper animate-modal-in p-7 w-[590px] text-center flex flex-col gap-4"
                   >
                     <div className="flex flex-col items-center gap-2">
-                      <h2 className="text-[38px] font-bold text-[#4b3419] leading-tight">
+                      <h2 className="text-[42px] font-bold leading-tight">
                         {t('جلسة')} <span dir="ltr">#{match.roomId}</span>
                       </h2>
-                      <div className="flex items-center justify-center gap-2.5 text-[21px] font-bold">
-                        <span className="px-3.5 py-1 rounded-xl bg-[#4b3419]/10 text-[#4b3419]">
+                      <div className="flex items-center justify-center gap-2.5 text-[28px] font-bold">
+                        <span className="px-4 rounded-xl bg-[#ead7b0]">
                           {match.settings.ruleMode === 'qayd' ? t('حر') : t('محدود')}
                         </span>
-                        <span className="px-3.5 py-1 rounded-xl bg-[#4b3419]/10 text-[#4b3419]">
+                        <span className="px-4 rounded-xl bg-[#ead7b0]">
                           {match.settings.turnTimeoutSec === 0
                             ? t('وقت مفتوح')
                             : t('{0}ث للدور', match.settings.turnTimeoutSec)}
@@ -457,7 +454,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                       </div>
                     </div>
 
-                    <p className="text-[21px] font-semibold text-slate-600">
+                    <p className="text-[28px] leading-snug font-semibold">
                       {t('اضغط على أي مقعد فارغ لتبديل مكانك')}
                     </p>
 
@@ -465,7 +462,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                       type="button"
                       data-testid="waiting-start-btn"
                       onClick={onStartGame}
-                      className="btn-go w-full py-5 rounded-2xl text-white font-bold text-[32px] flex items-center justify-center gap-3 cursor-pointer"
+                      className="btn-go w-full py-5 mb-1 rounded-2xl font-bold text-[36px] flex items-center justify-center gap-3 cursor-pointer"
                     >
                       <Play className="w-9 h-9 fill-current" />
                       <span>{t('ابدأ الصكة')}</span>
@@ -576,6 +573,7 @@ export const GameTable: React.FC<GameTableProps> = ({
               {/* `اكشف الورق` Qayd 2-Card Inspection & Verdict Modal */}
               <QaydInspectModal
                 match={match}
+                layoutMode={stage.mode}
                 onSubmitQayd={onSubmitQayd}
                 onCancelQayd={onCancelQayd}
                 onDismissVerdict={onDismissQaydVerdict}

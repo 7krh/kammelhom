@@ -1,7 +1,8 @@
 import React from 'react';
 import { ClientMatchView, SUIT_SYMBOLS, teamOf } from '@kammelhom/engine';
-import { Trophy, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { dir, t } from '../../i18n';
+import { useDialog } from './useDialog';
 
 interface ScoreboardModalProps {
   match: ClientMatchView;
@@ -12,42 +13,46 @@ export const ScoreboardModal: React.FC<ScoreboardModalProps> = ({
   match,
   onClose,
 }) => {
+  const dialog = useDialog(true, onClose);
   const myTeam = teamOf(match.viewerSeat);
   const myScore = myTeam === 'us' ? match.scoreUs : match.scoreThem;
   const oppScore = myTeam === 'us' ? match.scoreThem : match.scoreUs;
 
   return (
-    <div className="absolute inset-y-0 -inset-x-[2000px] z-50 bg-black/70 flex items-center justify-center p-10">
+    <div
+      onClick={onClose}
+      className="animate-fade-in absolute inset-y-0 -inset-x-[2000px] z-50 bg-black/65 flex items-center justify-center p-10"
+    >
       <div
+        {...dialog}
+        aria-labelledby="scoreboard-title"
         dir={dir()}
-        className="animate-pop-in bg-[#faf6eb] text-slate-900 border-4 border-amber-500/90 rounded-[36px] p-9 w-[860px] shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+        className="paper animate-pop-in w-[880px] overflow-hidden"
       >
-        <div className="flex items-center justify-between border-b-2 border-amber-900/15 pb-5 mb-5">
-          <div className="flex items-center gap-3">
-            <Trophy className="w-10 h-10 text-amber-600" />
-            <h2 className="text-[36px] font-black text-[var(--night-800)]">
-              {t('النشرة (الصكة إلى')} {match.settings.targetScore})
-            </h2>
-          </div>
+        <div className="flex items-center justify-between py-5 ps-9 pe-5">
+          <h2 id="scoreboard-title" className="text-[38px] font-bold">
+            {t('النشرة (الصكة إلى')} {match.settings.targetScore})
+          </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label={t('إغلاق')}
-            className="w-14 h-14 rounded-2xl bg-amber-900/10 hover:bg-amber-900/20 text-slate-700 flex items-center justify-center cursor-pointer"
+            className="btn-sand w-[84px] h-[76px] mb-1 rounded-2xl flex items-center justify-center cursor-pointer"
           >
-            <X className="w-8 h-8" />
+            <X className="w-10 h-10" />
           </button>
         </div>
 
-        <div className="grid grid-cols-3 text-center font-black text-[32px] pb-4 border-b-2 border-[var(--night-800)]/20">
-          <div className="text-[#8a5a08]">{t('لنا (')}{myScore})</div>
-          <div className="text-slate-500 text-[24px] self-center">{t('الجولة')}</div>
-          <div className="text-rose-800">{t('لهم (')}{oppScore})</div>
+        <div className="grid grid-cols-3 items-center text-center font-bold py-3 bg-[var(--night-600)] text-[var(--night-ink)]">
+          <div className="text-[36px] text-[#ffd56b]">{t('لنا (')}{myScore})</div>
+          <div className="text-[30px]">{t('الجولة')}</div>
+          <div className="text-[36px]">{t('لهم (')}{oppScore})</div>
         </div>
 
-        <div className="max-h-[740px] overflow-y-auto divide-y divide-amber-900/15">
+        <div className="max-h-[740px] overflow-y-auto divide-y-2 divide-[#d9c193]">
           {match.history.length === 0 ? (
-            <div className="py-16 text-center text-[28px] text-slate-500 font-bold">
+            <div className="py-16 text-center text-[32px] font-bold">
               {t('لم تنتهِ أي جولة بعد')}
             </div>
           ) : (
@@ -56,27 +61,29 @@ export const ScoreboardModal: React.FC<ScoreboardModalProps> = ({
               const pThem = myTeam === 'us' ? h.pointsThem : h.pointsUs;
               const tUs = myTeam === 'us' ? h.totalUsAfter : h.totalThemAfter;
               const tThem = myTeam === 'us' ? h.totalThemAfter : h.totalUsAfter;
+              const isRed = h.trumpSuit === 'hearts' || h.trumpSuit === 'diamonds';
               return (
                 <div
                   key={h.roundNumber}
-                  className="grid grid-cols-3 text-center py-4 text-[28px] items-center"
+                  className="grid grid-cols-3 text-center py-3 items-center font-bold"
                 >
-                  <div className="font-black text-[var(--night-500)]">
-                    +{pUs}
-                    <span className="block text-[20px] text-slate-500 font-bold">({tUs})</span>
+                  <div className="text-[36px] leading-tight">
+                    <bdi dir="ltr">+{pUs}</bdi>
+                    <span className="block text-[26px] text-[#7a6244]">{tUs}</span>
                   </div>
-                  <div className="text-[22px] font-bold text-slate-700">
+                  <div className="text-[30px] leading-snug">
                     <div>
-                      #{h.roundNumber}{' '}
-                      {h.mode === 'sun'
-                        ? t('صن')
-                        : `${t('حكم')} ${h.trumpSuit ? SUIT_SYMBOLS[h.trumpSuit] : ''}`}
+                      <bdi dir="ltr">#{h.roundNumber}</bdi>{' '}
+                      {h.mode === 'sun' ? t('صن') : t('حكم')}{' '}
+                      {h.mode !== 'sun' && h.trumpSuit && (
+                        <span className={isRed ? 'text-red-600' : ''}>{SUIT_SYMBOLS[h.trumpSuit]}</span>
+                      )}
                     </div>
-                    <div className="text-[19px] text-amber-700">{t(h.outcomeLabelAr)}</div>
+                    <div className="text-[26px] text-[#7a6244]">{t(h.outcomeLabelAr)}</div>
                   </div>
-                  <div className="font-black text-rose-900">
-                    +{pThem}
-                    <span className="block text-[20px] text-slate-500 font-bold">({tThem})</span>
+                  <div className="text-[36px] leading-tight">
+                    <bdi dir="ltr">+{pThem}</bdi>
+                    <span className="block text-[26px] text-[#7a6244]">{tThem}</span>
                   </div>
                 </div>
               );

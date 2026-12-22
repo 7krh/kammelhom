@@ -47,7 +47,7 @@ export const ProjectDeclarationPanel: React.FC<ProjectDeclarationPanelProps> = (
     <div
       dir="ltr"
       data-testid="projects-panel"
-      className="animate-sawa-slide relative w-full bg-[#36383c]/95 border-2 border-white/20 rounded-t-[24px] rounded-b-[14px] px-4 py-3 shadow-[0_-8px_28px_rgba(0,0,0,0.45)] flex items-center justify-center gap-3 select-none"
+      className="animate-sawa-slide tray w-full px-4 pt-3 pb-4 flex items-center justify-center gap-3 select-none"
     >
       {orderedTypes.map((type) => {
         const selectedCount = selectedCounts[type];
@@ -66,20 +66,19 @@ export const ProjectDeclarationPanel: React.FC<ProjectDeclarationPanelProps> = (
             className={[
               'flex-1 h-[84px] rounded-2xl px-4 flex items-center justify-between gap-2',
               atGlobalCapElsewhere
-                ? 'btn-night opacity-45 cursor-not-allowed'
+                ? 'btn-night'
                 : isSelected
                   ? 'btn-gold cursor-pointer'
                   : 'btn-sand cursor-pointer',
             ].join(' ')}
           >
-            {/* Square White/Emerald Counter Box */}
             <span
               data-testid={`project-counter-${type}`}
               className={[
-                'min-w-[46px] h-[52px] px-2 rounded-xl flex items-center justify-center text-[28px] font-bold shadow-inner border-2',
+                'min-w-[48px] h-[52px] px-2 rounded-xl flex items-center justify-center text-[30px] font-bold',
                 isSelected
-                  ? 'bg-emerald-500 text-white border-emerald-200'
-                  : 'bg-white text-slate-900 border-slate-300',
+                  ? 'bg-[var(--night-700)] text-[#ffd56b]'
+                  : 'bg-white text-[var(--night-700)]',
               ].join(' ')}
             >
               {selectedCount}
@@ -107,6 +106,8 @@ interface FanSlot {
   rot: number;
   /** Where the cards slide out from, relative to the fan. */
   from: { x: number; y: number };
+  /** The label's place when the end of the fan is covered (phone sides). */
+  label?: { x: number; y: number };
 }
 
 /** A seat's fans sit beside it, clear of the trick. Only one team ever reveals projects. */
@@ -117,8 +118,14 @@ function fanSlots(region: StageRegion, position: TablePosition, count: number): 
     const side = position === 'left' ? 1 : -1;
     const seatX = position === 'left' ? region.leftSeatLeft : region.rightSeatLeft;
     const x = seatX + side * (phone ? 138 : 196);
-    const ys = phone ? [196, -226] : count > 1 ? [60, -190] : [20];
-    return ys.map((dy) => ({ x, y: cy + dy, rot: side * 90, from: { x: -side * 150, y: 0 } }));
+    const ys = phone ? [226, -226] : count > 1 ? [60, -190] : [20];
+    return ys.map((dy) => ({
+      x,
+      y: cy + dy,
+      rot: side * 90,
+      from: { x: -side * 150, y: 0 },
+      label: phone ? { x: -side * 142, y: dy > 0 ? 30 : -42 } : undefined,
+    }));
   }
   if (position === 'top') {
     const y = region.topSeatTop + 150 * region.seatScale;
@@ -204,10 +211,14 @@ export const ProjectRevealLayer: React.FC<ProjectRevealLayerProps> = ({
                 })}
                 <span
                   dir={dir()}
-                  className="animate-pop-in absolute z-10 whitespace-nowrap rounded-full say px-5 text-[26px] font-bold leading-[40px]"
-                  style={{ translate: '-50% 0', top: sideways ? Math.sign(slot.rot) * (((n - 1) / 2) * spread + 64) - 20 : 66 }}
+                  className="animate-pop-in absolute z-10 whitespace-nowrap rounded-full say px-5 text-[30px] font-bold leading-[42px]"
+                  style={{
+                    translate: '-50% 0',
+                    left: slot.label?.x,
+                    top: slot.label?.y ?? (sideways ? Math.sign(slot.rot) * (((n - 1) / 2) * spread + 64) - 20 : 66),
+                  }}
                 >
-                  {TRAY_LABELS[project.type]}
+                  {t(TRAY_LABELS[project.type])}
                 </span>
               </div>
             );

@@ -33,6 +33,7 @@ import { HandCard } from './HandCard';
 import { QaydCatchTray } from '../modals/QaydModal';
 import { CircularTimer } from './CircularTimer';
 import { ProjectDeclarationPanel } from './ProjectDeclarationPanel';
+import { SayBubble } from './SayBubble';
 import { dir, t } from '../../i18n';
 
 interface BottomDockProps {
@@ -137,6 +138,8 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   // Latest callbacks, so pending auto-play timers are not restarted by parent re-renders.
   const actionsRef = useRef({ onBid, onPlayCard, onNotify });
   actionsRef.current = { onBid, onPlayCard, onNotify };
+  const closeCatchRef = useRef(onCloseCatchPanel);
+  closeCatchRef.current = onCloseCatchPanel;
 
   const round = match.round;
   const viewer = match.viewerSeat;
@@ -196,6 +199,19 @@ export const BottomDock: React.FC<BottomDockProps> = ({
       setSawaPanelOpen(false);
     }
   }, [catchPanelOpen]);
+
+  // Escape closes whichever tray is open
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setShowEmotes(false);
+      setProjectsPanelOpen(false);
+      setSawaPanelOpen(false);
+      closeCatchRef.current();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   // Discard stale planned bid whenever sub-state changes or predetermination is disabled
   useEffect(() => {
@@ -262,7 +278,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   // Distance between neighbouring cards: a wide fan that never passes the dock's edges.
   const cardStep = Math.min(
     handCardW * (myHand.length > 4 ? 0.57 : 0.7),
-    (dockWidth - 30 - handCardW) / Math.max(1, myHand.length - 1)
+    (dockWidth - 56 - handCardW) / Math.max(1, myHand.length - 1)
   );
 
   const isPhone = layoutMode === 'phone';
@@ -386,31 +402,12 @@ export const BottomDock: React.FC<BottomDockProps> = ({
 
   const dimmedSet = new Set(controls.hand.dimmedCardIds);
 
-  const calloutAccent =
-    myCallout?.kind === 'ekka'
-      ? 'say-ekka'
-      : myCallout?.kind === 'double'
-        ? 'say-double'
-        : '';
-
   return (
     <div
       dir={dir()}
       className="relative flex flex-col items-center select-none w-full"
       style={{ width: `${dockWidth}px` }}
     >
-      {/* Floating Self Callout Bubble */}
-      {myCallout && (
-        <div
-          key={myCallout.id}
-          dir={dir()}
-          className={`animate-pop-in absolute z-[15] whitespace-nowrap rounded-2xl say px-7 py-1 text-[33px] font-bold ${calloutAccent}`}
-          style={{ left: '60%', bottom: dockHeight + 14 }}
-        >
-          {t(myCallout.text)}
-        </div>
-      )}
-
       {/* Player Hand Fan (stable keys — never remounted on turns!) */}
       {myHand.length > 0 && (
         <div
@@ -456,7 +453,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
 
       {/* Machined Brushed Metallic Bottom Control Dock */}
       <div
-        className="dock-surface relative z-20 w-full rounded-t-[34px] px-5 pt-3"
+        className={`dock-surface relative z-20 w-full rounded-t-[34px] px-5 pt-3 ${isMyTurn ? 'dock-turn' : ''}`}
         style={{ height: dockHeight }}
       >
         {/* SLIM DOCKED TRAYS DIRECTLY ABOVE USERBOX (Qayd 3-Button Panel / Trick-1 Projects / Sawa Confirm) */}
@@ -486,9 +483,9 @@ export const BottomDock: React.FC<BottomDockProps> = ({
             dir={dir()}
             data-testid="sawa-confirm-panel"
             style={{ marginBottom: trayGap }}
-            className="animate-sawa-slide absolute bottom-full left-[2%] z-30 w-[96%] bg-[#36383c]/96 border-2 border-amber-400/50 rounded-t-[24px] rounded-b-[14px] px-5 py-4 shadow-[0_-8px_28px_rgba(0,0,0,0.5)] flex flex-col gap-3 select-none"
+            className="animate-sawa-slide absolute bottom-full left-[2%] z-30 w-[96%] tray px-5 py-4 flex flex-col gap-3 select-none"
           >
-            <p className="text-[22px] font-bold text-slate-100 text-center">
+            <p className="text-[30px] leading-snug font-bold text-center">
               {t('اضغط تأكيد السوا لإتمام السوا بالأوراق الحالية. بإمكانك التراجع بالضغط على إلغاء.')}
             </p>
             <div className="flex items-center justify-center gap-3">
@@ -496,7 +493,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                 type="button"
                 data-testid="btn-sawa-confirm"
                 onClick={handleConfirmSawa}
-                className="btn-go flex-1 py-3.5 rounded-2xl text-[26px] font-bold cursor-pointer"
+                className="btn-go flex-1 py-3.5 rounded-2xl text-[34px] font-bold cursor-pointer"
               >
                 {t('تأكيد السوا')}
               </button>
@@ -504,17 +501,17 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                 type="button"
                 data-testid="btn-sawa-cancel"
                 onClick={() => setSawaPanelOpen(false)}
-                className="btn-night px-8 py-3.5 rounded-2xl text-[25px] font-bold cursor-pointer"
+                className="btn-sand px-10 py-3.5 rounded-2xl text-[34px] font-bold cursor-pointer"
               >
                 {t('إلغاء')}
               </button>
             </div>
-            <label className="flex items-center justify-center gap-2 text-[19px] font-semibold text-slate-300 cursor-pointer">
+            <label className="flex items-center justify-center gap-3 py-1 text-[28px] font-semibold cursor-pointer">
               <input
                 type="checkbox"
                 checked={dontConfirmSawaAgain}
                 onChange={(e) => setDontConfirmSawaAgain(e.target.checked)}
-                className="w-5 h-5 accent-amber-400"
+                className="w-8 h-8 accent-amber-400"
               />
               <span>{t('لا تكرر هذا التأكيد')}</span>
             </label>
@@ -525,21 +522,23 @@ export const BottomDock: React.FC<BottomDockProps> = ({
         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-2"
           style={{ height: isPhone ? 62 : 66, marginBottom: isPhone ? 14 : 8 }}>
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="bg-gradient-to-b from-[#efe0be] to-[#d4ba88] text-[#452e14] border border-white/60 text-[20px] font-bold px-3 py-0.5 rounded-lg shadow-sm">
-              {isSpectator ? t('مشاهد') : t('لاعب')}
-            </span>
+            {isSpectator && (
+              <span className="shrink-0 rounded-lg bg-[#ead7b0] px-3 text-[27px] font-bold text-[var(--night-700)]">
+                {t('مشاهد')}
+              </span>
+            )}
             {isDealer && (
-              <span className="shrink-0 rounded-lg bg-[#ffe21f] px-3 py-0.5 text-[21px] font-bold text-slate-900 shadow">
+              <span className="shrink-0 rounded-lg team-us px-3 text-[27px] font-bold">
                 {t('الموزع')}
               </span>
             )}
-            <span className="text-[27px] font-bold text-white truncate max-w-[210px]">
+            <span className="text-[32px] font-bold text-white truncate">
               {me.name}
             </span>
             {(iAmBuyer || iAmTentativeHokm) && round && (
               <span
                 data-testid="my-contract-pill"
-                className="bg-white text-slate-900 border-2 border-amber-400 rounded-xl px-3.5 py-0.5 text-[21px] font-bold shadow flex items-center gap-1 shrink-0"
+                className="bg-[#fffaf0] text-[var(--night-700)] rounded-lg px-3 text-[27px] font-bold flex items-center gap-1 shrink-0"
               >
                 <span>
                   {iAmTentativeHokm
@@ -556,15 +555,15 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                   <span
                     className={
                       myContractIsRed
-                        ? 'text-red-600 text-[25px] leading-none'
-                        : 'text-slate-900 text-[25px] leading-none'
+                        ? 'text-red-600 leading-none'
+                        : 'leading-none'
                     }
                   >
                     {SUIT_SYMBOLS[myContractSuit]}
                   </span>
                 )}
                 {iAmBuyer && round.doubleLevel !== 1 && (
-                  <span className="text-orange-600 text-[19px]">
+                  <span className="text-[#8a5a08]">
                     {round.doubleLevel === 'gahwa' ? t('قهوة') : `×${round.doubleLevel}`}
                   </span>
                 )}
@@ -596,15 +595,23 @@ export const BottomDock: React.FC<BottomDockProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 justify-end min-w-[160px]">
+          <div className="flex items-center gap-3 min-w-0">
+            {myCallout && (
+              <div key={myCallout.id} className="animate-pop-in min-w-0">
+                <SayBubble
+                  callout={myCallout}
+                  className={`whitespace-nowrap leading-[40px] ${myCallout.text.length > 14 ? 'text-[25px]' : 'text-[32px]'}`}
+                />
+              </div>
+            )}
             {!isSpectator && (
               <button
                 type="button"
                 onClick={() => onSendEmote(HYPE_EMOTE)}
-                className="btn-sand relative after:absolute after:-inset-5 w-[64px] h-[48px] rounded-xl flex items-center justify-center cursor-pointer shrink-0"
+                className="btn-sand relative after:absolute after:-inset-5 ms-auto w-[92px] h-[60px] rounded-xl flex items-center justify-center cursor-pointer shrink-0"
                 title={t('حماس')}
               >
-                <Flame className="w-7 h-7 text-slate-800" />
+                <Flame className="w-9 h-9" />
               </button>
             )}
           </div>
@@ -616,25 +623,25 @@ export const BottomDock: React.FC<BottomDockProps> = ({
           style={{ height: rowHeight }}
         >
           {match.phase === 'waiting' ? (
-            <div className="text-center text-[25px] font-bold text-slate-300/80">
+            <div className="text-center text-[30px] font-bold text-[var(--night-ink)]">
               {t('جاهز لبدء الصكة')}
             </div>
           ) : isSpectator ? (
-            <div className="text-center text-[24px] font-bold text-slate-300/80">
+            <div className="text-center text-[30px] font-bold text-[var(--night-ink)]">
               {t('أنت مشاهد')}
             </div>
           ) : isAfkReplaced ? (
             <div
               data-testid="afk-dock-banner"
-              className="w-full flex items-center justify-between gap-4 bg-black/35 border border-white/15 rounded-2xl px-6 py-3.5"
+              className="w-full flex items-center justify-between gap-4 ps-3"
             >
-              <span className="text-[26px] font-bold text-slate-200">
+              <span className="text-[30px] leading-tight font-bold text-[var(--night-ink)]">
                 {t('تم استبدالك بالكمبيوتر حتى نهاية الجولة')}
               </span>
               <button
                 type="button"
                 onClick={onReturnFromAfk}
-                className="btn-go px-8 py-2.5 rounded-xl text-white font-bold text-[24px] cursor-pointer shrink-0"
+                className="btn-go px-8 py-4 rounded-2xl font-bold text-[32px] cursor-pointer shrink-0"
               >
                 {t('العودة للعب')}
               </button>
@@ -703,7 +710,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                     {displaySuit && (
                       <span
                         className={
-                          `suit-chip leading-none ${isRedSuit ? 'text-red-600' : 'text-slate-900'}`
+                          `suit-chip leading-none ${isRedSuit ? 'text-red-600' : ''}`
                         }
                       >
                         {SUIT_SYMBOLS[displaySuit]}
@@ -721,7 +728,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
               style={{ fontSize: playFontSize }}
             >
               {showEmotes && (
-                <div className="animate-pop-in absolute bottom-full left-0 mb-5 bg-[#2a2d33]/96 border-2 border-amber-400/75 rounded-3xl p-4 grid grid-cols-2 gap-2.5 shadow-2xl w-[420px] z-50">
+                <div style={{ marginBottom: trayGap + (isPhone ? 76 : 74) }} className="tray animate-pop-in absolute bottom-full end-0 p-4 grid grid-cols-2 gap-x-3 gap-y-4 w-[600px] z-50">
                   {QUICK_EMOTES.map((em) => (
                     <button
                       key={em}
@@ -730,7 +737,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                         onSendEmote(em);
                         setShowEmotes(false);
                       }}
-                      className="btn-night px-4 py-3 rounded-xl hover:brightness-115 text-[23px] font-bold text-white cursor-pointer"
+                      className="btn-sand px-3 py-3.5 rounded-xl text-[30px] font-bold whitespace-nowrap cursor-pointer"
                     >
                       {t(em)}
                     </button>
@@ -814,8 +821,8 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                 className="btn-sand btn-round aspect-square h-full rounded-full flex flex-col items-center justify-center shrink-0 cursor-pointer"
                 title={t('تعابير')}
               >
-                <Smile className="w-9 h-9 text-slate-800" />
-                <span className="text-[21px] font-bold leading-none text-slate-800 mt-1">
+                <Smile className="w-10 h-10" />
+                <span className="text-[24px] font-bold leading-none mt-1">
                   {t('تعابير')}
                 </span>
               </button>

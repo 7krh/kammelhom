@@ -286,6 +286,8 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
   // Playing / Trick Reveal (tap-to-take normal tricks & 5s / all-tap last trick!)
   const displayedPlays = trickReveal ? trickReveal.plays : round.currentTrick;
   const isSweeping = Boolean(trickReveal?.sweeping);
+  /** On desktop the hand starts right under the trick, so the label sits higher. */
+  const labelShift = playgroundScale < 1 ? '0 -40px' : '0 20px';
   const canTapTable =
     (Boolean(trickReveal) && !isSweeping) || match.phase === 'sawa_pending';
   const iAlreadyTapped = Boolean(
@@ -326,19 +328,21 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
           data-testid="tap-to-take-area"
           onClick={onTakeTrick}
           aria-label={t('اضغط للمّ الأكلة')}
-          className="absolute -inset-[300px] z-40 bg-transparent border-0 cursor-pointer flex items-end justify-center pb-4"
+          className="absolute -inset-[300px] z-40 bg-transparent border-0 cursor-pointer flex items-end justify-center"
         >
           {trickReveal?.isLastTrick ? (
             <span
               dir={dir()}
-              className="pointer-events-none px-5 py-1.5 rounded-full bg-black/70 border border-amber-300/70 text-amber-200 text-[22px] font-bold shadow-lg"
+              style={{ translate: labelShift }}
+              className="say pointer-events-none px-6 rounded-full text-[32px] leading-[50px] font-bold whitespace-nowrap"
             >
               {iAlreadyTapped ? t('تم ✓ بانتظار البقية...') : t('اضغط للمّ الأكلة الأخيرة')}
             </span>
           ) : iWonTrick && trickReveal ? (
             <span
               dir={dir()}
-              className="pointer-events-none px-5 py-1.5 rounded-full bg-black/65 border border-amber-300/70 text-amber-200 text-[21px] font-bold shadow-lg"
+              style={{ translate: labelShift }}
+              className="say pointer-events-none px-6 rounded-full text-[32px] leading-[50px] font-bold whitespace-nowrap"
             >
               {t('اضغط للمّ الأكلة')}
             </span>

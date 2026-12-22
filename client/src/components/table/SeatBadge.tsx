@@ -12,7 +12,8 @@ import {
 import { CardBack, PlayingCard } from '../cards/PlayingCard';
 import { SEAT_HEIGHT, SEAT_WIDTH } from '../../layout/stageAdapter';
 import { CircularTimer } from './CircularTimer';
-import { dir, nameOf, t } from '../../i18n';
+import { SayBubble } from './SayBubble';
+import { nameOf, t } from '../../i18n';
 
 interface SeatBadgeProps {
   player: SeatPlayer;
@@ -82,7 +83,7 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
                   width: '122px',
                   height: '180px',
                   transformOrigin: '50% 130%',
-                  transform: `rotate(${offset * (visibleBacks > 5 ? 4.6 : 7)}deg)`,
+                  transform: `rotate(${offset * Math.min(5, 21 / (visibleBacks - 1))}deg)`,
                 }}
               />
             );
@@ -126,18 +127,18 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
         disabled={!canClickToSit}
         onClick={onSitClick}
         className={[
-          'seat-plate absolute bottom-0 left-0 z-10 h-[154px] w-full rounded-2xl px-3 pb-3 flex flex-col items-center justify-end transition',
+          'seat-plate absolute bottom-0 left-0 z-10 h-[154px] w-full rounded-2xl px-2.5 pb-3 flex flex-col items-center justify-end transition',
           canClickToSit ? 'cursor-pointer hover:brightness-110' : 'cursor-default',
         ].join(' ')}
       >
         <span
           role="img"
           aria-label={player.isBot ? t('كمبيوتر') : t('لاعب')}
-          className="mb-1.5 text-[var(--night-600)]"
+          className="mb-1 text-[var(--night-600)]"
         >
           {player.isBot ? <Bot size={32} strokeWidth={2.4} /> : <User size={32} strokeWidth={2.4} />}
         </span>
-        <div className="w-full bg-white/95 rounded-full px-3 py-1 text-[24px] font-black text-slate-800 truncate text-center shadow-inner">
+        <div className="w-full bg-white/95 rounded-full px-1.5 py-0.5 text-[28px] font-bold text-[var(--night-700)] truncate text-center shadow-inner">
           {nameOf(player)}
         </div>
       </button>
@@ -147,7 +148,7 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
       {showContractPill && (
         <div
           data-testid="seat-contract-pill"
-          className="animate-tab-drop rounded-b-[15px] bg-white px-2 pt-1 text-[26px] font-bold leading-[42px] text-slate-900 shadow-[0_4px_8px_rgba(0,0,0,0.3)] flex items-center justify-center gap-1.5"
+          className="animate-tab-drop rounded-b-[15px] bg-[#fffaf0] px-2 pt-1 text-[28px] font-bold leading-[42px] text-[var(--night-700)] shadow-[0_4px_8px_rgba(0,0,0,0.3)] flex items-center justify-center gap-1.5"
         >
           <span>
             {isTentativeHokm && !mode
@@ -162,22 +163,22 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
             <span
               className={
                 isRedTrump
-                  ? 'text-red-600 text-[27px] leading-none'
-                  : 'text-slate-900 text-[27px] leading-none'
+                  ? 'text-red-600 leading-none'
+                  : 'leading-none'
               }
             >
               {SUIT_SYMBOLS[displaySuit]}
             </span>
           )}
           {isBuyer && doubleLevel !== 1 && (
-            <span className="text-[20px] font-bold text-orange-600">
+            <span className="text-[26px] text-[#8a5a08]">
               {doubleLevel === 'gahwa' ? t('قهوة') : `×${doubleLevel}`}
             </span>
           )}
         </div>
       )}
       {isDealer && (
-        <div className="animate-tab-drop rounded-b-[15px] bg-[#ffe21f] px-2 pt-1 text-center text-[26px] font-bold leading-[42px] text-slate-900 shadow-[0_4px_8px_rgba(0,0,0,0.3)]">
+        <div className="animate-tab-drop rounded-b-[15px] team-us px-2 pt-1 text-center text-[28px] font-bold leading-[42px] shadow-[0_4px_8px_rgba(0,0,0,0.3)]">
           {t('الموزع')}
         </div>
       )}
@@ -190,8 +191,9 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
           data-testid={`sawa-revealed-${position}`}
           className="animate-pop-in absolute z-40 pointer-events-none flex items-center justify-center"
           style={{
-            top: position === 'top' ? '350px' : '160px',
-            left: position === 'left' ? '210px' : position === 'right' ? '-190px' : '50%',
+            top: position === 'top' ? '384px' : '160px',
+            left: position === 'left' ? '210px' : position === 'top' ? '50%' : undefined,
+            right: position === 'right' ? '210px' : undefined,
             transform: position === 'top' ? 'translateX(-50%)' : 'none',
           }}
         >
@@ -199,44 +201,29 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
             <div
               key={c.id}
               style={{
-                marginLeft: idx === 0 ? 0 : '-42px',
+                marginLeft: idx === 0 ? 0 : '-58px',
                 transform: `rotate(${(idx - (sawaRevealedHand.length - 1) / 2) * 5}deg)`,
               }}
             >
-              <PlayingCard card={c} style={{ width: '92px', height: '136px' }} />
+              <PlayingCard card={c} style={{ width: '116px', height: '172px' }} />
             </div>
           ))}
         </div>
       )}
 
-      {/* Floating Speech / Bid / Emote Callout — color-accented & clear of played cards */}
+      {/* What the player says, above the avatar. Side seats grow toward the table, never off the screen. */}
       {callout && (
         <div
           key={callout.id}
-          dir={dir()}
-          className={[
-            'animate-pop-in absolute z-40 whitespace-nowrap rounded-2xl say px-7 py-1 text-[33px] font-bold',
-            callout.kind === 'ekka'
-              ? 'say-ekka'
-              : callout.kind === 'double'
-                ? 'say-double'
-                : '',
-            position === 'right'
-              ? 'right-full mr-2 top-3'
-              : position === 'left'
-                ? 'left-full ml-2 top-3'
-                : 'left-full ml-2 top-[132px]',
-          ].join(' ')}
+          className={`animate-pop-in absolute bottom-[232px] z-40 flex min-w-full w-max justify-center ${
+            position === 'left' ? 'left-0' : position === 'right' ? 'right-0' : 'left-1/2 -translate-x-1/2'
+          }`}
         >
-          {callout.kind !== 'info' && (
-            <img
-              src="/assets/fx/star-glow.webp"
-              alt=""
-              draggable={false}
-              className="pointer-events-none absolute -inset-4 w-[calc(100%+32px)] h-[calc(100%+32px)] max-w-none object-contain animate-word-burst"
-            />
-          )}
-          <span className="relative z-10">{t(callout.text)}</span>
+          <SayBubble callout={callout} className="text-[36px] whitespace-nowrap" />
+          <span
+            className="say-tail"
+            style={position === 'right' ? { right: SEAT_WIDTH / 2 - 12 } : { left: position === 'left' ? SEAT_WIDTH / 2 - 12 : 'calc(50% - 12px)' }}
+          />
         </div>
       )}
     </div>

@@ -38,7 +38,7 @@ export const VsIntroOverlay: React.FC<VsIntroOverlayProps> = ({
         key={seat}
         dir={dir()}
         className={[
-          'relative flex items-center gap-4 seat-plate rounded-3xl px-6 py-4 shadow-2xl w-[360px]',
+          'relative flex items-center gap-4 seat-plate rounded-3xl px-6 py-4 w-[430px]',
           side === 'us' ? 'animate-vs-enter-right' : 'animate-vs-enter-left',
         ].join(' ')}
         style={{ animationDelay: `${delayMs}ms` }}
@@ -47,18 +47,18 @@ export const VsIntroOverlay: React.FC<VsIntroOverlayProps> = ({
           className="-rotate-12 shrink-0"
           style={{ width: '58px', height: '86px' }}
         />
-        <div className="w-[74px] h-[74px] rounded-full border-3 border-white bg-slate-200 overflow-hidden flex items-center justify-center shrink-0 shadow">
+        <div className={`w-[84px] h-[84px] rounded-full border-3 border-white overflow-hidden flex items-center justify-center shrink-0 shadow ${side === 'us' ? 'team-us' : 'team-them'}`}>
           {p.avatarUrl ? (
             <img src={p.avatarUrl} alt={p.name} className="w-full h-full object-cover" />
           ) : (
-            <span className="text-[32px] font-black text-slate-700">{nameOf(p).slice(0, 1)}</span>
+            <span className="text-[36px] font-bold">{nameOf(p).slice(0, 1)}</span>
           )}
         </div>
-        <div className="text-right min-w-0">
-          <div className="text-[20px] font-black text-[#5c3d18]">
+        <div className="text-start min-w-0">
+          <div className="text-[27px] leading-tight font-bold text-[#7a5a2c]">
             {side === 'us' ? t('فريقنا (لنا)') : t('الخصم (لهم)')}
           </div>
-          <div className="text-[28px] font-black text-slate-900 truncate">
+          <div className="text-[34px] leading-tight font-bold text-[var(--night-700)] truncate">
             {nameOf(p)}
           </div>
         </div>
@@ -87,12 +87,6 @@ export const VsIntroOverlay: React.FC<VsIntroOverlayProps> = ({
             alt=""
             draggable={false}
             className="absolute inset-0 w-full h-full object-contain animate-spin-slow opacity-90 mix-blend-screen"
-          />
-          <img
-            src="/assets/fx/star-glow.webp"
-            alt=""
-            draggable={false}
-            className="absolute -top-3 -right-3 w-20 h-20 object-contain animate-pulse"
           />
           <span className="shout relative z-10 text-[130px]">{t('ضد')}</span>
         </div>

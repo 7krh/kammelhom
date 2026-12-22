@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { ChatMessage, SpectatorInfo } from '../../net/useGameSocket';
 import { dir, t } from '../../i18n';
+import { useDialog } from '../modals/useDialog';
 
 interface TableTopbarProps {
   match: ClientMatchView;
@@ -129,9 +130,9 @@ export const TableTopbar: React.FC<TableTopbarProps> = ({
               </div>
             ))}
           </div>
-          <div className="flex h-[50px] w-full items-center justify-center gap-2.5 bg-[var(--night-600)] text-[27px] font-bold text-white">
+          <div className="flex h-[50px] w-full items-center justify-center gap-2.5 bg-[var(--night-600)] text-[29px] font-bold text-white">
             {activeMode && round ? (
-              <span data-testid="topbar-contract-pill" className="flex items-center gap-2 text-[#ffe63b]">
+              <span data-testid="topbar-contract-pill" className="flex items-center gap-2 text-[#ffd56b]">
                 <span>
                   {round.ashkalUsed
                     ? t('أشكل')
@@ -147,7 +148,7 @@ export const TableTopbar: React.FC<TableTopbarProps> = ({
                   </span>
                 )}
                 {round.doubleLevel !== 1 && (
-                  <span className="text-orange-300">
+                  <span>
                     {round.doubleLevel === 'gahwa'
                       ? t('قهوة')
                       : `×${round.doubleLevel}${
@@ -163,7 +164,7 @@ export const TableTopbar: React.FC<TableTopbarProps> = ({
             ) : (
               <>
                 <span
-                  className={`h-3 w-3 rounded-full ${connected ? 'bg-emerald-400' : 'bg-amber-400'}`}
+                  className={`h-3 w-3 rounded-full ${connected ? 'bg-[#eab43c]' : 'animate-pulse bg-white/40'}`}
                 />
                 <span>
                   {t('جلسة')} <bdi>{match.roomId}</bdi>
@@ -180,7 +181,7 @@ export const TableTopbar: React.FC<TableTopbarProps> = ({
           <TopbarButton label={t('دردشة')} testId="phone-chat-btn" onClick={onOpenDrawer}>
             <MessageSquare className="h-14 w-14" />
             {unreadChatCount > 0 && (
-              <span className="absolute -left-1 -top-1 flex h-[40px] min-w-[40px] items-center justify-center rounded-full bg-rose-500 px-2 text-[24px] font-bold text-white shadow">
+              <span className="absolute -left-1 -top-1 flex h-[40px] min-w-[40px] items-center justify-center rounded-full team-us px-2 text-[27px] font-bold shadow">
                 {unreadChatCount > 9 ? '9+' : unreadChatCount}
               </span>
             )}
@@ -216,6 +217,7 @@ export const PhoneChatSheet: React.FC<PhoneChatSheetProps> = ({
 }) => {
   const [input, setInput] = useState('');
   const listRef = useRef<HTMLDivElement | null>(null);
+  const dialog = useDialog(open, onClose);
 
   useEffect(() => {
     if (!open) return;
@@ -240,38 +242,39 @@ export const PhoneChatSheet: React.FC<PhoneChatSheetProps> = ({
       dir={dir()}
       data-testid="phone-chat-sheet"
       onClick={onClose}
-      className="animate-fade-in fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px] flex justify-start"
+      className="animate-fade-in fixed inset-0 z-50 bg-black/60 flex justify-start"
     >
       <div
+        {...dialog}
+        aria-label={t('الدردشة')}
         onClick={(e) => e.stopPropagation()}
-        className="animate-drawer-rtl w-[86vw] max-w-sm h-full bg-[#3a3c3f] border-l border-white/15 shadow-2xl flex flex-col text-white"
+        className="animate-drawer w-[86vw] max-w-sm h-full bg-[var(--night-700)] border-e-2 border-[#e3ac36] shadow-2xl flex flex-col text-[var(--night-ink)] outline-none"
         style={{
           paddingTop: 'env(safe-area-inset-top, 0px)',
           paddingBottom: 'env(safe-area-inset-bottom, 0px)',
         }}
       >
         {/* Header */}
-        <div className="px-4 py-3.5 bg-[#2d2f32] border-b border-white/10 flex items-center justify-between gap-2">
+        <div className="ps-4 pe-3 py-3 bg-[var(--night-800)] flex items-center justify-between gap-2">
           <div>
             <div className="text-base font-bold text-white">{t('الدردشة')}</div>
-            <div className="text-xs font-semibold text-amber-200">
+            <div className="text-sm font-semibold">
               {t('جلسة')} <span dir="ltr">#{roomId}</span>
-              {spectators.length > 0 && ` · ${t('مشاهدون')}: ${spectators.length}`}
             </div>
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={onShare}
-              className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold flex items-center gap-1 cursor-pointer"
+              className="btn-sand h-11 px-3 rounded-lg text-sm font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
             >
-              <Share2 className="w-3.5 h-3.5" />
+              <Share2 className="w-4 h-4" />
               <span>{t('نسخ الكود')}</span>
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="w-8 h-8 rounded-lg bg-black/30 flex items-center justify-center cursor-pointer"
+              className="btn-sand w-11 h-11 rounded-lg flex items-center justify-center cursor-pointer"
               aria-label={t('إغلاق الدردشة')}
             >
               <X className="w-5 h-5" />
@@ -281,8 +284,8 @@ export const PhoneChatSheet: React.FC<PhoneChatSheetProps> = ({
 
         {/* Spectators strip if any */}
         {spectators.length > 0 && (
-          <div className="px-4 py-2 bg-black/20 border-b border-white/10 flex items-center gap-2 overflow-x-auto text-xs font-semibold text-slate-200">
-            <span className="text-slate-400 shrink-0">{t('المشاهدون:')}</span>
+          <div className="px-4 py-2 bg-black/20 flex items-center gap-2 overflow-x-auto text-sm font-semibold">
+            <span className="shrink-0">{t('المشاهدون:')}</span>
             {spectators.map((sp) => (
               <span key={sp.id} className="bg-black/30 rounded-full px-2.5 py-0.5 shrink-0">
                 {sp.name}
@@ -295,24 +298,25 @@ export const PhoneChatSheet: React.FC<PhoneChatSheetProps> = ({
         <div
           ref={listRef}
           data-testid="phone-chat-list"
-          className="flex-1 overflow-y-auto p-3.5 flex flex-col gap-2 text-sm"
+          className="flex-1 overflow-y-auto p-3.5 flex flex-col gap-2 text-base"
         >
           {chat.length === 0 ? (
-            <div className="text-center text-slate-400 my-auto text-sm font-semibold">
+            <div className="text-center my-auto text-base font-semibold">
               {t('لا توجد رسائل بعد')}
             </div>
           ) : (
             chat.map((m) => (
               <div
                 key={m.id}
+                dir={m.isSystem ? undefined : 'auto'}
                 className={
                   m.isSystem
-                    ? 'animate-fade-in text-xs text-amber-300/90 text-center bg-black/25 rounded-xl py-1.5 px-3'
-                    : 'animate-fade-in bg-black/30 rounded-xl px-3.5 py-2 text-slate-100 leading-relaxed break-words'
+                    ? 'animate-fade-in text-sm text-center opacity-80 py-1 px-3'
+                    : 'animate-fade-in bg-[var(--night-500)] rounded-xl px-3.5 py-2 leading-relaxed break-words'
                 }
               >
                 {!m.isSystem && (
-                  <span className="font-bold text-amber-300 ml-1.5">{m.seat === undefined ? t(m.senderName) : m.senderName}:</span>
+                  <span className="font-bold text-[#ffd56b] me-1.5">{m.seat === undefined ? t(m.senderName) : m.senderName}:</span>
                 )}
                 <span>{m.isSystem ? t(m.text) : m.text}</span>
               </div>
@@ -323,7 +327,7 @@ export const PhoneChatSheet: React.FC<PhoneChatSheetProps> = ({
         {/* Input */}
         <form
           onSubmit={handleSubmit}
-          className="p-3 bg-[#2b2d2f] border-t border-white/10 flex items-center gap-2"
+          className="p-3 bg-[var(--night-800)] flex items-center gap-2"
         >
           <input
             type="text"
@@ -332,13 +336,13 @@ export const PhoneChatSheet: React.FC<PhoneChatSheetProps> = ({
             onChange={(e) => setInput(e.target.value)}
             placeholder={t('اكتب رسالتك...')}
             maxLength={140}
-            className="flex-1 rounded-xl bg-black/35 border border-white/15 focus:border-amber-300 outline-none px-3 py-2 text-sm text-white placeholder:text-slate-400 select-text"
+            className="flex-1 min-w-0 h-11 rounded-xl bg-[var(--night-900)] border border-[var(--night-400)] focus:border-[#eab43c] outline-none px-3 text-base text-white placeholder:text-[#a8967a] select-text"
           />
           <button
             type="submit"
             data-testid="phone-chat-send"
             disabled={!input.trim()}
-            className="w-10 h-10 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:bg-slate-600 text-slate-950 disabled:text-slate-300 flex items-center justify-center transition cursor-pointer shrink-0"
+            className="btn-gold w-11 h-11 rounded-xl flex items-center justify-center cursor-pointer shrink-0"
             aria-label={t('إرسال')}
           >
             <ArrowUp className="w-5 h-5" />

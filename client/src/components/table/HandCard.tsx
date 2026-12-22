@@ -181,7 +181,7 @@ export const HandCard: React.FC<HandCardProps> = ({
         <span
           dir={dir()}
           data-testid="queued-card-tag"
-          className="animate-pop-in pointer-events-none absolute -top-5 left-2 whitespace-nowrap rounded-full border-2 border-amber-100 bg-gradient-to-b from-amber-300 to-amber-500 px-3.5 py-0.5 text-[19px] font-bold text-amber-950 shadow-lg"
+          className="animate-pop-in pointer-events-none absolute z-20 -top-7 left-2 whitespace-nowrap rounded-full team-us px-4 text-[27px] leading-[40px] font-bold shadow-lg"
         >
           {t('جاهزة')}
         </span>

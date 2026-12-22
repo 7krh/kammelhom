@@ -101,7 +101,55 @@
 /* Sand majlis behind the lobby; the table paints its own across the whole window (ReferenceStage) */
 .kammelhom-lobby-bg {
   background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' fill='none' stroke='%237a5526' stroke-opacity='.1' stroke-width='1.5'%3E%3Cpath d='M32 8 56 32 32 56 8 32zM32 22l10 10-10 10-10-10z'/%3E%3Cpath d='M0-6 6 0 0 6-6 0zM64-6l6 6-6 6-6-6zM0 58l6 6-6 6-6-6zM64 58l6 6-6 6-6-6z'/%3E%3C/svg%3E") center top,
     radial-gradient(ellipse at 50% 30%, #eadbc2 0%, #d5c19d 58%, #bc9f75 100%);
+}
+
+/* Lobby panels, with the rug's row of tents as trim */
+.lobby-panel {
+  background: linear-gradient(180deg, var(--night-500), var(--night-700));
+  border: 2px solid #c9973a;
+  border-radius: 20px;
+  overflow: hidden;
+  color: #f8ebcf;
+  box-shadow: 0 16px 36px rgba(64, 42, 16, 0.38);
+}
+.lobby-weave {
+  height: 14px;
+  flex-shrink: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='14'%3E%3Cpath fill='%2317110d' d='M0 0h24v14H0z'/%3E%3Cpath fill='%23e3ac36' d='M0 13 12 1l12 12v1H0z'/%3E%3Cpath fill='%235a3f1c' d='M5 13l7-7 7 7z'/%3E%3Cpath fill='%23f8ebcf' d='M9 13l3-3 3 3z'/%3E%3C/svg%3E") center / 24px 14px repeat-x;
+}
+.lobby-logo {
+  height: 20dvh;
+  filter: drop-shadow(0 10px 14px rgba(64, 42, 16, 0.35));
+}
+@media (max-height: 500px) { .lobby-logo { height: 60px; } }
+@media (min-width: 1024px) and (min-height: 700px) { .lobby-logo { height: clamp(200px, 29dvh, 270px); } }
+.lobby-choice {
+  background: var(--night-800);
+  border: 1.5px solid var(--night-400);
+  color: var(--night-ink);
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.lobby-choice:is([aria-pressed='true'], [data-selected='true']) {
+  background: #f8ebcf;
+  border-color: #e3ac36;
+  color: var(--night-700);
+}
+.lobby-quiet { color: var(--night-ink); }
+@media (hover: hover) {
+  .lobby-choice[aria-pressed='false']:hover, .lobby-quiet:hover { background: var(--night-600); }
+}
+.lobby-field {
+  background: var(--night-900);
+  border: 1.5px solid var(--night-400);
+  color: #f8ebcf;
+}
+.lobby-field::placeholder { color: #a8977d; }
+.lobby-field:focus { border-color: #e3ac36; outline: 2px solid #e3ac36; }
+:is(.lobby-choice, .lobby-quiet, .lobby-switch):focus-visible {
+  outline: 3px solid #fbbf24;
+  outline-offset: 2px;
 }
 
 /* Black bisht with gold trim, and Sadu red as the accent: the colours of the carpet. */
@@ -130,7 +178,9 @@
   background: linear-gradient(180deg, var(--night-500), var(--night-800));
   border-top: 4px solid #e3ac36;
   box-shadow: 0 -10px 28px rgba(0, 0, 0, 0.4);
+  transition: box-shadow 200ms ease;
 }
+.dock-turn { box-shadow: 0 -2px 34px rgba(251, 191, 36, 0.75); }
 
 /* Kammelhom buttons: flat Najdi palette with a woven Sadu edge. Pressing sinks the button onto its base. */
 :is(.btn-sand, .btn-night, .btn-gold, .btn-go) {
@@ -183,7 +233,7 @@
   paint-order: stroke fill;
   text-shadow: 0 12px 0 rgba(0, 0, 0, 0.35);
 }
-.shout-loss { color: #e6dcc8; -webkit-text-stroke-color: #6d1f1c; }
+.shout-loss { color: #e6dcc8; }
 
 @keyframes btnIn {
   0% { opacity: 0; transform: translateY(26px) scale(0.9); }
@@ -192,9 +242,9 @@
 }
 .animate-btn-in { animation: btnIn 0.3s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
 
-/* Team colours: us gold, them Sadu red */
+/* Team colours: us gold, them dark brown */
 .team-us { background: linear-gradient(#f0c662, #c98f22); color: #2c1e04; }
-.team-them { background: linear-gradient(#d2584d, #a3312b); color: #fff; }
+.team-them { background: linear-gradient(var(--night-400), var(--night-700)); color: var(--night-ink); }
 
 /* What a player just said */
 .say {
@@ -203,8 +253,36 @@
   color: var(--night-700);
   box-shadow: 0 8px 18px rgba(45, 28, 10, 0.4);
 }
-.say-ekka { color: #a3312b; }
-.say-double { background: linear-gradient(#d2584d, #a3312b); color: #fff; }
+.say-double { background: linear-gradient(var(--night-500), var(--night-700)); color: #ffd56b; }
+/* Points from what a seat says to its avatar */
+.say-tail {
+  position: absolute;
+  bottom: -10px;
+  width: 24px;
+  height: 24px;
+  rotate: 45deg;
+  background: linear-gradient(135deg, transparent 50%, #f3dfb4 50%);
+  border: solid #e3ac36;
+  border-width: 0 3px 3px 0;
+}
+.say-double + .say-tail { background: linear-gradient(135deg, transparent 50%, var(--night-700) 50%); }
+
+/* Windows over the table, and the trays that open above the dock */
+.paper {
+  background: #f7ead1;
+  border: 4px solid #c8a972;
+  border-radius: 36px;
+  color: var(--night-700);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  outline: none;
+}
+.tray {
+  background: linear-gradient(180deg, var(--night-500), var(--night-700));
+  border: 3px solid #e3ac36;
+  border-radius: 26px;
+  color: var(--night-ink);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
 
 /* Seat nameplate */
 .seat-plate {
@@ -243,13 +321,12 @@
   animation: modalIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
-@keyframes drawerSlideInRtl {
-  from { transform: translateX(100%); }
-  to { transform: translateX(0); }
+/* The drawer enters from the side it sits on */
+@keyframes drawerSlideIn {
+  from { transform: translateX(var(--from, 100%)); }
 }
-.animate-drawer-rtl {
-  animation: drawerSlideInRtl 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
+.animate-drawer { animation: drawerSlideIn 0.24s cubic-bezier(0.22, 1, 0.36, 1); }
+.animate-drawer:dir(ltr) { --from: -100%; }
 
 @keyframes popIn {
   0% {
@@ -418,13 +495,15 @@
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-in,
   .animate-modal-in,
-  .animate-drawer-rtl,
+  .animate-drawer,
   .animate-winner-pulse,
   .animate-catch-slide,
   .animate-sawa-slide,
   .animate-vs-enter-right,
   .animate-vs-enter-left,
   .animate-spin-slow,
+  .animate-ping,
+  .animate-pulse,
   .animate-word-burst {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
