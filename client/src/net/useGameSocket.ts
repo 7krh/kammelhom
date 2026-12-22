@@ -110,6 +110,8 @@ export interface JoinParams {
   password?: string;
   discordInstanceId?: string;
   spectate?: boolean;
+  /** Only take back the seat held before the connection dropped. */
+  rejoin?: boolean;
   settings?: Partial<MatchSettings>;
 }
 

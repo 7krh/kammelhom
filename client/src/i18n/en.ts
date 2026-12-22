@@ -263,6 +263,7 @@ export const EN: Record<string, string> = {
   'مهلاً! حاول بعد لحظات': 'Slow down! Try again in a moment.',
   'طلب غير صالح': 'Invalid request',
   'حدث خطأ غير متوقع': 'Something went wrong',
+  'تعذر الوصول إلى الجلسة، حاول بعد قليل': "Couldn't reach that table. Try again shortly.",
   'لست جالساً في هذه الجلسة': "You aren't seated at this table",
   'لست داخل جلسة حالياً': "You aren't at a table",
   'غير مصرح بالإرسال': "You can't send messages here",

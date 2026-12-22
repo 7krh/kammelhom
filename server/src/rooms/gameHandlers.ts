@@ -13,7 +13,6 @@ import {
   placeDoubleAction,
   playCard,
   proceedAfterRound,
-  resolveQaydNoCheat,
   startMatch,
   submitQaydClaim,
   submitWrongEkkaQayd,
@@ -184,14 +183,7 @@ export function registerGameHandlers(on: Listen, socket: Socket, rooms: RoomMana
     if (!res.ok) return;
     turns.clearAllTimers(ctx);
     ctx.trickReveal = null;
-    const deadline = ctx.state.round?.qaydSession?.deadlineAt ?? Date.now() + 35_000;
-    ctx.qaydTimer = setTimeout(() => {
-      ctx.qaydTimer = null;
-      if (ctx.state.phase === 'qayd_review' && ctx.state.round?.qaydSession) {
-        resolveQaydNoCheat(ctx.state);
-        rooms.broadcastResult(ctx);
-      }
-    }, Math.max(1000, deadline - Date.now()));
+    turns.waitForQayd(ctx);
     rooms.broadcastAll(ctx);
   });
 

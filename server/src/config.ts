@@ -40,6 +40,12 @@ export const config = {
   discordOnly: process.env.DISCORD_ONLY ? process.env.DISCORD_ONLY === 'true' : nodeEnv === 'production',
   /** How many proxies in front of the server are ours, so client addresses can be trusted. */
   trustProxy: Number(process.env.TRUST_PROXY || 0),
+  /** Most tables one server runs. */
+  maxTables: Number(process.env.MAX_TABLES || 500),
+  /** After this long without a sign of life from its server, a table may be taken over by another. */
+  tableLeaseMs: Number(process.env.TABLE_LEASE_MS || 6000),
+  /** How long players have to come back after their table moved, before bots play for them. */
+  tableReturnMs: Number(process.env.TABLE_RETURN_MS || 12_000),
   discordClientId: (process.env.DISCORD_CLIENT_ID || '').trim(),
   discordClientSecret: (process.env.DISCORD_CLIENT_SECRET || '').trim(),
 };

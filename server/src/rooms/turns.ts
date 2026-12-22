@@ -11,6 +11,7 @@ import {
   placeBid,
   placeDoubleAction,
   playCard,
+  resolveQaydNoCheat,
   submitQaydClaim,
   submitWrongEkkaQayd,
   teamOf,
@@ -25,6 +26,7 @@ export interface RoomOutput {
   broadcastMeta(ctx: RoomContext): void;
   broadcastRoomList(): void;
   recordStatsIfMatchOver(ctx: RoomContext): void;
+  broadcastResult(ctx: RoomContext): void;
 }
 
 /** Runs the clock of a table: turn timers, bot moves, collecting tricks and the Sawa window. */
@@ -132,6 +134,42 @@ export class RoomTurns {
     }, 380);
   }
 
+  /** Leaves the finished trick on the table until its time is up. */
+  private holdTrick(ctx: RoomContext): void {
+    if (!ctx.trickReveal) return;
+    ctx.trickRevealTimer = setTimeout(() => {
+      ctx.trickRevealTimer = null;
+      this.triggerTrickSweep(ctx);
+    }, Math.max(0, ctx.trickReveal.tapDeadlineAt - Date.now()));
+  }
+
+  /** Closes a Qayd review that nobody finished. */
+  waitForQayd(ctx: RoomContext): void {
+    const deadline = ctx.state.round?.qaydSession?.deadlineAt ?? Date.now() + 35_000;
+    ctx.qaydTimer = setTimeout(() => {
+      ctx.qaydTimer = null;
+      if (ctx.state.phase === 'qayd_review' && ctx.state.round?.qaydSession) {
+        resolveQaydNoCheat(ctx.state);
+        this.room.broadcastResult(ctx);
+      }
+    }, Math.max(1000, deadline - Date.now()));
+  }
+
+  /** Starts the clock of a table that came from another server. */
+  restore(ctx: RoomContext, returnMs: number): void {
+    const { decision } = ctx;
+    if (decision.humanEndsAt) {
+      // The time the table was away does not count against the player
+      decision.humanEndsAt = Math.max(decision.humanEndsAt, Date.now() + returnMs);
+    }
+    if (ctx.trickReveal) {
+      ctx.trickReveal = { ...ctx.trickReveal, sweeping: false };
+      this.holdTrick(ctx);
+    } else if (ctx.state.phase === 'sawa_pending') this.startSawaChallengeWindow(ctx);
+    else if (ctx.state.phase === 'qayd_review') this.waitForQayd(ctx);
+    else this.resume(ctx);
+  }
+
   afterCardPlayed(
     ctx: RoomContext,
     trickCompleted: boolean,
@@ -163,11 +201,7 @@ export class RoomTurns {
         tappedSeats: [],
       };
       this.room.broadcastAll(ctx);
-
-      ctx.trickRevealTimer = setTimeout(() => {
-        ctx.trickRevealTimer = null;
-        this.triggerTrickSweep(ctx);
-      }, holdMs);
+      this.holdTrick(ctx);
     } else {
       this.room.recordStatsIfMatchOver(ctx);
       this.room.broadcastAll(ctx);

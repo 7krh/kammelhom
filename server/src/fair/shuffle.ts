@@ -17,10 +17,13 @@ export const commitmentOf = (seed: string): string => createHash('sha256').updat
  * first deal and the seed itself after the match, so anyone can check that no deal was changed.
  */
 export class MatchShuffle {
-  private drawn = 0;
   readonly commitment: string;
 
-  constructor(readonly seed: string = randomBytes(32).toString('hex')) {
+  constructor(
+    readonly seed: string = randomBytes(32).toString('hex'),
+    /** How many random numbers were used, to continue the match on another server. */
+    public drawn = 0
+  ) {
     this.commitment = commitmentOf(seed);
   }
 

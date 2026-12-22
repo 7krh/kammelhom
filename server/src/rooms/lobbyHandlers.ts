@@ -47,7 +47,7 @@ export function registerLobbyHandlers(on: Listen, socket: Socket, rooms: RoomMan
     ack(rooms.getPublicRooms());
   });
 
-  on('room:join', parseJoin, (req, ack) => rooms.join(socket, req, ack), 'join');
+  on('room:join', parseJoin, (req, ack) => void rooms.findAndJoin(socket, req, ack), 'join');
 
   on('room:leave', nothing, (_, ack) => {
     rooms.leave(socket, true);

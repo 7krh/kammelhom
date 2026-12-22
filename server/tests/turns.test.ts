@@ -25,7 +25,7 @@ describe('turn clock', () => {
       [timer]: setTimeout(ended, 1000),
       decision: {},
     } as unknown as RoomContext;
-    const out = { broadcastAll: vi.fn(), broadcastMeta: vi.fn(), broadcastRoomList: vi.fn(), recordStatsIfMatchOver: vi.fn() };
+    const out = { broadcastAll: vi.fn(), broadcastMeta: vi.fn(), broadcastRoomList: vi.fn(), recordStatsIfMatchOver: vi.fn(), broadcastResult: vi.fn() };
 
     new RoomTurns(out).scheduleNextAction(ctx);
     vi.advanceTimersByTime(1000);
@@ -39,7 +39,7 @@ describe('turn clock', () => {
     const ctx = {
       state, shuffle: new MatchShuffle(), trickReveal: null, decision: {}, afkUntilBySeat: {}, autoPlaySeats: new Set(), sawaTappedSeats: new Set(),
     } as unknown as RoomContext;
-    const out = { broadcastAll: vi.fn(), broadcastMeta: vi.fn(), broadcastRoomList: vi.fn(), recordStatsIfMatchOver: vi.fn() };
+    const out = { broadcastAll: vi.fn(), broadcastMeta: vi.fn(), broadcastRoomList: vi.fn(), recordStatsIfMatchOver: vi.fn(), broadcastResult: vi.fn() };
     return { ctx, state, round: state.round!, turns: new RoomTurns(out) };
   };
 

@@ -26,18 +26,15 @@ export const App: React.FC = () => {
   // Automatically sync Discord account & saved voice/audio preferences upon connection
   useEffect(() => {
     if (!identity || identity.discordOnlyBlocked || !game.connected) return;
-    void game.syncAccount({ displayName: identity.username }).then(async ({ ok, activeRoomId }) => {
+    void game.syncAccount({ displayName: identity.username }).then(async ({ ok }) => {
       // Reconnected during a game: the new connection has to take its seat again
       const { match, meta, joinRoom, leaveRoom, showToast } = liveRef.current;
       if (!ok || !match) return;
       const { roomId, phase } = match;
       const spectate = Boolean(meta.isSpectator);
-      const stillThere =
-        spectate || activeRoomId === roomId || phase === 'waiting' || phase === 'match_over';
-      if (stillThere) {
-        const joined = await joinRoom({ roomId, playerName: identity.username, spectate });
-        if (joined.ok) return;
-      }
+      const rejoin = !spectate && phase !== 'waiting' && phase !== 'match_over';
+      const joined = await joinRoom({ roomId, playerName: identity.username, spectate, rejoin });
+      if (joined.ok) return;
       leaveRoom();
       showToast('انتهت الجلسة أثناء انقطاع الاتصال');
     });

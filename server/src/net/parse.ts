@@ -63,6 +63,8 @@ export interface JoinRequest {
   soloBots: boolean;
   isPrivate: boolean;
   spectate: boolean;
+  /** Only take back the seat held before the connection dropped. */
+  rejoin: boolean;
   discordInstanceId?: string;
   settings: Partial<MatchSettings>;
 }
@@ -77,6 +79,7 @@ export const parseJoin: Parser<JoinRequest> = (v) => {
     soloBots: v.soloBots === true,
     isPrivate: v.isPrivate === true,
     spectate: v.spectate === true,
+    rejoin: v.rejoin === true,
     discordInstanceId: cleanText(v.discordInstanceId, 64) || undefined,
     settings: parseSettings(v.settings) ?? {},
   };

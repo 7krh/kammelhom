@@ -9,19 +9,21 @@ import {
   type SeatPlayer,
 } from '@kammelhom/engine';
 import { userOf } from '../auth/sessions.js';
-import { MatchShuffle } from '../fair/shuffle.js';
+import { config } from '../config.js';
 import { createLimits, createListener, type Ack } from '../net/listen.js';
 import type { JoinRequest } from '../net/parse.js';
-import { KeyedBuckets, TokenBucket } from '../net/rateLimit.js';
+import { KeyedBuckets } from '../net/rateLimit.js';
 import { AccountStore, isValidVoiceActor, type VoiceActorId } from '../store/accountStore.js';
+import { MemoryTableStore, type TableStore } from '../store/tableStore.js';
 import { registerGameHandlers } from './gameHandlers.js';
 import { registerLobbyHandlers } from './lobbyHandlers.js';
 import { countHumanPlayers, ensureDistinctBotVoices, makeBot, SEATS } from './seats.js';
+import { SharedTables } from './sharedTables.js';
+import { createTable } from './table.js';
 import { RoomTurns, type RoomOutput } from './turns.js';
 import type { PublicRoomSummary, RoomContext } from './types.js';
 import { buildMeta, buildSpectatorView } from './views.js';
 
-const MAX_ROOMS = 500;
 const MAX_SOCKETS_PER_ACCOUNT = 5;
 /** How long a table waits for its players to reconnect. */
 const EMPTY_ROOM_MS = 5 * 60 * 1000;
@@ -33,12 +35,15 @@ export class RoomManager implements RoomOutput {
   private limits = createLimits();
   private passwordTries = new KeyedBuckets(5, 0.1);
   private roomListTimer: NodeJS.Timeout | null = null;
+  private tables: SharedTables;
   readonly turns = new RoomTurns(this);
 
   constructor(
     private io: Server,
-    readonly accountStore: AccountStore = new AccountStore()
+    readonly accountStore: AccountStore = new AccountStore(),
+    tableStore: TableStore = new MemoryTableStore()
   ) {
+    this.tables = new SharedTables(tableStore, config.tableLeaseMs, (ctx) => this.letGo(ctx));
     setInterval(() => this.removeEmptyRooms(), 60 * 1000).unref();
   }
 
@@ -107,19 +112,82 @@ export class RoomManager implements RoomOutput {
     return SEATS.find((s) => !ctx.state.players[s].isBot && ctx.state.players[s].id === userId);
   }
 
-  private generateUniqueRoomId(): string {
+  // --- Tables shared between servers ---
+
+  private async newRoomCode(): Promise<string> {
     for (let i = 0; i < 20; i++) {
       const code = String(randomInt(1000, 10_000));
-      if (!this.rooms.has(code)) return code;
+      if (!this.rooms.has(code) && (await this.tables.reserve(code))) return code;
     }
     return String(randomInt(100_000, 1_000_000));
   }
 
+  /** Brings a table here if its server is gone. False while another server still runs it. */
+  private async bringHere(roomId: string): Promise<boolean> {
+    // A crashed server keeps its tables until its lease ends
+    const giveUpAt = Date.now() + config.tableLeaseMs + 1000;
+    while (!this.rooms.has(roomId)) {
+      const found = await this.tables.take(roomId);
+      if (found === 'missing' || this.rooms.has(roomId)) return true;
+      if (found !== 'busy') {
+        this.adopt(found);
+        return true;
+      }
+      if (Date.now() > giveUpAt) return false;
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+    return true;
+  }
+
+  private adopt(ctx: RoomContext): void {
+    ctx.emptySince = Date.now();
+    this.rooms.set(ctx.state.roomId, ctx);
+    this.turns.restore(ctx, config.tableReturnMs);
+    setTimeout(() => {
+      if (this.rooms.get(ctx.state.roomId) !== ctx) return;
+      for (const s of SEATS) {
+        if (!ctx.state.players[s].isBot && !ctx.socketBySeat[s]) this.vacate(ctx, s, false);
+      }
+    }, config.tableReturnMs).unref();
+  }
+
+  /** Another server runs this table now, so its players must reconnect to reach it. */
+  private letGo(ctx: RoomContext): void {
+    this.turns.clearAllTimers(ctx);
+    this.rooms.delete(ctx.state.roomId);
+    for (const socketId of [...ctx.seatBySocket.keys(), ...ctx.spectators.keys()]) {
+      this.socketToRoom.delete(socketId);
+      this.io.sockets.sockets.get(socketId)?.disconnect(true);
+    }
+    this.broadcastRoomList();
+  }
+
+  async handOver(): Promise<void> {
+    for (const ctx of this.rooms.values()) this.turns.clearAllTimers(ctx);
+    await this.tables.handOver();
+  }
+
   // --- Joining and leaving ---
 
-  join(socket: Socket, req: JoinRequest, ack: Ack): void {
+  async findAndJoin(socket: Socket, req: JoinRequest, ack: Ack): Promise<void> {
+    try {
+      const roomId = req.roomId || (await this.newRoomCode());
+      const here = await this.bringHere(roomId);
+      if (!socket.connected) return;
+      const ctx = this.rooms.get(roomId);
+      const seatIsGone = !ctx || this.seatOfUser(ctx, userOf(socket).id) === undefined;
+      if (here && req.rejoin && seatIsGone) ack({ ok: false, error: 'انتهت الجلسة أثناء انقطاع الاتصال' });
+      else if (here) this.join(socket, { ...req, roomId }, ack);
+      else ack({ ok: false, error: 'تعذر الوصول إلى الجلسة، حاول بعد قليل' });
+    } catch (err) {
+      console.error('[socket] room:join failed', err);
+      ack({ ok: false, error: 'حدث خطأ غير متوقع' });
+    }
+  }
+
+  private join(socket: Socket, req: JoinRequest, ack: Ack): void {
     const user = userOf(socket);
-    const roomId = req.roomId || this.generateUniqueRoomId();
+    const { roomId } = req;
     const name = user.name || req.playerName || 'لاعب';
     const prefs = this.accountStore.getAccount(user.id)?.preferences;
     const voiceActor: VoiceActorId = isValidVoiceActor(req.voiceActor)
@@ -140,7 +208,7 @@ export class RoomManager implements RoomOutput {
         ack({ ok: false, error: 'لا توجد جلسة بهذا الكود' });
         return;
       }
-      if (this.rooms.size >= MAX_ROOMS) {
+      if (this.rooms.size >= config.maxTables) {
         ack({ ok: false, error: 'السيرفر ممتلئ حالياً، حاول بعد قليل' });
         return;
       }
@@ -156,35 +224,14 @@ export class RoomManager implements RoomOutput {
         targetScore: req.settings.targetScore ?? 152,
         enableDeckCut: false,
       });
-      ctx = {
+      ctx = createTable({
         state,
-        shuffle: new MatchShuffle(),
         hostName: name,
         hostAvatarUrl: user.avatarUrl,
         isPrivate: req.isPrivate || req.password.length > 0,
         password: req.password || null,
-        passwordTries: new TokenBucket(60, 1),
         discordInstanceId: req.discordInstanceId,
-        createdAt: Date.now(),
-        statsRecorded: false,
-        leftSeats: new Map(),
-        emptySince: null,
-        socketBySeat: {},
-        seatBySocket: new Map(),
-        spectators: new Map(),
-        botTimer: null,
-        turnTimer: null,
-        trickRevealTimer: null,
-        qaydTimer: null,
-        sawaTimer: null,
-        turnDeadlineAt: null,
-        decision: {},
-        afkUntilBySeat: {},
-        autoPlaySeats: new Set(),
-        sawaTappedSeats: new Set(),
-        trickReveal: null,
-        chat: [],
-      };
+      });
       this.rooms.set(roomId, ctx);
     } else if (ctx.password && this.seatOfUser(ctx, user.id) === undefined) {
       // A returning player keeps their seat without typing the password again.
@@ -318,6 +365,7 @@ export class RoomManager implements RoomOutput {
   private remove(ctx: RoomContext): void {
     this.turns.clearAllTimers(ctx);
     this.rooms.delete(ctx.state.roomId);
+    this.tables.remove(ctx.state.roomId);
     this.broadcastRoomList();
   }
 
@@ -365,6 +413,7 @@ export class RoomManager implements RoomOutput {
   }
 
   private sendToRoom(ctx: RoomContext, withState: boolean): void {
+    if (this.rooms.get(ctx.state.roomId) === ctx) this.tables.changed(ctx);
     const playerMeta = buildMeta(ctx, false);
     for (const [socketId, seat] of ctx.seatBySocket) {
       const sock = this.io.sockets.sockets.get(socketId);
