@@ -2,13 +2,13 @@ import type { MatchSettings } from './types.js';
 
 /** What the server and the game say to each other about accounts, ranked play and seasons. */
 
-export type SignInMethod = 'discord' | 'google' | 'email';
+export type SignInMethod = 'discord' | 'google' | 'email' | 'password';
 
 /** Fixed codes, so the game can explain them in either language. */
 export type OnlineError =
   | 'SIGN_IN_REQUIRED' | 'COOLDOWN' | 'RANKED_CLOSED' | 'RANKED_BANNED' | 'NEEDS_CASUAL_MATCHES' | 'IN_MATCH'
   | 'NOT_FOUND' | 'NOT_ALLOWED' | 'FULL' | 'ENDED' | 'INVALID' | 'LIMIT' | 'USED_BY_OTHER' | 'LAST_METHOD'
-  | 'WRONG_CODE' | 'NOT_CONFIGURED' | 'UNAVAILABLE';
+  | 'WRONG_CODE' | 'WRONG_PASSWORD' | 'NAME_TAKEN' | 'NOT_CONFIGURED' | 'UNAVAILABLE';
 /** Every answer below is `T & { ok: true }` or this. */
 export interface OnlineFailure { ok: false; code: OnlineError; retryAt?: number }
 
@@ -40,6 +40,11 @@ export interface SiteConfig {
 // GET    /auth/discord/start | /auth/google/start    ?link=1 adds it to the signed-in account; comes back to /?signin=ok|linked|USED_BY_OTHER|failed
 // POST   /auth/email/start   { email, lang }         { ok }
 // POST   /auth/email/verify  { email, code, link? }  { ok }
+// A username and password, for players without Discord, Google or email. The recovery code is shown once.
+// POST   /auth/password/register { username, password, link? }         { ok, recoveryCode }
+// POST   /auth/password/login    { username, password }                { ok }
+// POST   /auth/password/reset    { username, recoveryCode, password }  { ok, recoveryCode }  ends all other sessions
+// POST   /auth/password/change   { password, newPassword }             { ok }                ends all other sessions
 // POST   /auth/unlink        { method }              { ok }
 // POST   /auth/logout | /auth/logout-all             { ok }
 // PATCH  /me { name }   GET /me/export   DELETE /me  { ok }
@@ -89,6 +94,21 @@ export type PlayerReportReason = 'cheating' | 'bot' | 'left' | 'abuse';
 // Server to client:  queue:status QueueStatus | null   queue:offer QueueOffer | null
 //                    queue:ended { reason: 'declined' | 'other_declined' | 'closed'; backInQueue: boolean }
 //                    ranked:start { matchId, roomId, seat: Seat }   ranked:result RankedResult   session:ended {}
+
+// --- Quick play: four real people, no rating, never bots ---
+
+/** After this long without a table, the game says that nobody is around and offers bots or a table. */
+export const QUICK_NOBODY_MS = 45_000;
+/** `searching` counts everyone in quick play, this player too. */
+export interface QuickStatus { waitingSince: number; searching: number }
+// Client to server:  quick:join {} -> { ok } | OnlineFailure   quick:leave {} -> { ok }
+// Server to client:  quick:status QuickStatus | null   quick:start { roomId, seat: Seat }   (seated already, and the match starts by itself)
+
+// --- The room before a friendly match ---
+// `room:join` opens a table with three open seats, or with `soloBots` a match against bots that starts at once.
+// The host is in RoomMeta as `hostSeat`. Only the host may start, change the settings or the seats:
+// room:set_seat { seat, to: 'open' | 'bot' } -> { ok } | { ok: false, error }   on a player: takes them out, and they are told
+// game:start is refused while a seat is open. A private table is not in the list and is joined by its code or /?table=CODE.
 
 // --- Seasons players make themselves, for their friends ---
 

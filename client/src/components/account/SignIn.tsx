@@ -11,6 +11,7 @@ export const METHOD_NAMES: Record<SignInMethod, string> = {
   discord: 'ديسكورد',
   google: 'Google',
   email: 'البريد',
+  password: 'اسم المستخدم',
 };
 
 export const MethodMark: React.FC<{ method: SignInMethod }> = ({ method }) => {

@@ -78,6 +78,20 @@ async function enterDev(): Promise<DoorAnswer> {
 }
 let entering: Promise<DoorAnswer> | undefined;
 
+/** Who the player is in the real game, kept while its page is open inside Discord. */
+const PLAYER_KEY = 'kammelhom_activity_player';
+const DISCORD_WAIT_MS = 15_000;
+
+/**
+ * Coming back from dev, the page was opened by our own page and not by Discord. Discord's SDK then writes to
+ * the wrong address and waits forever, so the game goes on with who it already knew.
+ */
+function playerBefore(): DiscordIdentity | null {
+  const known = sessionStorage.getItem(PLAYER_KEY);
+  if (known === null || !document.referrer.startsWith(`${window.location.origin}/`)) return null;
+  return JSON.parse(known) as DiscordIdentity;
+}
+
 async function askSession(url: string, body: object): Promise<{ session?: string } | 'refused' | 'no-pass'> {
   const res = await fetch(url, {
     method: 'POST',
@@ -158,6 +172,9 @@ export async function initDiscordIdentity(): Promise<DiscordIdentity> {
     };
   }
 
+  const before = playerBefore();
+  if (before) return before;
+
   const clientId =
     (import.meta.env.VITE_DISCORD_CLIENT_ID as string | undefined)?.trim() ||
     (await fetchConfig())?.discordClientId;
@@ -175,7 +192,10 @@ export async function initDiscordIdentity(): Promise<DiscordIdentity> {
   // Loaded only inside Discord: it is a quarter of the app's code
   const { DiscordSDK } = await import('@discord/embedded-app-sdk');
   const discordSdk = new DiscordSDK(clientId);
-  await discordSdk.ready();
+  await Promise.race([
+    discordSdk.ready(),
+    new Promise((_, fail) => setTimeout(() => fail(new Error('Discord did not answer')), DISCORD_WAIT_MS)),
+  ]);
 
   const { code } = await discordSdk.commands.authorize({
     client_id: clientId,
@@ -199,7 +219,7 @@ export async function initDiscordIdentity(): Promise<DiscordIdentity> {
   };
 
   const { user } = await discordSdk.commands.authenticate({ access_token });
-  return {
+  const player: DiscordIdentity = {
     inDiscord: true,
     discordOnlyBlocked: false,
     session,
@@ -209,4 +229,6 @@ export async function initDiscordIdentity(): Promise<DiscordIdentity> {
       : undefined,
     instanceId: discordSdk.instanceId,
   };
+  sessionStorage.setItem(PLAYER_KEY, JSON.stringify(player));
+  return player;
 }

@@ -39,8 +39,8 @@ export function codeMail(code: string, lang: Language): Content {
 }
 
 const METHOD_NAMES: Record<Language, Record<SignInMethod, string>> = {
-  ar: { discord: 'ديسكورد', google: 'Google', email: 'البريد' },
-  en: { discord: 'Discord', google: 'Google', email: 'email' },
+  ar: { discord: 'ديسكورد', google: 'Google', email: 'البريد', password: 'اسم المستخدم' },
+  en: { discord: 'Discord', google: 'Google', email: 'email', password: 'username' },
 };
 
 /** In both languages, because we do not store which one the player reads. */

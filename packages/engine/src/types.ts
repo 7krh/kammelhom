@@ -249,6 +249,8 @@ export interface SeatPlayer {
   voiceActor?: string;
   isBot: boolean;
   connected: boolean;
+  /** Before the match only: nobody sits here yet. `isBot` is true too, so code that looks for people skips it. */
+  open?: boolean;
 }
 
 export interface MatchSettings {

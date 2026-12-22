@@ -222,4 +222,5 @@ addEnglish({
   'الجهاز': 'Device',
   'الخطأ': 'Error',
   'وصلنا بلاغك، شكراً لك': 'We got your report, thank you',
+  'اسم المستخدم': 'Username',
 });

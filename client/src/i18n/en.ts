@@ -275,18 +275,6 @@ export const EN: Record<string, string> = {
   'سوا! كسب الأكلات المتبقية': 'Sawa! Took the remaining tricks',
 
   // --- Names for guests ---
-  'صقر': 'Falcon',
-  'ذيب': 'Wolf',
-  'نمر': 'Tiger',
-  'فهد': 'Cheetah',
-  'نجم': 'Star',
-  'برق': 'Lightning',
-  'رعد': 'Thunder',
-  'هلال': 'Crescent',
-  'موج': 'Wave',
-  'غيم': 'Cloud',
-  'جبل': 'Mountain',
-  'نسيم': 'Breeze',
 
   // --- Bots ---
   'بوت 1': 'Bot 1',
