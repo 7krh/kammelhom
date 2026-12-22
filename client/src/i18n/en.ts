@@ -50,7 +50,6 @@ export const EN: Record<string, string> = {
   'كمّلهم متاح داخل ديسكورد فقط': 'Kammelhom is only available inside Discord',
   'افتح اللعبة من قائمة الأنشطة داخل أي قناة صوتية في ديسكورد.':
     'Open the game from the Activities menu in any Discord voice channel.',
-  'أبو محمد': 'Abu Mohammed',
   'لاعب ديسكورد': 'Discord player',
   'لاعب': 'Player',
 
@@ -275,11 +274,25 @@ export const EN: Record<string, string> = {
   'خسارة على المشتري': 'The buyer lost',
   'سوا! كسب الأكلات المتبقية': 'Sawa! Took the remaining tricks',
 
+  // --- Names for guests ---
+  'صقر': 'Falcon',
+  'ذيب': 'Wolf',
+  'نمر': 'Tiger',
+  'فهد': 'Cheetah',
+  'نجم': 'Star',
+  'برق': 'Lightning',
+  'رعد': 'Thunder',
+  'هلال': 'Crescent',
+  'موج': 'Wave',
+  'غيم': 'Cloud',
+  'جبل': 'Mountain',
+  'نسيم': 'Breeze',
+
   // --- Bots ---
-  'أبو فهد': 'Abu Fahad',
-  'سلمان': 'Salman',
-  'أبو سعد': 'Abu Saad',
-  'خالد': 'Khalid',
+  'بوت 1': 'Bot 1',
+  'بوت 2': 'Bot 2',
+  'بوت 3': 'Bot 3',
+  'بوت 4': 'Bot 4',
   'النظام': 'System',
 
   // --- Messages from the server ---

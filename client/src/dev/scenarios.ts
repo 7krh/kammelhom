@@ -31,7 +31,7 @@ export interface Scenario {
   record: () => { snaps: Snap[]; myTurnSec?: number; chat?: boolean };
 }
 
-const NAMES = ['أنت', 'سلمان', 'أبو سعد', 'خالد'];
+const NAMES = ['أنت', 'بوت 2', 'بوت 3', 'بوت 4'];
 const clone = (s: MatchState): Snap => structuredClone(s);
 
 function newMatch(): MatchState {

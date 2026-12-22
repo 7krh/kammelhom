@@ -1,4 +1,5 @@
 import type { SiteConfig } from '@kammelhom/engine';
+import { guestName } from './guestName';
 
 export interface DiscordIdentity {
   inDiscord: boolean;
@@ -138,7 +139,7 @@ export async function initDiscordIdentity(): Promise<DiscordIdentity> {
       inDiscord: false,
       discordOnlyBlocked: blocked,
       session: blocked ? null : '',
-      username: 'أبو محمد',
+      username: guestName(),
       dev: config?.site === 'dev' ? { realGame: config.realSite } : undefined,
     };
   }

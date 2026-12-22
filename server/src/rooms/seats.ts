@@ -4,13 +4,11 @@ import type { RoomContext } from './types.js';
 
 export const SEATS: readonly Seat[] = [0, 1, 2, 3];
 
-const BOT_NAMES = ['أبو فهد', 'سلمان', 'أبو سعد', 'خالد'];
-
 export function makeBot(seat: Seat, voiceActor?: VoiceActorId): SeatPlayer {
   return {
     seat,
     id: `bot-${seat}`,
-    name: BOT_NAMES[seat],
+    name: `بوت ${seat + 1}`,
     voiceActor: voiceActor ?? VALID_VOICE_ACTORS[seat % VALID_VOICE_ACTORS.length],
     isBot: true,
     connected: true,
