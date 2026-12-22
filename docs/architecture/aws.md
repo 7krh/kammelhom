@@ -23,7 +23,7 @@ Kammelhom is a four-player card game with a server that deals the cards and runs
 | Results, seasons, emails | SQS, Lambda, EventBridge Scheduler, SES | Decided |
 | Delivery | One push tests, builds one image, proves it in dev, then prod after one click | Decided |
 | Environments | Separate AWS accounts for dev and prod. Only developers can open dev | Decided |
-| Region | Europe (Frankfurt) | Proposed |
+| Region | Europe (Stockholm), `eu-north-1` | Decided |
 
 **Estimated cost:** about **$56 a month** while testing and **$68** at launch, before tax and domain ([section 14](#14-cost)).
 
@@ -55,13 +55,14 @@ Accounts, matchmaking and ranking are designed in [accounts-and-ranked.md](accou
 | Bahrain `me-south-1` | About 112 ms Riyadh to Manama in one public test | $0.04208 | AWS said on 15 Sep 2026 that it cannot restore resources held only in this Region; next update expected early 2027 | **Do not use** |
 | UAE `me-central-1` | Azure and Oracle in Dubai: 33 ms | $0.04208 | One of three zones (`mec1-az2`) cannot be restored; work on the others continues | **Do not use** |
 | Saudi Arabia | Other clouds in Riyadh: 16 to 25 ms | Not published | Announced for December 2026. Not in the AWS Regions list when checked, and no launch notice found | **Move here later** |
-| Frankfurt `eu-central-1` | About 92 ms from Riyadh | $0.03725 | Normal, enabled by default | **Proposed** |
-| Milan `eu-south-1` | 71 to 80 ms | $0.03886 | Normal, must be enabled first | Runner-up |
+| Frankfurt `eu-central-1` | About 92 ms from Riyadh | $0.03725 | Normal, enabled by default | Runner-up |
+| Stockholm `eu-north-1` | About 20 ms more than Frankfurt in one quick test from Saudi Arabia | $0.0356 | Normal, enabled by default | **Chosen** |
+| Milan `eu-south-1` | 71 to 80 ms | $0.03886 | Normal, must be enabled first | Not chosen |
 | Mumbai `ap-south-1` | Unclear: 211 ms from Riyadh in one test, about 37 ms from Bahrain in another | $0.02383 | Normal, enabled by default | Test it: cheapest, but routing varies |
 
-**Why Frankfurt.** Turns last 10 seconds or more, so a delay near 100 ms is noticeable but does not decide games. A Region that works matters more than 20 ms. Frankfurt has every service in this plan and needs no opt-in. CloudFront also has edge locations in Riyadh and Jeddah, so static files are served from inside the country and TLS starts there.
+**Why Stockholm.** The owner chose it. It costs about 8% less than Frankfurt for this setup. Turns last 10 seconds or more, so a delay near 100 ms is noticeable but does not decide games. A Region that works matters more than 20 ms. Stockholm has the services of the first version, including CloudFront VPC origins and Valkey Serverless, and needs no opt-in. CloudFront also has edge locations in Riyadh and Jeddah, so static files are served from inside the country and TLS starts there.
 
-**What would change this.** Stage 0 measures Frankfurt, Milan and Mumbai from real Saudi home and mobile connections. If one is at least 30 ms better at the 95th percentile, use it. When the Saudi Region opens, move after checking that Fargate, ALB, DynamoDB, Valkey Serverless and Lambda work there and what they cost. The Region is one Terraform variable, but moving still means copying data and changing DNS.
+**What would change this.** Stage 0 measures Stockholm, Frankfurt, Milan and Mumbai from real Saudi home and mobile connections. If one is at least 30 ms better at the 95th percentile, use it. When the Saudi Region opens, move after checking that Fargate, ALB, DynamoDB, Valkey Serverless and Lambda work there and what they cost. The Region is one Terraform variable, but moving still means copying data and changing DNS.
 
 **Lesson from 2026.** Several zones in one Region failed together, and data held only there was lost. Prod backups are therefore copied to a second Region ([section 12](#12-backups-and-recovery)).
 
@@ -223,7 +224,7 @@ These are Terraform values. **How many players one server can hold is unknown un
 | Static files | From the container, cached by CloudFront | S3 |
 | AWS account | One | Dev and prod apart |
 | Accounts of players | In the container, **lost at every release** | DynamoDB |
-| Cost, always on | About $41 a month | Sleeps at night |
+| Cost, always on | About $38 a month | Sleeps at night |
 
 
 ```mermaid
@@ -478,9 +479,9 @@ Logs are JSON with a match ID, room, server and version. They never contain card
 
 ## 14. Cost
 
-Frankfurt, US dollars, 730 hours a month, on-demand prices without tax or credits. Published AWS price data read on 22 December 2026.
+Stockholm, US dollars, 730 hours a month, on-demand prices without tax or credits. Published AWS price data read on 22 December 2026.
 
-**Unit prices:** Fargate Arm $0.03725 per vCPU-hour and $0.00409 per GB-hour · ALB $0.027 per hour and $0.008 per LCU-hour · public IPv4 $0.005 per hour · Valkey Serverless $0.101 per GB-hour (at least 0.1 GB) and $0.0027 per million units · DynamoDB $0.7625 per million write units · SQS $0.40 per million requests after the first million · NAT gateway $0.052 per hour and per GB · logs $0.63 per GB.
+**Unit prices:** Fargate Arm $0.0356 per vCPU-hour and $0.00392 per GB-hour · ALB $0.02394 per hour and $0.0076 per LCU-hour · public IPv4 $0.005 per hour · Valkey Serverless $0.089 per GB-hour (at least 0.1 GB) and $0.0024 per million units · DynamoDB $0.67 per million write units · SQS $0.40 per million requests after the first million · Frankfurt prices, not rechecked: NAT gateway $0.052 per hour and per GB, logs $0.63 per GB.
 
 ### Student setup
 
@@ -488,18 +489,18 @@ Dev wakes on each push and sleeps at night, assumed 60 hours a month.
 
 | Item | Prod, testing | Prod, launch | Dev |
 |---|---:|---:|---:|
-| Game servers: one, then two (0.25 vCPU, 0.5 GB) | 8.29 | 16.58 | 0.68 |
-| Load balancer with light traffic | 20.29 | 20.29 | 1.67 |
+| Game servers: one, then two (0.25 vCPU, 0.5 GB) | 7.93 | 15.86 | 0.65 |
+| Load balancer with light traffic | 18.03 | 18.03 | 1.48 |
 | Public IPv4: two for the load balancer, one per server | 10.95 | 14.60 | 0.90 |
-| Valkey Serverless (deleted while dev sleeps) | 7.50 | 7.50 | 0.60 |
+| Valkey Serverless (deleted while dev sleeps) | 6.62 | 6.62 | 0.54 |
 | DynamoDB, rounded up | 1.00 | 1.00 | 0.10 |
 | CloudFront Free plan with WAF | 0.00 | 0.00 | 0.00 |
 | SQS, Lambda, Scheduler, inside free allowances | 0.00 | 0.00 | 0.00 |
 | Logs, metrics, alarms | 2.15 | 2.15 | 0.45 |
 | Images, files, DNS zone | 0.65 | 0.65 | 0.65 |
-| **Total** | **about 51** | **about 63** | **about 5** |
+| **Total** | **about 47** | **about 59** | **about 5** |
 
-**With dev: about $56 a month while testing, about $68 at launch.** Usage-based lines are estimates. A domain is extra.
+**With dev: about $52 a month while testing, about $64 at launch.** Usage-based lines are estimates. A domain is extra.
 
 ### Hardened setup, for later
 
@@ -516,7 +517,7 @@ Decided: AWS only, the mix of always-on servers and serverless parts, Valkey, Dy
 
 | # | Decision | Recommendation |
 |---|---|---|
-| 1 | Region | Frankfurt now, confirmed by stage 0. Review Saudi Arabia after launch |
+| 1 | Region | Decided: Stockholm. Review Saudi Arabia after launch |
 | 2 | AWS accounts | Three: management, dev, prod |
 | 3 | Prod approval | One click at first. Automatic after about ten clean releases |
 | 4 | Dev schedule | Wake on push, sleep at night |
@@ -589,7 +590,7 @@ Say "designed" until a stage is built, and "built" only for finished stages.
 | Why DynamoDB for ranked data? | One transaction covers a match and four ratings, it has no single machine to fail, and it costs under $1. I gave up free-form queries, so I store pair history and can export to Athena |
 | Why both Valkey and DynamoDB? | One is fast and temporary, the other is permanent |
 | How do you stop two servers running one table? | A lease, and a check on every save. A server that lost its lease cannot write |
-| Why Frankfurt for Saudi players? | Bahrain and the UAE lost capacity in 2026, and the Saudi Region was not open. A turn-based game can accept about 90 ms |
+| Why Europe for Saudi players? | Bahrain and the UAE lost capacity in 2026, and the Saudi Region was not open. A turn-based game can accept about 100 ms |
 | Why public subnets? | It saves about $38 a month per NAT gateway. Inbound traffic is still limited to the load balancer |
 | How do you know prod runs what you tested? | The same digest, and a signature check |
 
