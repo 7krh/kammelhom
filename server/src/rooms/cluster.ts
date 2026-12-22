@@ -1,3 +1,4 @@
+import type { OnlineError } from '@kammelhom/engine';
 import type { SessionUser } from '../auth/sessions.js';
 import type { Ack } from '../net/listen.js';
 import type { Bus } from '../net/bus.js';
@@ -13,6 +14,8 @@ type Message = { from: string } & (
   | { type: 'lobby'; rooms: PublicRoomSummary[]; seats: [userId: string, roomId: string][] }
   | { type: 'seated'; userId: string; roomId: string; socketId: string }
   | { type: 'bye' }
+  | { type: 'queue' }
+  | { type: 'user'; userId: string; event: string; data: unknown }
   // To the server that runs the table
   | { type: 'event'; socketId: string; user: SessionUser; event: string; payload: unknown; call?: number }
   | { type: 'gone'; socketId: string }
@@ -31,11 +34,12 @@ export interface ClusterHost {
   localSeats(): [userId: string, roomId: string][];
   leaveOtherTables(userId: string, roomId: string, socketId: string): void;
   otherRoomsChanged(): void;
+  queueChangedElsewhere(): void;
   /** The server that ran this player's table is gone: find the table again. */
   findAgain(socket: Connection, req: JoinRequest): void;
 }
 
-export type JoinResult = { ok: boolean; moved?: boolean; error?: string };
+export type JoinResult = { ok: boolean; moved?: boolean; error?: string; code?: OnlineError };
 
 const ANSWER_MS = 4000;
 
@@ -137,12 +141,24 @@ export class Cluster {
     return [...this.others.values()].flatMap((o) => o.rooms);
   }
 
-  roomOf(userId: string): string | null {
-    for (const { seats } of this.others.values()) {
-      const seat = seats.find(([id]) => id === userId);
-      if (seat) return seat[1];
+  roomsOf(userId: string): string[] {
+    return [...this.others.values()].flatMap((o) => o.seats.filter(([id]) => id === userId).map(([, roomId]) => roomId));
+  }
+
+  queueChanged(): void {
+    this.bus.sendAll({ type: 'queue', from: this.id } satisfies Message);
+  }
+
+  /** Reaches a player wherever they are connected, at a table or not. */
+  tellUser(userId: string, event: string, data: unknown): void {
+    this.tellHere(userId, event, data);
+    this.bus.sendAll({ type: 'user', from: this.id, userId, event, data } satisfies Message);
+  }
+
+  private tellHere(userId: string, event: string, data: unknown): void {
+    for (const socket of this.host.connections.values()) {
+      if (socket.data.user.id === userId && !this.isGuest(socket.id)) socket.emit(event, data);
     }
-    return null;
   }
 
   /** One table per account: the other servers free any seat this player still has. */
@@ -250,6 +266,10 @@ export class Cluster {
         if (changed) this.host.otherRoomsChanged();
         return;
       }
+      case 'queue':
+        return this.host.queueChangedElsewhere();
+      case 'user':
+        return this.tellHere(message.userId, message.event, message.data);
       case 'seated':
         return this.host.leaveOtherTables(message.userId, message.roomId, message.socketId);
       case 'event': {

@@ -1,7 +1,11 @@
 import { io, type Socket } from 'socket.io-client';
 
 export async function newSession(baseUrl: string): Promise<string> {
-  const res = await fetch(`${baseUrl}/api/session`, { method: 'POST' });
+  const res = await fetch(`${baseUrl}/api/session`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ client: 'activity' }), // the only kind that gets the token itself
+  });
   return ((await res.json()) as { session: string }).session;
 }
 

@@ -2,7 +2,9 @@
 
 A design for signing in, storing results, finding fair matches and ranking players in Kammelhom.
 
-**Status: a plan. Nothing here is built unless it is marked "exists".** Outside facts were checked in
+**Status: accounts, sign-in with Discord, Google and email, ranked play, custom seasons and problem reports are
+built; the parts of ranked play that are not are named in its sections.** Signing out everywhere stores a time
+on the account, and sessions older than that no longer count. Outside facts were checked in
 December 2026 and are linked. The privacy section is an engineering reading of the law, not legal advice.
 
 | Label | Meaning |
@@ -15,7 +17,7 @@ December 2026 and are linked. The privacy section is an engineering reading of t
 
 | Topic | Choice | Status |
 |---|---|---|
-| Sign-in | Discord, plus a one-time code by email. Passkeys later. No passwords | Proposed |
+| Sign-in | Discord, Google, or a one-time code by email. Passkeys later. No passwords | Decided |
 | Guests | May play casual games; must sign in for ranked | Proposed |
 | Sessions | Random tokens stored in the database, so they can be revoked | Proposed |
 | Database | DynamoDB, behind an interface | Decided |
@@ -36,7 +38,7 @@ Three facts shape the design:
 
 Today a session is a signed token for a guest or a Discord user, accounts are one JSON file, and quick
 play opens a table with bots. Reading the code for this plan showed gaps that do no harm in casual games
-but would break ranked:
+but would break ranked. Ranked tables now follow the right-hand column:
 
 | Today | Problem in ranked | Change |
 |---|---|---|
@@ -138,7 +140,7 @@ Every guest already has a random id. In the new design a guest is a user item wi
 |---|---|
 | Token | 256 random bits. The database stores only its SHA-256 |
 | Website | Cookie `__Host-session` with `Secure`, `HttpOnly`, `SameSite=Lax` |
-| Discord Activity | A separate cookie with [`SameSite=None; Partitioned`](https://docs.discord.com/developers/activities/development-guides/networking) |
+| Discord Activity | The token itself, sent with each request and connection, because cookies are not reliable inside Discord's frame |
 | Lifetime | Accounts: 14 days unused, 30 days at most. Guests: 30 days unused |
 | Refresh | No refresh token. The server extends an active session and replaces the token once a day; the old one works for 60 more seconds |
 | Revoke | Delete the session item, then `io.in('user:<id>').disconnectSockets(true)` |
@@ -266,13 +268,15 @@ tells them apart.
 | Identity | `IDENTITY#<provider>#<subject>` | `IDENTITY` | User id |
 | Session | `SESSION#<token hash>` | `SESSION` | User id, client, last used, expiry |
 | Login code | `LOGIN#<email hash>` | `CODE` | Code hash, browser hash, tries, expiry |
-| Season | `SEASON` | `<number>` | Dates, ranked hours, rules version |
-| Rating | `USER#<id>` | `RATING#<season>` | `mu`, `sigma`, games, points, version |
-| Match | `MATCH#<id>` | `MATCH` | Season, status, seed commitment and seed, four players with rating before and after |
+| Seasons | `SEASONS` | `ALL` | All of them in one item, so overlaps are impossible |
+| Rating | `USER#<id>` | `RATING#<season>` | `mu`, `sigma`, games, points, rank. Indexed under `BOARD#<season>` |
+| Ranked state | `USER#<id>` | `RANKED` | Cooldown, times of leaving, last partners, ban |
+| Match | `MATCH#<id>` | `MATCH` | Season, status, seed, four players with rating before and after. Indexed while active |
 | My matches | `USER#<id>` | `PLAYED#<match id>` | Outcome and points, for the history page |
 | In a ranked match | `USER#<id>` | `ACTIVE` | Match id |
 | Pair | `PAIR#<lower id>#<higher id>` | `<season>` | Games as partners, as opponents, wins together, seconds between their queue joins |
-| Queue event | `USER#<id>` | `QUEUE#<time>` | Join, leave, decline, matched; queue size |
+| Report | `REPORT#<match id>` | `<reporter>#<reported>` | Reason. Indexed under `REPORTS`, kept 1 year |
+| Queue event (not built) | `USER#<id>` | `QUEUE#<time>` | Join, leave, decline, matched; queue size |
 | Match log | `MATCH#<id>` | `LOG` | Pointer to compressed moves in S3 |
 | Review case | `CASE#<id>` | `CASE` and `ACTION#<time>` | Section 11. Actions are only ever added |
 
@@ -281,13 +285,43 @@ Match ids are ordered by time, so history reads newest first.
 **Expiry.** Sessions, login codes and queue events carry a time after which DynamoDB deletes them. Deletion
 can come late, so the code also checks the time itself.
 
+### Custom seasons
+
+Players make seasons for their friends (`server/src/leagues`, "leagues" in the code). They have their own
+standings and never touch the ranked rating.
+
+| Item | PK | SK | Holds |
+|---|---|---|---|
+| Season | `LEAGUE#<id>` | `LEAGUE` | Name, code, owner, dates, rules, points, number of members |
+| Member | `LEAGUE#<id>` | `MEMBER#<user id>` | Random member id shown to others, name, status, results |
+| Deleted player | `LEAGUE#<id>` | `MEMBER#deleted#<member id>` | The results only |
+| Match | `LEAGUE#<id>` | `MATCH#<match id>` | Member ids, score. Index `groups` sorts matches by time |
+| Join code | `LEAGUECODE#<code>` | `LEAGUECODE` | Season id |
+| My seasons | `USER#<id>` | `LEAGUES` | Ids of the seasons this player is in or left |
+
+- **Limits** are in one place, `LIMITS` in `parse.ts`: 5 running seasons owned and 20 joined (their own
+  included), 60 stored per player with ended ones and those they left.
+- **What counts:** a match between four members, recorded no later than 3 hours after the end. A table may
+  only start a match while the season is active, so this lets the last matches finish. Someone who leaves or
+  is removed during the match still gets the result.
+- **Once only:** the match item is new and the four members have the version that was read, all in one
+  transaction. Repeats change nothing.
+- **Order:** points, wins, fewer matches, then who reached the points first. A full tie shares the place.
+- **Leaving** keeps the results out of sight; joining again brings them back, so nobody can wipe out losses.
+  A removed player cannot join again. An owner who leaves hands over to the longest member; without other
+  members the season is deleted.
+- **Deleted accounts** stay in the standings under an empty name, which the game shows as "deleted player".
+- **Expiry:** 90 days after the end. An ended season cannot be reopened. Matches hold no names and may stay
+  in the table longer, but cannot be read without the season.
+
 ### Indexes
 
-| Index | Key | Serves |
+One index, `groups`, holds every list; the first part of its key says which one.
+
+| List | Key | Serves |
 |---|---|---|
-| `byUser` | User id | Sign out everywhere: every session and identity of one user |
-| `leaderboard` | Season, then points | Leaderboard pages. A rating joins it after 10 games |
-| `open` | Status, then time | Matches still active and open review cases. Finished items leave it |
+| Leaderboard | Season, then points | Leaderboard pages. A rating joins it after 10 games |
+| Open | Status, then time | Matches still active and open review cases. Finished items leave it |
 
 ### Questions and how they are answered
 
@@ -305,67 +339,78 @@ If one season's leaderboard ever becomes too busy for one key, spread it over se
 
 ## 7. From queue to result
 
+**Exists:** `server/src/ranked` (queue, matches, rating, seasons) and `server/src/rooms/contests.ts` (tables).
+
 ```mermaid
 sequenceDiagram
   participant P as 4 players
   participant G as Game server
   participant V as Valkey
   participant DB as DynamoDB
-  participant Q as SQS
-  participant L as Lambda
 
   P->>G: queue:join
-  G->>DB: Load rating, check ban and cooldown
+  G->>DB: Load rating, check ban, cooldown and unfinished match
   G->>V: Add to the shared queue
-  Note over G,V: The matchmaker looks for the best four every 2 seconds
-  G-->>P: queue:found (15 seconds to accept)
-  P->>G: queue:accept
+  Note over G,V: Every 2 seconds one server looks for the best four
+  G-->>P: queue:offer (15 seconds to accept)
+  P->>G: queue:answer
   G->>DB: Create match (active) and four ACTIVE items, all or nothing
   G->>V: Create the ranked table
-  G-->>P: ranked:start and the seed's SHA-256
+  G-->>P: ranked:start
   P->>G: Play
   G->>V: Save table after every change
-  G->>Q: Finished match, with its id
-  G-->>P: ranked:result_pending
-  Q->>L: Deliver, again if it fails
-  L->>DB: finishMatch in one transaction
-  G->>DB: Read the match until it is finished
+  G->>DB: finishMatch in one transaction, tried again until it worked
   G-->>P: ranked:result
 ```
 
+An earlier plan sent results through SQS to a Lambda. It is not needed: the finished table stays in the shared
+store until its result is recorded, so it is already a queue that survives its server.
+
+### The shared queue
+
+The whole queue is one small document in Valkey with a version number. Every change is "read, change, save if
+nobody else did" (`queueState.ts` holds the changes as plain functions). So:
+
+- any server can add, remove or match players, and two servers can never use one player twice
+- there is no leader that could fail. Whichever server looks first after 2 seconds makes the tables
+- one key means one slot, as cluster mode requires.
+
+Every server compares the document with what it last told its own players. A lost message between servers only
+delays the news by a second.
+
 ### Recording a result exactly once
 
-SQS can deliver a message twice, so `finishMatch` must be safe to repeat:
+`finish` in `matches.ts` is safe to repeat:
 
-1. Read the match. If it is `finished`, stop: the work is done. If it is `void`, stop.
+1. Read the match. If it is `finished` or `void`, return that result: the work is done.
 2. Read the four ratings with their version numbers and calculate the new ones.
-3. Write everything in **one transaction**, which succeeds completely or not at all:
-   - the match becomes `finished`, **only if it is still `active`**
+3. Write everything in **one transaction** of 23 items, which succeeds completely or not at all:
+   - the match becomes `finished` or `void`, **only if it was not changed since step 1**
    - each rating gets its new value, **only if its version has not changed**
-   - four history items and six pair items are updated, and four `ACTIVE` items are removed.
+   - four history items, four player states (cooldown, last partners) and six pair items are updated, and
+     four `ACTIVE` items are removed.
 4. If a condition fails, start again from step 1.
-
-What this survives:
 
 | Moment | Result |
 |---|---|
-| The same message arrives twice | The second one finds a finished match and changes nothing |
-| Lambda dies halfway | Nothing was written. SQS delivers the message again |
-| DynamoDB is unreachable | SQS keeps the message, tries again, then moves it to a dead-letter queue and raises an alarm |
-| SQS is unreachable at the end of a match | The finished table stays in Valkey and its server keeps trying |
-| The server dies before sending | Another server takes the finished table and sends it |
+| Two servers record the same match | The second one finds a finished match and changes nothing |
+| The answer of the database is lost | The next try finds the finished match |
+| DynamoDB is unreachable | The table waits and its server tries every 5 seconds |
+| The server dies before recording | Another server finds the match in the list of active ones, takes the table and records it |
+| It dies after everyone accepted | After 3 seconds another server creates the match, or its table, with the same id |
 
-**Honest limit:** if Valkey loses the finished table *and* its server dies before SQS has it, the result is
-lost and the match becomes void. No rating changes.
+**Honest limit:** if Valkey loses the table *and* its server dies, the result is lost and the match becomes
+void. No rating changes.
 
 ### After a crash
 
-Another server continues the match with the same cards ([aws.md](aws.md#6-how-a-table-moves-between-servers)).
-The server running a ranked table marks the match as alive every 2 minutes. A scheduled Lambda voids active
-matches with no sign of life for 15 minutes and removes their `ACTIVE` items.
+Another server continues the match with the same cards ([aws.md](aws.md#6-how-a-table-moves-between-servers)),
+even if no player comes back: every 30 seconds each server looks for active matches whose table has no owner.
+The server running a ranked table marks the match as alive every 2 minutes. An active match without a table and
+without a sign of life for 15 minutes becomes void.
 
-Voided matches change no rating, and players see why. A second active match for the same player is refused
-by the `ACTIVE` item.
+A voided match changes no rating, except for players who had left it. A second active match for the same player
+is refused by the `ACTIVE` item.
 
 ## 8. Matchmaking
 
@@ -374,8 +419,8 @@ by the `ACTIVE` item.
 One queue, one rule set: 152 points, 15-second turns, no spectators. The queue is in Valkey, shared by all servers.
 A user has one queue entry, whatever number of tabs is open.
 
-To enter, a player needs a signed-in account, 3 finished casual matches, no ban or cooldown, and no
-unfinished match.
+To enter, a player needs a signed-in account, 3 finished casual matches (`RANKED_CASUAL_MATCHES`), no ban or
+cooldown, and no unfinished match. `RANKED_HOURS`, such as `20-24` in Riyadh time, limits when ranked is open.
 
 ### Algorithm
 
@@ -417,6 +462,19 @@ The match screen shows no names until everyone accepts, so nobody can decline to
   people at once helps more than any change to the algorithm, as the numbers below show.
 
 ### Simulated queue results
+
+`npm run sim:ranked` runs the real matchmaker. With seed 1 (5% of matches have a leaver):
+
+| Active ranked players | Median wait | 90th percentile | Gave up | Average favourite | Rating spread |
+|---:|---:|---:|---:|---:|---:|
+| 12 | 42 s | 90 s | 0.1% | 56.1% | 341 |
+| 20 | 46 s | 106 s | 0.5% | 56.6% | 399 |
+| 50 | 30 s | 130 s | 3.2% | 55.5% | 377 |
+| 200 | 16 s | 58 s | 0.0% | 53.5% | 253 |
+| 1,000 | 4 s | 20 s | 0.0% | 51.7% | 142 |
+
+The table below is older. It compared rules before anything was built, with a simpler copy of the queue.
+
 
 These are **simulated**, not measured from real players. A fixed group is always searching, playing or on a
 short break. Assumptions: true ratings spread with a standard deviation of 200 points, matches last about
@@ -513,6 +571,11 @@ The new player moves about four times as far as the partner, because less is kno
 
 ### Simulated rating results
 
+`npm run sim:ranked` with the real code, 5,000 players: the rating order matched true skill 0.462 after 10
+games, 0.681 after 30 and 0.867 after 100. The average rating moved by 18 points. The comparison below was made
+before, with throwaway scripts.
+
+
 **Simulated**, with 4,000 players and up to 100 matches each, in groups of similar rating. Nobody knows yet
 how much skill matters in real Baloot, so three levels were tried.
 
@@ -568,9 +631,12 @@ Check the lines after the first season.
 
 ### Seasons
 
-- **Length:** three months. The top 100 and final ranks are saved.
+- **Length:** three months. The board of an ended season (its top 1,000) stays readable.
 - **Season 0** is a public test, clearly labelled, and may be reset completely.
 - **Soft reset:** `μ = 1000 + 0.75 × (μ − 1000)` and `σ = min(250, √(σ² + 100²))`, then 5 placement matches.
+- **Who makes them:** an admin (`POST /admin/seasons`). They never overlap. In a running season only the name and
+  the end can change. If nobody planned one, the next starts by itself for `SEASON_MONTHS` months (3). While a
+  planned one is still ahead, ranked stays closed until it begins.
 - The reset is applied at a player's first match of the season, so there is no large job to run.
 - A match belongs to the season in which it started. The old season closes when its last match ends.
 
@@ -591,10 +657,10 @@ A soft reset costs a little accuracy and gives a fresh start. A full reset would
 | Situation | Rule |
 |---|---|
 | Player drops | Seat is kept. The normal 15-second turn runs, then a bot plays that turn |
-| Back in time | Takes over at once |
+| Back in time | Takes over at once. Any move, or a new connection, counts as being back |
 | Away for 120 seconds in a row, or 240 in total | Counts as having left. A bot finishes; the player cannot return |
 | Presses "Leave" | Same, after a clear warning |
-| Three or more players drop within 10 seconds | Probably our fault: the match is void |
+| Three or more players drop within 10 seconds and are not back 15 seconds later | Probably our fault: the match is void |
 | Someone leaves before the first card is played | Void for the other three; a loss for the leaver |
 
 | Player | Rating result when someone left |
@@ -603,7 +669,10 @@ A soft reset costs a little accuracy and gives a fresh start. A full reset would
 | Their partner | A win counts. A loss does not |
 | Opponents | Normal result |
 
-Leaving cooldowns within 7 days: 5 minutes, 30 minutes, 2 hours, then 24 hours.
+Leaving cooldowns within 7 days: 5 minutes, 30 minutes, 2 hours, then 24 hours, counted from the end of the
+match. Until then the leaver cannot queue anyway. A connected player who lets turns run out is away from the
+start of the first missed turn. The time a table needs to move to another server does not count. While a ranked
+match runs, joining any other table is refused, so nobody leaves by accident.
 
 Protecting the partner adds points to the system. If it happened in 5% of matches, the simulation showed an
 average rise of 34 points after 100 matches, which a soft reset absorbs. If a player's partners leave
@@ -670,30 +739,34 @@ existing `createListener`, so it is limited and checked.
 | `POST /api/auth/email/start`, `/verify` | Email code |
 | `POST /api/auth/logout`, `/logout-all` | End one session, or all |
 | `GET /api/me`, `GET /api/me/export`, `DELETE /api/me` | Profile, download, deletion |
-| `GET /api/seasons/current` | Season dates and rank lines |
-| `GET /api/leaderboard?season=&after=` | Pages of 50 |
-| `GET /api/me/matches?after=` | Match history |
+| `GET /api/ranked` | Season, rank lines, own rating, and why one may not play now (exists) |
+| `GET /api/ranked/board?season=&after=` | Pages of 50 (exists) |
+| `GET /api/ranked/seasons` | All seasons (exists) |
+| `GET /api/ranked/history?after=` | Own matches, newest first (exists) |
+| `POST /api/admin/seasons`, `PATCH /api/admin/seasons/:id` | Plan and change seasons, admins only (exists) |
+
+All of the following exist. The exact shapes are in `packages/engine/src/online.ts`.
 
 | Client to server | Payload | Reply |
 |---|---|---|
-| `queue:join` | none | `{ ok, waitingSince }` or `{ ok: false, code, retryAt }` |
-| `queue:leave` | none | `{ ok }` |
-| `queue:accept`, `queue:decline` | `{ offerId }` | `{ ok }` |
-| `ranked:abandon` | `{ matchId }` | `{ ok }` |
-| `player:report` | `{ matchId, seat, reason }` | `{ ok }` |
+| `queue:join` | none | `{ ok }` or `{ ok: false, code, retryAt }` |
+| `queue:leave` | none | `{ ok }`. During an offer it counts as declining |
+| `queue:answer` | `{ offerId, accept }` | `{ ok }` |
+| `player:report` | `{ seat, reason }` | `{ ok }`. One per player and match, for a person to read |
 
 | Server to client | Payload |
 |---|---|
-| `queue:status` | `{ searching, waitedSec, range }` |
-| `queue:found` | `{ offerId, expiresAt, accepted }` |
-| `queue:cancelled` | `{ reason, backInQueue }` |
-| `ranked:start` | `{ matchId, roomId, seat, commitment }` |
-| `ranked:result_pending` | `{ matchId }` |
-| `ranked:result` | `{ matchId, outcome, pointsBefore, pointsAfter, rank }` |
-| `session:ended` | `{ reason }` |
+| `queue:status` | `{ waitingSince, searching }`, or null when not in the queue |
+| `queue:offer` | `{ offerId, expiresAt, accepted }`, or null when it is over |
+| `queue:ended` | `{ reason, backInQueue }` |
+| `ranked:start` | `{ matchId, roomId, seat }`. The game then joins that room |
+| `ranked:result` | `{ matchId, outcome, points and rank before and after, placementsLeft }` |
+| `session:ended` | none |
 
 - Clients never send a user id, rating or result.
 - Players are named to each other by seat. A report names a seat, not an account.
+- Leaving a ranked match is the ordinary `room:leave`.
+- A match without a winner (void) ends with phase `match_over` and no winning team.
 - Errors use fixed codes (`COOLDOWN`, `SIGN_IN_REQUIRED`, `RANKED_CLOSED`), so the client can show Arabic
   or English.
 
@@ -704,14 +777,14 @@ sessions, download and delete.
 
 | Failure | What players see | What the system does |
 |---|---|---|
-| Database down before a match | "Ranked is paused" | No offers are made. Casual tables go on for people already connected |
-| Database fails after everyone accepts | Back in the queue | No match item, no table |
-| Database down at the end of a match | "Saving result" | SQS keeps the result and tries again (section 7) |
+| Database down before a match | An error when joining the queue | Casual tables go on for people already connected |
+| Database fails after everyone accepts | A longer wait, then back in the queue | Servers try for about 20 seconds more. After that the offer ends and the waiting time is kept |
+| Database down at the end of a match | The result comes later | The table stays in Valkey and its server tries again (section 7) |
 | Server crash during a match | A short "reconnecting", then the same cards | Another server takes the table |
 | Table lost completely | "Match cancelled, no rating change" | Match becomes void |
 | Discord sign-in down | The email option | Existing sessions still work |
 | Email down | "Use Discord or play as a guest" | Alarm; codes are never written to logs |
-| Player opens a second tab | The newest tab plays; the old one says so | One queue entry, one seat |
+| Player opens a second tab | The newest tab plays; the old one goes to the lobby | One queue entry, one seat |
 | Player banned during a match | Match finishes | The ban applies afterwards, to protect the other three |
 | Season ends during a match | Nothing special | The match counts for the old season |
 | Bad rating settings released | Possible correction notice | Values before and after each match and `rating_version` allow a replay in order |
@@ -725,21 +798,22 @@ sessions, download and delete.
 
 | Kind | What it proves |
 |---|---|
-| Rating unit tests | The worked example; a win never lowers μ; swapping teams mirrors the result; same values as `openskill` |
-| Matchmaker unit tests | Range steps, fairness gate, repeated partners. The function gets the time and random source as input |
+| Rating unit tests (exist) | The worked example; a win never lowers μ; swapping teams mirrors the result |
+| Matchmaker unit tests (exist) | Range steps, fairness gate, repeated partners. The function gets the time and random source as input |
 | Store tests | Memory and DynamoDB (DynamoDB Local) behave the same, including two sign-ins racing for one identity |
-| Result tests | Same message delivered 50 times at once changes ratings once. The function is killed at each step |
+| Result tests (exist) | The same result recorded 50 times at once changes ratings once, also when the database fails before or after saving |
+| Shared queue tests (exist) | Two servers with one queue; a server dies after everyone accepted, during the match, and before the result is saved. Run with memory and with Valkey |
 | Session tests | Revoked, expired and rotated tokens; wrong `Origin`; code guessing |
-| Ranked room tests | A stranger cannot take a seat; a leaver gets the loss; the match ends if nobody presses anything |
-| Hidden card test (exists) | Extended to ranked rooms and substitute bots |
+| Ranked room tests (exist) | A stranger cannot take a seat; a leaver gets the loss; the match ends if nobody presses anything |
+| Hidden card tests (exist) | Every view of a player, spectator and substitute bot |
 | Deletion test | After deletion, no item holds the player's identity, name or email |
 | End to end | Four browsers queue, accept, play a short match and see their result |
 
-**Simulation in the repository.** A command such as `npm run sim:ranked` uses the real matchmaker and rating
-code with 5,000 simulated players and a fixed random seed. CI runs a small version and fails if, with 20
-active players, over 10% give up; if the average favourite is above 58%; if the order after 100 games falls
-below 0.80; or if average points drift by more than 50. It should also add honest and cheating pairs to
-measure false flags.
+**Simulation in the repository (exists).** `npm run sim:ranked` uses the real matchmaker and rating code with
+5,000 simulated players and a fixed random seed. The tests run a small version and fail if, with 20 active
+players, over 10% give up; if the average favourite is above 58%; if the order after 100 games falls below
+0.80; or if the average rating drifts by more than 50. Honest and cheating pairs, to measure false flags, are
+still to be added.
 
 The simulations in this document were short throwaway scripts. They used the real engine for the bot
 matches, but their own small versions of the queue and rating.
@@ -755,11 +829,11 @@ Each step can be released alone.
 | 3 | Database sessions and cookies; "sign out everywhere" | A revoked session loses its socket |
 | 4 | Discord sign-in on the website; guest linking | A guest keeps settings after linking |
 | 5 | Email codes; privacy page; export and deletion | Deletion test passes |
-| 6 | Rating module and simulation | Worked example and simulation limits pass |
-| 7 | Ranked room rules from sections 2 and 10 | Leaver and stranger tests pass |
-| 8 | Shared queue, results through SQS and Lambda, crash clean-up | Four browsers finish a match; the kill tests pass |
+| 6 | Rating module and simulation (exists) | Worked example and simulation limits pass |
+| 7 | Ranked room rules from sections 2 and 10 (exists) | Leaver and stranger tests pass |
+| 8 | Shared queue, results, crash clean-up (server exists) | Four browsers finish a match; the kill tests pass |
 | 9 | Logs, flags and the review tool, with cheating pairs in the simulation | A made-up case can be opened, judged and appealed |
-| 10 | Ranks, leaderboard and Season 0 in set hours | Real predictions compared with real results |
+| 10 | Ranks, leaderboard and Season 0 in set hours (server exists) | Real predictions compared with real results |
 | 11 | Passkeys, only if players ask | |
 
 Step 9 comes before the public leaderboard on purpose: a leaderboard is what gives people a reason to cheat.

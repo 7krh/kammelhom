@@ -44,6 +44,6 @@ export function limitByAddress(capacity = 60, perSecond = 5): RequestHandler {
   const buckets = new KeyedBuckets(capacity, perSecond);
   return (req, res, next) => {
     if (buckets.take(req.ip ?? 'unknown')) next();
-    else res.status(429).json({ error: 'Too many requests' });
+    else res.status(429).json({ ok: false, code: 'LIMIT' });
   };
 }

@@ -1,29 +1,9 @@
-import { createHmac } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import type { ClientMatchView } from '@kammelhom/engine';
 import type { Socket } from 'socket.io-client';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createKammelhomServer, type KammelhomServerInstance } from '../src/app.js';
-import { Sessions } from '../src/auth/sessions.js';
 import { ask, createClient, newSession, sleep } from './helpers.js';
-
-describe('sessions', () => {
-  const sessions = new Sessions('a'.repeat(32));
-
-  it('accepts its own tokens and rejects forged, edited and expired ones', () => {
-    const user = sessions.newGuest();
-    const token = sessions.issue(user);
-    expect(sessions.verify(token)).toEqual(user);
-
-    const [body, signature] = token.split('.');
-    const edited = Buffer.from(JSON.stringify({ id: 'victim', kind: 'discord', exp: 9e15 })).toString('base64url');
-    const otherKey = createHmac('sha256', 'b'.repeat(32)).update(edited).digest('base64url');
-    for (const bad of [`${edited}.${signature}`, `${edited}.${otherKey}`, body, `${body}.`, '', null, {}, 'a.b.c']) {
-      expect(sessions.verify(bad)).toBeNull();
-    }
-    expect(sessions.verify(token, Date.now() + 31 * 86_400_000)).toBeNull();
-  });
-});
 
 describe('a hostile client', () => {
   let server: KammelhomServerInstance;
@@ -59,7 +39,8 @@ describe('a hostile client', () => {
 
   it("cannot take another player's seat or read their hand", async () => {
     const session = await newSession(url);
-    const { id: victimId } = JSON.parse(Buffer.from(session.split('.')[0], 'base64url').toString()) as { id: string };
+    const headers = { Authorization: `Bearer ${session}` };
+    const { id: victimId } = (await (await fetch(`${url}/api/me`, { headers })).json()) as { id: string };
     const victim = connect(session);
     const { roomId } = await ask<{ roomId: string }>(victim.socket, 'room:join', {
       playerName: 'صاحب المقعد', password: 'x1', soloBots: true, settings: { turnTimeoutSec: 0 },

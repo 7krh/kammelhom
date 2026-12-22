@@ -1,7 +1,7 @@
 /**
  * Everything that must outlive a match: accounts, sessions, ratings, seasons, results.
  * One table. `pk` groups items that are read together, `sk` tells them apart. An item may also appear
- * in the single index `g1` under `gpk`/`gsk`. The memory and DynamoDB versions behave the same.
+ * in the single index `groups` under `gpk`/`gsk`. The memory and DynamoDB versions behave the same.
  */
 export interface Key {
   pk: string;
@@ -43,7 +43,7 @@ export interface QueryOptions {
 export interface Db {
   get<T extends Item>(key: Key): Promise<T | null>;
   query<T extends Item>(pk: string, options?: QueryOptions): Promise<Page<T>>;
-  /** Items in index `g1`. It can be a moment behind. */
+  /** Items in index `groups`. It can be a moment behind. */
   queryIndex<T extends Item>(gpk: string, options?: QueryOptions): Promise<Page<T>>;
   /** All or nothing, at most 100 items. False when a condition did not hold and nothing was written. */
   write(...writes: Write[]): Promise<boolean>;

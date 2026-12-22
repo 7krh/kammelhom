@@ -51,6 +51,14 @@ export class SharedTables {
     setImmediate(() => this.inBackground(roomId, () => this.save(roomId, entry)));
   }
 
+  /** A new table, saved before anyone hears of it. */
+  async open(ctx: RoomContext): Promise<void> {
+    const { roomId } = ctx.state;
+    const entry = { ctx, dirty: true };
+    this.tracked.set(roomId, entry);
+    await this.inOrder(roomId, () => this.save(roomId, entry));
+  }
+
   private async save(roomId: string, entry: Tracked): Promise<void> {
     if (!entry.dirty || this.tracked.get(roomId) !== entry) return;
     entry.dirty = false;

@@ -114,6 +114,29 @@ export const EN: Record<string, string> = {
   'سارة': 'Sarah',
   'سعاد': 'Soad',
 
+  // --- Accounts, ranked and leagues: only what the menu itself needs. The rest is in online/english.ts ---
+  'تنافسي': 'Ranked',
+  'الدوريات': 'Leagues',
+  'حسابك': 'Your account',
+  'تسجيل الدخول': 'Sign in',
+  'الحساب': 'Account',
+  'ما قدرنا نجيب بيانات حسابك': "We couldn't load your account",
+  'بلاغ أو اقتراح': 'Report or suggest',
+  'تم تسجيل الدخول': 'You are signed in',
+  'تمت إضافة طريقة الدخول': 'Sign-in method added',
+  'ما اكتمل تسجيل الدخول، حاول مرة ثانية': "Sign-in didn't finish. Try again.",
+  'مربوطة بحساب ثاني': 'Used by another account',
+  'طريقة الدخول اللي اخترتها لها حساب ثاني في اللعبة، والحسابات ما تندمج. إذا تبي ذاك الحساب، سجّل خروجك وادخل بها. وإذا تبيها هنا، ادخل ذاك الحساب وأزلها منه أول.': "The sign-in you chose already has its own account here, and accounts can't be merged. To use that account, sign out and sign in with it. To have it here instead, remove it from that account first.",
+  'فهمت': 'Got it',
+  'طلعت من البحث': 'You left the search',
+  'أحد اللاعبين ما قبل، ورجعناك للبحث': "Someone didn't accept. You are back in the search.",
+  'أقفل اللعب التنافسي': 'Ranked has closed',
+  'كل اللاعبين على الطاولة لازم يكونون في الدوري، والدوري شغال': 'Everyone at the table must be in the league, and the league must be running',
+  'صار خطأ في اللعبة': 'The game ran into a problem',
+  'حدّث الصفحة، وإذا كنت في صكة تقدر ترجع لها.': 'Reload the page. If you were in a match, you can return to it.',
+  'تحديث الصفحة': 'Reload',
+  'إرسال بلاغ عن الخطأ': 'Send a crash report',
+
   // --- Table ---
   'جلسة': 'Table',
   'خروج': 'Leave',
@@ -270,6 +293,10 @@ export const EN: Record<string, string> = {
   'لا يوجد طلب سوا معلق': 'No Sawa is waiting',
   'السيرفر ممتلئ حالياً، حاول بعد قليل': 'The server is full. Try again soon.',
   'كلمة المرور غير صحيحة': 'Wrong password',
+  'هذه الجلسة ليست لك': "You can't join this table",
+  'لديك مباراة مصنفة لم تنته بعد': 'You have an unfinished ranked match',
+  'الدردشة تفتح بعد نهاية المباراة': 'Chat opens after the match',
+  'الموسم التجريبي': 'Test season',
   'محاولات كثيرة، انتظر قليلاً': 'Too many tries. Wait a little.',
 
   // --- Rules: why a move was refused ---
@@ -361,6 +388,7 @@ export const EN_PATTERNS: Array<[RegExp, (...parts: string[]) => string]> = [
   [/^(.+) \+ (.+)!$/, (a, b) => `${a} + ${b}!`],
   [/^قيد صحيح \((.+)\) في الأكلة (\d+)$/, (type, trick) => `Correct Qayd (${type}) in trick ${trick}`],
   [/^قيد خاطئ — لم تثبت مخالفة \((.+)\)$/, (type) => `Wrong Qayd: not proven (${type})`],
+  [/^الموسم (\d+)$/, (n) => `Season ${n}`],
   [/^فوز مدبّل \(×(\d+)\)$/, (times) => `Doubled win (×${times})`],
 ];
 

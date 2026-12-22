@@ -40,6 +40,11 @@ export function dir(): 'rtl' | 'ltr' {
   return lang === 'ar' ? 'rtl' : 'ltr';
 }
 
+/** Adds the English of a part of the game that loads later. */
+export function addEnglish(texts: Record<string, string>): void {
+  Object.assign(EN, texts);
+}
+
 /** English for an Arabic text, or null when there is none. */
 export function toEnglish(ar: string): string | null {
   if (EN[ar] !== undefined) return EN[ar];

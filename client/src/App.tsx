@@ -1,23 +1,53 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { preloadCoreCardAssets } from './components/cards/cardAssets';
 import { DiscordIdentity, initDiscordIdentity } from './discord/sdk';
 import { useGameSocket } from './net/useGameSocket';
 import { DiscordOnlyGate } from './components/lobby/DiscordOnlyGate';
-import { LobbyScreen } from './components/lobby/LobbyScreen';
+import { LobbyDialog } from './components/lobby/LobbyParts';
+import { LobbyScreen, type LobbyPage } from './components/lobby/LobbyScreen';
+import { ErrorBoundary } from './components/report/ErrorBoundary';
 import type { GameTable as GameTableType } from './components/table/GameTable';
 import { dir, t, useLang } from './i18n';
+import { setApiToken, useMe } from './online/api';
+
+const OfferDialog = lazy(() => import('./components/ranked/QueueLayer').then((m) => ({ default: m.OfferDialog })));
+const ResultDialog = lazy(() => import('./components/ranked/QueueLayer').then((m) => ({ default: m.ResultDialog })));
 
 /** The table a player was at when the page reloaded for its missing file. Kept until the file loads. */
 const RELOADED = 'kammelhom_reloaded';
 
-export const App: React.FC = () => {
+const SIGN_IN_RESULTS: Record<string, string> = {
+  ok: 'تم تسجيل الدخول',
+  linked: 'تمت إضافة طريقة الدخول',
+  failed: 'ما اكتمل تسجيل الدخول، حاول مرة ثانية',
+};
+
+/** How signing in went, if the page was just sent back from there. Taken out of the address. */
+const signInResult = (() => {
+  const url = new URL(window.location.href);
+  const result = url.searchParams.get('signin');
+  if (result === null) return null;
+  url.searchParams.delete('signin');
+  window.history.replaceState(null, '', url);
+  return result;
+})();
+
+const Game: React.FC = () => {
   const [identity, setIdentity] = useState<DiscordIdentity | null>(null);
   const lang = useLang();
   const [signInFailed, setSignInFailed] = useState(false);
   const game = useGameSocket(identity?.session ?? null);
+  const { me, reload: reloadMe } = useMe(Boolean(identity && !identity.discordOnlyBlocked));
+  const [page, setPage] = useState<LobbyPage>('home');
+  const [usedByOther, setUsedByOther] = useState(signInResult === 'USED_BY_OTHER');
 
   useEffect(() => {
-    initDiscordIdentity().then(setIdentity, (err) => {
+    const text = signInResult && SIGN_IN_RESULTS[signInResult];
+    if (text) game.showToast(text);
+    initDiscordIdentity().then((found) => {
+      setApiToken(found.inDiscord ? found.session : null);
+      setIdentity(found);
+    }, (err) => {
       console.error('Sign-in failed:', err);
       setSignInFailed(true);
     });
@@ -145,6 +175,15 @@ export const App: React.FC = () => {
         <LobbyScreen
           key={lang}
           connected={game.connected}
+          me={me}
+          onReloadMe={reloadMe}
+          inDiscord={identity.inDiscord}
+          page={page}
+          onPage={setPage}
+          queue={game.queue}
+          onJoinQueue={game.joinQueue}
+          onLeaveQueue={game.leaveQueue}
+          onNotify={game.showToast}
           account={game.account}
           discordName={identity.username}
           discordAvatarUrl={identity.avatarUrl}
@@ -185,12 +224,55 @@ export const App: React.FC = () => {
           onReturnFromAfk={game.returnFromAfk}
           onSendChat={game.sendChat}
           onSendEmote={game.sendEmote}
-          onLeave={game.leaveRoom}
+          onLeave={() => {
+            game.clearRankedResult(); // seen at the table already
+            game.leaveRoom();
+          }}
           onNotify={game.showToast}
+          rankedResult={game.rankedResult}
+          onReportPlayer={game.reportPlayer}
         />
+      )}
+
+      <Suspense>
+        {game.offer && (
+          <OfferDialog
+            key={game.offer.offerId}
+            offer={game.offer}
+            onAnswer={(accept) => game.answerOffer(game.offer!.offerId, accept)}
+          />
+        )}
+        {game.rankedResult && !game.match && (
+          <ResultDialog result={game.rankedResult} onClose={game.clearRankedResult} />
+        )}
+      </Suspense>
+      {usedByOther && (
+        <LobbyDialog
+          title={t('مربوطة بحساب ثاني')}
+          testId="used-by-other"
+          maxWidth="max-w-sm"
+          onClose={() => setUsedByOther(false)}
+        >
+          <p className="text-base font-semibold leading-relaxed">
+            {t('طريقة الدخول اللي اخترتها لها حساب ثاني في اللعبة، والحسابات ما تندمج. إذا تبي ذاك الحساب، سجّل خروجك وادخل بها. وإذا تبيها هنا، ادخل ذاك الحساب وأزلها منه أول.')}
+          </p>
+          <button
+            type="button"
+            onClick={() => setUsedByOther(false)}
+            className="btn-sand w-full h-12 mt-5 mb-1 rounded-xl font-bold cursor-pointer"
+          >
+            {t('فهمت')}
+          </button>
+        </LobbyDialog>
       )}
     </>
   );
 };
+
+export const App: React.FC = () => (
+  <ErrorBoundary>
+    <Game />
+  </ErrorBoundary>
+);
 
 export default App;

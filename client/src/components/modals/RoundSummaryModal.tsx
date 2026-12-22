@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import {
   ClientMatchView,
+  Contest,
+  RankedResult,
   SUIT_NAMES_AR,
   SUIT_SYMBOLS,
   teamOf,
@@ -8,10 +10,13 @@ import {
 import { Trophy } from 'lucide-react';
 import { useMotion } from '../../animations/useMotion';
 import { dir, t } from '../../i18n';
+import { RankedOutcome } from '../ranked/RankedOutcome';
 import { useDialog } from './useDialog';
 
 interface RoundSummaryModalProps {
   match: ClientMatchView;
+  contest?: Contest;
+  rankedResult: RankedResult | null;
   onNextRound: () => void;
   onRematch: () => void;
   onLeave: () => void;
@@ -34,6 +39,8 @@ const projectList = (items: { labelAr: string; abnat: number }[]) =>
 /** The scores window after a round (shown 0.3s after the last trick is swept), and the match result. */
 export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
   match,
+  contest,
+  rankedResult,
   onNextRound,
   onRematch,
   onLeave,
@@ -61,6 +68,7 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
   if (isMatchOver) {
     const myTotal = myTeam === 'us' ? match.scoreUs : match.scoreThem;
     const oppTotal = myTeam === 'us' ? match.scoreThem : match.scoreUs;
+    const isRanked = contest?.kind === 'ranked';
 
     return (
       <div className="animate-fade-in absolute inset-y-0 -inset-x-[2000px] z-50 bg-black/70 flex items-center justify-center p-10">
@@ -80,14 +88,18 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
           dir={dir()}
           className="paper animate-pop-in relative p-10 w-[860px] text-center"
         >
-          <Trophy className="w-28 h-28 text-[#c98f22] mx-auto mb-4" />
+          {!isRanked && <Trophy className="w-28 h-28 text-[#c98f22] mx-auto mb-4" />}
           <h2 id="match-over-title" className="text-[48px] font-bold">
-            {weWon ? t('مبروك! فزنا بالصكة 🎉') : t('انتهت الصكة — فاز الخصم')}
+            {match.winnerTeam === null
+              ? t('الصكة ملغاة')
+              : weWon
+                ? t('مبروك! فزنا بالصكة 🎉')
+                : t('انتهت الصكة — فاز الخصم')}
           </h2>
           <div className="grid grid-cols-2 gap-6 my-8">
             {[
               [t('لنا'), myTotal, weWon],
-              [t('لهم'), oppTotal, !weWon],
+              [t('لهم'), oppTotal, match.winnerTeam !== null && !weWon],
             ].map(([label, total, won]) => (
               <div
                 key={String(label)}
@@ -98,13 +110,23 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
               </div>
             ))}
           </div>
-          <button
-            type="button"
-            onClick={onRematch}
-            className="btn-go w-full py-5 rounded-3xl font-bold text-[36px] cursor-pointer"
-          >
-            {t('صكة جديدة')}
-          </button>
+          {isRanked ? (
+            <div className="mb-9 min-h-40 flex items-center justify-center" role="status">
+              {rankedResult ? (
+                <RankedOutcome result={rankedResult} large />
+              ) : (
+                <span className="text-[32px] font-bold">{t('نحسب نقاطك...')}</span>
+              )}
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={onRematch}
+              className="btn-go w-full py-5 rounded-3xl font-bold text-[36px] cursor-pointer"
+            >
+              {t('صكة جديدة')}
+            </button>
+          )}
           <button
             type="button"
             data-testid="match-over-leave"

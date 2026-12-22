@@ -4,11 +4,31 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
+import { checkOrigin, findSession, isAllowedOrigin, playerOf, readCookie } from './auth/http.js';
+import { LiveSessions } from './auth/liveSessions.js';
 import { Sessions } from './auth/sessions.js';
 import { config } from './config.js';
+import { Leagues } from './leagues/leagues.js';
+import { createLeagueRouter } from './leagues/routes.js';
+import { createMailer, type Mailer } from './mail/mailer.js';
+import { MemoryBus } from './net/bus.js';
+import { createGitHub } from './reports/github.js';
+import { Reports } from './reports/reports.js';
+import { createRankedRouter } from './ranked/routes.js';
 import { RoomManager } from './rooms/RoomManager.js';
-import { createAuthRouter } from './routes/auth.js';
+import { availableMethods, createAuthRouter } from './routes/auth.js';
+import { createMeRouter } from './routes/me.js';
+import { createReportRouter } from './routes/report.js';
+import { createSessionRouter } from './routes/session.js';
+import { Accounts } from './store/accounts.js';
+import type { Db } from './store/db.js';
+import { MemoryDb } from './store/memoryDb.js';
+import { MemoryQueueStore } from './store/queueStore.js';
+import { MemoryTableStore } from './store/tableStore.js';
 import type { SharedLink } from './store/valkey.js';
+
+/** How often accounts whose time is up are deleted, and waiting problem reports are sent. */
+const CHORES_MS = 10 * 60_000;
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -25,6 +45,9 @@ export function createKammelhomServer(options?: {
   clientDistPath?: string;
   /** Shared by several servers, so one can continue another's tables. */
   shared?: SharedLink;
+  /** Accounts and everything else that lasts. Without it, they are gone when the server stops. */
+  db?: Db;
+  mailer?: Mailer;
 }): KammelhomServerInstance {
   const app = express();
   app.disable('x-powered-by');
@@ -36,10 +59,41 @@ export function createKammelhomServer(options?: {
   });
   app.use(express.json({ limit: '10kb' }));
 
-  const sessions = new Sessions(config.sessionSecret);
+  const httpServer = http.createServer(app);
+  const io = new Server(httpServer, {
+    path: '/socket.io',
+    maxHttpBufferSize: 16 * 1024,
+    pingInterval: 25000,
+    pingTimeout: 20000,
+    allowRequest: (req, done) => done(null, isAllowedOrigin(req.headers)),
+  });
+
+  const db = options?.db ?? new MemoryDb();
+  const leagues = new Leagues(db);
+  const accounts = new Accounts(db, leagues);
+  const sessions = new Sessions(db, accounts);
+  const shared = options?.shared ?? {
+    tables: new MemoryTableStore(),
+    queue: new MemoryQueueStore(),
+    bus: new MemoryBus().connect(),
+  };
+  const live = new LiveSessions(io, shared.bus, accounts);
+  const mailer = options?.mailer ?? createMailer();
+  const reports = new Reports(db, createGitHub());
 
   // API routes (also reachable via Discord's /.proxy/api/*)
-  app.use('/api', createAuthRouter(sessions));
+  const api = express.Router();
+  api.use(checkOrigin, createSessionRouter(accounts, sessions), findSession(sessions));
+  api.use(createAuthRouter({ db, accounts, sessions, live, mailer }));
+  api.use(createMeRouter(accounts, leagues, live, availableMethods(mailer)));
+  api.use(createReportRouter(db, reports));
+  api.use(
+    createLeagueRouter(leagues, (req) => {
+      const player = playerOf(req);
+      return player && { ...player, name: player.name ?? '', guest: player.kind === 'guest' };
+    })
+  );
+  app.use('/api', api);
 
   // Serve the built client
   const clientDistPath =
@@ -72,31 +126,38 @@ export function createKammelhomServer(options?: {
     });
   }
 
-  const httpServer = http.createServer(app);
-  const io = new Server(httpServer, {
-    path: '/socket.io',
-    maxHttpBufferSize: 16 * 1024,
-    pingInterval: 25000,
-    pingTimeout: 20000,
+  // No game connection without a session: from the cookie, or sent along by the Discord Activity.
+  io.use(async (socket, next) => {
+    const { auth, headers } = socket.handshake;
+    try {
+      const session = await sessions.verify(auth.session ?? readCookie(headers, 'session'));
+      if (!session) return next(new Error('unauthorized'));
+      Object.assign(socket.data, { user: session.user, startedAt: session.startedAt });
+      next();
+    } catch (err) {
+      console.error('[session] could not check a connection:', (err as Error).message);
+      next(new Error('unavailable'));
+    }
   });
 
-  // No game connection without a session the server itself signed.
-  io.use((socket, next) => {
-    const user = sessions.verify(socket.handshake.auth.session);
-    if (!user) return next(new Error('unauthorized'));
-    socket.data.user = user;
-    next();
-  });
-
-  const roomManager = new RoomManager(io, undefined, options?.shared);
+  const roomManager = new RoomManager(io, db, accounts, leagues, { ...shared, bus: live.bus });
   io.on('connection', (socket) => {
     roomManager.attachSocket(socket);
   });
 
+  api.use(createRankedRouter(roomManager.ranked, accounts));
+
+  const chores = setInterval(() => {
+    Promise.all([accounts.removeDue(), reports.sendWaiting()]).catch((err: Error) => {
+      console.error('[chores]', err.message);
+    });
+  }, CHORES_MS).unref();
+
   const close = async () => {
+    clearInterval(chores);
+    live.close();
     await roomManager.handOver();
     await new Promise<void>((resolve) => {
-      roomManager.accountStore.flush();
       io.close(() => {
         if (httpServer.listening) {
           httpServer.close(() => resolve());

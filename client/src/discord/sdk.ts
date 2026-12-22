@@ -2,7 +2,7 @@ export interface DiscordIdentity {
   inDiscord: boolean;
   /** True in production when opened outside Discord (shows Discord-only gate). */
   discordOnlyBlocked: boolean;
-  /** Signed by the server; proves who this player is. Null only when blocked. */
+  /** Proves who this player is inside Discord. Empty on the website, where a cookie does. Null when blocked. */
   session: string | null;
   username: string;
   avatarUrl?: string;
@@ -14,42 +14,49 @@ export function isRunningInsideDiscord(): boolean {
   return params.has('frame_id') && params.has('instance_id');
 }
 
-async function fetchRuntimeConfig(inDiscord: boolean): Promise<{
-  discordClientId: string | null;
-  discordOnly: boolean;
-}> {
-  const url = inDiscord ? '/.proxy/api/config' : '/api/config';
+async function fetchClientId(): Promise<string | null> {
   try {
-    const res = await fetch(url);
-    if (res.ok) {
-      const data = (await res.json()) as {
-        discordClientId?: string | null;
-        discordOnly?: boolean;
-      };
-      return {
-        discordClientId: data.discordClientId?.trim() || null,
-        discordOnly: Boolean(data.discordOnly),
-      };
-    }
+    const res = await fetch('/.proxy/api/config');
+    if (res.ok) return ((await res.json()) as { discordClientId: string | null }).discordClientId;
   } catch {
-    // ignore fetch error; fall back to defaults
+    // goes on as if none was set
   }
-  return { discordClientId: null, discordOnly: false };
+  return null;
 }
 
 const SESSION_KEY = 'kammelhom_session';
 
-/** Continues this browser's guest session, or starts a new one. */
-async function guestSession(inDiscord: boolean): Promise<string> {
-  const res = await fetch(inDiscord ? '/.proxy/api/session' : '/api/session', {
+async function askSession(url: string, body: object): Promise<{ session?: string } | 'refused'> {
+  const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ session: localStorage.getItem(SESSION_KEY) }),
+    body: JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(`Guest session HTTP ${res.status}`);
-  const { session } = (await res.json()) as { session: string };
-  localStorage.setItem(SESSION_KEY, session);
-  return session;
+  if (res.status === 401) return 'refused';
+  if (!res.ok) throw new Error(`Session HTTP ${res.status}`);
+  return (await res.json()) as { session?: string };
+}
+
+/**
+ * On the website the session is in a cookie that scripts cannot read. Continues it, or starts a guest.
+ * False when only Discord players may join.
+ */
+async function websiteSession(): Promise<boolean> {
+  // Before cookies, guests had their session here. The server swaps it for a cookie, once.
+  const old = localStorage.getItem(SESSION_KEY);
+  const answer = await askSession('/api/session', { session: old ?? undefined });
+  if (answer === 'refused') return false;
+  if (old !== null) localStorage.removeItem(SESSION_KEY);
+  return true;
+}
+
+/** For developing inside Discord without a client ID. */
+async function activityGuest(): Promise<string> {
+  const known = localStorage.getItem(SESSION_KEY) ?? undefined;
+  const answer = await askSession('/.proxy/api/session', { client: 'activity', session: known });
+  if (answer === 'refused' || !answer.session) throw new Error('No guests here');
+  localStorage.setItem(SESSION_KEY, answer.session);
+  return answer.session;
 }
 
 /**
@@ -58,33 +65,28 @@ async function guestSession(inDiscord: boolean): Promise<string> {
  */
 export async function initDiscordIdentity(): Promise<DiscordIdentity> {
   const inDiscord = isRunningInsideDiscord();
-  // Asked together with the config to open the menu sooner
-  const guest = inDiscord ? null : guestSession(false);
-  guest?.catch(() => {}); // refused when only Discord players may join
-  const runtimeConfig = await fetchRuntimeConfig(inDiscord);
   const params = new URLSearchParams(window.location.search);
 
   if (!inDiscord) {
     const forcePreviewGate = params.get('preview') === 'discord-gate';
-    const blocked = forcePreviewGate || runtimeConfig.discordOnly;
+    const blocked = forcePreviewGate || !(await websiteSession());
     return {
       inDiscord: false,
       discordOnlyBlocked: blocked,
-      session: blocked ? null : await guest,
+      session: blocked ? null : '',
       username: 'أبو محمد',
     };
   }
 
   const clientId =
     (import.meta.env.VITE_DISCORD_CLIENT_ID as string | undefined)?.trim() ||
-    runtimeConfig.discordClientId ||
-    undefined;
+    (await fetchClientId());
 
   if (!clientId) {
     return {
       inDiscord: true,
       discordOnlyBlocked: false,
-      session: await guestSession(true),
+      session: await activityGuest(),
       username: 'لاعب ديسكورد',
       instanceId: params.get('instance_id') || 'DISCORD-ROOM',
     };

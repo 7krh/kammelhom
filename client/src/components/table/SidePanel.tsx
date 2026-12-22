@@ -1,14 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ClientMatchView,
+  Contest,
   SUIT_SYMBOLS,
   teamOf,
 } from '@kammelhom/engine';
 import {
   ArrowUp,
+  Flag,
   LogOut,
   MessageSquare,
+  MessageSquareWarning,
   Share2,
+  Trophy,
   Volume2,
   VolumeX,
   X,
@@ -16,9 +20,11 @@ import {
 import { ChatMessage, SpectatorInfo } from '../../net/useGameSocket';
 import { dir, t } from '../../i18n';
 import { useDialog } from '../modals/useDialog';
+import { EmotesOnly } from './RankedTable';
 
 interface TableTopbarProps {
   match: ClientMatchView;
+  contest?: Contest;
   width: number;
   height: number;
   connected: boolean;
@@ -51,9 +57,12 @@ const TopbarButton: React.FC<{
   </button>
 );
 
+const contestName = (contest: Contest) => (contest.kind === 'ranked' ? t('تنافسي') : contest.name);
+
 /** Table top bar: large labelled buttons either side of the score plate (tap it for النشرة). */
 export const TableTopbar: React.FC<TableTopbarProps> = ({
   match,
+  contest,
   width,
   height,
   connected,
@@ -131,6 +140,7 @@ export const TableTopbar: React.FC<TableTopbarProps> = ({
             ))}
           </div>
           <div className="flex h-[50px] land:h-full w-full land:w-[490px] items-center justify-center gap-2.5 bg-[var(--night-600)] text-[29px] land:text-[56px] font-bold text-white">
+            {contest && <Trophy aria-label={contestName(contest)} className="h-[1em] w-[1em] shrink-0 text-[#ffd56b]" />}
             {activeMode && round ? (
               <span data-testid="topbar-contract-pill" className="flex items-center gap-2 text-[#ffd56b]">
                 <span>
@@ -166,18 +176,24 @@ export const TableTopbar: React.FC<TableTopbarProps> = ({
                 <span
                   className={`h-3 w-3 rounded-full ${connected ? 'bg-[#eab43c]' : 'animate-pulse bg-white/40'}`}
                 />
-                <span>
-                  {t('جلسة')} <bdi>{match.roomId}</bdi>
-                </span>
+                {contest ? (
+                  <bdi className="max-w-[75%] truncate">{contestName(contest)}</bdi>
+                ) : (
+                  <span>
+                    {t('جلسة')} <bdi>{match.roomId}</bdi>
+                  </span>
+                )}
               </>
             )}
           </div>
         </button>
 
         <div dir={dir()} className="flex flex-row-reverse gap-4">
-          <TopbarButton label={t('مشاركة')} onClick={onShare}>
-            <Share2 className="h-14 w-14" />
-          </TopbarButton>
+          {contest?.kind !== 'ranked' && (
+            <TopbarButton label={t('مشاركة')} onClick={onShare}>
+              <Share2 className="h-14 w-14" />
+            </TopbarButton>
+          )}
           <TopbarButton label={t('دردشة')} testId="phone-chat-btn" onClick={onOpenDrawer}>
             <MessageSquare className="h-14 w-14" />
             {unreadChatCount > 0 && (
@@ -197,8 +213,15 @@ interface PhoneChatSheetProps {
   roomId: string;
   chat: ChatMessage[];
   spectators: SpectatorInfo[];
+  contest?: Contest;
+  /** Emotes instead of writing, during a ranked match. */
+  emotesOnly: boolean;
   onShare: () => void;
   onSendChat: (text: string) => void;
+  onSendEmote: (text: string) => void;
+  onReportProblem: () => void;
+  /** Absent when there is nobody to report. */
+  onReportPlayer?: () => void;
   onClose: () => void;
 }
 
@@ -211,8 +234,13 @@ export const PhoneChatSheet: React.FC<PhoneChatSheetProps> = ({
   roomId,
   chat,
   spectators,
+  contest,
+  emotesOnly,
   onShare,
   onSendChat,
+  onSendEmote,
+  onReportProblem,
+  onReportPlayer,
   onClose,
 }) => {
   const [input, setInput] = useState('');
@@ -259,18 +287,26 @@ export const PhoneChatSheet: React.FC<PhoneChatSheetProps> = ({
           <div>
             <div className="text-base font-bold text-white">{t('الدردشة')}</div>
             <div className="text-sm font-semibold">
-              {t('جلسة')} <span dir="ltr">#{roomId}</span>
+              {contest?.kind === 'ranked' ? (
+                t('تنافسي')
+              ) : (
+                <>
+                  {t('جلسة')} <span dir="ltr">#{roomId}</span>
+                </>
+              )}
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onShare}
-              className="btn-sand h-11 px-3 rounded-lg text-sm font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
-            >
-              <Share2 className="w-4 h-4" />
-              <span>{t('نسخ الكود')}</span>
-            </button>
+            {contest?.kind !== 'ranked' && (
+              <button
+                type="button"
+                onClick={onShare}
+                className="btn-sand h-11 px-3 rounded-lg text-sm font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              >
+                <Share2 className="w-4 h-4" />
+                <span>{t('نسخ الكود')}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={onClose}
@@ -280,6 +316,29 @@ export const PhoneChatSheet: React.FC<PhoneChatSheetProps> = ({
               <X className="w-5 h-5" />
             </button>
           </div>
+        </div>
+
+        <div className="px-2 flex border-b border-[var(--night-400)] text-sm font-bold">
+          <button
+            type="button"
+            data-testid="table-report"
+            onClick={onReportProblem}
+            className="lobby-quiet min-h-11 px-2 rounded-lg flex items-center gap-1.5 cursor-pointer"
+          >
+            <MessageSquareWarning className="w-4 h-4 shrink-0" />
+            {t('بلاغ أو اقتراح')}
+          </button>
+          {onReportPlayer && (
+            <button
+              type="button"
+              data-testid="table-report-player"
+              onClick={onReportPlayer}
+              className="lobby-quiet min-h-11 px-2 rounded-lg flex items-center gap-1.5 cursor-pointer"
+            >
+              <Flag className="w-4 h-4 shrink-0" />
+              {t('بلاغ عن لاعب')}
+            </button>
+          )}
         </div>
 
         {/* Spectators strip if any */}
@@ -325,29 +384,33 @@ export const PhoneChatSheet: React.FC<PhoneChatSheetProps> = ({
         </div>
 
         {/* Input */}
-        <form
-          onSubmit={handleSubmit}
-          className="p-3 bg-[var(--night-800)] flex items-center gap-2"
-        >
-          <input
-            type="text"
-            data-testid="phone-chat-input"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder={t('اكتب رسالتك...')}
-            maxLength={140}
-            className="flex-1 min-w-0 h-11 rounded-xl bg-[var(--night-900)] border border-[var(--night-400)] focus:border-[#eab43c] outline-none px-3 text-base text-white placeholder:text-[#a8967a] select-text"
-          />
-          <button
-            type="submit"
-            data-testid="phone-chat-send"
-            disabled={!input.trim()}
-            className="btn-gold w-11 h-11 rounded-xl flex items-center justify-center cursor-pointer shrink-0"
-            aria-label={t('إرسال')}
+        {emotesOnly ? (
+          <EmotesOnly onSend={onSendEmote} />
+        ) : (
+          <form
+            onSubmit={handleSubmit}
+            className="p-3 bg-[var(--night-800)] flex items-center gap-2"
           >
-            <ArrowUp className="w-5 h-5" />
-          </button>
-        </form>
+            <input
+              type="text"
+              data-testid="phone-chat-input"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder={t('اكتب رسالتك...')}
+              maxLength={140}
+              className="flex-1 min-w-0 h-11 rounded-xl bg-[var(--night-900)] border border-[var(--night-400)] focus:border-[#eab43c] outline-none px-3 text-base text-white placeholder:text-[#a8967a] select-text"
+            />
+            <button
+              type="submit"
+              data-testid="phone-chat-send"
+              disabled={!input.trim()}
+              className="btn-gold w-11 h-11 rounded-xl flex items-center justify-center cursor-pointer shrink-0"
+              aria-label={t('إرسال')}
+            >
+              <ArrowUp className="w-5 h-5" />
+            </button>
+          </form>
+        )}
       </div>
     </div>
   );

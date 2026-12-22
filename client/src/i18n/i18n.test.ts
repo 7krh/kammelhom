@@ -2,15 +2,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
+import '../online/english';
 import { toEnglish } from './index';
 
 const ROOT = path.resolve(process.cwd(), '..');
 const SOURCES = ['client/src', 'server/src', 'packages/engine/src'];
 const ARABIC = /[\u0600-\u06ff]/;
-/** Texts matched in code or printed in the server log, never shown to players. */
-const NOT_SHOWN = [/gameAudio\.ts$/, /server\/src\/index\.ts$/, /i18n\//, /\/dev\//, /__tests__/];
+/** Texts matched in code, printed in the server log or sent by mail, never shown in the game. */
+const NOT_SHOWN = [/gameAudio\.ts$/, /server\/src\/index\.ts$/, /i18n\//, /online\/english\.ts$/, /server\/src\/mail\//, /\/dev\//, /__tests__/];
 /** Card rank names that no screen shows, and the button that switches back to Arabic. */
-const UNUSED = new Set(['ولد', 'بنت', 'شايب', 'أكة', 'العربية']);
+const UNUSED = new Set(['ولد', 'بنت', 'شايب', 'أكة', 'العربية', 'ع']);
 
 /** A filled template holds a number, a name or a suit. */
 const covered = (text: string) =>

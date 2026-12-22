@@ -25,7 +25,7 @@ export class DynamoDb implements Db {
       const res = await this.client.send(
         new QueryCommand({
           TableName: this.table,
-          IndexName: index ? 'g1' : undefined,
+          IndexName: index ? 'groups' : undefined,
           ConsistentRead: !index,
           KeyConditionExpression: o.prefix ? '#p = :p AND begins_with(#s, :s)' : '#p = :p',
           // Expired items stay for a while, until DynamoDB removes them

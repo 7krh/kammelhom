@@ -4,6 +4,7 @@ import {
   chooseBotAction,
   claimSawa,
   declareProjects,
+  dismissQaydVerdict,
   finalizePendingLastTrick,
   getAllowedBidActions,
   openQayd,
@@ -11,6 +12,7 @@ import {
   placeBid,
   placeDoubleAction,
   playCard,
+  proceedAfterRound,
   resolveQaydNoCheat,
   submitQaydClaim,
   submitWrongEkkaQayd,
@@ -18,7 +20,9 @@ import {
   type BidActionType,
   type Seat,
 } from '@kammelhom/engine';
+import { CONTEST, isRanked, missedTurn } from './contestRules.js';
 import type { RoomContext } from './types.js';
+import { buildBotView } from './views.js';
 
 /** What the turn clock needs from the room it runs in. */
 export interface RoomOutput {
@@ -66,6 +70,10 @@ export class RoomTurns {
     if (ctx.sawaTimer) {
       clearTimeout(ctx.sawaTimer);
       ctx.sawaTimer = null;
+    }
+    if (ctx.roundTimer) {
+      clearTimeout(ctx.roundTimer);
+      ctx.roundTimer = null;
     }
   }
 
@@ -117,7 +125,7 @@ export class RoomTurns {
       (s) =>
         teamOf(s) !== teamOf(pending.seat) &&
         !present.includes(s) &&
-        chooseBotAction(ctx.state, s).kind === 'qayd_sawa'
+        chooseBotAction(buildBotView(ctx.state, s), s).kind === 'qayd_sawa'
     );
   }
 
@@ -165,6 +173,26 @@ export class RoomTurns {
         this.room.broadcastResult(ctx);
       }
     }, Math.max(1000, deadline - Date.now()));
+  }
+
+  nextRound(ctx: RoomContext): void {
+    this.clearAllTimers(ctx);
+    ctx.trickReveal = null;
+    const res = proceedAfterRound(ctx.state, ctx.shuffle.rng);
+    if (!res.ok) return;
+    this.room.broadcastResult(ctx);
+    if (!res.matchEnded) this.scheduleNextAction(ctx);
+  }
+
+  /** Ranked: a round that ended leads to the next one even if nobody presses anything. */
+  keepMoving(ctx: RoomContext): void {
+    const isOver = () => ctx.state.phase === 'qayd_verdict' || ctx.state.phase === 'round_over';
+    if (!isRanked(ctx) || ctx.roundTimer || !isOver()) return;
+    ctx.roundTimer = this.later(ctx, () => {
+      ctx.roundTimer = null;
+      if (dismissQaydVerdict(ctx.state).ok) this.room.broadcastAll(ctx);
+      else this.nextRound(ctx);
+    }, CONTEST.roundPauseMs);
   }
 
   /** Starts the clock of a table that came from another server. */
@@ -248,7 +276,7 @@ export class RoomTurns {
     seat: Seat
   ): { trickCompleted: boolean; isLastTrick: boolean } {
     const { state } = ctx;
-    const decision = chooseBotAction(state, seat);
+    const decision = chooseBotAction(buildBotView(state, seat), seat);
 
     if (decision.kind === 'cut') {
       performDeckCut(state, seat, decision.cutIndex);
@@ -347,6 +375,7 @@ export class RoomTurns {
     ) {
       // Paused: the Sawa, Qayd or trick timer that ends the pause must keep running.
       this.clearTurnTimers(ctx);
+      this.keepMoving(ctx);
       this.room.broadcastMeta(ctx);
       return;
     }
@@ -359,9 +388,9 @@ export class RoomTurns {
     const activePlayer = state.players[activeSeat];
     const isBotControlled =
       activePlayer.isBot ||
-      !activePlayer.connected ||
-      ctx.autoPlaySeats.has(activeSeat) ||
-      Boolean(ctx.afkUntilBySeat[activeSeat]);
+      // In ranked every turn of an absent player still waits its full time for them
+      (!isRanked(ctx) &&
+        (!activePlayer.connected || ctx.autoPlaySeats.has(activeSeat) || Boolean(ctx.afkUntilBySeat[activeSeat])));
 
     if (isBotControlled) {
       ctx.turnDeadlineAt = null;
@@ -422,6 +451,7 @@ export class RoomTurns {
     ctx.turnTimer = this.later(ctx, () => {
       ctx.turnTimer = null;
       ctx.afkUntilBySeat[activeSeat] = Date.now() + 60_000;
+      if (isRanked(ctx)) missedTurn(ctx, activeSeat);
       const wasPlaying = state.phase === 'playing';
       const { trickCompleted, isLastTrick } = this.executeBotDecision(ctx, activeSeat);
       if (wasPlaying && trickCompleted) {

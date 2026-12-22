@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import path from 'node:path';
 import { isLive, type Db, type Item, type Key, type Page, type QueryOptions, type Write } from './db.js';
 
 const id = ({ pk, sk }: Key) => JSON.stringify([pk, sk]);
@@ -43,6 +44,10 @@ export class MemoryDb implements Db {
   }
 
   async write(...writes: Write[]): Promise<boolean> {
+    // DynamoDB refuses these too, so tests must find them
+    const keys = writes.map((w) => id('put' in w ? w.put : 'remove' in w ? w.remove : w.check));
+    if (keys.length > 100) throw new Error('more than 100 items in one write');
+    if (new Set(keys).size < keys.length) throw new Error('an item is written or checked more than once');
     for (const w of writes) {
       if (w.expect === undefined) continue;
       const now = this.live('put' in w ? w.put : 'remove' in w ? w.remove : w.check);
@@ -61,7 +66,12 @@ export class MemoryDb implements Db {
     if (!this.timer || !this.file) return;
     clearTimeout(this.timer);
     this.timer = null;
-    fs.writeFileSync(`${this.file}.tmp`, JSON.stringify([...this.items.values()].filter((i) => isLive(i))));
-    fs.renameSync(`${this.file}.tmp`, this.file);
+    try {
+      fs.mkdirSync(path.dirname(this.file), { recursive: true });
+      fs.writeFileSync(`${this.file}.tmp`, JSON.stringify([...this.items.values()].filter((i) => isLive(i))));
+      fs.renameSync(`${this.file}.tmp`, this.file);
+    } catch (err) {
+      console.error('[db] could not save', err);
+    }
   }
 }

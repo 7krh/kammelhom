@@ -5,12 +5,18 @@ import {
   BiddingPhase,
   Callout,
   ClientMatchView,
+  Contest,
   DoubleActionType,
   HokmOpenMode,
   MatchSettings,
+  OnlineFailure,
   Phase,
+  PlayerReportReason,
   ProjectType,
   QaydClaim,
+  QueueOffer,
+  QueueStatus,
+  RankedResult,
   Seat,
   Suit,
   TrickPlay,
@@ -52,6 +58,7 @@ export interface PublicRoomSummary {
   hasPassword: boolean;
   discordInstanceId?: string;
   createdAt: number;
+  contest?: Contest;
 }
 
 export interface UserPreferences {
@@ -98,6 +105,7 @@ export interface RoomMeta {
   isPrivate: boolean;
   hasPassword: boolean;
   isSpectator?: boolean;
+  contest?: Contest;
   /** Proof of a fair deal: the seed's SHA-256 from the start, the seed once the match is over. */
   fairness?: { commitment: string; seed: string | null };
 }
@@ -114,7 +122,15 @@ export interface JoinParams {
   /** Only take back the seat held before the connection dropped. */
   rejoin?: boolean;
   settings?: Partial<MatchSettings>;
+  /** Opens the table in this season. */
+  leagueId?: string;
 }
+
+const QUEUE_ENDED = {
+  declined: 'طلعت من البحث',
+  other_declined: 'أحد اللاعبين ما قبل، ورجعناك للبحث',
+  closed: 'أقفل اللعب التنافسي',
+};
 
 export const EMPTY_META: RoomMeta = {
   turnDeadlineAt: null,
@@ -130,7 +146,7 @@ export const EMPTY_META: RoomMeta = {
   isSpectator: false,
 };
 
-/** Connects once the player has a session (`null` while signing in). */
+/** Connects once the player has a session (`null` while signing in, empty when a cookie has it). */
 export function useGameSocket(session: string | null) {
   const socketRef = useRef<Socket | null>(null);
   const [connected, setConnected] = useState(false);
@@ -141,6 +157,9 @@ export function useGameSocket(session: string | null) {
   const [match, setMatch] = useState<ClientMatchView | null>(null);
   const [meta, setMeta] = useState<RoomMeta>(EMPTY_META);
   const [toast, setToast] = useState<string | null>(null);
+  const [queue, setQueue] = useState<QueueStatus | null>(null);
+  const [offer, setOffer] = useState<QueueOffer | null>(null);
+  const [rankedResult, setRankedResult] = useState<RankedResult | null>(null);
 
   const audioRef = useRef(createGameAudio());
   /** Newest chat message seen. Undefined until the first list after joining. */
@@ -166,7 +185,7 @@ export function useGameSocket(session: string | null) {
   }, []);
 
   useEffect(() => {
-    if (!session) return;
+    if (session === null) return;
     const socketPath = isRunningInsideDiscord()
       ? '/.proxy/socket.io'
       : '/socket.io';
@@ -174,12 +193,15 @@ export function useGameSocket(session: string | null) {
     const socket = io({
       path: socketPath,
       transports: ['websocket'], // with several servers, polling would need sticky sessions
-      auth: { session },
+      auth: session ? { session } : {},
     });
     socketRef.current = socket;
 
     socket.on('connect', () => {
       setConnected(true);
+      // The server tells a new connection what still holds
+      setQueue(null);
+      setOffer(null);
       socket.emit('rooms:list', (list: PublicRoomSummary[]) => setRooms(list));
     });
     socket.on('disconnect', (reason) => {
@@ -187,8 +209,12 @@ export function useGameSocket(session: string | null) {
       // Socket.IO reconnects by itself, except when the server closed the connection
       if (reason === 'io server disconnect') window.setTimeout(() => socket.connect(), 5000);
     });
+    // Signed out here or on another device
+    socket.on('session:ended', () => setSessionExpired(true));
     socket.on('connect_error', (err) => {
       if (err.message === 'unauthorized') setSessionExpired(true);
+      // Socket.IO does not try again by itself after the server said no
+      else if (!socket.active) window.setTimeout(() => socket.connect(), 5000);
     });
 
     socket.on('rooms:updated', (list: PublicRoomSummary[]) => {
@@ -201,6 +227,17 @@ export function useGameSocket(session: string | null) {
       setMatch(view);
       setActiveRoomId(view.phase === 'match_over' ? null : view.roomId);
     });
+
+    socket.on('queue:status', setQueue);
+    socket.on('queue:offer', setOffer);
+    socket.on('queue:ended', ({ reason, backInQueue }: { reason: keyof typeof QUEUE_ENDED; backInQueue: boolean }) => {
+      showToast(reason === 'other_declined' && !backInQueue ? QUEUE_ENDED.declined : QUEUE_ENDED[reason]);
+    });
+    socket.on('ranked:start', ({ roomId }: { roomId: string }) => {
+      setRankedResult(null);
+      void joinRoom({ roomId, playerName: '' });
+    });
+    socket.on('ranked:result', setRankedResult);
 
     // The same account opened this table in another tab
     socket.on('room:replaced', () => {
@@ -319,8 +356,10 @@ export function useGameSocket(session: string | null) {
   const startGame = useCallback(() => {
     soundEngine.unlock();
     soundEngine.cancelAll();
-    socketRef.current?.emit('game:start');
-  }, []);
+    void emitWithAck<{ ok: boolean; code?: string }>('game:start', {}).then((res) => {
+      if (res.code === 'NOT_ALLOWED') showToast('كل اللاعبين على الطاولة لازم يكونون في الدوري، والدوري شغال');
+    });
+  }, [emitWithAck, showToast]);
 
   const cutDeckAction = useCallback(
     (cutIndex: number) => emitWithAck('game:cut', cutIndex),
@@ -431,6 +470,30 @@ export function useGameSocket(session: string | null) {
     socketRef.current?.emit('emote:send', text);
   }, []);
 
+  /** Null once the search has started. */
+  const joinQueue = useCallback(async (): Promise<OnlineFailure | null> => {
+    const res = await emitWithAck<{ ok: true } | OnlineFailure>('queue:join', {});
+    return res.ok ? null : { ...res, code: res.code ?? 'UNAVAILABLE' };
+  }, [emitWithAck]);
+
+  const leaveQueue = useCallback(() => {
+    socketRef.current?.emit('queue:leave', {});
+    setQueue(null);
+  }, []);
+
+  const answerOffer = useCallback((offerId: string, accept: boolean) => {
+    socketRef.current?.emit('queue:answer', { offerId, accept });
+    if (!accept) setOffer(null);
+  }, []);
+
+  const reportPlayer = useCallback(
+    (seat: Seat, reason: PlayerReportReason) =>
+      emitWithAck<{ ok: true } | OnlineFailure>('player:report', { seat, reason }),
+    [emitWithAck]
+  );
+
+  const clearRankedResult = useCallback(() => setRankedResult(null), []);
+
   const leaveRoom = useCallback(() => {
     soundEngine.cancelAll();
     socketRef.current?.emit('room:leave');
@@ -452,6 +515,14 @@ export function useGameSocket(session: string | null) {
     meta,
     toast,
     showToast,
+    queue,
+    offer,
+    rankedResult,
+    clearRankedResult,
+    joinQueue,
+    leaveQueue,
+    answerOffer,
+    reportPlayer,
     syncAccount,
     updatePreferences,
     refreshRooms,

@@ -5,13 +5,14 @@ import {
   type DoubleActionType,
   type HokmOpenMode,
   type MatchSettings,
+  type PlayerReportReason,
   type ProjectType,
   type QaydClaim,
   type Seat,
   type Suit,
   type ViolationType,
 } from '@kammelhom/engine';
-import type { UserPreferences } from '../store/accountStore.js';
+import type { UserPreferences } from '../store/accounts.js';
 import type { Parser } from './listen.js';
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
@@ -66,6 +67,8 @@ export interface JoinRequest {
   /** Only take back the seat held before the connection dropped. */
   rejoin: boolean;
   discordInstanceId?: string;
+  /** Opens a table of a season that players made themselves. */
+  leagueId?: string;
   settings: Partial<MatchSettings>;
   /** Whoever opens a table sends its settings. A code alone must belong to a table that exists. */
   mayOpen: boolean;
@@ -84,15 +87,26 @@ export const parseJoin: Parser<JoinRequest> = (v) => {
     spectate: v.spectate === true,
     rejoin: v.rejoin === true,
     discordInstanceId: cleanText(v.discordInstanceId, 64) || undefined,
+    leagueId: cleanText(v.leagueId, 64) || undefined,
     settings: parseSettings(v.settings) ?? {},
     mayOpen: !roomId || isObject(v.settings),
   };
 };
 
+export const parseAnswer: Parser<{ offerId: string; accept: boolean }> = (v) =>
+  isObject(v) && shortString(v.offerId) && typeof v.accept === 'boolean' ? { offerId: v.offerId, accept: v.accept } : null;
+
+const REPORT_REASONS: readonly unknown[] = ['cheating', 'bot', 'left', 'abuse'] satisfies PlayerReportReason[];
+
+export const parsePlayerReport: Parser<{ seat: Seat; reason: PlayerReportReason }> = (v) =>
+  isObject(v) && isSeat(v.seat) && REPORT_REASONS.includes(v.reason)
+    ? { seat: v.seat, reason: v.reason as PlayerReportReason }
+    : null;
+
 export const parseProfile: Parser<{ displayName: string }> = (v) =>
   isObject(v) ? { displayName: cleanText(v.displayName, 32) } : null;
 
-/** Field values are checked one by one in `AccountStore.updatePreferences`. */
+/** Field values are checked one by one in `Accounts.updatePreferences`. */
 export const parsePreferences: Parser<Partial<UserPreferences>> = (v) =>
   isObject(v) ? (v as Partial<UserPreferences>) : null;
 

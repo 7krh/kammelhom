@@ -1,6 +1,7 @@
-import type { MatchState, Seat, TrickPlay } from '@kammelhom/engine';
+import type { Contest, MatchState, Seat, TrickPlay } from '@kammelhom/engine';
 import type { MatchShuffle } from '../fair/shuffle.js';
 import type { TokenBucket } from '../net/rateLimit.js';
+import type { Away } from './contestRules.js';
 
 export interface ChatMessage {
   id: string;
@@ -33,6 +34,7 @@ export interface PublicRoomSummary {
   hasPassword: boolean;
   discordInstanceId?: string;
   createdAt: number;
+  contest?: Contest;
 }
 
 export interface RoomMetaPayload {
@@ -57,6 +59,7 @@ export interface RoomMetaPayload {
   isSpectator?: boolean;
   /** Proof of a fair deal: the seed's SHA-256 from the start, the seed once the match is over. */
   fairness: { commitment: string; seed: string | null };
+  contest?: Contest;
 }
 
 export interface RoomContext {
@@ -70,6 +73,13 @@ export interface RoomContext {
   discordInstanceId?: string;
   createdAt: number;
   statsRecorded: boolean;
+  /** What the match counts for. Null at friendly tables. */
+  contest: Contest | null;
+  contestRecorded: boolean;
+  /** Who played when the match started. Set for contests only. */
+  starters: Partial<Record<Seat, string>>;
+  /** Used in ranked matches only. */
+  away: Partial<Record<Seat, Away>>;
   /** Seats people left during this match: they may only come back to the same hand. */
   leftSeats: Map<string, Seat>;
   /** Since when nobody is connected, or null. */
@@ -82,6 +92,7 @@ export interface RoomContext {
   trickRevealTimer: NodeJS.Timeout | null;
   qaydTimer: NodeJS.Timeout | null;
   sawaTimer: NodeJS.Timeout | null;
+  roundTimer: NodeJS.Timeout | null;
   turnDeadlineAt: number | null;
   /** When the current decision runs out. Kept until a move is made, so nobody can restart the clock. */
   decision: { humanEndsAt?: number; botMovesAt?: number };

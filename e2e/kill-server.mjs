@@ -1,7 +1,8 @@
 // Four players on two real server processes. The one that runs their table is killed without warning.
 // Needs a build and a running Valkey: VALKEY_URL=redis://127.0.0.1:6379 node e2e/kill-server.mjs
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { createHash, randomBytes } from 'node:crypto';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,10 +20,22 @@ const until = async (test, ms) => {
   return false;
 };
 
+// Without DynamoDB each server has its own database, so both start with the same four guests
+const sessions = [0, 1, 2, 3].map(() => randomBytes(32).toString('base64url'));
+const now = Date.now();
+const database = sessions.flatMap((token, i) => [
+  {
+    ...{ pk: `USER#guest${i}`, sk: 'PROFILE', v: 1, userId: `guest${i}`, displayName: `P${i}`, methods: [] },
+    ...{ stats: { played: 0, wins: 0, losses: 0 }, preferences: {}, createdAt: now, lastSeenAt: now },
+  },
+  { pk: `SESSION#${createHash('sha256').update(token).digest('hex')}`, sk: 'SESSION', v: 1, userId: `guest${i}`, startedAt: now, createdAt: now },
+]);
+
 async function startServer(port) {
   const dir = mkdtempSync(path.join(tmpdir(), 'kammelhom-'));
   dirs.push(dir);
-  const env = { ...process.env, PORT: port, DATA_DIR: dir, DISCORD_ONLY: 'false', SESSION_SECRET: 'test-only-'.repeat(4) };
+  writeFileSync(path.join(dir, 'db.json'), JSON.stringify(database));
+  const env = { ...process.env, TABLE_NAME: '', PORT: port, DATA_DIR: dir, DISCORD_ONLY: 'false', SESSION_SECRET: 'test-only-'.repeat(4) };
   const child = spawn(process.execPath, [entry], { env, stdio: ['ignore', 'ignore', 'inherit'] });
   const url = `http://127.0.0.1:${port}`;
   const up = await until(() => fetch(`${url}/api/health`).then((r) => r.ok, () => false), 10_000);
@@ -56,8 +69,7 @@ try {
   const room = `KILL-${Date.now()}`;
   const players = [];
   for (const url of [a.url, b.url, a.url, b.url]) {
-    const { session } = await (await fetch(`${url}/api/session`, { method: 'POST' })).json();
-    const player = new Player(session);
+    const player = new Player(sessions[players.length]);
     const { ok, seat } = await player.connect(url, room, false);
     check(ok && seat === players.length, `player ${players.length + 1} sits at the table through port ${new URL(url).port}`);
     players.push(player);

@@ -1,3 +1,4 @@
+import type { Contest } from '@kammelhom/engine';
 import { MatchShuffle } from '../fair/shuffle.js';
 import { TokenBucket } from '../net/rateLimit.js';
 import type { RoomContext } from './types.js';
@@ -8,12 +9,16 @@ const FORMAT = 1;
 type TableStart = Pick<
   RoomContext,
   'state' | 'hostName' | 'hostAvatarUrl' | 'isPrivate' | 'password' | 'discordInstanceId'
->;
+> & { contest?: Contest | null };
 
 /** A table that nobody is connected to yet. */
 export function createTable(start: TableStart): RoomContext {
   return {
     ...start,
+    contest: start.contest ?? null,
+    contestRecorded: false,
+    starters: {},
+    away: {},
     shuffle: new MatchShuffle(),
     passwordTries: new TokenBucket(60, 1),
     createdAt: Date.now(),
@@ -28,6 +33,7 @@ export function createTable(start: TableStart): RoomContext {
     trickRevealTimer: null,
     qaydTimer: null,
     sawaTimer: null,
+    roundTimer: null,
     turnDeadlineAt: null,
     decision: {},
     afkUntilBySeat: {},
@@ -47,10 +53,14 @@ const freeze = (ctx: RoomContext) => ({
     isPrivate: ctx.isPrivate,
     password: ctx.password,
     discordInstanceId: ctx.discordInstanceId,
+    contest: ctx.contest,
   } satisfies TableStart,
   progress: {
     createdAt: ctx.createdAt,
     statsRecorded: ctx.statsRecorded,
+    contestRecorded: ctx.contestRecorded,
+    starters: ctx.starters,
+    away: ctx.away,
     decision: ctx.decision,
     afkUntilBySeat: ctx.afkUntilBySeat,
     trickReveal: ctx.trickReveal,

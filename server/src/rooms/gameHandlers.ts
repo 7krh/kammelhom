@@ -11,7 +11,6 @@ import {
   placeBid,
   placeDoubleAction,
   playCard,
-  proceedAfterRound,
   startMatch,
   submitQaydClaim,
   submitWrongEkkaQayd,
@@ -31,7 +30,9 @@ import {
   parseProjects,
   parseQuickQayd,
 } from '../net/parse.js';
+import { cameBack, isRanked, owesResult } from './contestRules.js';
 import type { RoomManager } from './RoomManager.js';
+import { humansBySeat } from './seats.js';
 import type { RoomContext } from './types.js';
 
 /** The card game. Only seated players reach these handlers, and the engine decides what is legal. */
@@ -41,12 +42,13 @@ export function registerGameHandlers(on: Listen, socket: Connection, rooms: Room
   const seated = <T>(
     event: string,
     parse: Parser<T>,
-    run: (at: { ctx: RoomContext; seat: Seat }, payload: T, ack: Ack) => void
+    run: (at: { ctx: RoomContext; seat: Seat }, payload: T, ack: Ack) => void | Promise<void>
   ) =>
     on(event, parse, (payload, ack) => {
       const { ctx, seat } = rooms.requireSeated(socket.id);
       if (!ctx || seat === undefined) return ack({ ok: false, error: 'لست جالساً في هذه الجلسة' });
-      run({ ctx, seat }, payload, ack);
+      if (isRanked(ctx)) cameBack(ctx, seat);
+      return run({ ctx, seat }, payload, ack);
     });
 
   const next = (ctx: RoomContext) => {
@@ -76,14 +78,24 @@ export function registerGameHandlers(on: Listen, socket: Connection, rooms: Room
     return res;
   };
 
-  seated('game:start', nothing, ({ ctx }) => {
-    if (ctx.state.phase !== 'waiting' && ctx.state.phase !== 'match_over') return;
+  seated('game:start', nothing, async ({ ctx }, _, ack) => {
+    // A ranked match is made by the queue, once
+    const mayStart = () =>
+      (ctx.state.phase === 'waiting' || ctx.state.phase === 'match_over') && !isRanked(ctx) && !owesResult(ctx);
+    if (!mayStart()) return ack({ ok: false });
+    if (ctx.contest) {
+      const refused = await rooms.contests.refuseLeagueStart(ctx);
+      if (refused) return ack(refused);
+      if (!mayStart()) return ack({ ok: false }); // somebody else pressed it too
+    }
     turns.clearAllTimers(ctx);
     ctx.afkUntilBySeat = {};
     ctx.autoPlaySeats.clear();
     ctx.sawaTappedSeats.clear();
     ctx.trickReveal = null;
     ctx.statsRecorded = false;
+    ctx.contestRecorded = false;
+    ctx.starters = ctx.contest ? humansBySeat(ctx) : {};
     ctx.leftSeats.clear();
     ctx.state.settings.enableDeckCut = false;
     // Each match gets its own secret seed; the previous one has been revealed.
@@ -93,6 +105,7 @@ export function registerGameHandlers(on: Listen, socket: Connection, rooms: Room
     rooms.broadcastAll(ctx);
     rooms.broadcastRoomList();
     turns.scheduleNextAction(ctx);
+    ack({ ok: true });
   });
 
   seated('game:cut', parseCutIndex, ({ ctx, seat }, cutIndex, ack) => {
@@ -213,22 +226,19 @@ export function registerGameHandlers(on: Listen, socket: Connection, rooms: Room
   seated('game:qayd_dismiss', nothing, ({ ctx }, _, ack) => {
     const res = dismissQaydVerdict(ctx.state);
     ack(res);
-    if (res.ok) rooms.broadcastAll(ctx);
+    if (!res.ok) return;
+    turns.clearAllTimers(ctx);
+    rooms.broadcastAll(ctx);
   });
 
   // --- Round flow ---
 
   seated('game:next_round', nothing, ({ ctx }) => {
-    if (ctx.state.phase !== 'round_over') return;
-    turns.clearAllTimers(ctx);
-    ctx.trickReveal = null;
-    const res = proceedAfterRound(ctx.state, ctx.shuffle.rng);
-    if (!res.ok) return;
-    rooms.broadcastResult(ctx);
-    if (!res.matchEnded) turns.scheduleNextAction(ctx);
+    if (ctx.state.phase === 'round_over') turns.nextRound(ctx);
   });
 
   seated('game:toggle_auto_play', nothing, ({ ctx, seat }) => {
+    if (isRanked(ctx)) return; // people only
     if (!ctx.autoPlaySeats.delete(seat)) ctx.autoPlaySeats.add(seat);
     rooms.broadcastAll(ctx);
     turns.resume(ctx);

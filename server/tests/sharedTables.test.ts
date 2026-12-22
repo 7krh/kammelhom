@@ -5,11 +5,12 @@ import { expect, it } from 'vitest';
 import { MemoryBus } from '../src/net/bus.js';
 import { makeBot } from '../src/rooms/seats.js';
 import { createTable, loadTable, saveTable } from '../src/rooms/table.js';
+import { MemoryQueueStore } from '../src/store/queueStore.js';
 import { MemoryTableStore } from '../src/store/tableStore.js';
 
 sharedTablesSuite('memory', () => {
-  const [tables, bus] = [new MemoryTableStore(), new MemoryBus()];
-  return () => ({ tables, bus: bus.connect() });
+  const [tables, queue, bus] = [new MemoryTableStore(), new MemoryQueueStore(), new MemoryBus()];
+  return () => ({ tables, queue, bus: bus.connect() });
 });
 
 it('continues the same secret shuffle, and refuses a format it does not know', () => {
@@ -17,6 +18,10 @@ it('continues the same secret shuffle, and refuses a format it does not know', (
   const ctx = createTable({ state, hostName: 'x', isPrivate: false, password: null });
   ctx.shuffle.rng();
   const saved = saveTable(ctx);
+  const old = JSON.parse(saved);
+  for (const added of ['contestRecorded', 'starters', 'away']) delete old.progress[added];
+  delete old.start.contest;
+  expect(loadTable(JSON.stringify(old))).toMatchObject({ contest: null, contestRecorded: false, starters: {}, away: {} });
   expect(loadTable(saved)!.shuffle.rng()).toBe(ctx.shuffle.rng());
   expect(loadTable(saved.replace('"format":1', '"format":2'))).toBeNull();
 });

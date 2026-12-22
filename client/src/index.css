@@ -2,6 +2,8 @@
 
 /* A phone held sideways (see layout/stageAdapter.ts) */
 @custom-variant land ([data-layout-mode="landscape"] &);
+/* The same phone outside the table */
+@custom-variant short (@media (max-height: 500px));
 
 /* The Cairo files are variable: one file holds every weight, so each weight points to the same one. Self-hosted Arabic Font (zero external CDN, crisp mobile shaping) */
 @font-face {
@@ -154,6 +156,29 @@
   outline: 3px solid #fbbf24;
   outline-offset: 2px;
 }
+
+/* Accounts, ranked play and leagues */
+/* A name in the other language still lines up with the text around it */
+bdi { text-align: match-parent; text-align: -webkit-match-parent; }
+.lobby-field[type='date'], select.lobby-field { color-scheme: dark; }
+select.lobby-field {
+  appearance: none;
+  background: var(--night-900) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Cpath d='M2 4.5l5 5 5-5z' fill='%23e3ac36'/%3E%3C/svg%3E") right 14px center no-repeat;
+}
+select.lobby-field:dir(rtl) { background-position-x: left 14px; }
+.online-row { background: var(--night-500); }
+.online-row[data-me='true'] { background: #57432a; box-shadow: inset 0 0 0 1.5px #c9973a; }
+@media (hover: hover) { button.online-row:hover { background: var(--night-400); } }
+.online-table { border-collapse: separate; border-spacing: 0 6px; table-layout: fixed; }
+.online-table td { height: 48px; }
+.online-table :is(td, th) { padding: 0 2px; }
+.online-table td:first-child { border-start-start-radius: 12px; border-end-start-radius: 12px; }
+.online-table td:last-child { border-start-end-radius: 12px; border-end-end-radius: 12px; }
+.online-table tr[data-me='true'] { box-shadow: none; }
+/* Google's own neutral button: its colours are part of its rules */
+.btn-google { background: #f2f2f2; color: #1f1f1f; }
+.btn-google:active { background: #e2e2e2; }
+.btn-google:focus-visible { outline: 3px solid #fbbf24; outline-offset: 3px; }
 
 /* Black bisht with gold trim, and Sadu red as the accent: the colours of the carpet. */
 :root {

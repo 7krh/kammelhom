@@ -8,7 +8,7 @@ export type Parser<T> = (raw: unknown) => T | null;
 export type Listen = <T>(
   event: string,
   parse: Parser<T>,
-  handler: (payload: T, ack: Ack) => void,
+  handler: (payload: T, ack: Ack) => void | Promise<void>,
   bucket?: 'game' | 'talk' | 'join'
 ) => void;
 
@@ -46,14 +46,17 @@ export function createListener(
         else ack({ ok: false, error: 'مهلاً! حاول بعد لحظات' });
         return;
       }
+      const failed = (err: unknown) => {
+        console.error(`[socket] ${event} failed`, err);
+        ack({ ok: false, error: 'حدث خطأ غير متوقع' });
+      };
       try {
         if (relay(event, raw, typeof last === 'function' ? ack : null)) return;
         const payload = parse(raw);
         if (payload === null) ack({ ok: false, error: 'طلب غير صالح' });
-        else handler(payload, ack);
+        else handler(payload, ack)?.catch(failed);
       } catch (err) {
-        console.error(`[socket] ${event} failed`, err);
-        ack({ ok: false, error: 'حدث خطأ غير متوقع' });
+        failed(err);
       }
     });
   };

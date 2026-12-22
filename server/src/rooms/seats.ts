@@ -1,5 +1,5 @@
 import type { Seat, SeatPlayer } from '@kammelhom/engine';
-import { VALID_VOICE_ACTORS, type VoiceActorId } from '../store/accountStore.js';
+import { VALID_VOICE_ACTORS, type VoiceActorId } from '../store/accounts.js';
 import type { RoomContext } from './types.js';
 
 export const SEATS: readonly Seat[] = [0, 1, 2, 3];
@@ -35,6 +35,14 @@ export function ensureDistinctBotVoices(ctx: RoomContext): void {
       cursor += 1;
     }
   }
+}
+
+export const seatOfUser = (ctx: RoomContext, userId: string): Seat | undefined =>
+  SEATS.find((s) => !ctx.state.players[s].isBot && ctx.state.players[s].id === userId);
+
+export function humansBySeat(ctx: RoomContext): Partial<Record<Seat, string>> {
+  const humans = SEATS.map((s) => ctx.state.players[s]).filter((p) => !p.isBot);
+  return Object.fromEntries(humans.map((p) => [p.seat, p.id]));
 }
 
 export function countHumanPlayers(ctx: RoomContext): number {

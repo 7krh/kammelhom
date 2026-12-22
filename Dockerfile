@@ -17,6 +17,9 @@ COPY client ./client
 
 ARG VITE_DISCORD_CLIENT_ID=""
 ENV VITE_DISCORD_CLIENT_ID=$VITE_DISCORD_CLIENT_ID
+# Shown in problem reports, to know which release they are about
+ARG VITE_APP_VERSION="dev"
+ENV VITE_APP_VERSION=$VITE_APP_VERSION
 
 RUN npm run build
 

@@ -1,49 +1,113 @@
-import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import type { SignInMethod } from '@kammelhom/engine';
+import { config } from '../config.js';
+import type { Accounts, Profile } from '../store/accounts.js';
+import { inSeconds, type Db, type Item, type Key } from '../store/db.js';
+import { randomToken, sha256 } from './crypto.js';
 
 /** Who a connection belongs to. Always decided by the server, never read from a game message. */
 export interface SessionUser {
   id: string;
-  kind: 'guest' | 'discord';
-  /** Verified by Discord; guests choose a name when they join. */
+  kind: 'guest' | 'member';
+  /** Missing for guests who picked no name: the game sends one when they join. */
   name?: string;
   avatarUrl?: string;
+  admin: boolean;
+}
+
+interface SessionItem extends Item {
+  userId: string;
+  /** How a member signed in. */
+  method?: SignInMethod;
+  /** When the player signed in. Stays the same when the token is replaced. */
+  startedAt: number;
+  createdAt: number;
+  /** The token before this one. It ends once this one is used, so a lost answer locks nobody out. */
+  replaces?: string;
+}
+
+export interface Session {
+  user: SessionUser;
+  startedAt: number;
+  item: SessionItem;
 }
 
 /** The signed-in player behind a socket, set by the connection check in `app.ts`. */
 export const userOf = (socket: { data: { user: SessionUser } }): SessionUser => socket.data.user;
 
-interface Payload extends SessionUser {
-  exp: number;
+const DAY_MS = 86_400_000;
+const GUEST_UNUSED_MS = 30 * DAY_MS;
+const MEMBER_UNUSED_MS = 14 * DAY_MS;
+const MEMBER_LONGEST_MS = 30 * DAY_MS;
+const RENEW_AFTER_MS = DAY_MS;
+const GRACE_MS = 60_000;
+
+const sessionKey = (hash: string): Key => ({ pk: `SESSION#${hash}`, sk: 'SESSION' });
+
+/** Whether a session that started at `startedAt` still counts for this account. */
+export const isSignedIn = (profile: Profile | null, startedAt: number): profile is Profile =>
+  profile !== null && profile.deleteAt === undefined && startedAt > (profile.signedOutAt ?? 0);
+
+export function sessionUser(profile: Profile, method?: SignInMethod): SessionUser {
+  const isMember = profile.methods.length > 0;
+  return {
+    id: profile.userId,
+    kind: isMember ? 'member' : 'guest',
+    name: isMember || profile.nameChosen ? profile.displayName : undefined,
+    avatarUrl: profile.avatarUrl,
+    // A mailbox alone is not enough to run the game
+    admin: isMember && method !== undefined && method !== 'email' && config.adminUserIds.has(profile.userId),
+  };
 }
 
-const LIFETIME_MS = { guest: 30 * 86_400_000, discord: 7 * 86_400_000 };
-
-/** Signed, stateless session tokens: `<payload>.<HMAC-SHA256>`. */
+/** Random tokens. The database holds only their SHA-256, so reading it signs nobody in. */
 export class Sessions {
-  constructor(private secret: string) {}
+  constructor(private db: Db, private accounts: Accounts) {}
 
-  private sign(body: string): Buffer {
-    return createHmac('sha256', this.secret).update(body).digest();
+  /** A new session after a sign-in, or for a guest. Returns its token. */
+  start(userId: string, method?: SignInMethod): Promise<string> {
+    return this.save({ userId, method, startedAt: Date.now() });
   }
 
-  issue(user: SessionUser, now = Date.now()): string {
-    const payload: Payload = { ...user, exp: now + LIFETIME_MS[user.kind] };
-    const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
-    return `${body}.${this.sign(body).toString('base64url')}`;
+  private async save(session: Pick<SessionItem, 'userId' | 'method' | 'startedAt' | 'replaces'>): Promise<string> {
+    const token = randomToken();
+    const now = Date.now();
+    const ends = session.method
+      ? Math.min(now + MEMBER_UNUSED_MS, session.startedAt + MEMBER_LONGEST_MS)
+      : now + GUEST_UNUSED_MS;
+    const item: SessionItem = { ...sessionKey(sha256(token)), ...session, createdAt: now, ttl: inSeconds(ends) };
+    await this.db.write({ put: item, expect: 'new' });
+    return token;
   }
 
-  newGuest(): SessionUser {
-    return { id: `guest-${randomUUID()}`, kind: 'guest' };
+  async verify(token: unknown): Promise<Session | null> {
+    if (typeof token !== 'string' || token.length !== 43) return null;
+    const item = await this.db.get<SessionItem>(sessionKey(sha256(token)));
+    if (!item) return null;
+    const profile = await this.accounts.get(item.userId);
+    if (!isSignedIn(profile, item.startedAt)) return null;
+    if (item.replaces) {
+      this.endReplaced(item, item.replaces).catch((err: Error) => console.error('[session]', err.message));
+    }
+    return { user: sessionUser(profile, item.method), startedAt: item.startedAt, item };
   }
 
-  verify(token: unknown, now = Date.now()): SessionUser | null {
-    if (typeof token !== 'string' || token.length > 2048) return null;
-    const [body, signature, extra] = token.split('.');
-    if (!body || !signature || extra !== undefined) return null;
-    const given = Buffer.from(signature, 'base64url');
-    const expected = this.sign(body);
-    if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
-    const { exp, ...user } = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as Payload;
-    return exp > now ? user : null;
+  /** A new token for a session whose token is more than a day old, else null. */
+  async renew({ item }: Session): Promise<string | null> {
+    if (Date.now() - item.createdAt < RENEW_AFTER_MS) return null;
+    const { userId, method, startedAt, pk } = item;
+    return this.save({ userId, method, startedAt, replaces: pk.slice('SESSION#'.length) });
+  }
+
+  private async endReplaced({ replaces: _done, ...item }: SessionItem, hash: string): Promise<void> {
+    const old = await this.db.get<SessionItem>(sessionKey(hash));
+    const ttl = inSeconds(Date.now() + GRACE_MS);
+    await this.db.write(
+      { put: item, expect: item.v! },
+      ...(old ? [{ put: { ...old, ttl: Math.min(old.ttl!, ttl) }, expect: old.v! }] : [])
+    );
+  }
+
+  async end({ item }: Session): Promise<void> {
+    await this.db.write({ remove: item }, ...(item.replaces ? [{ remove: sessionKey(item.replaces) }] : []));
   }
 }

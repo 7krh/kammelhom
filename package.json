@@ -14,6 +14,7 @@
     "voices": "node tools/audio/voice-recorder.mjs",
     "sounds": "npm --workspace=client run dev -- --open /sound-lab.html",
     "verify:shuffle": "node scripts/verify-shuffle.mjs",
+    "sim:ranked": "tsx scripts/sim-ranked.ts",
     "check:assets": "node scripts/check-assets.mjs",
     "typecheck": "npm --workspace=packages/engine run build && npm --workspace=client exec tsc -- --noEmit && npm --workspace=server exec tsc -- --noEmit",
     "test": "npm --workspace=packages/engine run test && npm --workspace=client run test && npm --workspace=server run test",

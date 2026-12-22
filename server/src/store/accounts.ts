@@ -1,0 +1,411 @@
+import { randomUUID } from 'node:crypto';
+import fs from 'node:fs';
+import type { SignInMethod } from '@kammelhom/engine';
+import type { Leagues } from '../leagues/leagues.js';
+import { inSeconds, update, type Db, type Item, type Key, type Page, type Write } from './db.js';
+
+export const VALID_VOICE_ACTORS = [
+  'Turki',
+  'Majeed',
+  'Ahmad',
+  'Faisal',
+  'Anod',
+  'Abeer',
+  'Sarah',
+  'Soad',
+] as const;
+
+export type VoiceActorId = (typeof VALID_VOICE_ACTORS)[number];
+
+export interface UserPreferences {
+  voiceActor: VoiceActorId;
+  sfxEnabled: boolean;
+  voiceEnabled: boolean;
+  defaultRuleMode: 'qayd' | 'guided';
+  defaultTurnTimeoutSec: 0 | 10 | 15 | 30;
+  /** Preference: `Bidding predetermination` (`تحديد شراء مسبق`) */
+  biddingPredetermination?: boolean;
+  /** Preference: `Sawa Confirmation` (`تأكيد السوا`) */
+  sawaConfirmation?: boolean;
+}
+
+/** What a player gets about their own account. */
+export interface UserAccount {
+  userId: string;
+  displayName: string;
+  avatarUrl?: string;
+  stats: { played: number; wins: number; losses: number };
+  preferences: UserPreferences;
+  createdAt: number;
+  lastSeenAt: number;
+}
+
+/** A way to sign in. `subject` is Discord's or Google's id of the player, or the email address. */
+export interface LinkedMethod {
+  method: SignInMethod;
+  subject: string;
+  label: string;
+}
+
+/** What Discord, Google or a code told us about a player. */
+export interface Identity extends LinkedMethod {
+  name?: string;
+  avatarUrl?: string;
+}
+
+interface IdentityItem extends Item {
+  userId: string;
+}
+
+/** The stored account. An account without sign-in methods is a guest. */
+export interface Profile extends Item, UserAccount {
+  methods: LinkedMethod[];
+  /** The player picked the name, so Discord's or Google's no longer replaces it. */
+  nameChosen?: boolean;
+  /** Sessions that started before this are over. */
+  signedOutAt?: number;
+  /** The player asked for deletion. Signing in before this time undoes it. */
+  deleteAt?: number;
+}
+
+const DEFAULT_PREFERENCES: UserPreferences = {
+  voiceActor: 'Turki',
+  sfxEnabled: true,
+  voiceEnabled: true,
+  defaultRuleMode: 'qayd',
+  defaultTurnTimeoutSec: 15,
+  biddingPredetermination: true,
+  sawaConfirmation: true,
+};
+
+/** One day more than a guest's session: afterwards nobody can reach the account any more. */
+const GUEST_KEPT_MS = 31 * 86_400_000;
+/** How long a player can undo the deletion of their account. */
+const UNDO_MS = 7 * 86_400_000;
+const DELETIONS = 'DELETIONS';
+
+export const userPk = (userId: string): string => `USER#${userId}`;
+export const profileKey = (userId: string): Key => ({ pk: userPk(userId), sk: 'PROFILE' });
+export const identityKey = ({ method, subject }: Pick<LinkedMethod, 'method' | 'subject'>): Key => ({
+  pk: `IDENTITY#${method}#${subject}`,
+  sk: 'IDENTITY',
+});
+
+export function isValidVoiceActor(v: unknown): v is VoiceActorId {
+  return typeof v === 'string' && (VALID_VOICE_ACTORS as readonly string[]).includes(v);
+}
+
+function isValidTimeout(v: unknown): v is 0 | 10 | 15 | 30 {
+  return v === 0 || v === 10 || v === 15 || v === 30;
+}
+
+/** Keeps only known settings with valid values. */
+function validPreferences(patch: Partial<UserPreferences>): Partial<UserPreferences> {
+  const out: Partial<UserPreferences> = {};
+  if (isValidVoiceActor(patch.voiceActor)) out.voiceActor = patch.voiceActor;
+  if (patch.defaultRuleMode === 'qayd' || patch.defaultRuleMode === 'guided') {
+    out.defaultRuleMode = patch.defaultRuleMode;
+  }
+  if (isValidTimeout(patch.defaultTurnTimeoutSec)) out.defaultTurnTimeoutSec = patch.defaultTurnTimeoutSec;
+  for (const key of ['sfxEnabled', 'voiceEnabled', 'biddingPredetermination', 'sawaConfirmation'] as const) {
+    if (typeof patch[key] === 'boolean') out[key] = patch[key];
+  }
+  return out;
+}
+
+export function newProfile(userId: string, displayName = 'لاعب'): Profile {
+  const now = Date.now();
+  return seen({
+    ...profileKey(userId),
+    userId,
+    displayName,
+    stats: { played: 0, wins: 0, losses: 0 },
+    preferences: { ...DEFAULT_PREFERENCES },
+    methods: [],
+    createdAt: now,
+    lastSeenAt: now,
+  });
+}
+
+/** Notes that the player was here. Guests are forgotten when they stay away. */
+export function seen(profile: Profile): Profile {
+  const now = Date.now();
+  const ttl = profile.methods.length === 0 ? inSeconds(now + GUEST_KEPT_MS) : undefined;
+  return { ...profile, lastSeenAt: now, ttl };
+}
+
+/** Leaves out sign-in methods and everything else that is only for the server. */
+export function accountView(p: Profile): UserAccount {
+  const { userId, displayName, avatarUrl, stats, preferences, createdAt, lastSeenAt } = p;
+  return { userId, displayName, avatarUrl, stats, preferences, createdAt, lastSeenAt };
+}
+
+/** Discord or Google gives the name and picture, whichever was added first. */
+function withIdentity(profile: Profile, identity: Identity): Profile {
+  const { method, subject, label, name, avatarUrl } = identity;
+  const isNew = !profile.methods.some((m) => m.method === method);
+  const linked = { method, subject, label };
+  const methods = isNew ? [...profile.methods, linked] : profile.methods.map((m) => (m.method === method ? linked : m));
+  const leads = method !== 'email' && methods.find((m) => m.method !== 'email') === linked;
+  return seen({
+    ...profile,
+    methods,
+    displayName: leads && name && !profile.nameChosen ? name : profile.displayName,
+    avatarUrl: leads ? avatarUrl : profile.avatarUrl,
+  });
+}
+
+function withoutMethod(profile: Profile, method: SignInMethod): Profile {
+  const hadPicture = profile.methods.find((m) => m.method !== 'email')?.method === method;
+  return {
+    ...profile,
+    methods: profile.methods.filter((m) => m.method !== method),
+    avatarUrl: hadPicture ? undefined : profile.avatarUrl,
+  };
+}
+
+/** Tries again while `attempt` answers undefined, because something changed in between. */
+async function retry<T>(attempt: () => Promise<T | undefined>): Promise<T> {
+  for (let i = 0; i < 10; i++) {
+    const result = await attempt();
+    if (result !== undefined) return result;
+    await new Promise((ok) => setTimeout(ok, Math.random() * 20 * (i + 1)));
+  }
+  throw new Error('accounts: too many writers');
+}
+
+export class Accounts {
+  constructor(private db: Db, private leagues: Pick<Leagues, 'hasAny' | 'forgetUser'>) {}
+
+  /** `userId` only for guests from before accounts were in the database. */
+  async createGuest(userId: string = randomUUID()): Promise<string> {
+    await this.db.write({ put: newProfile(userId), expect: 'new' });
+    return userId;
+  }
+
+  get(userId: string): Promise<Profile | null> {
+    return this.db.get<Profile>(profileKey(userId));
+  }
+
+  /** The player opened the game. A guest's name comes from the game until they pick one. */
+  sync(userId: string, guestName: string): Promise<Profile | null> {
+    return update<Profile>(this.db, profileKey(userId), (p) => {
+      if (!p || p.deleteAt !== undefined) return null;
+      const isNamed = p.nameChosen || p.methods.length > 0;
+      return seen(isNamed || !guestName ? p : { ...p, displayName: guestName });
+    });
+  }
+
+  rename(userId: string, displayName: string): Promise<Profile | null> {
+    return update<Profile>(this.db, profileKey(userId), (p) => p && seen({ ...p, displayName, nameChosen: true }));
+  }
+
+  /** From now on, no session that exists today counts. */
+  async signOutEverywhere(userId: string): Promise<void> {
+    await update<Profile>(this.db, profileKey(userId), (p) => p && { ...p, signedOutAt: Date.now() });
+  }
+
+  updatePreferences(userId: string, patch: Partial<UserPreferences>): Promise<Profile | null> {
+    return update<Profile>(this.db, profileKey(userId), (p) =>
+      p && seen({ ...p, preferences: { ...p.preferences, ...validPreferences(patch) } })
+    );
+  }
+
+  /** Counts a finished friendly match. */
+  async recordCasual(userId: string, won: boolean): Promise<void> {
+    await update<Profile>(this.db, profileKey(userId), (p) => {
+      if (!p || p.deleteAt !== undefined) return null;
+      const { played, wins, losses } = p.stats;
+      return seen({
+        ...p,
+        stats: { played: played + 1, wins: wins + (won ? 1 : 0), losses: losses + (won ? 0 : 1) },
+      });
+    });
+  }
+
+  // --- Signing in ---
+
+  private owner({ method, subject }: Identity): Promise<IdentityItem | null> {
+    return this.db.get<IdentityItem>(identityKey({ method, subject }));
+  }
+
+  /**
+   * The account of this identity. If there is none, the guest becomes that account and keeps their id,
+   * settings and results; without a guest a new one is made.
+   */
+  signIn(identity: Identity, guestId?: string): Promise<string> {
+    return retry(async () => {
+      const owner = await this.owner(identity);
+      if (!owner) {
+        if (guestId && (await this.link(guestId, identity)) === 'linked') return guestId;
+        const profile = withIdentity(newProfile(randomUUID()), identity);
+        const isDone = await this.db.write(
+          { put: profile, expect: 'new' },
+          { put: { ...identityKey(identity), userId: profile.userId } as IdentityItem, expect: 'new' }
+        );
+        return isDone ? profile.userId : undefined;
+      }
+      const profile = await this.get(owner.userId);
+      if (!profile || (profile.deleteAt !== undefined && profile.deleteAt <= Date.now())) {
+        // Too late to undo: finish the deletion, then start fresh
+        if (profile) await this.remove(profile.userId);
+        await this.db.write({ remove: owner, expect: owner.v! });
+        return undefined;
+      }
+      const { deleteAt: _undone, gpk: _gpk, gsk: _gsk, ...kept } = profile;
+      return (await this.db.write({ put: withIdentity(kept, identity), expect: profile.v! })) ? profile.userId : undefined;
+    });
+  }
+
+  /**
+   * Adds a sign-in method. If it belongs to another account it moves only when that account was never used;
+   * accounts are never merged, and two with the same email address stay two.
+   */
+  link(userId: string, identity: Identity): Promise<'linked' | 'USED_BY_OTHER' | 'INVALID'> {
+    return retry(async () => {
+      const [me, owner] = await Promise.all([this.get(userId), this.owner(identity)]);
+      if (!me || me.deleteAt !== undefined) return 'INVALID';
+      if (owner?.userId === userId) return 'linked';
+      if (me.methods.some((m) => m.method === identity.method)) return 'INVALID'; // one of each kind
+      const writes: Write[] = [
+        { put: withIdentity(me, identity), expect: me.v! },
+        { put: { ...identityKey(identity), userId } as IdentityItem, expect: owner?.v ?? 'new' },
+      ];
+      const other = owner && (await this.get(owner.userId));
+      if (other) {
+        const unused = await this.unused(other);
+        if (!unused) return 'USED_BY_OTHER';
+        const rest = withoutMethod(other, identity.method);
+        writes.push(rest.methods.length > 0 ? { put: rest, expect: other.v! } : { remove: other, expect: other.v! }, ...unused);
+      }
+      return (await this.db.write(...writes)) ? 'linked' : undefined;
+    });
+  }
+
+  /**
+   * Null if the account played, is in a season or has anything else of its own. Otherwise the checks that
+   * it is still so at the moment of writing.
+   */
+  private async unused({ userId, stats, deleteAt }: Profile): Promise<Write[] | null> {
+    const pk = userPk(userId);
+    const { items } = await this.db.query(pk, { limit: 3 });
+    const isClean = items.every((i) => i.sk === 'PROFILE' || i.sk === 'LEAGUES');
+    if (stats.played > 0 || deleteAt !== undefined || !isClean || (await this.leagues.hasAny(userId))) return null;
+    const leagues = items.find((i) => i.sk === 'LEAGUES');
+    return [
+      { check: { pk, sk: 'LEAGUES' }, expect: leagues?.v ?? 'new' },
+      { check: { pk, sk: 'RANKED' }, expect: 'new' },
+      { check: { pk, sk: 'ACTIVE' }, expect: 'new' },
+    ];
+  }
+
+  unlink(userId: string, method: SignInMethod): Promise<'unlinked' | 'NOT_FOUND' | 'LAST_METHOD'> {
+    return retry(async () => {
+      const profile = await this.get(userId);
+      const linked = profile?.methods.find((m) => m.method === method);
+      if (!profile || !linked) return 'NOT_FOUND';
+      if (profile.methods.length === 1) return 'LAST_METHOD';
+      const isDone = await this.db.write(
+        { put: withoutMethod(profile, method), expect: profile.v! },
+        { remove: identityKey(linked) }
+      );
+      return isDone ? 'unlinked' : undefined;
+    });
+  }
+
+  // --- Leaving ---
+
+  /** Members have a week to change their mind. A guest cannot sign in again, so theirs goes at once. */
+  async requestDeletion(userId: string): Promise<void> {
+    const profile = await this.get(userId);
+    if (profile?.methods.length === 0) return this.remove(userId);
+    const now = Date.now();
+    const deleteAt = now + UNDO_MS;
+    await update<Profile>(this.db, profileKey(userId), (p) =>
+      p && { ...p, signedOutAt: now, deleteAt, gpk: DELETIONS, gsk: String(deleteAt) }
+    );
+  }
+
+  /** Deletes the accounts whose week is over. Safe to run on several servers at once. */
+  async removeDue(now = Date.now()): Promise<void> {
+    const { items } = await this.db.queryIndex<Profile>(DELETIONS, { limit: 50 });
+    for (const { userId, deleteAt } of items) {
+      // The index can be behind: the player may have come back a moment ago
+      if (deleteAt! <= now && ((await this.get(userId))?.deleteAt ?? Infinity) <= now) await this.remove(userId);
+    }
+  }
+
+  /**
+   * Removes everything that says who the player was. Their ranked results stay under an empty account, or
+   * the history of the people they played with would no longer add up.
+   */
+  private async remove(userId: string): Promise<void> {
+    await this.leagues.forgetUser(userId);
+    await retry(async () => {
+      const profile = await this.get(userId);
+      if (!profile) return true;
+      const others = await this.db.query(userPk(userId), { limit: 2 });
+      const nobody: Profile = { ...newProfile(userId, 'لاعب محذوف'), createdAt: 0, lastSeenAt: 0, deleteAt: 0, ttl: undefined };
+      const isDone = await this.db.write(
+        others.items.length > 1 ? { put: nobody, expect: profile.v! } : { remove: profile, expect: profile.v! },
+        ...profile.methods.map((m) => ({ remove: identityKey(m) }))
+      );
+      return isDone || undefined;
+    });
+  }
+
+  /** Everything stored about the player, for them to download. */
+  async export(userId: string): Promise<Record<string, unknown>[]> {
+    const items: Item[] = [];
+    let after: string | undefined;
+    do {
+      const page: Page<Item> = await this.db.query(userPk(userId), { after });
+      items.push(...page.items);
+      after = page.next;
+    } while (after);
+    return items.map(({ pk: _pk, gpk: _gpk, gsk: _gsk, v: _v, ttl: _ttl, ...rest }) => rest);
+  }
+}
+
+type OldAccount = Partial<UserAccount> & { earlyBidDefaultOn?: true };
+
+/** Brings the accounts of the old `accounts.json` into the database, once. The file stays as it is. */
+export async function importOldAccounts(db: Db, file: string): Promise<void> {
+  const marker = { pk: 'IMPORT', sk: 'accounts.json' };
+  if (!fs.existsSync(file) || (await db.get(marker))) return;
+  let old: Record<string, OldAccount>;
+  try {
+    old = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, OldAccount>;
+  } catch (err) {
+    console.error(`[accounts] could not read ${file}, nothing imported`, err);
+    return;
+  }
+  for (const [userId, acc] of Object.entries(old)) {
+    if (!acc || typeof acc.userId !== 'string') continue;
+    // Discord players used to have their Discord id as account id
+    const isDiscord = /^\d{15,22}$/.test(userId);
+    const base = newProfile(userId, acc.displayName);
+    const profile: Profile = {
+      ...base,
+      avatarUrl: acc.avatarUrl,
+      stats: {
+        played: Number(acc.stats?.played) || 0,
+        wins: Number(acc.stats?.wins) || 0,
+        losses: Number(acc.stats?.losses) || 0,
+      },
+      preferences: {
+        ...base.preferences,
+        ...validPreferences(acc.preferences ?? {}),
+        // Accounts without this mark still carry the old OFF default
+        ...(acc.earlyBidDefaultOn ? {} : { biddingPredetermination: true }),
+      },
+      methods: isDiscord ? [{ method: 'discord', subject: userId, label: base.displayName }] : [],
+      createdAt: acc.createdAt ?? base.createdAt,
+    };
+    await db.write(
+      { put: seen(profile), expect: 'new' },
+      ...profile.methods.map((m) => ({ put: { ...identityKey(m), userId } as Item, expect: 'new' as const }))
+    );
+  }
+  await db.write({ put: marker });
+}

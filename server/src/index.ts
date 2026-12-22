@@ -1,8 +1,17 @@
+import path from 'node:path';
 import { createKammelhomServer } from './app.js';
-import { config } from './config.js';
+import { config, dataDir } from './config.js';
+import { importOldAccounts } from './store/accounts.js';
+import { DynamoDb } from './store/dynamoDb.js';
+import { MemoryDb } from './store/memoryDb.js';
 import { connectValkey } from './store/valkey.js';
 
+const localDb = config.tableName ? null : new MemoryDb(path.join(dataDir, 'db.json'));
+const db = localDb ?? new DynamoDb(config.tableName);
+await importOldAccounts(db, path.join(dataDir, 'accounts.json'));
+
 const server = createKammelhomServer({
+  db,
   shared: config.valkeyUrl ? connectValkey(config.valkeyUrl, config.valkeyCluster) : undefined,
 });
 
@@ -13,6 +22,7 @@ server.httpServer.listen(config.port, '0.0.0.0', () => {
 const shutdown = (signal: string) => {
   console.log(`Received ${signal}, shutting down Kammelhom server cleanly...`);
   void server.close().finally(() => {
+    localDb?.flush();
     process.exit(0);
   });
 };

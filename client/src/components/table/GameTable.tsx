@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BidActionType,
   Callout,
@@ -6,8 +6,11 @@ import {
   DoubleActionType,
   HokmOpenMode,
   MatchSettings,
+  OnlineFailure,
+  PlayerReportReason,
   ProjectType,
   QaydClaim,
+  RankedResult,
   Seat,
   Suit,
 } from '@kammelhom/engine';
@@ -31,11 +34,14 @@ import { ScoreboardModal } from '../modals/ScoreboardModal';
 import { BottomDock } from './BottomDock';
 import { CelebrationOverlay } from './CelebrationOverlay';
 import { ProjectRevealLayer } from './ProjectDeclarationPanel';
+import { LeaveRankedDialog, ReportPlayerDialog } from './RankedTable';
 import { SeatBadge } from './SeatBadge';
 import { PhoneChatSheet, TableTopbar } from './SidePanel';
 import { TrickArea } from './TrickArea';
 import { VsIntroOverlay } from './VsIntroOverlay';
 import { dir, t } from '../../i18n';
+
+const ReportDialog = lazy(() => import('../report/ReportDialog'));
 
 interface GameTableProps {
   match: ClientMatchView;
@@ -73,6 +79,9 @@ interface GameTableProps {
   onSendEmote: (text: string) => void;
   onLeave: () => void;
   onNotify: (msg: string) => void;
+  /** Null until the match has been counted. */
+  rankedResult?: RankedResult | null;
+  onReportPlayer?: (seat: Seat, reason: PlayerReportReason) => Promise<{ ok: true } | OnlineFailure>;
 }
 
 export const GameTable: React.FC<GameTableProps> = ({
@@ -102,11 +111,14 @@ export const GameTable: React.FC<GameTableProps> = ({
   onSendEmote,
   onLeave,
   onNotify,
+  rankedResult = null,
+  onReportPlayer,
 }) => {
   const [showScoreboard, setShowScoreboard] = useState(false);
   const [showChatDrawer, setShowChatDrawer] = useState(false);
   const [unreadChatCount, setUnreadChatCount] = useState(0);
   const lastSeenChatLenRef = useRef(meta.chat.length);
+  const [open, setOpen] = useState<'leave' | 'problem' | 'player' | null>(null);
   const [muted, setMuted] = useState(soundEngine.muted);
   const [showVsIntro, setShowVsIntro] = useState(false);
   const [catchPanelOpen, setCatchPanelOpen] = useState(false);
@@ -194,6 +206,14 @@ export const GameTable: React.FC<GameTableProps> = ({
     setMuted(next);
     soundEngine.muted = next;
     if (next) soundEngine.cancelAll();
+  };
+
+  const isRanked = meta.contest?.kind === 'ranked';
+  const inMatch = match.phase !== 'waiting' && match.phase !== 'match_over';
+  const handleLeave = () => (isRanked && inMatch ? setOpen('leave') : onLeave());
+  const showFromDrawer = (window: 'problem' | 'player') => {
+    setShowChatDrawer(false);
+    setOpen(window);
   };
 
   const handleShare = () => {
@@ -301,6 +321,7 @@ export const GameTable: React.FC<GameTableProps> = ({
               <div className="absolute top-0 left-0 z-40">
                 <TableTopbar
                   match={match}
+                  contest={meta.contest}
                   width={region.canvasW}
                   height={region.topbarHeight}
                   connected={connected}
@@ -310,7 +331,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                   onShare={handleShare}
                   onOpenScoreboard={() => setShowScoreboard(true)}
                   onOpenDrawer={() => setShowChatDrawer(true)}
-                  onLeave={onLeave}
+                  onLeave={handleLeave}
                 />
               </div>
 
@@ -585,6 +606,8 @@ export const GameTable: React.FC<GameTableProps> = ({
               {(match.phase === 'round_over' || match.phase === 'match_over') && (
                 <RoundSummaryModal
                   match={match}
+                  contest={meta.contest}
+                  rankedResult={rankedResult}
                   onNextRound={onNextRound}
                   onRematch={onStartGame}
                   onLeave={onLeave}
@@ -601,10 +624,33 @@ export const GameTable: React.FC<GameTableProps> = ({
         roomId={match.roomId}
         chat={meta.chat}
         spectators={meta.spectators}
+        contest={meta.contest}
+        emotesOnly={isRanked && inMatch}
         onShare={handleShare}
         onSendChat={onSendChat}
+        onSendEmote={(text) => {
+          onSendEmote(text);
+          setShowChatDrawer(false);
+        }}
+        onReportProblem={() => showFromDrawer('problem')}
+        onReportPlayer={onReportPlayer && meta.contest && !meta.isSpectator ? () => showFromDrawer('player') : undefined}
         onClose={() => setShowChatDrawer(false)}
       />
+
+      {open === 'leave' && inMatch && <LeaveRankedDialog onLeave={onLeave} onStay={() => setOpen(null)} />}
+      {open === 'player' && onReportPlayer && (
+        <ReportPlayerDialog
+          match={match}
+          onReport={onReportPlayer}
+          onNotify={onNotify}
+          onClose={() => setOpen(null)}
+        />
+      )}
+      {open === 'problem' && (
+        <Suspense>
+          <ReportDialog screen={`table/${match.phase}`} onClose={() => setOpen(null)} />
+        </Suspense>
+      )}
     </>
   );
 };

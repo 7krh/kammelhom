@@ -31,7 +31,8 @@ interface LobbyDialogProps {
   testId: string;
   backdropTestId?: string;
   maxWidth: string;
-  onClose: () => void;
+  /** Without it the window waits for an answer: no close button, and Escape does nothing. */
+  onClose?: () => void;
   children: React.ReactNode;
 }
 
@@ -49,7 +50,8 @@ export const LobbyDialog: React.FC<LobbyDialogProps> = ({
   useLayoutEffect(() => {
     const dialog = ref.current!;
     dialog.showModal();
-    (dialog.querySelector('input') ?? dialog).focus();
+    // `data-quiet`: a phone would open its keyboard over the window
+    (dialog.querySelector<HTMLElement>('input:not([data-quiet]), textarea') ?? dialog).focus();
     return () => dialog.close();
   }, []);
 
@@ -62,27 +64,36 @@ export const LobbyDialog: React.FC<LobbyDialogProps> = ({
       data-testid={backdropTestId}
       onCancel={(e) => {
         e.preventDefault();
-        onClose();
+        if (e.target === e.currentTarget) onClose?.();
       }}
-      onClick={(e) => e.target === e.currentTarget && onClose()}
+      // The browser may close every open window with one Escape; only the top one should go
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape') return;
+        e.preventDefault();
+        e.stopPropagation();
+        onClose?.();
+      }}
+      onClick={(e) => e.target === e.currentTarget && onClose?.()}
       className="animate-fade-in fixed inset-0 w-screen h-dvh max-w-none max-h-none bg-black/60 outline-none flex items-center justify-center p-3 sm:p-4"
     >
       <div
         data-testid={testId}
         className={`lobby-panel animate-modal-in w-full max-h-full flex flex-col ${maxWidth}`}
       >
-        <div className="flex items-center justify-between gap-3 ps-5 pe-2.5 py-2 shrink-0">
+        <div className="flex items-center justify-between gap-3 ps-5 pe-2.5 py-2 min-h-15 shrink-0">
           <h2 id={`${testId}-title`} className="text-lg font-bold flex items-center gap-2 min-w-0">
             {title}
           </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="lobby-quiet w-11 h-11 rounded-xl flex items-center justify-center cursor-pointer shrink-0"
-            aria-label={t('إغلاق')}
-          >
-            <X className="w-5 h-5" />
-          </button>
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="lobby-quiet w-11 h-11 rounded-xl flex items-center justify-center cursor-pointer shrink-0"
+              aria-label={t('إغلاق')}
+            >
+              <X className="w-5 h-5" />
+            </button>
+          )}
         </div>
         <div className="lobby-weave" />
         <div className="overflow-y-auto min-h-0 p-4 sm:p-5">{children}</div>

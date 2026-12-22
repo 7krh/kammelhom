@@ -1,0 +1,386 @@
+import { randomBytes } from 'node:crypto';
+import {
+  partnerOf,
+  teamOf,
+  type PlayedMatch,
+  type PlayerReportReason,
+  type RankedResult,
+  type RankId,
+  type Season,
+  type Seat,
+  type Team,
+} from '@kammelhom/engine';
+import { userPk } from '../store/accounts.js';
+import { inSeconds, update, type Db, type Item, type Key, type Page, type Write } from '../store/db.js';
+import { riyadhDay } from './hours.js';
+import type { Four } from './matchmaker.js';
+import { afterMatch, newRating, pointsOf, rate, RATING_VERSION, softReset, type Rating } from './rating.js';
+import type { Seasons } from './seasons.js';
+
+export type Outcome = PlayedMatch['outcome'];
+
+export interface RatingItem extends Item, Rating {
+  userId: string;
+  seasonId: number;
+  points: number;
+}
+
+/** What one player had before the match and has after it. */
+interface Change {
+  outcome: Outcome;
+  pointsBefore: number;
+  pointsAfter: number;
+  rankBefore: RankId | null;
+  rankAfter: RankId | null;
+  placementsLeft: number;
+}
+
+export interface MatchItem extends Item {
+  matchId: string;
+  seasonId: number;
+  status: 'active' | 'finished' | 'void';
+  startedAt: number;
+  endedAt?: number;
+  /** How many players were in the queue, to tell chance from arrangement when a pair keeps meeting. */
+  searching: number;
+  ratingVersion: number;
+  /** By seat. */
+  players: { userId: string; joinedAt: number; mu: number; sigma: number; change?: Change }[];
+  score?: [us: number, them: number];
+  /** Rebuilds every deal of the match. */
+  seed?: string;
+}
+
+interface PlayedItem extends Item, PlayedMatch {}
+
+interface PairItem extends Item {
+  partners: number;
+  opponents: number;
+  winsTogether: number;
+  /** Seconds between their queue joins, for the last matches. */
+  joinGaps: number[];
+}
+
+/** What follows a player from match to match. */
+interface Standing extends Item {
+  partners: string[];
+  cooldownUntil: number;
+  /** When they left a match, for the last seven days. */
+  leaves: number[];
+  declines: { day: number; count: number };
+  /** Set by hand after a review. */
+  bannedUntil: number;
+}
+
+/** How a match ended. Without a winner it is void, and only those who left lose. */
+export interface MatchEnd {
+  winner: Team | null;
+  /** Seats whose player left for good. */
+  left: Seat[];
+  score: [us: number, them: number];
+  seed: string;
+}
+
+const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
+const LEAVE_COOLDOWNS = [5, 30, 120, 24 * 60];
+const DECLINE_COOLDOWNS = [1, 5, 15];
+const REPORT_KEPT_MS = 365 * DAY;
+const BOARD_SIZE = 1000;
+const BOARD_FRESH_MS = 15_000;
+const ACTIVE = 'MATCHES#ACTIVE';
+
+const SEATS: Seat[] = [0, 1, 2, 3];
+const matchKey = (matchId: string): Key => ({ pk: `MATCH#${matchId}`, sk: 'MATCH' });
+const activeKey = (userId: string): Key => ({ pk: userPk(userId), sk: 'ACTIVE' });
+const standingKey = (userId: string): Key => ({ pk: userPk(userId), sk: 'RANKED' });
+const ratingKey = (userId: string, seasonId: number): Key => ({
+  pk: userPk(userId),
+  sk: `RATING#${String(seasonId).padStart(4, '0')}`,
+});
+const boardOf = (seasonId: number) => `BOARD#${seasonId}`;
+/** Sort keys are text: same length and never negative, so 950 comes before 1000. */
+const sortable = (n: number) => String(n + 1_000_000).padStart(8, '0');
+const expecting = (item: Item | null): 'new' | number => item?.v ?? 'new';
+const step = (list: number[], n: number) => list[Math.min(n, list.length - 1)] * MINUTE;
+
+const newStanding = (userId: string): Standing => ({
+  ...standingKey(userId),
+  partners: [],
+  cooldownUntil: 0,
+  leaves: [],
+  declines: { day: 0, count: 0 },
+  bannedUntil: 0,
+});
+
+/** Ordered by time, so a player's history reads newest first. */
+export const newMatchId = (now = Date.now()): string =>
+  (now.toString(36).padStart(9, '0') + randomBytes(5).toString('hex')).toUpperCase();
+
+/** Everything about ranked play that must last: ratings, matches, history, pairs and cooldowns. */
+export class Matches {
+  private boards = new Map<number, { readAt: number; rows: Promise<RatingItem[]> }>();
+
+  constructor(
+    private db: Db,
+    readonly seasons: Seasons
+  ) {}
+
+  // --- Players ---
+
+  async standing(userId: string): Promise<Standing> {
+    return (await this.db.get<Standing>(standingKey(userId))) ?? newStanding(userId);
+  }
+
+  async activeMatch(userId: string): Promise<string | null> {
+    return (await this.db.get<Item & { matchId: string }>(activeKey(userId)))?.matchId ?? null;
+  }
+
+  /** Someone who has not played this season starts from their last one. */
+  async rating(userId: string, seasonId: number): Promise<{ rating: Rating; item: RatingItem | null }> {
+    const item = await this.db.get<RatingItem>(ratingKey(userId, seasonId));
+    if (item) return { rating: item, item };
+    const [{ items }, seasons] = await Promise.all([
+      this.db.query<RatingItem>(userPk(userId), { prefix: 'RATING#' }),
+      this.seasons.list(),
+    ]);
+    const order = seasons.map((s) => s.id);
+    const last = items
+      .filter((r) => order.indexOf(r.seasonId) < order.indexOf(seasonId))
+      .sort((a, b) => order.indexOf(b.seasonId) - order.indexOf(a.seasonId))[0];
+    return { rating: last ? softReset(last) : newRating(), item: null };
+  }
+
+  /** Turning down a match costs a short wait, longer each time that day. Returns when it ends. */
+  async declined(userId: string, now = Date.now()): Promise<number> {
+    const saved = await update<Standing>(this.db, standingKey(userId), (current) => {
+      const s = current ?? newStanding(userId);
+      const day = riyadhDay(now);
+      const count = s.declines.day === day ? s.declines.count : 0;
+      const until = now + step(DECLINE_COOLDOWNS, count);
+      return { ...s, declines: { day, count: count + 1 }, cooldownUntil: Math.max(s.cooldownUntil, until) };
+    });
+    return saved!.cooldownUntil;
+  }
+
+  // --- Matches ---
+
+  get(matchId: string): Promise<MatchItem | null> {
+    return this.db.get<MatchItem>(matchKey(matchId));
+  }
+
+  /** Safe to call again. Null when one of the four is still in another match. */
+  async start(matchId: string, four: Four, searching: number, season: Season): Promise<MatchItem | null> {
+    const now = Date.now();
+    const match: MatchItem = {
+      ...matchKey(matchId),
+      gpk: ACTIVE,
+      gsk: sortable(now),
+      matchId,
+      seasonId: season.id,
+      status: 'active',
+      startedAt: now,
+      searching,
+      ratingVersion: RATING_VERSION,
+      players: four.map(({ userId, since, mu, sigma }) => ({ userId, joinedAt: since, mu, sigma })),
+    };
+    const isNew = await this.db.write(
+      { put: match, expect: 'new' },
+      ...four.map((p) => ({ put: { ...activeKey(p.userId), matchId } as Item, expect: 'new' as const }))
+    );
+    return isNew ? match : this.get(matchId);
+  }
+
+  /** Matches nobody has finished yet, and when their server last showed a sign of life. */
+  async unfinished(): Promise<{ matchId: string; aliveAt: number }[]> {
+    const found: { matchId: string; aliveAt: number }[] = [];
+    let after: string | undefined;
+    do {
+      const page: Page<MatchItem> = await this.db.queryIndex<MatchItem>(ACTIVE, { after });
+      found.push(...page.items.map((m) => ({ matchId: m.matchId, aliveAt: Number(m.gsk) - 1_000_000 })));
+      after = page.next;
+    } while (after);
+    return found;
+  }
+
+  async keepAlive(matchId: string): Promise<void> {
+    await update<MatchItem>(this.db, matchKey(matchId), (m) =>
+      m?.status === 'active' ? { ...m, gsk: sortable(Date.now()) } : null
+    );
+  }
+
+  /** Records a result once. Every later call, with any outcome, returns that first result. */
+  async finish(matchId: string, end: MatchEnd): Promise<MatchItem | null> {
+    for (let i = 0; i < 10; i++) {
+      const match = await this.get(matchId);
+      if (match?.status !== 'active') return match;
+      const { finished, writes } = await this.result(match, end);
+      if (await this.db.write({ put: finished, expect: match.v }, ...writes)) {
+        this.boards.delete(match.seasonId);
+        return finished;
+      }
+      await new Promise((ok) => setTimeout(ok, Math.random() * 30 * (i + 1)));
+    }
+    throw new Error(`too many writers for match ${matchId}`);
+  }
+
+  private async result(match: MatchItem, end: MatchEnd): Promise<{ finished: MatchItem; writes: Write[] }> {
+    const now = Date.now();
+    const { matchId, seasonId } = match;
+    const ids = match.players.map((p) => p.userId);
+    const [ratings, standings] = await Promise.all([
+      Promise.all(ids.map((id) => this.rating(id, seasonId))),
+      Promise.all(ids.map((id) => this.db.get<Standing>(standingKey(id)))),
+    ]);
+    const writes: Write[] = [];
+
+    const players = SEATS.map((seat) => {
+      const userId = ids[seat];
+      const partner = partnerOf(seat);
+      const { rating, item } = ratings[seat];
+      const outcome = outcomeFor(seat, end);
+      let after = rating;
+      if (outcome !== 'void') {
+        const won = outcome === 'win';
+        const rivals = SEATS.filter((s) => teamOf(s) !== teamOf(seat)).map((s) => ratings[s].rating);
+        const skill = rate(rating, ratings[partner].rating, [rivals[0], rivals[1]], won);
+        after = afterMatch(rating, skill, won);
+        writes.push({ put: ratingItem(userId, seasonId, after), expect: expecting(item) });
+      }
+      const change: Change = {
+        outcome,
+        pointsBefore: pointsOf(rating),
+        pointsAfter: pointsOf(after),
+        rankBefore: rating.rank,
+        rankAfter: after.rank,
+        placementsLeft: after.placementsLeft,
+      };
+      const played: PlayedMatch = {
+        id: matchId,
+        endedAt: now,
+        outcome,
+        pointsBefore: change.pointsBefore,
+        pointsAfter: change.pointsAfter,
+        seasonId,
+      };
+      writes.push(
+        { put: { pk: userPk(userId), sk: `PLAYED#${matchId}`, ...played } as PlayedItem },
+        { remove: activeKey(userId) }
+      );
+      const standing = standings[seat];
+      let next = standing ?? newStanding(userId);
+      if (end.winner) next = { ...next, partners: [ids[partner], ...next.partners].slice(0, 3) };
+      if (outcome === 'left') {
+        const leaves = next.leaves.filter((at) => at > now - 7 * DAY);
+        const until = now + step(LEAVE_COOLDOWNS, leaves.length);
+        next = { ...next, leaves: [...leaves, now], cooldownUntil: Math.max(next.cooldownUntil, until) };
+      }
+      writes.push({ put: next, expect: expecting(standing) });
+      return { ...match.players[seat], mu: rating.mu, sigma: rating.sigma, change };
+    });
+
+    if (end.winner) writes.push(...(await this.pairs(match, end.winner)));
+    const { gpk: _gpk, gsk: _gsk, ...rest } = match;
+    const finished: MatchItem = {
+      ...rest,
+      status: end.winner ? 'finished' : 'void',
+      endedAt: now,
+      players,
+      score: end.score,
+      seed: end.seed,
+    };
+    return { finished, writes };
+  }
+
+  /** Who met whom, from the first day on, so a reviewer can look back. */
+  private pairs(match: MatchItem, winner: Team): Promise<Write[]> {
+    const pairs = SEATS.flatMap((a) => SEATS.filter((b) => b > a).map((b): [Seat, Seat] => [a, b]));
+    return Promise.all(
+      pairs.map(async ([a, b]) => {
+        const [low, high] = [match.players[a].userId, match.players[b].userId].sort();
+        const key: Key = { pk: `PAIR#${low}#${high}`, sk: String(match.seasonId) };
+        const before = await this.db.get<PairItem>(key);
+        const together = teamOf(a) === teamOf(b);
+        const gap = inSeconds(Math.abs(match.players[a].joinedAt - match.players[b].joinedAt));
+        const item: PairItem = {
+          ...key,
+          partners: (before?.partners ?? 0) + (together ? 1 : 0),
+          opponents: (before?.opponents ?? 0) + (together ? 0 : 1),
+          winsTogether: (before?.winsTogether ?? 0) + (together && teamOf(a) === winner ? 1 : 0),
+          joinGaps: [...(before?.joinGaps ?? []), gap].slice(-20),
+        };
+        return { put: item, expect: expecting(before) };
+      })
+    );
+  }
+
+  // --- Reading ---
+
+  async history(userId: string, after?: string): Promise<Page<PlayedMatch>> {
+    const page = await this.db.query<PlayedItem>(userPk(userId), { prefix: 'PLAYED#', reverse: true, limit: 20, after });
+    const matches = page.items.map(({ id, endedAt, outcome, pointsBefore, pointsAfter, seasonId }) => ({
+      id, endedAt, outcome, pointsBefore, pointsAfter, seasonId,
+    }));
+    return { items: matches, next: page.next };
+  }
+
+  /** The best players of a season, best first. Kept for a moment, because everyone asks for the same list. */
+  board(seasonId: number): Promise<RatingItem[]> {
+    const known = this.boards.get(seasonId);
+    if (known && Date.now() - known.readAt < BOARD_FRESH_MS) return known.rows;
+    const rows = this.readBoard(seasonId);
+    this.boards.set(seasonId, { readAt: Date.now(), rows });
+    rows.catch(() => this.boards.delete(seasonId));
+    return rows;
+  }
+
+  private async readBoard(seasonId: number): Promise<RatingItem[]> {
+    const rows: RatingItem[] = [];
+    let after: string | undefined;
+    do {
+      const page: Page<RatingItem> = await this.db.queryIndex<RatingItem>(boardOf(seasonId), { reverse: true, after });
+      rows.push(...page.items);
+      after = page.next;
+    } while (after && rows.length < BOARD_SIZE);
+    return rows.slice(0, BOARD_SIZE);
+  }
+
+  /** For a person to read. One per reporter and player in a match; a report never punishes by itself. */
+  async report(table: string, by: string, about: string, reason: PlayerReportReason): Promise<void> {
+    const now = Date.now();
+    await this.db.write({
+      put: {
+        pk: `REPORT#${table}`,
+        sk: `${by}#${about}`,
+        gpk: 'REPORTS',
+        gsk: new Date(now).toISOString(),
+        ttl: inSeconds(now + REPORT_KEPT_MS),
+        ...{ table, by, about, reason },
+      },
+      expect: 'new',
+    });
+  }
+}
+
+/** Protects the partner of someone who left: their win counts, their loss does not. */
+function outcomeFor(seat: Seat, end: MatchEnd): Outcome {
+  if (end.left.includes(seat)) return 'left';
+  if (!end.winner) return 'void';
+  if (teamOf(seat) === end.winner) return 'win';
+  return end.left.includes(partnerOf(seat)) ? 'void' : 'loss';
+}
+
+function ratingItem(userId: string, seasonId: number, rating: Rating): RatingItem {
+  const { mu, sigma, games, wins, placementsLeft, rank } = rating;
+  const points = pointsOf(rating);
+  return {
+    ...ratingKey(userId, seasonId),
+    ...(rank && { gpk: boardOf(seasonId), gsk: sortable(points) }),
+    ...{ userId, seasonId, mu, sigma, games, wins, placementsLeft, rank, points },
+  };
+}
+
+export function resultFor(match: MatchItem, userId: string): RankedResult | null {
+  const change = match.players.find((p) => p.userId === userId)?.change;
+  return change ? { matchId: match.matchId, ...change } : null;
+}

@@ -7,10 +7,16 @@ dotenv.config();
 
 const nodeEnv = process.env.NODE_ENV || 'development';
 
+/** A setting from the environment. A secret nobody filled in yet holds the word "unset". */
+const setting = (name: string): string => {
+  const value = (process.env[name] || '').trim();
+  return value === 'unset' ? '' : value;
+};
+
 export const dataDir =
   process.env.DATA_DIR ?? (fs.existsSync('/data') ? '/data' : path.resolve(process.cwd(), '.kammelhom-data'));
 
-/** Signs session tokens. Production must provide one; development keeps a generated one on disk. */
+/** Key for hashes of codes and addresses. Production must provide one; development keeps a generated one on disk. */
 function loadSessionSecret(): string {
   const fromEnv = (process.env.SESSION_SECRET || '').trim();
   if (fromEnv.length >= 32) return fromEnv;
@@ -36,7 +42,11 @@ export const config = {
   port: Number(process.env.PORT || 3001),
   nodeEnv,
   sessionSecret: loadSessionSecret(),
-  /** Only Discord players may join (default in production until website accounts exist). */
+  /** The DynamoDB table. Without it, everything is kept in a file in `dataDir`. */
+  tableName: setting('TABLE_NAME'),
+  /** Where players open the website. Sign-in sends them back here. */
+  publicUrl: (setting('PUBLIC_URL') || (nodeEnv === 'development' ? 'http://localhost:5173' : '')).replace(/\/+$/, ''),
+  /** Only Discord players may join (default in production). */
   discordOnly: process.env.DISCORD_ONLY ? process.env.DISCORD_ONLY === 'true' : nodeEnv === 'production',
   /** How many proxies in front of the server are ours, so client addresses can be trusted. */
   trustProxy: Number(process.env.TRUST_PROXY || 0),
@@ -50,6 +60,23 @@ export const config = {
   tableLeaseMs: Number(process.env.TABLE_LEASE_MS || 6000),
   /** How long players have to come back after their table moved, before bots play for them. */
   tableReturnMs: Number(process.env.TABLE_RETURN_MS || 12_000),
-  discordClientId: (process.env.DISCORD_CLIENT_ID || '').trim(),
-  discordClientSecret: (process.env.DISCORD_CLIENT_SECRET || '').trim(),
+  /** When ranked is open, in Riyadh time, such as "20-24". Empty: always. */
+  rankedHours: process.env.RANKED_HOURS || '',
+  /** All ranked matches use one rule mode: `qayd` or `guided`. */
+  rankedRules: process.env.RANKED_RULES === 'guided' ? ('guided' as const) : ('qayd' as const),
+  /** Friendly matches a player finishes before ranked opens for them. */
+  rankedCasualMatches: Number(process.env.RANKED_CASUAL_MATCHES || 3),
+  /** Length of a season that started by itself. */
+  seasonMonths: Number(process.env.SEASON_MONTHS || 3),
+  discordClientId: setting('DISCORD_CLIENT_ID'),
+  discordClientSecret: setting('DISCORD_CLIENT_SECRET'),
+  googleClientId: setting('GOOGLE_CLIENT_ID'),
+  googleClientSecret: setting('GOOGLE_CLIENT_SECRET'),
+  /** Sends the mail, through Amazon SES. Without it, players cannot sign in by email. */
+  mailFrom: setting('MAIL_FROM'),
+  /** Problem reports become issues here (`owner/name`). Without a token they wait in the database. */
+  githubRepo: setting('GITHUB_REPO'),
+  githubToken: setting('GITHUB_ISSUES_TOKEN'),
+  /** Account ids, separated by commas. */
+  adminUserIds: new Set(setting('ADMIN_USER_IDS').split(',').map((id) => id.trim()).filter(Boolean)),
 };

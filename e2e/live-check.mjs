@@ -34,7 +34,11 @@ try {
   const roomId = `CHECK-${Date.now()}`;
   const players = [];
   for (let i = 0; i < 4; i++) {
-    const res = await fetch(`${url}/api/session`, { method: 'POST', headers });
+    const res = await fetch(`${url}/api/session`, {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ client: 'activity' }), // the only kind that gets the token itself
+    });
     const player = { session: (await res.json()).session };
     players.push(player);
     check((await connect(player, roomId, false)).seat === i, `player ${i + 1} sits at the table`);

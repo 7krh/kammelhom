@@ -1,5 +1,6 @@
 import { Cluster, Redis } from 'ioredis';
 import type { Bus } from '../net/bus.js';
+import type { QueueStore } from './queueStore.js';
 import { KEEP_MS, type TableStore } from './tableStore.js';
 
 /**
@@ -40,15 +41,21 @@ return 'ok'`,
 return 1`,
   tableRemove: `if redis.call('HGET', KEYS[1], 'o') == ARGV[1] then redis.call('DEL', KEYS[1]) end
 return 1`,
+  /** `v` version, `t` text. */
+  queueWrite: `if (redis.call('HGET', KEYS[1], 'v') or '0') ~= ARGV[1] then return 0 end
+redis.call('HSET', KEYS[1], 'v', ARGV[1] + 1, 't', ARGV[2])
+return 1`,
 };
 
 type Commands = Record<keyof typeof SCRIPTS, (...args: (string | number)[]) => Promise<unknown>>;
 
 export interface SharedLink {
   tables: TableStore;
+  queue: QueueStore;
   bus: Bus;
 }
 
+const QUEUE = 'kammelhom:queue';
 const EVERYONE = 'kammelhom:servers';
 const inbox = (serverId: string) => `kammelhom:server:${serverId}`;
 const key = (roomId: string) => `kammelhom:table:${roomId}`;
@@ -94,6 +101,13 @@ export function connectValkey(url: string, cluster = false): SharedLink {
         (await run.tableRenew(key(roomId), owner, leaseMs)) as 'ok' | 'missing' | 'lost',
       release: async (roomId, owner) => void (await run.tableRelease(key(roomId), owner)),
       remove: async (roomId, owner) => void (await run.tableRemove(key(roomId), owner)),
+    },
+    queue: {
+      read: async () => {
+        const [version, text] = await client.hmget(QUEUE, 'v', 't');
+        return { text, version: Number(version ?? 0) };
+      },
+      write: async (text, version) => (await run.queueWrite(QUEUE, version, text)) === 1,
     },
     bus: {
       listen: (serverId, receive) => {

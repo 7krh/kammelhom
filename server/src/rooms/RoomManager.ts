@@ -10,18 +10,34 @@ import {
 } from '@kammelhom/engine';
 import { userOf } from '../auth/sessions.js';
 import { config } from '../config.js';
+import type { Leagues } from '../leagues/leagues.js';
 import { MemoryBus } from '../net/bus.js';
 import type { Connection } from '../net/connection.js';
 import { createLimits, createListener, type Ack } from '../net/listen.js';
 import type { JoinRequest } from '../net/parse.js';
 import { KeyedBuckets } from '../net/rateLimit.js';
-import { AccountStore, isValidVoiceActor, type VoiceActorId } from '../store/accountStore.js';
+import type { QueueHost } from '../ranked/queue.js';
+import { Ranked } from '../ranked/ranked.js';
+import { type Accounts, isValidVoiceActor, type UserPreferences, type VoiceActorId } from '../store/accounts.js';
+import type { Db } from '../store/db.js';
+import { MemoryQueueStore } from '../store/queueStore.js';
 import { MemoryTableStore } from '../store/tableStore.js';
 import type { SharedLink } from '../store/valkey.js';
 import { Cluster, type ClusterHost, type JoinResult } from './cluster.js';
+import {
+  cameBack,
+  dropped,
+  forgiveAbsence,
+  isPlaying,
+  isRanked,
+  isRankedRoom,
+  mustStay,
+  noCardPlayed,
+} from './contestRules.js';
+import { Contests, type ContestHost, type LeagueTable } from './contests.js';
 import { registerGameHandlers } from './gameHandlers.js';
 import { registerLobbyHandlers } from './lobbyHandlers.js';
-import { countHumanPlayers, ensureDistinctBotVoices, makeBot, SEATS } from './seats.js';
+import { countHumanPlayers, ensureDistinctBotVoices, makeBot, SEATS, seatOfUser } from './seats.js';
 import { SharedTables } from './sharedTables.js';
 import { createTable } from './table.js';
 import { RoomTurns, type RoomOutput } from './turns.js';
@@ -30,17 +46,25 @@ import { buildMeta, buildSpectatorView } from './views.js';
 
 const MAX_SOCKETS_PER_ACCOUNT = 5;
 /** Everything else a player sends goes to the server that runs their table. */
-const ANSWERED_HERE = new Set(['account:sync', 'account:update_prefs', 'rooms:list', 'room:join']);
+const ANSWERED_HERE = new Set([
+  'account:sync',
+  'account:update_prefs',
+  'rooms:list',
+  'room:join',
+  'queue:join',
+  'queue:leave',
+  'queue:answer',
+]);
 /** No answer after this long: the server that ran the table is probably gone. */
 const JOIN_ANSWER_MS = 1000;
 /** How long a table waits for its players to reconnect. */
 const EMPTY_ROOM_MS = 5 * 60 * 1000;
 
 /** Owns the open rooms: who sits where, joining, leaving and sending each player their own view. */
-export class RoomManager implements RoomOutput, ClusterHost {
+export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestHost {
   /** Players connected to this server, and players of this server's tables connected elsewhere. */
   readonly connections = new Map<string, Connection>();
-  private rooms = new Map<string, RoomContext>();
+  readonly rooms = new Map<string, RoomContext>();
   private socketToRoom = new Map<string, string>();
   private limits = createLimits();
   private passwordTries = new KeyedBuckets(5, 0.1);
@@ -50,16 +74,26 @@ export class RoomManager implements RoomOutput, ClusterHost {
   private metaDue = new Set<RoomContext>();
   private tables: SharedTables;
   private cluster: Cluster;
+  readonly ranked: Ranked;
+  readonly contests: Contests;
   readonly turns = new RoomTurns(this);
 
   constructor(
     private io: Server,
-    readonly accountStore: AccountStore = new AccountStore(),
-    shared: SharedLink = { tables: new MemoryTableStore(), bus: new MemoryBus().connect() }
+    readonly db: Db,
+    readonly accounts: Accounts,
+    readonly leagues: Leagues,
+    shared: SharedLink = {
+      tables: new MemoryTableStore(),
+      queue: new MemoryQueueStore(),
+      bus: new MemoryBus().connect(),
+    }
   ) {
     const serverId = randomUUID();
     this.tables = new SharedTables(shared.tables, serverId, config.tableLeaseMs, (ctx) => this.letGo(ctx));
     this.cluster = new Cluster(serverId, shared.bus, config.tableLeaseMs, this);
+    this.ranked = new Ranked(db, this.accounts, shared.queue, this);
+    this.contests = new Contests(this, this.tables, this.ranked, accounts, leagues);
     setInterval(() => this.removeEmptyRooms(), 60 * 1000).unref();
   }
 
@@ -99,7 +133,8 @@ export class RoomManager implements RoomOutput, ClusterHost {
       const humanCount = countHumanPlayers(ctx);
       if (humanCount === 0 && ctx.spectators.size === 0) continue;
       // Reachable only by people who were given the code
-      if (ctx.isPrivate && !ctx.password) continue;
+      if (ctx.isPrivate && !ctx.password && ctx.contest?.kind !== 'league') continue;
+      if (isRanked(ctx)) continue;
       list.push({
         roomId: ctx.state.roomId,
         hostName: ctx.hostName,
@@ -115,6 +150,7 @@ export class RoomManager implements RoomOutput, ClusterHost {
         hasPassword: Boolean(ctx.password),
         discordInstanceId: ctx.discordInstanceId,
         createdAt: ctx.createdAt,
+        contest: ctx.contest ?? undefined,
       });
     }
     return list;
@@ -132,7 +168,10 @@ export class RoomManager implements RoomOutput, ClusterHost {
   }
 
   findActiveRoomForUser(userId: string): string | null {
-    return this.localSeats().find(([id]) => id === userId)?.[1] ?? this.cluster.roomOf(userId);
+    const here = this.localSeats().filter(([id]) => id === userId);
+    const rooms = [...here.map(([, roomId]) => roomId), ...this.cluster.roomsOf(userId)];
+    // A friendly table can still be open in another tab when a ranked match starts
+    return rooms.find(isRankedRoom) ?? rooms[0] ?? null;
   }
 
   getRoomForSocket(socketId: string): RoomContext | undefined {
@@ -144,10 +183,6 @@ export class RoomManager implements RoomOutput, ClusterHost {
     const ctx = this.getRoomForSocket(socketId);
     if (!ctx) return {};
     return { ctx, seat: ctx.seatBySocket.get(socketId) };
-  }
-
-  private seatOfUser(ctx: RoomContext, userId: string): Seat | undefined {
-    return SEATS.find((s) => !ctx.state.players[s].isBot && ctx.state.players[s].id === userId);
   }
 
   // --- Tables shared between servers ---
@@ -184,8 +219,9 @@ export class RoomManager implements RoomOutput, ClusterHost {
     return 'here';
   }
 
-  private adopt(ctx: RoomContext): void {
+  adopt(ctx: RoomContext): void {
     ctx.emptySince = Date.now();
+    if (isRanked(ctx)) forgiveAbsence(ctx);
     this.rooms.set(ctx.state.roomId, ctx);
     this.turns.restore(ctx, config.tableReturnMs);
     setTimeout(() => {
@@ -215,6 +251,8 @@ export class RoomManager implements RoomOutput, ClusterHost {
   }
 
   async handOver(): Promise<void> {
+    this.contests.close();
+    this.ranked.close();
     for (const ctx of this.rooms.values()) this.turns.clearAllTimers(ctx);
     await this.tables.handOver();
     this.cluster.close();
@@ -231,8 +269,8 @@ export class RoomManager implements RoomOutput, ClusterHost {
   leaveOtherTables(userId: string, roomId: string, socketId: string): void {
     for (const ctx of this.rooms.values()) {
       if (ctx.state.roomId === roomId) continue;
-      const seat = this.seatOfUser(ctx, userId);
-      if (seat === undefined) continue;
+      const seat = seatOfUser(ctx, userId);
+      if (seat === undefined || (isRanked(ctx) && isPlaying(ctx))) continue;
       const socket = this.connections.get(socketId);
       // The same connection moved on: it must not be sent back to the lobby
       if (socket && ctx.socketBySeat[seat] === socketId) this.stepOut(socket, ctx);
@@ -242,7 +280,14 @@ export class RoomManager implements RoomOutput, ClusterHost {
 
   async findAndJoin(socket: Connection, asked: JoinRequest, ack: Ack): Promise<void> {
     try {
-      const prefs = this.accountStore.getAccount(userOf(socket).id)?.preferences;
+      const active = this.findActiveRoomForUser(userOf(socket).id);
+      if (active && isRankedRoom(active) && active !== asked.roomId) {
+        ack({ ok: false, code: 'IN_MATCH', error: 'لديك مباراة مصنفة لم تنته بعد' });
+        return;
+      }
+      // Friendly tables go on without the database, only with default settings
+      const account = await this.accounts.get(userOf(socket).id).catch(() => null);
+      const prefs = account?.preferences;
       const req: JoinRequest = {
         ...asked,
         roomId: asked.roomId || (await this.newRoomCode()),
@@ -256,12 +301,18 @@ export class RoomManager implements RoomOutput, ClusterHost {
         return;
       }
       const ctx = this.rooms.get(req.roomId);
-      const seatIsGone = !ctx || this.seatOfUser(ctx, userOf(socket).id) === undefined;
+      const seatIsGone = !ctx || seatOfUser(ctx, userOf(socket).id) === undefined;
       if (req.rejoin && seatIsGone) {
         ack({ ok: false, error: 'انتهت الجلسة أثناء انقطاع الاتصال' });
         return;
       }
-      this.join(socket, req, ack);
+      const league = await this.contests.admit(userOf(socket).id, req);
+      if (league && 'ok' in league) {
+        ack(league);
+        return;
+      }
+      if (!socket.connected) return;
+      this.join(socket, req, ack, prefs, league);
       if (this.getRoomForSocket(socket.id)?.state.roomId === req.roomId) this.cluster.leaveRoute(socket, true);
     } catch (err) {
       console.error('[socket] room:join failed', err);
@@ -269,11 +320,16 @@ export class RoomManager implements RoomOutput, ClusterHost {
     }
   }
 
-  private join(socket: Connection, req: JoinRequest, ack: Ack): void {
+  private join(
+    socket: Connection,
+    req: JoinRequest,
+    ack: Ack,
+    prefs?: UserPreferences,
+    league: LeagueTable | null = null
+  ): void {
     const user = userOf(socket);
     const { roomId } = req;
     const name = user.name || req.playerName || 'لاعب';
-    const prefs = this.accountStore.getAccount(user.id)?.preferences;
     const voiceActor: VoiceActorId = isValidVoiceActor(req.voiceActor)
       ? req.voiceActor
       : 'Turki';
@@ -288,7 +344,7 @@ export class RoomManager implements RoomOutput, ClusterHost {
 
     let ctx = this.rooms.get(roomId);
     if (!ctx) {
-      if (req.spectate || !req.mayOpen) {
+      if (req.spectate || !req.mayOpen || isRankedRoom(roomId)) {
         ack({ ok: false, error: 'لا توجد جلسة بهذا الكود' });
         return;
       }
@@ -307,17 +363,19 @@ export class RoomManager implements RoomOutput, ClusterHost {
         turnTimeoutSec: req.settings.turnTimeoutSec ?? prefs?.defaultTurnTimeoutSec ?? 15,
         targetScore: req.settings.targetScore ?? 152,
         enableDeckCut: false,
+        ...league?.rules,
       });
       ctx = createTable({
         state,
         hostName: name,
         hostAvatarUrl: user.avatarUrl,
-        isPrivate: req.isPrivate || req.password.length > 0,
-        password: req.password || null,
+        isPrivate: Boolean(league) || req.isPrivate || req.password.length > 0,
+        password: league ? null : req.password || null,
         discordInstanceId: req.discordInstanceId,
+        contest: league && { kind: 'league', leagueId: league.leagueId, name: league.name },
       });
       this.rooms.set(roomId, ctx);
-    } else if (ctx.password && this.seatOfUser(ctx, user.id) === undefined) {
+    } else if (ctx.password && seatOfUser(ctx, user.id) === undefined) {
       // A returning player keeps their seat without typing the password again.
       // Past the limit even the right password waits, or it could be found by trying them all.
       const allowed = this.passwordTries.take(`${roomId} ${user.id}`) && ctx.passwordTries.take();
@@ -337,7 +395,7 @@ export class RoomManager implements RoomOutput, ClusterHost {
     }
     if (!req.spectate) this.leaveOtherTables(user.id, roomId, socket.id);
 
-    let seat = this.seatOfUser(ctx, user.id);
+    let seat = seatOfUser(ctx, user.id);
     if (seat === undefined && !req.spectate) {
       const isFree = (s: Seat) => ctx.state.players[s].isBot;
       const inMatch = ctx.state.phase !== 'waiting' && ctx.state.phase !== 'match_over';
@@ -358,10 +416,11 @@ export class RoomManager implements RoomOutput, ClusterHost {
       return;
     }
 
+    if (isRanked(ctx)) cameBack(ctx, seat);
     ctx.state.players[seat] = {
       seat,
       id: user.id,
-      name,
+      name: isRanked(ctx) ? ctx.state.players[seat].name : name,
       avatarUrl: user.avatarUrl,
       voiceActor,
       isBot: false,
@@ -376,7 +435,7 @@ export class RoomManager implements RoomOutput, ClusterHost {
     this.cluster.seated(user.id, roomId, socket.id);
 
     this.pushSystemChat(ctx, `انضم ${name} إلى الجلسة`);
-    if (req.soloBots && ctx.state.phase === 'waiting') startMatch(ctx.state, ctx.shuffle.rng);
+    if (req.soloBots && ctx.state.phase === 'waiting' && !ctx.contest) startMatch(ctx.state, ctx.shuffle.rng);
 
     this.broadcastAll(ctx);
     this.broadcastRoomList();
@@ -411,11 +470,13 @@ export class RoomManager implements RoomOutput, ClusterHost {
   }
 
   /** A player left `seat` for good (a bot takes over), or lost the connection and may come back. */
-  private vacate(ctx: RoomContext, seat: Seat, forGood: boolean): void {
+  vacate(ctx: RoomContext, seat: Seat, forGood: boolean): void {
     this.dropSocket(ctx, ctx.socketBySeat[seat]);
     const player = ctx.state.players[seat];
     if (ctx.state.phase === 'waiting' || forGood) {
-      if (ctx.state.phase !== 'waiting') ctx.leftSeats.set(player.id, seat);
+      // Leaving a ranked table after the match is no leaving
+      const counts = isRanked(ctx) ? isPlaying(ctx) : ctx.state.phase !== 'waiting';
+      if (counts) ctx.leftSeats.set(player.id, seat);
       ctx.state.players[seat] = makeBot(seat);
       delete ctx.afkUntilBySeat[seat];
       ctx.autoPlaySeats.delete(seat);
@@ -423,14 +484,18 @@ export class RoomManager implements RoomOutput, ClusterHost {
       this.pushSystemChat(ctx, `غادر ${player.name} الجلسة`);
     } else {
       player.connected = false;
+      if (isRanked(ctx)) dropped(ctx, seat);
     }
+    // Nothing was played yet, or nobody is left to play it
+    const isPointless = noCardPlayed(ctx) || countHumanPlayers(ctx) === 0;
+    if (forGood && isRanked(ctx) && isPlaying(ctx) && isPointless) this.endWithoutWinner(ctx);
     this.afterLeaving(ctx);
   }
 
   private afterLeaving(ctx: RoomContext): void {
     if (ctx.seatBySocket.size === 0 && ctx.spectators.size === 0) {
       ctx.emptySince ??= Date.now();
-      if (countHumanPlayers(ctx) === 0) {
+      if (countHumanPlayers(ctx) === 0 && !mustStay(ctx)) {
         this.remove(ctx);
         return;
       }
@@ -447,14 +512,55 @@ export class RoomManager implements RoomOutput, ClusterHost {
     this.broadcastRoomList();
   }
 
+  // --- Matches that count for something ---
+
+  queueChanged(): void {
+    this.cluster.queueChanged();
+  }
+
+  queueChangedElsewhere(): void {
+    this.ranked.queueChanged();
+  }
+
+  localPlayers(): Connection[] {
+    return [...this.connections.values()].filter((s) => !this.cluster.isGuest(s.id));
+  }
+
+  openRankedTable(matchId: string): Promise<boolean> {
+    return this.contests.openRankedTable(matchId);
+  }
+
+  tellUser(userId: string, event: string, data: unknown): void {
+    this.cluster.tellUser(userId, event, data);
+  }
+
+  addRoom(ctx: RoomContext): void {
+    this.rooms.set(ctx.state.roomId, ctx);
+    this.broadcastRoomList();
+  }
+
+  /** The match is void. Only those who left on their own lose. */
+  endWithoutWinner(ctx: RoomContext): void {
+    this.turns.clearAllTimers(ctx);
+    ctx.trickReveal = null;
+    ctx.state.phase = 'match_over';
+    ctx.state.winnerTeam = null;
+    this.broadcastResult(ctx);
+  }
+
   recordStatsIfMatchOver(ctx: RoomContext): void {
+    this.contests.recordIfOver(ctx);
+    if (isRanked(ctx)) return;
     if (ctx.statsRecorded || ctx.state.phase !== 'match_over' || !ctx.state.winnerTeam) return;
     ctx.statsRecorded = true;
     // Short custom matches would be an easy way to farm wins
     if (ctx.state.settings.targetScore < 152) return;
     for (const s of SEATS) {
       const p = ctx.state.players[s];
-      if (!p.isBot) this.accountStore.recordMatchResult(p.id, teamOf(s) === ctx.state.winnerTeam);
+      if (p.isBot) continue;
+      this.accounts.recordCasual(p.id, teamOf(s) === ctx.state.winnerTeam).catch((err: Error) => {
+        console.error('[accounts] result not saved:', err.message);
+      });
     }
   }
 
@@ -503,7 +609,10 @@ export class RoomManager implements RoomOutput, ClusterHost {
   }
 
   private sendToRoom(ctx: RoomContext, withState: boolean): void {
-    if (this.rooms.get(ctx.state.roomId) === ctx) this.tables.changed(ctx);
+    if (this.rooms.get(ctx.state.roomId) === ctx) {
+      this.tables.changed(ctx);
+      this.turns.keepMoving(ctx);
+    }
     if (withState) {
       for (const [socketId, seat] of ctx.seatBySocket) {
         this.connections.get(socketId)?.emit('game:state', createClientView(ctx.state, seat));
@@ -528,6 +637,7 @@ export class RoomManager implements RoomOutput, ClusterHost {
 
   private removeEmptyRooms(): void {
     for (const ctx of this.rooms.values()) {
+      if (mustStay(ctx)) continue;
       if (ctx.emptySince !== null && Date.now() - ctx.emptySince > EMPTY_ROOM_MS) this.remove(ctx);
     }
   }
