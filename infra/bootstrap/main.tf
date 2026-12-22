@@ -22,7 +22,7 @@ variable "github_subjects" {
   description = "Who may deploy: the `sub` of GitHub's token. Repositories created after 15 July 2026 use repo:OWNER@ID/REPO@ID:..."
   type        = list(string)
   default = [
-    "repo:7krh@233052430/kammelhom@1496747216:ref:refs/heads/main",
+    "repo:7krh@233052430/kammelhom@1507845549:ref:refs/heads/main",
   ]
 }
 
