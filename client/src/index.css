@@ -125,12 +125,10 @@
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='14'%3E%3Cpath fill='%2317110d' d='M0 0h24v14H0z'/%3E%3Cpath fill='%23e3ac36' d='M0 13 12 1l12 12v1H0z'/%3E%3Cpath fill='%235a3f1c' d='M5 13l7-7 7 7z'/%3E%3Cpath fill='%23f8ebcf' d='M9 13l3-3 3 3z'/%3E%3C/svg%3E") center / 24px 14px repeat-x;
 }
 .lobby-logo {
-  height: 16dvh;
-  max-width: 88%;
-  object-fit: contain;
+  height: 20dvh;
 }
 @media (max-height: 500px) { .lobby-logo { height: 60px; } }
-@media (min-width: 1024px) and (min-height: 700px) { .lobby-logo { height: clamp(130px, 19dvh, 180px); } }
+@media (min-width: 1024px) and (min-height: 700px) { .lobby-logo { height: clamp(200px, 32dvh, 300px); } }
 .lobby-choice {
   background: var(--night-800);
   border: 1.5px solid var(--night-400);
