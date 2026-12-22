@@ -367,7 +367,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                 style={{
                   scale: region.seatScale,
                   left: `${region.leftSeatLeft}px`,
-                  top: `${region.playgroundCenterY - 40}px`,
+                  top: `${region.sideSeatY}px`,
                 }}
               >
                 <SeatBadge
@@ -400,7 +400,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                 style={{
                   scale: region.seatScale,
                   left: `${region.rightSeatLeft}px`,
-                  top: `${region.playgroundCenterY - 40}px`,
+                  top: `${region.sideSeatY}px`,
                 }}
               >
                 <SeatBadge
@@ -430,7 +430,7 @@ export const GameTable: React.FC<GameTableProps> = ({
               {/* COMPACT WAITING ROOM START CARD (NO duplicate settings toggles — already chosen in Lobby!) */}
               {match.phase === 'waiting' && (
                 <div
-                  className="absolute z-30 -translate-x-1/2 -translate-y-1/2"
+                  className="absolute z-30 -translate-x-1/2 -translate-y-1/2 land:-translate-y-[34%]"
                   style={{ left: region.playgroundCenterX, top: region.playgroundCenterY }}
                 >
                   <div
@@ -485,13 +485,15 @@ export const GameTable: React.FC<GameTableProps> = ({
                   <TrickArea
                     match={match}
                     playgroundScale={region.playgroundScale}
+                    cardSlots={region.cardSlots}
+                    tapLabelY={region.tapLabelY}
                     cardW={region.cardW}
                     cardH={region.cardH}
                     seatOffsets={{
                       bottom: seatOffset(region.playgroundCenterX, region.canvasH - 130),
                       top: seatOffset(region.playgroundCenterX, region.topSeatTop + (SEAT_HEIGHT * region.seatScale) / 2),
-                      left: seatOffset(region.leftSeatLeft, region.playgroundCenterY - 40),
-                      right: seatOffset(region.rightSeatLeft, region.playgroundCenterY - 40),
+                      left: seatOffset(region.leftSeatLeft, region.sideSeatY),
+                      right: seatOffset(region.rightSeatLeft, region.sideSeatY),
                     }}
                     trickReveal={meta.trickReveal}
                     onTakeTrick={onTakeTrick}
@@ -518,6 +520,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                   match={match}
                   layoutMode={stage.mode}
                   dockWidth={region.bottomPanelWidth}
+                  handWidth={region.handWidth}
                   dockHeight={region.dockHeight}
                   handOverlap={region.handOverlap}
                   handCardW={region.handCardW}

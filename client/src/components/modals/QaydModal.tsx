@@ -18,12 +18,13 @@ import { soundEngine } from '../../audio/sounds';
 import { PlayingCard } from '../cards/PlayingCard';
 import { CircularTimer } from '../table/CircularTimer';
 import { dir, nameOf, t } from '../../i18n';
+import { LayoutMode } from '../../layout/stageAdapter';
 import { useDialog } from './useDialog';
 
 interface QaydCatchTrayProps {
   match: ClientMatchView;
   open: boolean;
-  layoutMode?: 'phone' | 'tablet';
+  layoutMode?: LayoutMode;
   onCatchAction: (payload: CatchDispatchPayload) => void;
 }
 
@@ -166,7 +167,7 @@ const PickedMark: React.FC<{ label: string }> = ({ label }) => (
 
 interface QaydInspectModalProps {
   match: ClientMatchView;
-  layoutMode: 'phone' | 'tablet';
+  layoutMode: LayoutMode;
   onSubmitQayd: (claim: QaydClaim) => void;
   onCancelQayd: () => void;
   onDismissVerdict: () => void;
@@ -329,18 +330,18 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
     <div
       data-testid="qayd-inspect-modal"
       data-qayd-mode={isVerdict ? 'verdict' : 'review'}
-      className="absolute inset-y-0 -inset-x-[2000px] z-50 bg-black/70 flex items-center justify-center p-6"
+      className="absolute inset-y-0 -inset-x-[2000px] z-50 bg-black/70 flex items-center justify-center p-6 land:p-2"
     >
       <div
         {...dialog}
         aria-label={t('قيدها')}
         dir={dir()}
-        className={`tray animate-modal-in ${isPhone ? 'w-[940px]' : 'w-[1300px]'} max-h-[92%] flex flex-col overflow-hidden select-none outline-none`}
+        className={`tray animate-modal-in ${isPhone ? 'w-[940px]' : 'w-[1300px]'} max-h-[92%] land:max-h-full flex flex-col overflow-hidden select-none outline-none`}
       >
         {/* TOP HEADER BAR */}
         {isVerdict && verdict ? (
           /* Verdict Header */
-          <div className="shrink-0 px-6 py-4 bg-[var(--night-800)] border-b border-white/10 grid grid-cols-2 gap-4 items-center">
+          <div className="shrink-0 px-6 py-4 land:py-2 bg-[var(--night-800)] border-b border-white/10 grid grid-cols-2 gap-4 items-center">
             <div className="min-h-[74px] rounded-2xl bg-[var(--night-900)] px-4 flex items-center justify-center text-center text-[29px] leading-tight font-bold">
               {verdict.violationType === 'WRONG_SAWA'
                 ? t('تقييد سوا')
@@ -368,7 +369,7 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
           </div>
         ) : (
           /* Live Inspection Header */
-          <div className="shrink-0 px-6 py-4 bg-[var(--night-800)] border-b border-white/10 flex flex-col gap-3">
+          <div className="shrink-0 px-6 py-4 land:py-2 bg-[var(--night-800)] border-b border-white/10 flex flex-col gap-3 land:gap-2">
             <div className="grid grid-cols-[0.85fr_1.15fr] gap-4 items-center">
               <div className="min-h-[72px] rounded-2xl bg-[var(--night-900)] px-3 flex items-center justify-center text-center text-[28px] leading-tight font-bold">
                 {isHokm ? t('نوع القيد') : t('نوع القيد : قاطع')}
@@ -411,7 +412,7 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
                         setProofCardId(null);
                       }}
                       className={[
-                        'h-[68px] rounded-2xl text-[28px] font-bold whitespace-nowrap',
+                        'h-[68px] land:h-[84px] rounded-2xl text-[28px] font-bold whitespace-nowrap',
                         active
                           ? 'btn-gold cursor-pointer'
                           : 'btn-sand cursor-pointer',
@@ -429,7 +430,7 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
         {/* SCROLLABLE BODY: PLAYED TRICKS + 4-PLAYER REVEALED HANDS GRID */}
         <div
           data-testid="qayd-tricks-list"
-          className="flex-1 min-h-0 overflow-y-auto px-6 py-4 flex flex-col gap-4"
+          className="flex-1 min-h-0 overflow-y-auto px-6 py-4 land:py-2 flex flex-col gap-4 land:gap-3"
         >
           {/* Played Tricks (`الأكلة 1..N`) — omitted ONLY on pure Sawa 4-hand verdict */}
           {!isSawaVerdictOnly && (
@@ -576,7 +577,7 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
         </div>
 
         {/* BOTTOM FOOTER BAR */}
-        <div className="shrink-0 px-6 py-4 bg-[var(--night-800)] border-t border-white/10 flex items-center justify-between gap-4">
+        <div className="shrink-0 px-6 py-4 land:pt-2 land:pb-3 bg-[var(--night-800)] border-t border-white/10 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3.5 min-w-0">
             {isReview && session && (
               <div className="relative w-[72px] h-[72px] rounded-full bg-black/75 flex items-center justify-center shrink-0">
@@ -597,7 +598,7 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
               type="button"
               data-testid="qayd-close-btn"
               onClick={onDismissVerdict}
-              className="btn-gold px-14 py-3.5 rounded-2xl text-[34px] font-bold cursor-pointer"
+              className="btn-gold px-14 py-3.5 land:h-[100px] rounded-2xl text-[34px] font-bold cursor-pointer"
             >
               {t('إغلاق')}
             </button>
@@ -607,7 +608,7 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
                 type="button"
                 data-testid="qayd-no-cheat-btn"
                 onClick={onCancelQayd}
-                className="btn-sand px-6 py-3.5 rounded-2xl text-[30px] font-bold whitespace-nowrap cursor-pointer"
+                className="btn-sand px-6 py-3.5 land:h-[100px] rounded-2xl text-[30px] font-bold whitespace-nowrap cursor-pointer"
                 title={t('إنهاء القيد بدون مخالفة')}
               >
                 {t('لا يوجد غش')}
@@ -618,7 +619,7 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
                 disabled={!canSubmit}
                 onClick={handleSubmit}
                 className={[
-                  'px-11 py-3.5 rounded-2xl text-[34px] font-bold',
+                  'px-11 py-3.5 land:h-[100px] rounded-2xl text-[34px] font-bold',
                   canSubmit
                     ? 'btn-gold cursor-pointer'
                     : 'btn-night',

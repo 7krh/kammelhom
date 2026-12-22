@@ -44,10 +44,10 @@ const TopbarButton: React.FC<{
     type="button"
     data-testid={testId}
     onClick={onClick}
-    className="btn-sand relative -mt-1.5 h-[136px] w-[138px] rounded-2xl flex flex-col items-center justify-center cursor-pointer"
+    className="btn-sand relative -mt-1.5 h-[136px] w-[138px] land:h-[146px] land:w-[190px] rounded-2xl flex flex-col items-center justify-center cursor-pointer"
   >
     {children}
-    <span className="mt-1 text-[28px] font-bold leading-tight">{label}</span>
+    <span className="mt-1 land:mt-0 text-[28px] land:text-[46px] font-bold leading-tight">{label}</span>
   </button>
 );
 
@@ -115,22 +115,22 @@ export const TableTopbar: React.FC<TableTopbarProps> = ({
           data-testid="topbar-score-btn"
           onClick={onOpenScoreboard}
           title={t('النشرة')}
-          className="flex h-[150px] w-[340px] flex-col overflow-hidden rounded-[24px] bg-gradient-to-b from-[#f8eed8] to-[#e9d6b0] text-[var(--night-700)] shadow-[0_5px_12px_rgba(0,0,0,0.35)] cursor-pointer"
+          className="flex h-[150px] w-[340px] land:w-[1140px] flex-col land:flex-row overflow-hidden rounded-[24px] bg-gradient-to-b from-[#f8eed8] to-[#e9d6b0] text-[var(--night-700)] shadow-[0_5px_12px_rgba(0,0,0,0.35)] cursor-pointer"
         >
-          <div className="flex flex-1 items-center justify-around px-2">
+          <div className="flex flex-1 items-center justify-around px-2 land:gap-6">
             {[
               [t('لنا'), myScore],
               [t('لهم'), oppScore],
             ].map(([label, score]) => (
-              <div key={label} className="w-[142px] text-center">
-                <div className="text-[26px] font-bold leading-[34px]">{label}</div>
-                <div className="rounded-full bg-[var(--night-600)] text-[38px] font-bold leading-[48px] text-white">
+              <div key={label} className="w-[142px] land:flex land:w-auto land:items-center land:gap-4 text-center">
+                <div className="text-[26px] land:text-[56px] font-bold leading-[34px]">{label}</div>
+                <div className="rounded-full bg-[var(--night-600)] land:min-w-[130px] land:px-5 text-[38px] land:text-[66px] font-bold leading-[48px] land:leading-[96px] text-white">
                   {score}
                 </div>
               </div>
             ))}
           </div>
-          <div className="flex h-[50px] w-full items-center justify-center gap-2.5 bg-[var(--night-600)] text-[29px] font-bold text-white">
+          <div className="flex h-[50px] land:h-full w-full land:w-[490px] items-center justify-center gap-2.5 bg-[var(--night-600)] text-[29px] land:text-[56px] font-bold text-white">
             {activeMode && round ? (
               <span data-testid="topbar-contract-pill" className="flex items-center gap-2 text-[#ffd56b]">
                 <span>

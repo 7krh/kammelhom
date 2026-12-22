@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* A phone held sideways (see layout/stageAdapter.ts) */
+@custom-variant land ([data-layout-mode="landscape"] &);
+
 /* The Cairo files are variable: one file holds every weight, so each weight points to the same one. Self-hosted Arabic Font (zero external CDN, crisp mobile shaping) */
 @font-face {
   font-family: 'Cairo';
@@ -182,6 +185,14 @@
 }
 .dock-turn { box-shadow: 0 -2px 34px rgba(251, 191, 36, 0.75); }
 
+/* Held sideways the actions fill two rows: two and two, or two and three. An odd one out takes its row. */
+.land-actions { display: grid; grid-template-columns: repeat(6, 1fr); grid-auto-rows: 1fr; }
+.land-actions > button { grid-column: span 3; }
+.land-actions > button:last-of-type:nth-of-type(odd),
+.land-actions > button:first-of-type:nth-last-of-type(2),
+.land-actions > button:last-of-type:nth-of-type(2) { grid-column: span 6; }
+.land-actions > button:first-of-type:nth-last-of-type(5) ~ button:nth-of-type(n + 3) { grid-column: span 2; }
+
 /* Kammelhom buttons: flat Najdi palette with a woven Sadu edge. Pressing sinks the button onto its base. */
 :is(.btn-sand, .btn-night, .btn-gold, .btn-go) {
   --weave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='12'%3E%3Cpath d='M0 12 6 3l6 9zM12 12l6-9 6 9z' fill='%23000' fill-opacity='.16'/%3E%3Cpath d='M9 3h6l-3 5z' fill='%23fff' fill-opacity='.28'/%3E%3C/svg%3E");
@@ -282,6 +293,29 @@
   border-radius: 26px;
   color: var(--night-ink);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+
+/* Deck-cut slider: a thumb big enough for a finger */
+.cut-slider {
+  appearance: none;
+  height: 84px;
+  background: linear-gradient(var(--night-900), var(--night-900)) center / 100% 16px no-repeat;
+}
+.cut-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 5px solid #f8eed8;
+  background: #eab43c;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+}
+.cut-slider::-moz-range-thumb {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: 5px solid #f8eed8;
+  background: #eab43c;
 }
 
 /* Seat nameplate */

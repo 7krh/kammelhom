@@ -34,12 +34,14 @@ import { QaydCatchTray } from '../modals/QaydModal';
 import { CircularTimer } from './CircularTimer';
 import { ProjectDeclarationPanel } from './ProjectDeclarationPanel';
 import { SayBubble } from './SayBubble';
+import { LANDSCAPE_DOCK_SIDE, LayoutMode } from '../../layout/stageAdapter';
 import { dir, t } from '../../i18n';
 
 interface BottomDockProps {
   match: ClientMatchView;
-  layoutMode: 'phone' | 'tablet';
+  layoutMode: LayoutMode;
   dockWidth: number;
+  handWidth: number;
   dockHeight: number;
   handOverlap: number;
   handCardW: number;
@@ -91,6 +93,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   match,
   layoutMode,
   dockWidth,
+  handWidth,
   dockHeight,
   handOverlap,
   handCardW,
@@ -275,13 +278,15 @@ export const BottomDock: React.FC<BottomDockProps> = ({
     (iAmTentativeHokm && !round?.hokm2Pending ? round?.floorCard?.suit ?? null : null);
   const myContractIsRed = myContractSuit === 'hearts' || myContractSuit === 'diamonds';
 
-  // Distance between neighbouring cards: a wide fan that never passes the dock's edges.
+  // Distance between neighbouring cards: a wide fan that never passes the room it has.
   const cardStep = Math.min(
     handCardW * (myHand.length > 4 ? 0.57 : 0.7),
-    (dockWidth - 56 - handCardW) / Math.max(1, myHand.length - 1)
+    (handWidth - 56 - handCardW) / Math.max(1, myHand.length - 1)
   );
 
   const isPhone = layoutMode === 'phone';
+  /** The dock is two corners, me on the left and the actions on the right, with the hand between. */
+  const isLandscape = layoutMode === 'landscape';
   const isFreeHokm = isFreeMode && round?.mode === 'hokm';
   // Once play starts the playing row stays until the next deal; before that, the bidding row does.
   const inPlayStage =
@@ -294,7 +299,8 @@ export const BottomDock: React.FC<BottomDockProps> = ({
     : controls.bidding.restingButtons;
   const avatarSize = isPhone ? 136 : 108;
   /** Trays open just above the avatar, which stands out of the dock. */
-  const trayGap = isPhone ? 78 : 48;
+  const trayGap = isPhone ? 78 : isLandscape ? 14 : 48;
+  const surface = `dock-surface ${isMyTurn ? 'dock-turn' : ''}`;
   const rowHeight = isPhone ? 116 : 98;
   const bidFontSize = [0, 42, 42, 42, 35, 30][Math.min(5, bidButtons.length)] - (isPhone ? 0 : 4);
   const playFontSize = (isFreeHokm ? 35 : 40) - (isPhone ? 0 : 4);
@@ -453,12 +459,16 @@ export const BottomDock: React.FC<BottomDockProps> = ({
 
       {/* Machined Brushed Metallic Bottom Control Dock */}
       <div
-        className={`dock-surface relative z-20 w-full rounded-t-[34px] px-5 pt-3 ${isMyTurn ? 'dock-turn' : ''}`}
+        className={
+          isLandscape
+            ? 'pointer-events-none absolute bottom-0 z-20 w-full *:pointer-events-auto'
+            : `${surface} relative z-20 w-full rounded-t-[34px] px-5 pt-3`
+        }
         style={{ height: dockHeight }}
       >
         {/* SLIM DOCKED TRAYS DIRECTLY ABOVE USERBOX (Qayd 3-Button Panel / Trick-1 Projects / Sawa Confirm) */}
         {controls.panels.catchPanelOpen && (
-          <div className="absolute bottom-full left-[2%] z-30 w-[96%]" style={{ marginBottom: trayGap }}>
+          <div className="absolute bottom-full left-[2%] z-30 w-[96%] land:inset-x-0 land:mx-auto land:w-[980px]" style={{ marginBottom: trayGap }}>
             <QaydCatchTray
               match={match}
               open={controls.panels.catchPanelOpen}
@@ -469,7 +479,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
         )}
 
         {controls.panels.projectsPanelOpen && round?.mode && (
-          <div className="absolute bottom-full left-[2%] z-30 w-[96%]" style={{ marginBottom: trayGap }}>
+          <div className="absolute bottom-full left-[2%] z-30 w-[96%] land:inset-x-0 land:mx-auto land:w-[980px]" style={{ marginBottom: trayGap }}>
             <ProjectDeclarationPanel
               mode={round.mode}
               selectedCounts={selectedProjectCounts}
@@ -483,7 +493,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
             dir={dir()}
             data-testid="sawa-confirm-panel"
             style={{ marginBottom: trayGap }}
-            className="animate-sawa-slide absolute bottom-full left-[2%] z-30 w-[96%] tray px-5 py-4 flex flex-col gap-3 select-none"
+            className="animate-sawa-slide absolute bottom-full left-[2%] z-30 w-[96%] land:inset-x-0 land:mx-auto land:w-[980px] tray px-5 py-4 flex flex-col gap-3 select-none"
           >
             <p className="text-[30px] leading-snug font-bold text-center">
               {t('اضغط تأكيد السوا لإتمام السوا بالأوراق الحالية. بإمكانك التراجع بالضغط على إلغاء.')}
@@ -493,7 +503,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                 type="button"
                 data-testid="btn-sawa-confirm"
                 onClick={handleConfirmSawa}
-                className="btn-go flex-1 py-3.5 rounded-2xl text-[34px] font-bold cursor-pointer"
+                className="btn-go flex-1 py-3.5 land:h-[100px] rounded-2xl text-[34px] font-bold cursor-pointer"
               >
                 {t('تأكيد السوا')}
               </button>
@@ -501,7 +511,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                 type="button"
                 data-testid="btn-sawa-cancel"
                 onClick={() => setSawaPanelOpen(false)}
-                className="btn-sand px-10 py-3.5 rounded-2xl text-[34px] font-bold cursor-pointer"
+                className="btn-sand px-10 py-3.5 land:h-[100px] rounded-2xl text-[34px] font-bold cursor-pointer"
               >
                 {t('إلغاء')}
               </button>
@@ -519,16 +529,26 @@ export const BottomDock: React.FC<BottomDockProps> = ({
         )}
 
         {/* Top Strip of Userbox */}
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-2"
-          style={{ height: isPhone ? 62 : 66, marginBottom: isPhone ? 14 : 8 }}>
-          <div className="flex items-center gap-2.5 min-w-0">
+        <div
+          className={
+            isLandscape
+              ? `${surface} absolute bottom-0 left-0 flex flex-col items-center gap-2 rounded-tr-[34px] px-4 pb-5`
+              : 'grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-2'
+          }
+          style={
+            isLandscape
+              ? { height: dockHeight, width: LANDSCAPE_DOCK_SIDE }
+              : { height: isPhone ? 62 : 66, marginBottom: isPhone ? 14 : 8 }
+          }
+        >
+          <div className="flex items-center gap-2.5 min-w-0 land:max-w-full">
             {isSpectator && (
               <span className="shrink-0 rounded-lg bg-[#ead7b0] px-3 text-[27px] font-bold text-[var(--night-700)]">
                 {t('مشاهد')}
               </span>
             )}
             {isDealer && (
-              <span className="shrink-0 rounded-lg team-us px-3 text-[27px] font-bold">
+              <span className="shrink-0 rounded-lg team-us px-3 text-[27px] font-bold land:absolute land:left-4 land:top-4">
                 {t('الموزع')}
               </span>
             )}
@@ -538,7 +558,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
             {(iAmBuyer || iAmTentativeHokm) && round && (
               <span
                 data-testid="my-contract-pill"
-                className="bg-[#fffaf0] text-[var(--night-700)] rounded-lg px-3 text-[27px] font-bold flex items-center gap-1 shrink-0"
+                className="bg-[#fffaf0] text-[var(--night-700)] rounded-lg px-3 text-[27px] font-bold flex items-center gap-1 shrink-0 land:absolute land:right-4 land:top-4"
               >
                 <span>
                   {iAmTentativeHokm
@@ -572,7 +592,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
           </div>
 
           {/* Centered Player Avatar + Warm Active-Turn Glow + Countdown Ring */}
-          <div className="relative shrink-0 z-30" style={{ marginTop: isPhone ? -76 : -44 }}>
+          <div className="relative shrink-0 z-30 land:-order-1" style={{ marginTop: isPhone ? -76 : -44 }}>
             <div
               className={[
                 'relative rounded-full border-4 border-white team-us overflow-hidden shadow-2xl flex items-center justify-center transition-shadow duration-200',
@@ -595,9 +615,9 @@ export const BottomDock: React.FC<BottomDockProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-3 min-w-0 land:w-full land:flex-1">
             {myCallout && (
-              <div key={myCallout.id} className="animate-pop-in min-w-0">
+              <div key={myCallout.id} className="animate-pop-in min-w-0 land:absolute land:bottom-full land:left-4 land:mb-14">
                 <SayBubble
                   callout={myCallout}
                   className={`whitespace-nowrap leading-[40px] ${myCallout.text.length > 14 ? 'text-[25px]' : 'text-[32px]'}`}
@@ -608,10 +628,10 @@ export const BottomDock: React.FC<BottomDockProps> = ({
               <button
                 type="button"
                 onClick={() => onSendEmote(HYPE_EMOTE)}
-                className="btn-sand relative after:absolute after:-inset-5 ms-auto w-[92px] h-[60px] rounded-xl flex items-center justify-center cursor-pointer shrink-0"
+                className="btn-sand relative after:absolute after:-inset-5 ms-auto w-[92px] h-[60px] land:w-full land:h-full rounded-xl flex items-center justify-center cursor-pointer shrink-0"
                 title={t('حماس')}
               >
-                <Flame className="w-9 h-9" />
+                <Flame className="w-9 h-9 land:w-11 land:h-11" />
               </button>
             )}
           </div>
@@ -619,8 +639,16 @@ export const BottomDock: React.FC<BottomDockProps> = ({
 
         {/* Authoritative Controls Row */}
         <div
-          className="w-full flex items-center justify-center"
-          style={{ height: rowHeight }}
+          className={
+            isLandscape
+              ? `${surface} absolute bottom-0 right-0 flex items-center justify-center rounded-tl-[34px] px-3.5 pt-3 pb-5`
+              : 'w-full flex items-center justify-center'
+          }
+          style={
+            isLandscape
+              ? { height: dockHeight, width: LANDSCAPE_DOCK_SIDE }
+              : { height: rowHeight }
+          }
         >
           {match.phase === 'waiting' ? (
             <div className="text-center text-[30px] font-bold text-[var(--night-ink)]">
@@ -633,7 +661,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
           ) : isAfkReplaced ? (
             <div
               data-testid="afk-dock-banner"
-              className="w-full flex items-center justify-between gap-4 ps-3"
+              className="w-full flex land:flex-col items-center justify-between gap-4 ps-3 land:p-0 land:text-center"
             >
               <span className="text-[30px] leading-tight font-bold text-[var(--night-ink)]">
                 {t('تم استبدالك بالكمبيوتر حتى نهاية الجولة')}
@@ -647,19 +675,19 @@ export const BottomDock: React.FC<BottomDockProps> = ({
               </button>
             </div>
           ) : match.phase === 'cutting' && round && isMyTurn ? (
-            <div className="w-full flex items-center justify-center gap-5 px-4">
+            <div className="w-full flex land:flex-col items-center justify-center gap-5 land:gap-3 px-4 land:px-0">
               <input
                 type="range"
                 min={6}
                 max={26}
                 value={cutVal}
                 onChange={(e) => setCutVal(Number(e.target.value))}
-                className="flex-1 h-4 accent-amber-400 cursor-pointer"
+                className="cut-slider flex-1 land:w-full land:flex-none cursor-pointer"
               />
               <button
                 type="button"
                 onClick={() => onCut(cutVal)}
-                className="btn-sand px-10 py-4 rounded-2xl font-bold text-[30px] cursor-pointer"
+                className="btn-sand px-10 py-4 land:h-[100px] land:w-full rounded-2xl font-bold text-[30px] cursor-pointer"
               >
                 {t('قص الورق (')}{cutVal})
               </button>
@@ -671,8 +699,8 @@ export const BottomDock: React.FC<BottomDockProps> = ({
               data-bidding-phase={controls.bidding.biddingPhase ?? ''}
               data-live={controls.bidding.isLiveTurn ? 'true' : 'false'}
               data-preselect={controls.bidding.isPreSelectionMode ? 'true' : 'false'}
-              className="w-full h-full flex items-stretch justify-center"
-              style={{ gap: bidButtons.length > 3 ? 12 : 24, fontSize: bidFontSize }}
+              className={`w-full h-full ${isLandscape ? 'land-actions' : 'flex items-stretch justify-center'}`}
+              style={{ gap: isLandscape ? 14 : bidButtons.length > 3 ? 12 : 24, fontSize: isLandscape ? 32 : bidFontSize }}
             >
               {bidButtons.map((btn, btnIdx) => {
                 const isArmed =
@@ -703,7 +731,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                     style={{ animationDelay: `${btnIdx * 45}ms` }}
                     className={[
                       btnClass,
-                      'animate-btn-in flex-1 px-2 rounded-2xl font-bold cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap',
+                      'animate-btn-in flex-1 px-2 rounded-2xl font-bold cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap land:whitespace-normal land:leading-tight',
                     ].join(' ')}
                   >
                     <span>{t(btn.labelAr)}</span>
@@ -724,11 +752,11 @@ export const BottomDock: React.FC<BottomDockProps> = ({
             /* Playing row: the same buttons for the whole round, dimmed whenever they cannot be used. */
             <div
               data-testid="playing-buttons"
-              className="w-full h-full flex items-stretch justify-between gap-4 relative"
-              style={{ fontSize: playFontSize }}
+              className={`w-full h-full relative ${isLandscape ? 'land-actions gap-3.5' : 'flex items-stretch justify-between gap-4'}`}
+              style={{ fontSize: isLandscape ? 32 : playFontSize }}
             >
               {showEmotes && (
-                <div style={{ marginBottom: trayGap + (isPhone ? 76 : 74) }} className="tray animate-pop-in absolute bottom-full end-0 p-4 grid grid-cols-2 gap-x-3 gap-y-4 w-[600px] z-50">
+                <div style={{ marginBottom: isLandscape ? 28 : trayGap + (isPhone ? 76 : 74) }} className="tray animate-pop-in absolute bottom-full end-0 land:right-0 land:left-auto p-4 grid grid-cols-2 gap-x-3 gap-y-4 w-[600px] z-50">
                   {QUICK_EMOTES.map((em) => (
                     <button
                       key={em}
@@ -818,7 +846,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
               <button
                 type="button"
                 onClick={() => setShowEmotes((v) => !v)}
-                className="btn-sand btn-round aspect-square h-full rounded-full flex flex-col items-center justify-center shrink-0 cursor-pointer"
+                className={`btn-sand flex flex-col items-center justify-center cursor-pointer ${isLandscape ? 'rounded-2xl' : 'btn-round aspect-square h-full rounded-full shrink-0'}`}
                 title={t('تعابير')}
               >
                 <Smile className="w-10 h-10" />

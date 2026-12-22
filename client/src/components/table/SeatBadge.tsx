@@ -37,6 +37,10 @@ interface SeatBadgeProps {
   onSitClick?: () => void;
 }
 
+/** The top player's words go above the avatar, or beside it when the top bar is right there. */
+const BESIDE_WHEN_LANDSCAPE =
+  'left-1/2 -translate-x-1/2 land:bottom-auto land:top-[122px] land:left-[calc(50%+76px)] land:min-w-0 land:translate-x-0';
+
 /**
  * Opponent seat: a large fan of card backs, the avatar with its countdown over it, the nameplate,
  * and tabs that drop out from under the plate (contract, dealer).
@@ -64,7 +68,7 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
   const visibleBacks = Math.min(cardCount, 8);
   const displaySuit = trumpSuit ?? (isTentativeHokm ? tentativeSuit : null);
   const isRedTrump = displaySuit === 'hearts' || displaySuit === 'diamonds';
-  const showContractPill = (isBuyer && mode) || isTentativeHokm;
+  const showContractPill = Boolean(isBuyer && mode) || isTentativeHokm;
 
   return (
     <div className="relative select-none" style={{ width: SEAT_WIDTH, height: SEAT_HEIGHT }}>
@@ -144,7 +148,13 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
       </button>
 
       {/* Tabs dropping out from under the plate: contract, then dealer */}
-      <div className="absolute inset-x-4 top-[calc(100%-6px)] z-0 flex flex-col">
+      <div
+        className={`absolute inset-x-4 top-[calc(100%-6px)] z-0 flex flex-col ${
+          position === 'top'
+            ? 'land:top-[226px] land:left-[calc(100%-8px)] land:right-auto land:w-[156px] land:gap-1 land:*:rounded-none land:*:rounded-r-[15px]'
+            : ''
+        }`}
+      >
       {showContractPill && (
         <div
           data-testid="seat-contract-pill"
@@ -189,9 +199,9 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
         <div
           dir="ltr"
           data-testid={`sawa-revealed-${position}`}
-          className="animate-pop-in absolute z-40 pointer-events-none flex items-center justify-center"
+          className={`animate-pop-in absolute z-40 pointer-events-none flex items-center justify-center ${position === 'top' ? 'land:top-[342px]!' : ''}`}
           style={{
-            top: position === 'top' ? '384px' : '160px',
+            top: position === 'top' ? SEAT_HEIGHT + 46 * (Number(showContractPill) + Number(isDealer)) : 160,
             left: position === 'left' ? '210px' : position === 'top' ? '50%' : undefined,
             right: position === 'right' ? '210px' : undefined,
             transform: position === 'top' ? 'translateX(-50%)' : 'none',
@@ -216,12 +226,12 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
         <div
           key={callout.id}
           className={`animate-pop-in absolute bottom-[232px] z-40 flex min-w-full w-max justify-center ${
-            position === 'left' ? 'left-0' : position === 'right' ? 'right-0' : 'left-1/2 -translate-x-1/2'
+            position === 'left' ? 'left-0' : position === 'right' ? 'right-0' : BESIDE_WHEN_LANDSCAPE
           }`}
         >
           <SayBubble callout={callout} className="text-[36px] whitespace-nowrap" />
           <span
-            className="say-tail"
+            className={`say-tail ${position === 'top' ? 'land:hidden' : ''}`}
             style={position === 'right' ? { right: SEAT_WIDTH / 2 - 12 } : { left: position === 'left' ? SEAT_WIDTH / 2 - 12 : 'calc(50% - 12px)' }}
           />
         </div>

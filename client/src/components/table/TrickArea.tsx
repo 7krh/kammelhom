@@ -22,7 +22,7 @@ import {
 import { soundEngine } from '../../audio/sounds';
 import {
   BID_CARD_SLOT,
-  PLAYED_CARD_SLOTS,
+  PlayedCardSlots,
 } from '../../layout/stageAdapter';
 import { CardBack, PlayingCard } from '../cards/PlayingCard';
 import { dir, t } from '../../i18n';
@@ -30,6 +30,8 @@ import { dir, t } from '../../i18n';
 interface TrickAreaProps {
   match: ClientMatchView;
   playgroundScale: number;
+  cardSlots: PlayedCardSlots;
+  tapLabelY: number;
   cardW: number;
   cardH: number;
   /** Seat centres relative to the table centre, in unscaled playground px. */
@@ -132,10 +134,12 @@ const CardFlight: React.FC<{
   return <div ref={ref}>{children}</div>;
 };
 
-/** Played cards sit at `PLAYED_CARD_SLOTS`; the bid card sits in the centre. */
+/** Played cards sit at `cardSlots`; the bid card sits in the centre. */
 export const TrickArea: React.FC<TrickAreaProps> = ({
   match,
   playgroundScale,
+  cardSlots,
+  tapLabelY,
   cardW,
   cardH,
   seatOffsets,
@@ -286,8 +290,6 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
   // Playing / Trick Reveal (tap-to-take normal tricks & 5s / all-tap last trick!)
   const displayedPlays = trickReveal ? trickReveal.plays : round.currentTrick;
   const isSweeping = Boolean(trickReveal?.sweeping);
-  /** On desktop the hand starts right under the trick, so the label sits higher. */
-  const labelShift = playgroundScale < 1 ? '0 -40px' : '0 20px';
   const canTapTable =
     (Boolean(trickReveal) && !isSweeping) || match.phase === 'sawa_pending';
   const iAlreadyTapped = Boolean(
@@ -333,7 +335,7 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
           {trickReveal?.isLastTrick ? (
             <span
               dir={dir()}
-              style={{ translate: labelShift }}
+              style={{ translate: `0 ${tapLabelY}px` }}
               className="say pointer-events-none px-6 rounded-full text-[32px] leading-[50px] font-bold whitespace-nowrap"
             >
               {iAlreadyTapped ? t('تم ✓ بانتظار البقية...') : t('اضغط للمّ الأكلة الأخيرة')}
@@ -341,7 +343,7 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
           ) : iWonTrick && trickReveal ? (
             <span
               dir={dir()}
-              style={{ translate: labelShift }}
+              style={{ translate: `0 ${tapLabelY}px` }}
               className="say pointer-events-none px-6 rounded-full text-[32px] leading-[50px] font-bold whitespace-nowrap"
             >
               {t('اضغط للمّ الأكلة')}
@@ -365,7 +367,7 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
       >
         {displayedPlays.map((play, idx) => {
           const pos = getRelativePosition(play.seat);
-          const slot = PLAYED_CARD_SLOTS[pos];
+          const slot = cardSlots[pos];
           const isWinnerCard = Boolean(trickReveal && trickReveal.winnerSeat === play.seat);
           const isOpponentPlay = pos !== 'bottom';
 

@@ -50,7 +50,7 @@ export const ScoreboardModal: React.FC<ScoreboardModalProps> = ({
           <div className="text-[36px]">{t('لهم (')}{oppScore})</div>
         </div>
 
-        <div className="max-h-[740px] overflow-y-auto divide-y-2 divide-[#d9c193]">
+        <div className="max-h-[740px] land:max-h-[540px] overflow-y-auto divide-y-2 divide-[#d9c193]">
           {match.history.length === 0 ? (
             <div className="py-16 text-center text-[32px] font-bold">
               {t('لم تنتهِ أي جولة بعد')}

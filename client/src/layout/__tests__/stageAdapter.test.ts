@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import {
+  LANDSCAPE_DOCK_SIDE,
+  SEAT_HEIGHT,
+  computeStageMetrics,
+  getStageRegion,
+  selectLayoutMode,
+} from '../stageAdapter';
+
+const SIDEWAYS: [number, number][] = [
+  [667, 375],
+  [740, 360],
+  [844, 390],
+  [932, 430],
+];
+
+describe('selectLayoutMode', () => {
+  it.each([
+    [390, 844, 'phone'],
+    [360, 640, 'phone'],
+    [768, 1024, 'phone'],
+    [1024, 768, 'tablet'],
+    [1280, 800, 'tablet'],
+    [1920, 1080, 'tablet'],
+    [600, 480, 'tablet'],
+    ...SIDEWAYS.map(([w, h]) => [w, h, 'landscape'] as const),
+  ] as const)('%ix%i is %s', (w, h, mode) => {
+    expect(selectLayoutMode(w, h)).toBe(mode);
+  });
+});
+
+describe('the portrait and desktop stages', () => {
+  it('keep their approved geometry', () => {
+    expect(computeStageMetrics(1280, 800)).toMatchObject({ designWidth: 1420, designHeight: 1280, scale: 0.625 });
+    expect(computeStageMetrics(390, 844)).toMatchObject({ designWidth: 1020, designHeight: 2207 });
+    expect(getStageRegion(computeStageMetrics(1280, 800))).toMatchObject({
+      topSeatTop: 120,
+      playgroundCenterY: 607,
+      sideSeatY: 567,
+      handWidth: 1080,
+    });
+  });
+});
+
+describe.each(SIDEWAYS)('a phone held sideways, %ix%i', (w, h) => {
+  const stage = computeStageMetrics(w, h);
+  const region = getStageRegion(stage);
+
+  it('fills the window', () => {
+    expect(stage.designWidth * stage.scale).toBeCloseTo(w, 0);
+    expect(stage.designHeight * stage.scale).toBeCloseTo(h, 0);
+  });
+
+  it('leaves two rows of 44px buttons in the dock corner', () => {
+    const padding = 4 + 12 + 20;
+    const row = (region.dockHeight - padding - 14) / 2;
+    expect(row * stage.scale).toBeGreaterThanOrEqual(44);
+  });
+
+  it('keeps the hand between the corners and the trick between the top seat and the hand', () => {
+    expect(region.handWidth + 2 * LANDSCAPE_DOCK_SIDE).toBe(region.canvasW);
+    const handTop = region.canvasH - region.handCardH + region.handOverlap;
+    const seatBottom = region.topSeatTop + SEAT_HEIGHT;
+    expect(region.playgroundCenterY - seatBottom).toBeGreaterThan((region.cardH * region.playgroundScale) / 2);
+    expect(handTop - region.playgroundCenterY).toBeGreaterThan((region.cardH * region.playgroundScale) / 2);
+    expect(region.sideSeatY + SEAT_HEIGHT / 2).toBeLessThan(region.canvasH - region.dockHeight);
+  });
+});

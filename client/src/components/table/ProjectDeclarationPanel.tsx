@@ -64,7 +64,7 @@ export const ProjectDeclarationPanel: React.FC<ProjectDeclarationPanelProps> = (
             data-selected-count={selectedCount}
             onClick={() => onSelectType(type)}
             className={[
-              'flex-1 h-[84px] rounded-2xl px-4 flex items-center justify-between gap-2',
+              'flex-1 h-[84px] land:h-[100px] rounded-2xl px-4 flex items-center justify-between gap-2',
               atGlobalCapElsewhere
                 ? 'btn-night'
                 : isSelected
@@ -114,11 +114,12 @@ interface FanSlot {
 function fanSlots(region: StageRegion, position: TablePosition, count: number): FanSlot[] {
   const { playgroundCenterX: cx, playgroundCenterY: cy } = region;
   const phone = region.canvasW < 1200;
+  const landscape = region.mode === 'landscape';
   if (position === 'left' || position === 'right') {
     const side = position === 'left' ? 1 : -1;
     const seatX = position === 'left' ? region.leftSeatLeft : region.rightSeatLeft;
-    const x = seatX + side * (phone ? 138 : 196);
-    const ys = phone ? [226, -226] : count > 1 ? [60, -190] : [20];
+    const x = seatX + side * (phone ? 138 : landscape ? 184 : 196);
+    const ys = phone ? [226, -226] : landscape ? [count > 1 ? 0 : -90, -230] : count > 1 ? [60, -190] : [20];
     return ys.map((dy) => ({
       x,
       y: cy + dy,
@@ -128,7 +129,7 @@ function fanSlots(region: StageRegion, position: TablePosition, count: number): 
     }));
   }
   if (position === 'top') {
-    const y = region.topSeatTop + 150 * region.seatScale;
+    const y = Math.max(region.topSeatTop + 150 * region.seatScale, region.topbarHeight + 100);
     return [-1, 1].map((side) => ({
       x: cx + side * 240,
       y,
@@ -136,9 +137,9 @@ function fanSlots(region: StageRegion, position: TablePosition, count: number): 
       from: { x: -side * 170, y: 0 },
     }));
   }
-  const y = cy + (phone ? 226 : 95);
+  const y = cy + (phone ? 226 : landscape ? 0 : 95);
   return [1, -1].map((side) => ({
-    x: cx + side * (phone ? 320 : 340),
+    x: cx + side * (phone ? 320 : landscape ? 440 : 340),
     y,
     rot: 0,
     from: { x: -side * 60, y: 260 },
