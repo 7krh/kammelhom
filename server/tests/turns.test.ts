@@ -1,5 +1,6 @@
 import { createMatchState, startMatch, type Phase } from '@kammelhom/engine';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MatchShuffle } from '../src/fair/shuffle.js';
 import { makeBot } from '../src/rooms/seats.js';
 import { RoomTurns } from '../src/rooms/turns.js';
 import type { RoomContext } from '../src/rooms/types.js';
@@ -22,11 +23,51 @@ describe('turn clock', () => {
       state,
       trickReveal: timer === 'trickRevealTimer' ? {} : null,
       [timer]: setTimeout(ended, 1000),
+      decision: {},
     } as unknown as RoomContext;
     const out = { broadcastAll: vi.fn(), broadcastMeta: vi.fn(), broadcastRoomList: vi.fn(), recordStatsIfMatchOver: vi.fn() };
 
     new RoomTurns(out).scheduleNextAction(ctx);
     vi.advanceTimersByTime(1000);
     expect(ended).toHaveBeenCalledOnce();
+  });
+
+  const table = () => {
+    vi.useFakeTimers();
+    const state = createMatchState('T', { 0: makeBot(0), 1: makeBot(1), 2: makeBot(2), 3: makeBot(3) });
+    startMatch(state);
+    const ctx = {
+      state, shuffle: new MatchShuffle(), trickReveal: null, decision: {}, afkUntilBySeat: {}, autoPlaySeats: new Set(), sawaTappedSeats: new Set(),
+    } as unknown as RoomContext;
+    const out = { broadcastAll: vi.fn(), broadcastMeta: vi.fn(), broadcastRoomList: vi.fn(), recordStatsIfMatchOver: vi.fn() };
+    return { ctx, state, round: state.round!, turns: new RoomTurns(out) };
+  };
+
+  it('does not restart the clock when someone joins, leaves or toggles auto-play', () => {
+    const { ctx, state, round, turns } = table();
+    state.settings.turnTimeoutSec = 10;
+    state.players[round.turnSeat!].isBot = false;
+    const late = round.turnSeat!;
+    turns.scheduleNextAction(ctx);
+    for (let i = 0; i < 12; i++) {
+      vi.advanceTimersByTime(900);
+      if (!ctx.afkUntilBySeat[late]) turns.resume(ctx);
+    }
+    expect(ctx.afkUntilBySeat[late]).toBeDefined();
+  });
+
+  it("challenges a wrong Sawa for opponents who aren't there", () => {
+    const { ctx, state, round, turns } = table();
+    for (const s of [1, 3] as const) Object.assign(state.players[s], { isBot: false, connected: false });
+    const [spare] = round.hands[0];
+    const card = (id: string) => ({ ...spare, id, rank: id.split('-')[0], suit: id.split('-')[1] }) as typeof spare;
+    round.hands = { 0: [card('7-clubs')], 1: [card('A-clubs')], 2: [card('8-hearts')], 3: [card('9-hearts')] };
+    Object.assign(round, { mode: 'sun', currentTrick: [], pendingSawa: { seat: 0, deadlineAt: Date.now() + 5000 } });
+    state.phase = 'sawa_pending';
+    expect(turns.sawaChallenger(ctx)).toBe(1);
+    ctx.autoPlaySeats.clear();
+    Object.assign(state.players[1], { connected: true });
+    Object.assign(state.players[3], { connected: true });
+    expect(turns.sawaChallenger(ctx)).toBeUndefined(); // present players decide for themselves
   });
 });

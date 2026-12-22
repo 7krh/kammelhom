@@ -1276,7 +1276,10 @@ export function declareProjects(
     validated = matchDeclaredCountsToHand(handSnapshot, round.mode, seat, announced);
   }
 
-  round.announcedProjectCounts[seat] = announced;
+  // Opponents see these counts, so a project the player doesn't have is left out
+  const counts = { sira: 0, '50': 0, '100': 0, '400': 0 };
+  for (const p of validated) counts[p.type] += 1;
+  round.announcedProjectCounts[seat] = counts;
   round.declaredProjects[seat] = validated;
 
   // Call out ONLY valid declared project names on Trick 1 (NO cards shown until Trick 2!)
@@ -1624,7 +1627,7 @@ export function claimSawa(
   }
 
   if (state.settings.ruleMode === 'guided') {
-    if (!canClaimSawa(round.hands, seat, round.mode, round.trumpSuit)) {
+    if (!canClaimSawa(round, seat)) {
       return { ok: false, error: 'أوراقك المتبقية ليست مضمونة للفوز بكل الأكلات' };
     }
     addCallout(state, seat, 'سوا!', 'sawa');
@@ -1756,7 +1759,7 @@ export function createClientView(state: MatchState, viewerSeat: Seat): ClientMat
       r.hands[viewerSeat].length <= 4 &&
       (state.settings.ruleMode === 'qayd'
         ? true
-        : canClaimSawa(r.hands, viewerSeat, r.mode!, r.trumpSuit));
+        : canClaimSawa(r, viewerSeat));
 
     const canDeclareEkkaNow =
       state.settings.ruleMode === 'qayd' &&

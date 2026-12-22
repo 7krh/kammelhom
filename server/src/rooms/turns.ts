@@ -74,56 +74,37 @@ export class RoomTurns {
 
     this.room.broadcastAll(ctx);
 
-    const oppSeats = ([0, 1, 2, 3] as Seat[]).filter(
-      (s) => teamOf(s) !== teamOf(pending.seat)
-    );
-    const botOpponents = oppSeats.filter((s) => ctx.state.players[s].isBot);
-    const hasHumanOpponent = oppSeats.some(
-      (s) => !ctx.state.players[s].isBot && ctx.state.players[s].connected
-    );
-
-    if (botOpponents.length > 0) {
-      const botSeat = botOpponents[0];
-      const botDec = chooseBotAction(ctx.state, botSeat);
-      if (botDec.kind === 'qayd_sawa') {
-        // Bot spots invalid Sawa after a natural 1.6s pause and challenges!
-        ctx.sawaTimer = setTimeout(() => {
-          ctx.sawaTimer = null;
-          if (ctx.state.phase === 'sawa_pending') {
-            challengePendingSawa(ctx.state, botSeat);
-            this.room.recordStatsIfMatchOver(ctx);
-            this.room.broadcastAll(ctx);
-            this.room.broadcastRoomList();
-          }
-        }, 1600);
-        return;
-      }
-      if (!hasHumanOpponent) {
-        // Valid Sawa against bots -> reveal for 2.6s (or tap immediately to take!)
-        ctx.sawaTimer = setTimeout(() => {
-          ctx.sawaTimer = null;
-          if (ctx.state.phase === 'sawa_pending') {
-            acceptPendingSawa(ctx.state);
-            this.room.recordStatsIfMatchOver(ctx);
-            this.room.broadcastAll(ctx);
-            this.room.broadcastRoomList();
-          }
-        }, 2600);
-        return;
-      }
-    }
-
-    // Human opponent window: 5s reveal (no popup — tap table to accept or press `قيدها → سوا خطأ`)
-    const remainingMs = Math.max(1500, pending.deadlineAt - Date.now());
+    const playerWatching = this.getConnectedHumanSeats(ctx).some((s) => teamOf(s) !== teamOf(pending.seat));
+    const delay =
+      this.sawaChallenger(ctx) !== undefined
+        ? 1600 // a bot needs a natural moment to spot the wrong Sawa
+        : playerWatching
+          ? Math.max(1500, pending.deadlineAt - Date.now())
+          : 2600;
     ctx.sawaTimer = setTimeout(() => {
       ctx.sawaTimer = null;
-      if (ctx.state.phase === 'sawa_pending') {
-        acceptPendingSawa(ctx.state);
-        this.room.recordStatsIfMatchOver(ctx);
-        this.room.broadcastAll(ctx);
-        this.room.broadcastRoomList();
-      }
-    }, remainingMs);
+      if (ctx.state.phase !== 'sawa_pending') return;
+      // Asked again, because a player may have left during the wait
+      const challenger = this.sawaChallenger(ctx);
+      if (challenger !== undefined) challengePendingSawa(ctx.state, challenger);
+      else acceptPendingSawa(ctx.state);
+      this.room.recordStatsIfMatchOver(ctx);
+      this.room.broadcastAll(ctx);
+      this.room.broadcastRoomList();
+    }, delay);
+  }
+
+  /** The bot-played opponent (a bot, or an absent player's stand-in) that will challenge this Sawa. */
+  sawaChallenger(ctx: RoomContext): Seat | undefined {
+    const pending = ctx.state.round?.pendingSawa;
+    if (!pending) return undefined;
+    const present = this.getConnectedHumanSeats(ctx);
+    return ([0, 1, 2, 3] as Seat[]).find(
+      (s) =>
+        teamOf(s) !== teamOf(pending.seat) &&
+        !present.includes(s) &&
+        chooseBotAction(ctx.state, s).kind === 'qayd_sawa'
+    );
   }
 
   triggerTrickSweep(ctx: RoomContext): void {
@@ -297,7 +278,14 @@ export class RoomTurns {
     return { trickCompleted: false, isLastTrick: false };
   }
 
+  /** After a move: starts the clock of the next decision. */
   scheduleNextAction(ctx: RoomContext, botDelayMs?: number): void {
+    ctx.decision = {};
+    this.resume(ctx, botDelayMs);
+  }
+
+  /** Someone joined, left or toggled auto-play: same decision, so its clock keeps running. */
+  resume(ctx: RoomContext, botDelayMs?: number): void {
     const { state } = ctx;
     const round = state.round;
     if (!round) return;
@@ -357,6 +345,7 @@ export class RoomTurns {
         }
       }
 
+      ctx.decision.botMovesAt ??= Date.now() + effectiveDelay;
       ctx.botTimer = setTimeout(() => {
         ctx.botTimer = null;
         const wasPlaying = state.phase === 'playing';
@@ -368,7 +357,7 @@ export class RoomTurns {
           this.room.broadcastAll(ctx);
           this.scheduleNextAction(ctx);
         }
-      }, effectiveDelay);
+      }, Math.max(0, ctx.decision.botMovesAt - Date.now()));
       return;
     }
 
@@ -381,7 +370,7 @@ export class RoomTurns {
 
     // Limited turn timer
     const timeoutSec = state.settings.turnTimeoutSec || 15;
-    ctx.turnDeadlineAt = Date.now() + timeoutSec * 1000;
+    ctx.turnDeadlineAt = ctx.decision.humanEndsAt ??= Date.now() + timeoutSec * 1000;
     this.room.broadcastMeta(ctx);
 
     ctx.turnTimer = setTimeout(() => {
@@ -396,6 +385,6 @@ export class RoomTurns {
         this.room.broadcastAll(ctx);
         this.scheduleNextAction(ctx, 680);
       }
-    }, timeoutSec * 1000);
+    }, Math.max(0, ctx.turnDeadlineAt - Date.now()));
   }
 }

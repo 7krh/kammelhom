@@ -70,6 +70,10 @@ export interface RoomContext {
   discordInstanceId?: string;
   createdAt: number;
   statsRecorded: boolean;
+  /** Seats people left during this match: they may only come back to the same hand. */
+  leftSeats: Map<string, Seat>;
+  /** Since when nobody is connected, or null. */
+  emptySince: number | null;
   socketBySeat: Partial<Record<Seat, string>>;
   seatBySocket: Map<string, Seat>;
   spectators: Map<string, SpectatorInfo>;
@@ -79,10 +83,11 @@ export interface RoomContext {
   qaydTimer: NodeJS.Timeout | null;
   sawaTimer: NodeJS.Timeout | null;
   turnDeadlineAt: number | null;
+  /** When the current decision runs out. Kept until a move is made, so nobody can restart the clock. */
+  decision: { humanEndsAt?: number; botMovesAt?: number };
   afkUntilBySeat: Partial<Record<Seat, number>>;
   autoPlaySeats: Set<Seat>;
   sawaTappedSeats: Set<Seat>;
   trickReveal: RoomMetaPayload['trickReveal'];
   chat: ChatMessage[];
-  lastActivityAt: number;
 }

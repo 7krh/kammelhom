@@ -1,5 +1,6 @@
 import type { Socket } from 'socket.io';
-import { TokenBucket } from './rateLimit.js';
+import { userOf } from '../auth/sessions.js';
+import { KeyedBuckets } from './rateLimit.js';
 
 export type Ack = (res: unknown) => void;
 /** Turns an untrusted payload into a known shape, or null when it is not valid. */
@@ -13,16 +14,19 @@ export type Listen = <T>(
 
 const MAX_REJECTED = 150;
 
+/** Shared by all connections of an account, so reconnecting does not refill them. */
+export const createLimits = () => ({
+  game: new KeyedBuckets(30, 10),
+  talk: new KeyedBuckets(6, 1),
+  join: new KeyedBuckets(10, 0.5),
+});
+
 /**
  * The only way game events are registered: every message is rate limited, parsed and run inside a
  * try/catch, so a broken or hostile client can neither flood a room nor crash the server.
  */
-export function createListener(socket: Socket): Listen {
-  const buckets = {
-    game: new TokenBucket(30, 10),
-    talk: new TokenBucket(6, 1),
-    join: new TokenBucket(10, 0.5),
-  };
+export function createListener(socket: Socket, limits: ReturnType<typeof createLimits>): Listen {
+  const userId = userOf(socket).id;
   let rejected = 0;
 
   return (event, parse, handler, bucket = 'game') => {
@@ -31,7 +35,7 @@ export function createListener(socket: Socket): Listen {
       const ack: Ack = typeof last === 'function' ? (last as Ack) : () => {};
       const raw = args.length > 0 && typeof args[0] !== 'function' ? args[0] : undefined;
 
-      if (!buckets[bucket].take()) {
+      if (!limits[bucket].take(userId)) {
         rejected += 1;
         if (rejected > MAX_REJECTED) socket.disconnect(true);
         else ack({ ok: false, error: 'مهلاً! حاول بعد لحظات' });

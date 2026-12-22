@@ -132,6 +132,64 @@ describe('a hostile client', () => {
     expect(host.view()!.round!.dealNumber).toBe(deal);
   });
 
+  it('sees one hand only, with several tabs or after leaving and coming back', async () => {
+    const session = await newSession(url);
+    const [tab1, tab2] = [connect(session), connect(session)];
+    const settings = { turnTimeoutSec: 0 };
+    const { roomId } = await ask<{ roomId: string }>(tab1.socket, 'room:join', { playerName: 'a', soloBots: true, settings });
+    const friend = connect();
+    await ask(friend.socket, 'room:join', { roomId, playerName: 'b' });
+
+    // The second tab takes over, the first one is out
+    expect(await ask(tab2.socket, 'room:join', { roomId, playerName: 'a' })).toMatchObject({ seat: 0 });
+    expect((await ask(tab1.socket, 'game:toggle_auto_play')).ok).toBe(false);
+    await ask(tab2.socket, 'room:leave');
+    await sleep(60);
+    const before = tab1.received.length;
+
+    // A stranger gets the free seat; the player who left can only watch now
+    const stranger = connect();
+    expect(await ask(stranger.socket, 'room:join', { roomId, playerName: 'c' })).toMatchObject({ seat: 0 });
+    expect(await ask(tab2.socket, 'room:join', { roomId, playerName: 'a' })).toMatchObject({ spectator: true });
+    await sleep(60);
+    expect(tab1.received.slice(before).join()).not.toContain('myHand');
+    expect(tab2.view()!.round!.myHand).toEqual([]);
+  });
+
+  it('cannot guess a room password by trying them all', async () => {
+    const host = connect();
+    const { roomId } = await ask<{ roomId: string }>(host.socket, 'room:join', { playerName: 'x', password: '0007' });
+    const session = await newSession(url);
+    for (let i = 0; i < 6; i++) {
+      const { socket } = connect(session); // reconnecting does not give new tries
+      expect((await ask(socket, 'room:join', { roomId, playerName: 'y', password: `000${i}` })).ok).toBe(false);
+      socket.disconnect();
+    }
+    const right = await ask(connect(session).socket, 'room:join', { roomId, playerName: 'y', password: '0007' });
+    expect(right.error).toContain('محاولات كثيرة');
+  });
+
+  it('cannot open tables by watching, or lose its own table on a wrong password', async () => {
+    const watcher = connect();
+    expect((await ask(watcher.socket, 'room:join', { roomId: 'NOPE', spectate: true })).ok).toBe(false);
+    const locked = await ask<{ roomId: string }>(connect().socket, 'room:join', { playerName: 'x', password: 'p' });
+    const mine = await ask<{ roomId: string }>(watcher.socket, 'room:join', { playerName: 'y', soloBots: true });
+    expect((await ask(watcher.socket, 'room:join', { roomId: locked.roomId, password: 'no' })).ok).toBe(false);
+    expect(await ask(watcher.socket, 'account:sync', { displayName: 'y' })).toMatchObject({ activeRoomId: mine.roomId });
+    expect((await ask(watcher.socket, 'game:toggle_auto_play').catch(() => ({ ok: true }))).ok).toBe(true);
+  });
+
+  it("does not close a table while a friend's connection is down", async () => {
+    const session = await newSession(url);
+    const [a, b] = [connect(), connect(session)];
+    const { roomId } = await ask<{ roomId: string }>(a.socket, 'room:join', { playerName: 'a', soloBots: true });
+    const { seat } = await ask<{ seat: number }>(b.socket, 'room:join', { roomId, playerName: 'b' });
+    b.socket.disconnect();
+    await sleep(60);
+    await ask(a.socket, 'room:leave');
+    expect(await ask(connect(session).socket, 'room:join', { roomId, playerName: 'b' })).toMatchObject({ roomId, seat });
+  });
+
   it('gets only the commitment of the shuffle while the match runs', async () => {
     const { socket, received } = connect();
     await ask(socket, 'room:join', { playerName: 'x', soloBots: true });

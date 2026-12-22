@@ -202,6 +202,18 @@ function isLiveMaster(
   return true;
 }
 
+/** Judged from the bot's own hand and the cards already played, never from other hands. */
+function holdsOnlyWinners(
+  hand: Card[],
+  playedIds: Set<string>,
+  mode: GameMode,
+  trumpSuit: Suit | null
+): boolean {
+  const gone = new Set([...playedIds, ...hand.map((c) => c.id)]);
+  const canBeCut = mode === 'hokm' && countRemainingExternalTrumps(hand, playedIds, trumpSuit) > 0;
+  return hand.every((c) => isLiveMaster(c, gone, mode, trumpSuit) && (c.suit === trumpSuit || !canBeCut));
+}
+
 /**
  * Counts how many trumps remain in OTHER players' hands (8 total - played trumps - my trumps).
  */
@@ -236,15 +248,6 @@ export function findExposedViolationForBot(
   for (const v of round.violations) {
     if (teamOf(v.offenderSeat) === botTeam) continue;
     if (v.type === 'WRONG_EKKA' || v.type === 'WRONG_SAWA') continue;
-
-    if (v.type === 'CLOSED_HOKM_LEAD') {
-      return {
-        trickIndex: v.trickIndex,
-        offenderSeat: v.offenderSeat,
-        violationType: v.type,
-        playedCardId: v.playedCard.id,
-      };
-    }
 
     const laterPlayedByOffender: Card[] = [];
     for (const ct of round.completedTricks) {
@@ -367,7 +370,8 @@ export function chooseBotAction(state: MatchState, seat: Seat): BotDecision {
       }
 
       // Ashkal-eligible seats can call Ashkal while Hokm/Hokm2 is live.
-      if (canBidAshkal(state, seat) && evaluateSunHand(hand5, seat) >= 28) {
+      // Not over a partner's Hokm: over many simulated deals that earned less than passing.
+      if (!partnerHasHokm && canBidAshkal(state, seat) && evaluateSunHand(hand5, seat) >= 28) {
         return { kind: 'bid', action: 'ashkal' };
       }
 
@@ -485,12 +489,7 @@ export function chooseBotAction(state: MatchState, seat: Seat): BotDecision {
   // 4b. React to opponent's pending Sawa in Free mode (since all 4 hands are revealed!)
   if (state.phase === 'sawa_pending' && round.pendingSawa && round.mode) {
     if (teamOf(round.pendingSawa.seat) !== teamOf(seat)) {
-      const isGuaranteed = canClaimSawa(
-        round.hands,
-        round.pendingSawa.seat,
-        round.mode,
-        round.trumpSuit
-      );
+      const isGuaranteed = canClaimSawa(round, round.pendingSawa.seat);
       if (!isGuaranteed) {
         return { kind: 'qayd_sawa' };
       }
@@ -538,12 +537,12 @@ export function chooseBotAction(state: MatchState, seat: Seat): BotDecision {
       return { kind: 'declare_projects' };
     }
 
-    // Claim Sawa if guaranteed on lead
+    // Claim Sawa on lead when no card still out can beat this hand
     if (
       round.currentTrick.length === 0 &&
       round.hands[seat].length >= 1 &&
       round.hands[seat].length <= 4 &&
-      canClaimSawa(round.hands, seat, round.mode, round.trumpSuit)
+      holdsOnlyWinners(hand, getPlayedCardIds(state), round.mode, round.trumpSuit)
     ) {
       return { kind: 'sawa' };
     }

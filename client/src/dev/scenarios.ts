@@ -181,7 +181,7 @@ export const SCENARIOS: Scenario[] = [
     record: () => {
       const snaps = find((s) => s.phase === 'playing' && s.round!.currentTrick.length === 0 &&
         s.round!.hands[s.round!.turnSeat].length <= 4 && s.round!.hands[s.round!.turnSeat].length > 1 &&
-        canClaimSawa(s.round!.hands, s.round!.turnSeat, s.round!.mode!, s.round!.trumpSuit)).slice(-1);
+        canClaimSawa(s.round!, s.round!.turnSeat)).slice(-1);
       const s = clone(snaps[0]);
       claimSawa(s, s.round!.turnSeat);
       snaps.push(clone(s));

@@ -1,5 +1,5 @@
-import { compareCardInTrick } from './deck.js';
 import { PROJECT_LABELS_AR, projectComparisonAbnat, projectGamePoints } from './projects.js';
+import { getCurrentTrickWinner, getLegalCards } from './tricks.js';
 import {
   Card,
   DoubleLevel,
@@ -8,10 +8,12 @@ import {
   ProjectSummaryItem,
   QaydResult,
   RoundOutcome,
+  RoundState,
   RoundSummary,
   Seat,
   Suit,
   Team,
+  TrickPlay,
   opponentTeam,
   teamOf,
 } from './types.js';
@@ -47,13 +49,12 @@ export function hokmAbnatToPoints(abnatUs: number, abnatThem: number): { us: num
 
 /**
  * Converts Sun raw trick Abnat (sum = 130) into game points summing to 26.
- * Doubled Abnat = raw * 2 (sum = 260), rounded to nearest 10.
+ * Each side is rounded to the nearest 10 first, then doubled: 67 -> 70 -> 14. Only an exact 5
+ * stays as it is: 65 -> 13.
  */
 export function sunAbnatToPoints(abnatUs: number, abnatThem: number): { us: number; them: number } {
-  return {
-    us: Math.round((abnatUs * 2) / 10),
-    them: Math.round((abnatThem * 2) / 10),
-  };
+  const convert = (val: number) => (val % 10 === 5 ? val / 5 : Math.round(val / 10) * 2);
+  return { us: convert(abnatUs), them: convert(abnatThem) };
 }
 
 export interface ComputeRoundScoreInput {
@@ -121,6 +122,16 @@ export function computeRoundSummary(input: ComputeRoundScoreInput): RoundSummary
     projectPointsThem = winningProjects.reduce((s, p) => s + projectGamePoints(p, mode), 0);
   }
 
+  /** What a team brings to "did the buyer make it?": cards, winning projects and Baloot. */
+  const comparisonAbnat = (team: Team): number =>
+    (team === 'us' ? abnatUs : abnatThem) * (mode === 'sun' ? 2 : 1) +
+    (winningProjectsTeam === team
+      ? winningProjects.reduce((s, p) => s + projectComparisonAbnat(p, mode), 0)
+      : 0) +
+    (balootTeam === team ? 20 : 0);
+  const buyerAbnat = comparisonAbnat(buyerTeam);
+  const defenderAbnat = comparisonAbnat(opponentTeam(buyerTeam));
+
   let pointsUs = 0;
   let pointsThem = 0;
   let outcome: RoundOutcome = 'normal';
@@ -134,9 +145,7 @@ export function computeRoundSummary(input: ComputeRoundScoreInput): RoundSummary
       : opponentTeam(qaydResult.accuserTeam);
 
     const allProjPts = allDeclaredProjects.reduce((s, p) => s + projectGamePoints(p, mode), 0);
-    // Standard Baloot: base round points multiply by doubleLevel,
-    // and project points are added AFTER the multiplier.
-    // TODO(Section 8 / UNVERIFIED): verify against Qayd/doubled traces whether projects multiply in any branch.
+    // House rule: only the round is multiplied; projects are added after
     const totalAward =
       doubleLevel === 'gahwa'
         ? targetScore
@@ -161,19 +170,7 @@ export function computeRoundSummary(input: ComputeRoundScoreInput): RoundSummary
 
     if (doubleLevel === 'gahwa') {
       // Gahwa: whoever wins the round wins the entire match (152+)
-      const buyerComparisonAbnat =
-        (buyerTeam === 'us' ? abnatUs : abnatThem) * (mode === 'sun' ? 2 : 1) +
-        (winningProjectsTeam === buyerTeam
-          ? winningProjects.reduce((s, p) => s + projectComparisonAbnat(p, mode), 0)
-          : 0);
-      const defTeam = opponentTeam(buyerTeam);
-      const defComparisonAbnat =
-        (defTeam === 'us' ? abnatUs : abnatThem) * (mode === 'sun' ? 2 : 1) +
-        (winningProjectsTeam === defTeam
-          ? winningProjects.reduce((s, p) => s + projectComparisonAbnat(p, mode), 0)
-          : 0);
-
-      const gahwaWinner = buyerComparisonAbnat >= defComparisonAbnat ? buyerTeam : defTeam;
+      const gahwaWinner = buyerAbnat >= defenderAbnat ? buyerTeam : opponentTeam(buyerTeam);
       outcome = 'gahwa';
       outcomeLabelAr = 'قهوة! فوز فوري بالصكة';
       if (gahwaWinner === 'us') pointsUs = targetScore;
@@ -193,29 +190,12 @@ export function computeRoundSummary(input: ComputeRoundScoreInput): RoundSummary
         projectPointsUs = 0;
       }
     } else {
-      // Compare buyer vs defender for Khosara (خسارة)
-      const usCompAbnat =
-        abnatUs * (mode === 'sun' ? 2 : 1) +
-        (winningProjectsTeam === 'us'
-          ? winningProjects.reduce((s, p) => s + projectComparisonAbnat(p, mode), 0)
-          : 0);
-      const themCompAbnat =
-        abnatThem * (mode === 'sun' ? 2 : 1) +
-        (winningProjectsTeam === 'them'
-          ? winningProjects.reduce((s, p) => s + projectComparisonAbnat(p, mode), 0)
-          : 0);
-
-      const buyerAbnat = buyerTeam === 'us' ? usCompAbnat : themCompAbnat;
-      const defenderAbnat = buyerTeam === 'us' ? themCompAbnat : usCompAbnat;
-
       const isKhosara = buyerAbnat < defenderAbnat;
       const totalProj = projectPointsUs + projectPointsThem;
 
       if (isKhosara) {
         outcome = 'khosara';
         outcomeLabelAr = 'خسارة على المشتري!';
-        // Standard Baloot: base round points multiply, projects added after multiplier.
-        // TODO(Section 8 / UNVERIFIED): verify doubled project multiplication against rounds.
         const defPts = baseRoundPoints * mult + totalProj;
         if (buyerTeam === 'us') {
           pointsThem = defPts + balootPointsThem;
@@ -318,60 +298,33 @@ export function computeRoundSummary(input: ComputeRoundScoreInput): RoundSummary
 }
 
 /**
- * Checks whether `seat` (who must be on lead at the start of a trick) is guaranteed
- * to win ALL remaining tricks without losing control (سوا).
+ * Whether the team of `seat`, who leads, wins every remaining trick whatever the others play (سوا).
+ * Tries every legal continuation; a Sawa has 4 cards per hand at most, so that is quick.
  */
 export function canClaimSawa(
-  hands: Record<Seat, Card[]>,
-  seat: Seat,
-  mode: GameMode,
-  trumpSuit: Suit | null
+  round: Pick<RoundState, 'hands' | 'mode' | 'trumpSuit' | 'hokmOpenMode' | 'trumpBroken'>,
+  seat: Seat
 ): boolean {
-  const myHand = hands[seat];
-  if (myHand.length === 0) return false;
+  const { mode, trumpSuit, hokmOpenMode } = round;
+  const cards = round.hands[seat].length;
+  if (!mode || cards === 0 || cards > 4) return false;
 
-  const opponentSeats: Seat[] = ([0, 1, 2, 3] as Seat[]).filter(
-    (s) => teamOf(s) !== teamOf(seat)
-  );
-  const opponentCards: Card[] = opponentSeats.flatMap((s) => hands[s]);
-
-  // If Hokm and opponents still hold trumps, player must hold strictly more or unbeatable trumps first
-  if (mode === 'hokm' && trumpSuit) {
-    const oppTrumps = opponentCards.filter((c) => c.suit === trumpSuit);
-    const myTrumps = myHand.filter((c) => c.suit === trumpSuit);
-    // Simple strict proof: if opponents hold ANY trump, player must have at least as many trumps
-    // AND every opponent trump must be beaten by player's lowest trump (or player pulls all trumps first)
-    if (oppTrumps.length > 0) {
-      if (myTrumps.length < oppTrumps.length) return false;
-      const highestOppTrump = oppTrumps.reduce((best, c) =>
-        compareCardInTrick(c, best, trumpSuit, mode, trumpSuit) > 0 ? c : best
-      );
-      // Player must hold enough trumps strictly higher than highestOppTrump to draw them all
-      const myHigherTrumps = myTrumps.filter(
-        (c) => compareCardInTrick(c, highestOppTrump, trumpSuit, mode, trumpSuit) > 0
-      );
-      const maxOppSingleSeatTrumps = Math.max(
-        ...opponentSeats.map((s) => hands[s].filter((c) => c.suit === trumpSuit).length)
-      );
-      if (myHigherTrumps.length < maxOppSingleSeatTrumps) return false;
+  const winsAll = (hands: Record<Seat, Card[]>, lead: Seat, plays: TrickPlay[], broken: boolean): boolean => {
+    if (plays.length === 4) {
+      const winner = getCurrentTrickWinner(plays, mode, trumpSuit)!.seat;
+      if (teamOf(winner) !== teamOf(seat)) return false;
+      return hands[winner].length === 0 || winsAll(hands, winner, [], broken);
     }
-  }
-
-  // For every non-trump card (or all cards in Sun), player's cards in each suit must beat every opponent card in that suit
-  const suits = new Set(myHand.map((c) => c.suit));
-  for (const suit of suits) {
-    if (mode === 'hokm' && suit === trumpSuit) continue;
-    const oppSuitCards = opponentCards.filter((c) => c.suit === suit);
-    if (oppSuitCards.length === 0) continue;
-    const mySuitCards = myHand.filter((c) => c.suit === suit);
-    const highestOpp = oppSuitCards.reduce((best, c) =>
-      compareCardInTrick(c, best, suit, mode, trumpSuit) > 0 ? c : best
-    );
-    const allMineBeatOpp = mySuitCards.every(
-      (c) => compareCardInTrick(c, highestOpp, suit, mode, trumpSuit) > 0
-    );
-    if (!allMineBeatOpp) return false;
-  }
-
-  return true;
+    const s = ((lead + plays.length) % 4) as Seat;
+    const { legalCards } = getLegalCards(hands[s], s, plays, mode, trumpSuit, hokmOpenMode, broken);
+    const wins = (card: Card) =>
+      winsAll(
+        { ...hands, [s]: hands[s].filter((c) => c !== card) },
+        lead,
+        [...plays, { seat: s, card }],
+        broken || (mode === 'hokm' && card.suit === trumpSuit)
+      );
+    return s === seat ? legalCards.some(wins) : legalCards.every(wins);
+  };
+  return winsAll(round.hands, seat, [], round.trumpBroken);
 }

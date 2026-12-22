@@ -61,9 +61,13 @@ function isValidTimeout(v: unknown): v is 0 | 10 | 15 | 30 {
   return v === 0 || v === 10 || v === 15 || v === 30;
 }
 
+/** Accounts that never finished a match are forgotten once their session has expired. */
+const GUEST_KEPT_MS = 31 * 86_400_000;
+
 export class AccountStore {
   private accounts = new Map<string, UserAccount>();
   private filePath: string | null = null;
+  private saveTimer: NodeJS.Timeout | null = null;
 
   constructor(dataDir?: string) {
     const resolvedDir =
@@ -108,23 +112,38 @@ export class AccountStore {
           });
         }
       }
-    } catch {
-      // Ignore corrupt file and start clean
+    } catch (err) {
+      // Never overwrite a file we could not read: it may still be repaired by hand
+      const kept = `${this.filePath}.corrupt-${Date.now()}`;
+      console.error(`[accounts] could not read the accounts file, kept as ${kept}`, err);
+      fs.renameSync(this.filePath, kept);
+      this.accounts.clear();
     }
   }
 
+  /** Saves soon: many changes in a few seconds become one write. */
   private persist(): void {
+    this.saveTimer ??= setTimeout(() => this.flush(), 3000).unref();
+  }
+
+  /** Writes to disk now. Called on shutdown too. */
+  flush(): void {
+    if (!this.saveTimer) return;
+    clearTimeout(this.saveTimer);
+    this.saveTimer = null;
     if (!this.filePath) return;
+    const forgotten = Date.now() - GUEST_KEPT_MS;
     try {
       const obj: Record<string, UserAccount> = {};
       for (const [k, v] of this.accounts.entries()) {
-        obj[k] = v;
+        if (v.stats.played === 0 && v.lastSeenAt < forgotten) this.accounts.delete(k);
+        else obj[k] = v;
       }
       const tmp = `${this.filePath}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(obj, null, 2), 'utf8');
+      fs.writeFileSync(tmp, JSON.stringify(obj), 'utf8');
       fs.renameSync(tmp, this.filePath);
-    } catch {
-      // Non-fatal in-memory fallback
+    } catch (err) {
+      console.error('[accounts] could not save', err);
     }
   }
 

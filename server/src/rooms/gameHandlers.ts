@@ -62,6 +62,21 @@ export function registerGameHandlers(on: Listen, socket: Socket, rooms: RoomMana
     rooms.broadcastResult(ctx);
   };
 
+  /** Ends the Sawa early once every present opponent agreed and no bot is about to challenge it. */
+  const acceptSawa = (ctx: RoomContext) => {
+    const pending = ctx.state.round!.pendingSawa!;
+    const waiting = turns
+      .getConnectedHumanSeats(ctx)
+      .some((s) => teamOf(s) !== teamOf(pending.seat) && !ctx.sawaTappedSeats.has(s));
+    if (waiting || turns.sawaChallenger(ctx) !== undefined) {
+      rooms.broadcastMeta(ctx);
+      return { ok: true };
+    }
+    const res = acceptPendingSawa(ctx.state);
+    if (res.ok) settle(ctx);
+    return res;
+  };
+
   seated('game:start', nothing, ({ ctx }) => {
     if (ctx.state.phase !== 'waiting' && ctx.state.phase !== 'match_over') return;
     turns.clearAllTimers(ctx);
@@ -70,6 +85,7 @@ export function registerGameHandlers(on: Listen, socket: Socket, rooms: RoomMana
     ctx.sawaTappedSeats.clear();
     ctx.trickReveal = null;
     ctx.statsRecorded = false;
+    ctx.leftSeats.clear();
     ctx.state.settings.enableDeckCut = false;
     // Each match gets its own secret seed; the previous one has been revealed.
     if (ctx.state.phase === 'match_over') ctx.shuffle = new MatchShuffle();
@@ -122,20 +138,9 @@ export function registerGameHandlers(on: Listen, socket: Socket, rooms: RoomMana
 
   seated('game:take_trick', nothing, ({ ctx, seat }, _, ack) => {
     // Tap-to-take during Free-mode Sawa reveal (no popup!)
-    const pendingSawa = ctx.state.round?.pendingSawa;
-    if (ctx.state.phase === 'sawa_pending' && pendingSawa) {
+    if (ctx.state.phase === 'sawa_pending' && ctx.state.round?.pendingSawa) {
       ctx.sawaTappedSeats.add(seat);
-      const waitingFor = turns
-        .getConnectedHumanSeats(ctx)
-        .filter((s) => teamOf(s) !== teamOf(pendingSawa.seat) && !ctx.sawaTappedSeats.has(s));
-      if (waitingFor.length > 0) {
-        ack({ ok: true });
-        rooms.broadcastMeta(ctx);
-        return;
-      }
-      const res = acceptPendingSawa(ctx.state);
-      ack(res);
-      if (res.ok) settle(ctx);
+      ack(acceptSawa(ctx));
       return;
     }
 
@@ -166,17 +171,9 @@ export function registerGameHandlers(on: Listen, socket: Socket, rooms: RoomMana
   });
 
   seated('game:sawa_accept', nothing, ({ ctx, seat }, _, ack) => {
-    const pending = ctx.state.round?.pendingSawa;
-    if (!pending) return ack({ ok: false, error: 'لا يوجد طلب سوا معلق' });
-    const hasHumanOpponent = turns
-      .getConnectedHumanSeats(ctx)
-      .some((s) => teamOf(s) !== teamOf(pending.seat));
-    if (hasHumanOpponent && teamOf(pending.seat) === teamOf(seat)) {
-      return ack({ ok: false, error: 'بانتظار موافقة الفريق الخصم' });
-    }
-    const res = acceptPendingSawa(ctx.state);
-    ack(res);
-    if (res.ok) settle(ctx);
+    if (ctx.state.phase !== 'sawa_pending' || !ctx.state.round?.pendingSawa) return ack({ ok: false, error: 'لا يوجد طلب سوا معلق' });
+    ctx.sawaTappedSeats.add(seat);
+    ack(acceptSawa(ctx));
   });
 
   // --- Qayd ---
@@ -241,12 +238,14 @@ export function registerGameHandlers(on: Listen, socket: Socket, rooms: RoomMana
 
   seated('game:toggle_auto_play', nothing, ({ ctx, seat }) => {
     if (!ctx.autoPlaySeats.delete(seat)) ctx.autoPlaySeats.add(seat);
-    next(ctx);
+    rooms.broadcastAll(ctx);
+    turns.resume(ctx);
   });
 
   seated('game:return_from_afk', nothing, ({ ctx, seat }) => {
     delete ctx.afkUntilBySeat[seat];
     ctx.autoPlaySeats.delete(seat);
-    next(ctx);
+    rooms.broadcastAll(ctx);
+    turns.resume(ctx);
   });
 }

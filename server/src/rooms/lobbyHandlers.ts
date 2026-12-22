@@ -44,9 +44,7 @@ export function registerLobbyHandlers(on: Listen, socket: Socket, rooms: RoomMan
   });
 
   on('rooms:list', nothing, (_, ack) => {
-    const list = rooms.getPublicRooms();
-    ack(list);
-    socket.emit('rooms:updated', list);
+    ack(rooms.getPublicRooms());
   });
 
   on('room:join', parseJoin, (req, ack) => rooms.join(socket, req, ack), 'join');
@@ -101,7 +99,6 @@ export function registerLobbyHandlers(on: Listen, socket: Socket, rooms: RoomMan
         ...ctx.chat.slice(-49),
         { id: randomUUID(), senderName, seat, text, createdAt: Date.now() },
       ];
-      ctx.lastActivityAt = Date.now();
       rooms.broadcastMeta(ctx);
       ack({ ok: true });
     },

@@ -22,18 +22,28 @@ export class TokenBucket {
   }
 }
 
+/** One bucket per key (an account, an address…); full buckets are forgotten. */
+export class KeyedBuckets {
+  private buckets = new Map<string, TokenBucket>();
+
+  constructor(private capacity: number, private perSecond: number) {
+    setInterval(() => {
+      for (const [key, bucket] of this.buckets) if (bucket.idle) this.buckets.delete(key);
+    }, 60_000).unref();
+  }
+
+  take(key: string): boolean {
+    let bucket = this.buckets.get(key);
+    if (!bucket) this.buckets.set(key, (bucket = new TokenBucket(this.capacity, this.perSecond)));
+    return bucket.take();
+  }
+}
+
 /** Limits sign-in requests per address. Generous, because Discord players can share one. */
 export function limitByAddress(capacity = 60, perSecond = 5): RequestHandler {
-  const buckets = new Map<string, TokenBucket>();
-  setInterval(() => {
-    for (const [ip, bucket] of buckets) if (bucket.idle) buckets.delete(ip);
-  }, 60_000).unref();
-
+  const buckets = new KeyedBuckets(capacity, perSecond);
   return (req, res, next) => {
-    const ip = req.ip ?? 'unknown';
-    let bucket = buckets.get(ip);
-    if (!bucket) buckets.set(ip, (bucket = new TokenBucket(capacity, perSecond)));
-    if (bucket.take()) next();
+    if (buckets.take(req.ip ?? 'unknown')) next();
     else res.status(429).json({ error: 'Too many requests' });
   };
 }

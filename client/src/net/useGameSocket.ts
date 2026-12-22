@@ -174,7 +174,7 @@ export function useGameSocket(session: string | null) {
 
     socket.on('connect', () => {
       setConnected(true);
-      socket.emit('rooms:list');
+      socket.emit('rooms:list', (list: PublicRoomSummary[]) => setRooms(list));
     });
     socket.on('disconnect', () => setConnected(false));
     socket.on('connect_error', (err) => {
@@ -189,6 +189,14 @@ export function useGameSocket(session: string | null) {
       audioRef.current.onState(view);
       setMatch(view);
       setActiveRoomId(view.phase === 'match_over' ? null : view.roomId);
+    });
+
+    // The same account opened this table in another tab
+    socket.on('room:replaced', () => {
+      soundEngine.cancelAll();
+      setMatch(null);
+      setMeta(EMPTY_META);
+      showToast('فتحت اللعبة في نافذة ثانية');
     });
 
     socket.on('room:meta', (incomingMeta: RoomMeta) => {

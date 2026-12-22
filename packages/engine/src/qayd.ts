@@ -329,7 +329,7 @@ export function challengePendingSawa(
     return { ok: false, error: 'لا يمكنك تقييد سوا فريقك' };
   }
 
-  const isGuaranteed = canClaimSawa(round.hands, sawaSeat, round.mode, round.trumpSuit);
+  const isGuaranteed = canClaimSawa(round, sawaSeat);
   const valid = !isGuaranteed;
 
   const qaydResult: QaydResult = {

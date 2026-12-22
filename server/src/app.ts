@@ -89,6 +89,7 @@ export function createKammelhomServer(options?: {
 
   const close = () =>
     new Promise<void>((resolve) => {
+      roomManager.accountStore.flush();
       io.close(() => {
         if (httpServer.listening) {
           httpServer.close(() => resolve());
