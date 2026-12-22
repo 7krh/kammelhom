@@ -150,6 +150,11 @@ export class Cluster {
     this.bus.sendAll({ type: 'seated', from: this.id, userId, roomId, socketId } satisfies Message);
   }
 
+  /** Connections of this server whose table runs on another one. */
+  playingElsewhere(): Iterable<string> {
+    return this.routes.keys();
+  }
+
   isGuest(socketId: string): boolean {
     return this.guests.has(socketId);
   }

@@ -1,10 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { preloadCoreCardAssets } from './components/cards/cardAssets';
 import { DiscordIdentity, initDiscordIdentity } from './discord/sdk';
 import { useGameSocket } from './net/useGameSocket';
 import { DiscordOnlyGate } from './components/lobby/DiscordOnlyGate';
 import { LobbyScreen } from './components/lobby/LobbyScreen';
-import { GameTable } from './components/table/GameTable';
+import type { GameTable as GameTableType } from './components/table/GameTable';
 import { dir, t, useLang } from './i18n';
+
+/** The table a player was at when the page reloaded for its missing file. Kept until the file loads. */
+const RELOADED = 'kammelhom_reloaded';
 
 export const App: React.FC = () => {
   const [identity, setIdentity] = useState<DiscordIdentity | null>(null);
@@ -22,6 +26,48 @@ export const App: React.FC = () => {
   // Read when the connection comes back, without running the effect on every move
   const liveRef = useRef(game);
   liveRef.current = game;
+  const returnTo = useRef(sessionStorage.getItem(RELOADED));
+
+  // The table is a separate file, so the menu opens sooner. It loads right away, before anyone clicks.
+  const [GameTable, setGameTable] = useState<typeof GameTableType | null>(null);
+  const playing = Boolean(game.match);
+  useEffect(() => {
+    if (GameTable) return;
+    let failures = 0;
+    let stopped = false;
+    let retry = 0;
+    const load = () =>
+      import('./components/table/GameTable').then(
+        (m) => {
+          sessionStorage.removeItem(RELOADED);
+          setGameTable(() => m.GameTable);
+        },
+        () => {
+          if (stopped) return;
+          failures += 1;
+          // The server may have a newer version without this file. Only a reload helps, and only once.
+          if (playing && failures > 3 && sessionStorage.getItem(RELOADED) === null) {
+            sessionStorage.setItem(RELOADED, liveRef.current.match?.roomId ?? '');
+            window.location.reload();
+            return;
+          }
+          retry = window.setTimeout(load, 1500);
+        }
+      );
+    void load();
+    return () => {
+      stopped = true;
+      window.clearTimeout(retry);
+    };
+  }, [GameTable, playing]);
+
+  // Pictures wait until the menu works. The rug goes first: it is the biggest and covers the table.
+  useEffect(() => {
+    if (!game.connected) return;
+    const rug = new Image();
+    rug.onload = rug.onerror = preloadCoreCardAssets;
+    rug.src = '/assets/table/sadu-flat.webp';
+  }, [game.connected]);
 
   // Automatically sync Discord account & saved voice/audio preferences upon connection
   useEffect(() => {
@@ -29,6 +75,11 @@ export const App: React.FC = () => {
     void game.syncAccount({ displayName: identity.username }).then(async ({ ok }) => {
       // Reconnected during a game: the new connection has to take its seat again
       const { match, meta, joinRoom, leaveRoom, showToast } = liveRef.current;
+      const reloadedAt = returnTo.current;
+      returnTo.current = null;
+      if (ok && !match && reloadedAt) {
+        void joinRoom({ roomId: reloadedAt, playerName: identity.username, rejoin: true });
+      }
       if (!ok || !match) return;
       const { roomId, phase } = match;
       const spectate = Boolean(meta.isSpectator);
@@ -70,13 +121,13 @@ export const App: React.FC = () => {
 
   return (
     <>
-      {game.match && !game.connected && (
+      {game.match && (!game.connected || !GameTable) && (
         <div
           dir={dir()}
           role="status"
-          className="fixed top-20 left-1/2 -translate-x-1/2 z-[60] animate-modal-in bg-slate-950/95 border border-amber-400/70 text-amber-200 px-5 py-2 rounded-full text-sm font-bold shadow-2xl whitespace-nowrap"
+          className="fixed top-20 left-1/2 -translate-x-1/2 z-[60] animate-modal-in bg-[var(--night-700)] border-2 border-[#c9973a] text-[#f8ebcf] px-5 py-2 rounded-full text-sm font-bold shadow-2xl whitespace-nowrap"
         >
-          {t('انقطع الاتصال، جاري الرجوع...')}
+          {t(game.connected ? 'جاري التحميل...' : 'انقطع الاتصال، جاري الرجوع...')}
         </div>
       )}
 
@@ -84,13 +135,13 @@ export const App: React.FC = () => {
         <div
           dir={dir()}
           role="status"
-          className="fixed top-4 left-1/2 -translate-x-1/2 z-[60] animate-modal-in bg-slate-950/95 border border-amber-400/70 text-amber-200 px-5 py-2 rounded-full text-xs sm:text-sm font-bold shadow-2xl"
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-[60] animate-modal-in bg-[var(--night-700)] border-2 border-[#c9973a] text-[#f8ebcf] px-5 py-2 rounded-full text-xs sm:text-sm font-bold shadow-2xl"
         >
           {t(game.toast)}
         </div>
       )}
 
-      {!game.match ? (
+      {!game.match || !GameTable ? (
         <LobbyScreen
           key={lang}
           connected={game.connected}

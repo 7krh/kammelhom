@@ -168,7 +168,7 @@ export function sharedTablesSuite(name: string, newLinks: () => () => SharedLink
       const replaced = vi.fn();
       players[1].socket.on('room:replaced', replaced);
       const second = newRoom();
-      expect(await ask(players[1].socket, 'room:join', { roomId: second })).toMatchObject({ ok: true });
+      expect(await ask(players[1].socket, 'room:join', { roomId: second, settings: {} })).toMatchObject({ ok: true });
       await vi.waitFor(() => expect(players[0].view!.players[1].isBot).toBe(true));
       expect(b.runs(second)).toBe(true);
       expect(replaced).not.toHaveBeenCalled();

@@ -46,6 +46,8 @@ export class RoomManager implements RoomOutput, ClusterHost {
   private passwordTries = new KeyedBuckets(5, 0.1);
   private roomListTimer: NodeJS.Timeout | null = null;
   private announceRooms = false;
+  private sentRooms = '';
+  private metaDue = new Set<RoomContext>();
   private tables: SharedTables;
   private cluster: Cluster;
   readonly turns = new RoomTurns(this);
@@ -205,6 +207,13 @@ export class RoomManager implements RoomOutput, ClusterHost {
     this.broadcastRoomList();
   }
 
+  /** Its players reconnect, are told the table ended, and land in the lobby. */
+  closeBroken(ctx: RoomContext, err: unknown): void {
+    console.error('[table] closed after an error', err);
+    this.tables.remove(ctx.state.roomId);
+    this.letGo(ctx);
+  }
+
   async handOver(): Promise<void> {
     for (const ctx of this.rooms.values()) this.turns.clearAllTimers(ctx);
     await this.tables.handOver();
@@ -279,7 +288,7 @@ export class RoomManager implements RoomOutput, ClusterHost {
 
     let ctx = this.rooms.get(roomId);
     if (!ctx) {
-      if (req.spectate) {
+      if (req.spectate || !req.mayOpen) {
         ack({ ok: false, error: 'لا توجد جلسة بهذا الكود' });
         return;
       }
@@ -458,7 +467,7 @@ export class RoomManager implements RoomOutput, ClusterHost {
     ];
   }
 
-  /** Everyone gets the list, so changes are collected and sent at most once a second. */
+  /** The list is long, so it goes only to players in the lobby, at most once a second, if it changed. */
   broadcastRoomList(): void {
     this.announceRooms = true;
     this.otherRoomsChanged();
@@ -469,7 +478,12 @@ export class RoomManager implements RoomOutput, ClusterHost {
       this.roomListTimer = null;
       if (this.announceRooms) this.cluster.announce();
       this.announceRooms = false;
-      this.io.emit('rooms:updated', this.getPublicRooms());
+      const rooms = this.getPublicRooms();
+      const text = JSON.stringify(rooms);
+      if (text === this.sentRooms) return;
+      this.sentRooms = text;
+      const atTables = [...this.socketToRoom.keys(), ...this.cluster.playingElsewhere()];
+      this.io.except(atTables).emit('rooms:updated', rooms);
     }, 1000).unref();
   }
 
@@ -490,20 +504,26 @@ export class RoomManager implements RoomOutput, ClusterHost {
 
   private sendToRoom(ctx: RoomContext, withState: boolean): void {
     if (this.rooms.get(ctx.state.roomId) === ctx) this.tables.changed(ctx);
-    const playerMeta = buildMeta(ctx, false);
-    for (const [socketId, seat] of ctx.seatBySocket) {
-      const sock = this.connections.get(socketId);
-      if (withState) sock?.emit('game:state', createClientView(ctx.state, seat));
-      sock?.emit('room:meta', playerMeta);
+    if (withState) {
+      for (const [socketId, seat] of ctx.seatBySocket) {
+        this.connections.get(socketId)?.emit('game:state', createClientView(ctx.state, seat));
+      }
+      const specView = ctx.spectators.size > 0 ? buildSpectatorView(ctx.state) : null;
+      for (const socketId of ctx.spectators.keys()) {
+        this.connections.get(socketId)?.emit('game:state', specView);
+      }
     }
-    if (ctx.spectators.size === 0) return;
-    const specView = withState ? buildSpectatorView(ctx.state) : null;
-    const specMeta = buildMeta(ctx, true);
-    for (const socketId of ctx.spectators.keys()) {
-      const sock = this.connections.get(socketId);
-      if (specView) sock?.emit('game:state', specView);
-      sock?.emit('room:meta', specMeta);
-    }
+    if (this.metaDue.has(ctx)) return;
+    // A move changes it twice (the card, then the next clock): it is sent once, right after both
+    this.metaDue.add(ctx);
+    queueMicrotask(() => {
+      this.metaDue.delete(ctx);
+      const playerMeta = buildMeta(ctx, false);
+      for (const id of ctx.seatBySocket.keys()) this.connections.get(id)?.emit('room:meta', playerMeta);
+      if (ctx.spectators.size === 0) return;
+      const specMeta = buildMeta(ctx, true);
+      for (const id of ctx.spectators.keys()) this.connections.get(id)?.emit('room:meta', specMeta);
+    });
   }
 
   private removeEmptyRooms(): void {

@@ -20,6 +20,7 @@ import { isRunningInsideDiscord } from '../discord/sdk';
 import { createGameAudio } from '../audio/gameAudio';
 import { soundEngine } from '../audio/sounds';
 import type { VoiceActorId } from '../audio/voiceActors';
+import { shouldPing } from './chat';
 
 export interface ChatMessage {
   id: string;
@@ -142,7 +143,9 @@ export function useGameSocket(session: string | null) {
   const [toast, setToast] = useState<string | null>(null);
 
   const audioRef = useRef(createGameAudio());
-  const prevChatLenRef = useRef<number>(0);
+  /** Newest chat message seen. Undefined until the first list after joining. */
+  const lastChatIdRef = useRef<string | null | undefined>(undefined);
+  const mySeatRef = useRef<Seat>(0);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -194,6 +197,7 @@ export function useGameSocket(session: string | null) {
 
     socket.on('game:state', (view: ClientMatchView) => {
       audioRef.current.onState(view);
+      mySeatRef.current = view.viewerSeat;
       setMatch(view);
       setActiveRoomId(view.phase === 'match_over' ? null : view.roomId);
     });
@@ -203,17 +207,15 @@ export function useGameSocket(session: string | null) {
       soundEngine.cancelAll();
       setMatch(null);
       setMeta(EMPTY_META);
+      socket.emit('rooms:list', (list: PublicRoomSummary[]) => setRooms(list)); // not sent during a game
       showToast('فتحت اللعبة في نافذة ثانية');
     });
 
     socket.on('room:meta', (incomingMeta: RoomMeta) => {
-      if (incomingMeta.chat.length > prevChatLenRef.current) {
-        const latest = incomingMeta.chat[incomingMeta.chat.length - 1];
-        if (latest && !latest.isSystem) {
-          soundEngine.playChatPing();
-        }
-      }
-      prevChatLenRef.current = incomingMeta.chat.length;
+      const newest = incomingMeta.chat.at(-1);
+      const mySeat = incomingMeta.isSpectator ? undefined : mySeatRef.current;
+      if (shouldPing(newest, lastChatIdRef.current, mySeat)) soundEngine.playChatPing();
+      lastChatIdRef.current = newest?.id ?? null;
       audioRef.current.onMeta(incomingMeta);
       setMeta(incomingMeta);
     });
@@ -293,7 +295,7 @@ export function useGameSocket(session: string | null) {
       soundEngine.unlock();
       soundEngine.cancelAll();
       audioRef.current.reset();
-      prevChatLenRef.current = 0;
+      lastChatIdRef.current = undefined;
       return emitWithAck<{
         ok: boolean;
         roomId?: string;
@@ -432,12 +434,13 @@ export function useGameSocket(session: string | null) {
   const leaveRoom = useCallback(() => {
     soundEngine.cancelAll();
     socketRef.current?.emit('room:leave');
+    refreshRooms(); // the list is not sent during a game
     setMatch(null);
     setMeta(EMPTY_META);
     setActiveRoomId(null);
     audioRef.current.reset();
-    prevChatLenRef.current = 0;
-  }, []);
+    lastChatIdRef.current = undefined;
+  }, [refreshRooms]);
 
   return {
     connected,

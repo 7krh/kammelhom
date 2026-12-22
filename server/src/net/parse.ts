@@ -67,12 +67,15 @@ export interface JoinRequest {
   rejoin: boolean;
   discordInstanceId?: string;
   settings: Partial<MatchSettings>;
+  /** Whoever opens a table sends its settings. A code alone must belong to a table that exists. */
+  mayOpen: boolean;
 }
 
 export const parseJoin: Parser<JoinRequest> = (v) => {
   if (!isObject(v)) return null;
+  const roomId = cleanText(v.roomId, 64).toUpperCase().replace(/[^\p{L}\p{N}_-]/gu, '');
   return {
-    roomId: cleanText(v.roomId, 64).toUpperCase().replace(/[^\p{L}\p{N}_-]/gu, ''),
+    roomId,
     playerName: cleanText(v.playerName, 28),
     password: cleanText(v.password, 24),
     voiceActor: v.voiceActor,
@@ -82,6 +85,7 @@ export const parseJoin: Parser<JoinRequest> = (v) => {
     rejoin: v.rejoin === true,
     discordInstanceId: cleanText(v.discordInstanceId, 64) || undefined,
     settings: parseSettings(v.settings) ?? {},
+    mayOpen: !roomId || isObject(v.settings),
   };
 };
 

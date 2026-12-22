@@ -25,7 +25,7 @@ describe('turn clock', () => {
       [timer]: setTimeout(ended, 1000),
       decision: {},
     } as unknown as RoomContext;
-    const out = { broadcastAll: vi.fn(), broadcastMeta: vi.fn(), broadcastRoomList: vi.fn(), recordStatsIfMatchOver: vi.fn(), broadcastResult: vi.fn() };
+    const out = { broadcastAll: vi.fn(), broadcastMeta: vi.fn(), broadcastRoomList: vi.fn(), recordStatsIfMatchOver: vi.fn(), broadcastResult: vi.fn(), closeBroken: vi.fn() };
 
     new RoomTurns(out).scheduleNextAction(ctx);
     vi.advanceTimersByTime(1000);
@@ -39,9 +39,17 @@ describe('turn clock', () => {
     const ctx = {
       state, shuffle: new MatchShuffle(), trickReveal: null, decision: {}, afkUntilBySeat: {}, autoPlaySeats: new Set(), sawaTappedSeats: new Set(),
     } as unknown as RoomContext;
-    const out = { broadcastAll: vi.fn(), broadcastMeta: vi.fn(), broadcastRoomList: vi.fn(), recordStatsIfMatchOver: vi.fn(), broadcastResult: vi.fn() };
-    return { ctx, state, round: state.round!, turns: new RoomTurns(out) };
+    const out = { broadcastAll: vi.fn(), broadcastMeta: vi.fn(), broadcastRoomList: vi.fn(), recordStatsIfMatchOver: vi.fn(), broadcastResult: vi.fn(), closeBroken: vi.fn() };
+    return { ctx, state, out, round: state.round!, turns: new RoomTurns(out) };
   };
+
+  it('closes only the broken table when a timed move fails', () => {
+    const { ctx, out, turns } = table();
+    turns.scheduleNextAction(ctx);
+    ctx.state.round!.hands = null as never;
+    vi.advanceTimersByTime(5000);
+    expect(out.closeBroken).toHaveBeenCalledOnce();
+  });
 
   it('does not restart the clock when someone joins, leaves or toggles auto-play', () => {
     const { ctx, state, round, turns } = table();

@@ -27,11 +27,23 @@ export interface RoomOutput {
   broadcastRoomList(): void;
   recordStatsIfMatchOver(ctx: RoomContext): void;
   broadcastResult(ctx: RoomContext): void;
+  closeBroken(ctx: RoomContext, err: unknown): void;
 }
 
 /** Runs the clock of a table: turn timers, bot moves, collecting tricks and the Sawa window. */
 export class RoomTurns {
   constructor(private room: RoomOutput) {}
+
+  /** Every timer goes through here: an error closes that table only, not the whole server. */
+  private later(ctx: RoomContext, run: () => void, ms: number): NodeJS.Timeout {
+    return setTimeout(() => {
+      try {
+        run();
+      } catch (err) {
+        this.room.closeBroken(ctx, err);
+      }
+    }, ms);
+  }
 
   private clearTurnTimers(ctx: RoomContext): void {
     if (ctx.botTimer) clearTimeout(ctx.botTimer);
@@ -83,7 +95,7 @@ export class RoomTurns {
         : playerWatching
           ? Math.max(1500, pending.deadlineAt - Date.now())
           : 2600;
-    ctx.sawaTimer = setTimeout(() => {
+    ctx.sawaTimer = this.later(ctx, () => {
       ctx.sawaTimer = null;
       if (ctx.state.phase !== 'sawa_pending') return;
       // Asked again, because a player may have left during the wait
@@ -119,7 +131,7 @@ export class RoomTurns {
     ctx.trickReveal = { ...ctx.trickReveal, sweeping: true };
     this.room.broadcastMeta(ctx);
 
-    ctx.trickRevealTimer = setTimeout(() => {
+    ctx.trickRevealTimer = this.later(ctx, () => {
       ctx.trickRevealTimer = null;
       ctx.trickReveal = null;
       if (wasLastTrick && ctx.state.round?.awaitingLastTrickFinalize) {
@@ -137,7 +149,7 @@ export class RoomTurns {
   /** Leaves the finished trick on the table until its time is up. */
   private holdTrick(ctx: RoomContext): void {
     if (!ctx.trickReveal) return;
-    ctx.trickRevealTimer = setTimeout(() => {
+    ctx.trickRevealTimer = this.later(ctx, () => {
       ctx.trickRevealTimer = null;
       this.triggerTrickSweep(ctx);
     }, Math.max(0, ctx.trickReveal.tapDeadlineAt - Date.now()));
@@ -146,7 +158,7 @@ export class RoomTurns {
   /** Closes a Qayd review that nobody finished. */
   waitForQayd(ctx: RoomContext): void {
     const deadline = ctx.state.round?.qaydSession?.deadlineAt ?? Date.now() + 35_000;
-    ctx.qaydTimer = setTimeout(() => {
+    ctx.qaydTimer = this.later(ctx, () => {
       ctx.qaydTimer = null;
       if (ctx.state.phase === 'qayd_review' && ctx.state.round?.qaydSession) {
         resolveQaydNoCheat(ctx.state);
@@ -380,7 +392,7 @@ export class RoomTurns {
       }
 
       ctx.decision.botMovesAt ??= Date.now() + effectiveDelay;
-      ctx.botTimer = setTimeout(() => {
+      ctx.botTimer = this.later(ctx, () => {
         ctx.botTimer = null;
         const wasPlaying = state.phase === 'playing';
         const { trickCompleted, isLastTrick } = this.executeBotDecision(ctx, activeSeat);
@@ -407,7 +419,7 @@ export class RoomTurns {
     ctx.turnDeadlineAt = ctx.decision.humanEndsAt ??= Date.now() + timeoutSec * 1000;
     this.room.broadcastMeta(ctx);
 
-    ctx.turnTimer = setTimeout(() => {
+    ctx.turnTimer = this.later(ctx, () => {
       ctx.turnTimer = null;
       ctx.afkUntilBySeat[activeSeat] = Date.now() + 60_000;
       const wasPlaying = state.phase === 'playing';

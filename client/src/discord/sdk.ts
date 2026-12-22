@@ -58,6 +58,9 @@ async function guestSession(inDiscord: boolean): Promise<string> {
  */
 export async function initDiscordIdentity(): Promise<DiscordIdentity> {
   const inDiscord = isRunningInsideDiscord();
+  // Asked together with the config to open the menu sooner
+  const guest = inDiscord ? null : guestSession(false);
+  guest?.catch(() => {}); // refused when only Discord players may join
   const runtimeConfig = await fetchRuntimeConfig(inDiscord);
   const params = new URLSearchParams(window.location.search);
 
@@ -67,7 +70,7 @@ export async function initDiscordIdentity(): Promise<DiscordIdentity> {
     return {
       inDiscord: false,
       discordOnlyBlocked: blocked,
-      session: blocked ? null : await guestSession(false),
+      session: blocked ? null : await guest,
       username: 'أبو محمد',
     };
   }

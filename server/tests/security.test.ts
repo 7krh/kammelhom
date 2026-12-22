@@ -197,4 +197,30 @@ describe('a hostile client', () => {
     const meta = received.map((r) => JSON.parse(r) as { fairness?: unknown }).filter((d) => d?.fairness).pop();
     expect(meta!.fairness).toEqual({ commitment: expect.stringMatching(/^[0-9a-f]{64}$/), seed: null });
   });
+
+  it('opens no table for a mistyped code, but still opens and joins real ones', async () => {
+    const [host, friend] = [connect(), connect()];
+    const wrong = await ask(friend.socket, 'room:join', { roomId: '0000', playerName: 'y' });
+    expect(wrong).toEqual({ ok: false, error: 'لا توجد جلسة بهذا الكود' });
+    expect(server.roomManager.localRooms().some((r) => r.roomId === '0000')).toBe(false);
+    const { roomId } = await ask<{ roomId: string }>(host.socket, 'room:join', { playerName: 'x' });
+    expect(await ask(friend.socket, 'room:join', { roomId, playerName: 'y' })).toMatchObject({ ok: true, seat: 1 });
+  });
+
+  it('gets the table list only in the lobby, and one meta per change at the table', async () => {
+    const [player, visitor] = [connect(), connect()];
+    const events = { player: [] as string[], visitor: [] as string[] };
+    player.socket.onAny((e: string) => events.player.push(e));
+    visitor.socket.onAny((e: string) => events.visitor.push(e));
+    await ask(visitor.socket, 'rooms:list');
+    await ask(player.socket, 'room:join', { playerName: 'x', settings: { turnTimeoutSec: 0 } });
+    await sleep(1200);
+    expect(events.visitor).toContain('rooms:updated');
+    expect(events.player).not.toContain('rooms:updated');
+
+    events.player.length = 0;
+    player.socket.emit('game:start');
+    await sleep(60);
+    expect(events.player).toEqual(['game:state', 'room:meta']);
+  });
 });
