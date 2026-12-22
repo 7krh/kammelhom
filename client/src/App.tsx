@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { preloadCoreCardAssets } from './components/cards/cardAssets';
-import { DiscordIdentity, initDiscordIdentity } from './discord/sdk';
+import { DiscordIdentity, initDiscordIdentity, isDevInDiscord, realGameInDiscord } from './discord/sdk';
 import { useGameSocket } from './net/useGameSocket';
 import { DiscordOnlyGate } from './components/lobby/DiscordOnlyGate';
 import { LobbyDialog } from './components/lobby/LobbyParts';
@@ -39,6 +39,7 @@ const Game: React.FC = () => {
   const game = useGameSocket(identity?.session ?? null);
   const { me, reload: reloadMe } = useMe(Boolean(identity && !identity.discordOnlyBlocked));
   const [page, setPage] = useState<LobbyPage>('home');
+  const [devSignIn, setDevSignIn] = useState(signInResult === 'needed');
   const [usedByOther, setUsedByOther] = useState(signInResult === 'USED_BY_OTHER');
 
   useEffect(() => {
@@ -96,7 +97,7 @@ const Game: React.FC = () => {
     if (!game.connected) return;
     const rug = new Image();
     rug.onload = rug.onerror = preloadCoreCardAssets;
-    rug.src = '/assets/table/sadu-flat.webp';
+    rug.src = 'assets/table/sadu-flat.webp';
   }, [game.connected]);
 
   // Automatically sync Discord account & saved voice/audio preferences upon connection
@@ -127,7 +128,18 @@ const Game: React.FC = () => {
         dir={dir()}
         className="kammelhom-lobby-bg min-h-screen w-screen flex flex-col gap-4 items-center justify-center text-[#4a3a2c] font-bold text-base"
       >
-        {signInFailed || game.sessionExpired ? (
+        {(signInFailed || game.sessionExpired) && isDevInDiscord() ? (
+          <>
+            <p className="px-6 text-center">{t('ما قدرنا ندخلك نسخة التطوير. ارجع للعبة وافتحها من حسابك مرة ثانية.')}</p>
+            <a
+              href={realGameInDiscord()}
+              data-testid="dev-door-back"
+              className="btn-gold h-11 px-5 rounded-xl flex items-center cursor-pointer"
+            >
+              {t('ارجع للعبة')}
+            </a>
+          </>
+        ) : signInFailed || game.sessionExpired ? (
           <>
             {t('تعذر تسجيل الدخول')}
             <button
@@ -178,6 +190,9 @@ const Game: React.FC = () => {
           me={me}
           onReloadMe={reloadMe}
           inDiscord={identity.inDiscord}
+          dev={identity.dev}
+          devSignIn={devSignIn}
+          onDevSignInClosed={() => setDevSignIn(false)}
           page={page}
           onPage={setPage}
           queue={game.queue}

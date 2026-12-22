@@ -1,47 +1,55 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import type { RequestHandler } from 'express';
 import { config } from '../config.js';
-import type { Accounts } from '../store/accounts.js';
+import type { Profile } from '../store/accounts.js';
 import { bearerOf, fail, handle, readCookie } from './http.js';
-import type { Sessions } from './sessions.js';
+import type { Session, Sessions } from './sessions.js';
 
-/** What strangers may open: the health check, signing in with Discord, and art and scripts, which are public. */
-const OPEN = /^\/(api\/health|api\/auth\/discord\/(start|callback)|assets\/.*)$/;
+// --- On the real site ---
 
-const page = (text: string) =>
-  `<!doctype html><meta name="viewport" content="width=device-width"><title>Kammelhom dev</title><body style="display:grid;place-items:center;min-height:90vh;font:20px sans-serif;background:#dcc9a3;color:#3a2f27"><p>${text}</p>`;
+/** Whether this server is the real site of a dev site. */
+export const hasDevSite = !config.developersOnly && Boolean(config.devSite) && config.developerIds.size > 0;
+
+export const discordIdOf = (profile: Profile): string | undefined =>
+  profile.methods.find((m) => m.method === 'discord')?.subject;
+
+export function isDeveloper(profile: Profile): boolean {
+  const discordId = discordIdOf(profile);
+  return hasDevSite && discordId !== undefined && config.developerIds.has(discordId);
+}
+
+// --- On the dev site ---
+
+/** What the API answers without a pass. */
+const OPEN = /^\/(health|config|door\/(start|callback|pass))$/;
 
 /**
- * Keeps the dev site for the people who build the game. Without a session they are sent to Discord to sign in,
- * and anyone who is not on the list goes on to the real site.
+ * Keeps the dev site for the people who build the game. Only sessions that started with a pass from the
+ * real site count. Pages and scripts are no secret: a page without a session just goes to fetch a pass.
  */
-export function developersOnly(sessions: Sessions, accounts: Accounts) {
-  async function visitor(headers: IncomingHttpHeaders, token: unknown): Promise<'developer' | 'other' | 'unknown'> {
-    // CloudFront sets this for the pipeline and the Discord Activity, and removes it from everyone else (gate.js)
-    if (headers['x-dev-door'] === 'open') return 'developer';
-    const session = token ? await sessions.verify(token) : null;
-    if (session?.user.kind !== 'member') return 'unknown';
-    const discordId = (await accounts.get(session.user.id))?.methods.find((m) => m.method === 'discord')?.subject;
-    return discordId !== undefined && config.developerIds.has(discordId) ? 'developer' : 'other';
-  }
+export function developersOnly(sessions: Sessions) {
+  const mayEnter = (headers: IncomingHttpHeaders, session: Session | null): boolean =>
+    // CloudFront sets this for the pipeline, and removes it from everyone else (gate.js)
+    headers['x-dev-door'] === 'open' || session?.item.viaPass === true;
 
-  const http: RequestHandler = handle(async (req, res, next) => {
+  /** Goes in front of everything under /api. */
+  const api: RequestHandler = handle(async (req, res, next) => {
     if (OPEN.test(req.path)) return next();
-    const who = await visitor(req.headers, bearerOf(req) ?? readCookie(req.headers, 'session'));
-    if (who === 'developer') return next();
+    // The Activity sends its session to /api/session in the body
+    const token = bearerOf(req) ?? readCookie(req.headers, 'session') ?? req.body?.session;
+    if (mayEnter(req.headers, await sessions.verify(token))) return next();
     res.setHeader('Cache-Control', 'no-store');
-    const isPage = req.method === 'GET' && !/^\/api/i.test(req.path) && req.accepts(['json', 'html']) === 'html';
-    if (!isPage) return fail(res, 'NOT_ALLOWED');
-    if (who === 'other') {
-      if (config.realSite) return res.redirect(config.realSite);
-      return void res.status(403).send(page('Developers only'));
-    }
-    // Not straight back to Discord after a failure: that could go round in circles
-    if (req.query.signin !== undefined) {
-      return void res.status(403).send(page('Sign-in failed. <a href="/api/auth/discord/start">Try again</a>'));
-    }
-    res.redirect('/api/auth/discord/start');
+    fail(res, 'NOT_ALLOWED');
   });
 
-  return { http, mayConnect: async (headers: IncomingHttpHeaders, token: unknown) => (await visitor(headers, token)) === 'developer' };
+  const pages: RequestHandler = handle(async (req, res, next) => {
+    const isPage = req.method === 'GET' && !/^\/(api|assets)\//i.test(req.path) && req.accepts(['json', 'html']) === 'html';
+    // Discord opens pages with frame_id. No cookies there: the game brings its pass itself
+    if (!isPage || req.query.frame_id !== undefined) return next();
+    if (mayEnter(req.headers, await sessions.verify(readCookie(req.headers, 'session')))) return next();
+    res.setHeader('Cache-Control', 'no-store');
+    res.redirect('/api/door/start');
+  });
+
+  return { api, pages, mayEnter };
 }

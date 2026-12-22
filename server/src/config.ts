@@ -15,6 +15,9 @@ const setting = (name: string): string => {
 
 const idsIn = (name: string) => new Set(setting(name).split(',').map((id) => id.trim()).filter(Boolean));
 
+/** The address of a site, without a slash at the end. */
+const siteIn = (name: string) => setting(name).replace(/\/+$/, '');
+
 export const dataDir =
   process.env.DATA_DIR ?? (fs.existsSync('/data') ? '/data' : path.resolve(process.cwd(), '.kammelhom-data'));
 
@@ -81,8 +84,10 @@ export const config = {
   githubToken: setting('GITHUB_ISSUES_TOKEN'),
   /** Account ids, separated by commas. */
   adminUserIds: idsIn('ADMIN_USER_IDS'),
-  /** For the dev site: only these Discord ids get in, and everyone else goes to the real site. */
+  /** For the dev site: only people with a pass from the real site get in. */
   developersOnly: process.env.DEVELOPERS_ONLY === 'true',
+  realSite: siteIn('REAL_SITE_URL'),
+  /** For the real site: these Discord ids get passes for the dev site. */
   developerIds: idsIn('DEVELOPER_IDS'),
-  realSite: setting('REAL_SITE_URL'),
+  devSite: siteIn('DEV_SITE_URL'),
 };

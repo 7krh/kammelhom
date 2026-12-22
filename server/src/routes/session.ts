@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import type { SiteConfig } from '@kammelhom/engine';
 import { fail, handle, readCookie, setSessionCookie } from '../auth/http.js';
 import { guestOfOldToken } from '../auth/oldTokens.js';
 import { discordIdentity } from '../auth/providers.js';
@@ -22,7 +23,12 @@ export function createSessionRouter(accounts: Accounts, sessions: Sessions): Rou
 
   /** Public runtime config for the client (the Client ID is public; the secret stays here). */
   router.get('/config', (_req, res) => {
-    res.json({ discordClientId: config.discordClientId || null, discordOnly: config.discordOnly });
+    res.json({
+      discordClientId: config.discordClientId || null,
+      discordOnly: config.discordOnly,
+      site: config.developersOnly ? 'dev' : 'real',
+      realSite: (config.developersOnly && config.realSite) || undefined,
+    } satisfies SiteConfig);
   });
 
   /**

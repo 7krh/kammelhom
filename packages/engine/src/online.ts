@@ -25,6 +25,17 @@ export interface Me {
   available: SignInMethod[];
   stats: { played: number; wins: number; losses: number };
   admin: boolean;
+  /** On the real site, for developers: they may open the dev site. */
+  canOpenDev?: boolean;
+}
+
+/** `GET /config`: what the game asks before it knows who is playing. */
+export interface SiteConfig {
+  discordClientId: string | null;
+  discordOnly: boolean;
+  site: 'real' | 'dev';
+  /** On dev: where to go back to. */
+  realSite?: string;
 }
 // GET    /auth/discord/start | /auth/google/start    ?link=1 adds it to the signed-in account; comes back to /?signin=ok|linked|USED_BY_OTHER|failed
 // POST   /auth/email/start   { email, lang }         { ok }

@@ -74,9 +74,14 @@ const EmailSignIn: React.FC<{ link: boolean; onDone: () => void }> = ({ link, on
         }}
         className="flex flex-col gap-2.5"
       >
-        <label htmlFor="signin-email" className={LABEL}>
-          {t('أو نرسل لك رمز على بريدك')}
+        <label htmlFor="signin-email" className="text-base font-bold">
+          {link ? t('اربط بريدك') : t('سوّ حسابك ببريدك')}
         </label>
+        <p className="-mt-1.5 text-sm font-semibold text-[#d9c7a4] leading-relaxed">
+          {link
+            ? t('نرسل لك رمز تأكيد، وبعدها تقدر تدخل حسابك ببريدك.')
+            : t('نرسل لك رمز وتدخل، بدون كلمة مرور. وإذا لك حساب بهذا البريد يفتح لك.')}
+        </p>
         <div className="flex gap-2">
           <input
             id="signin-email"
@@ -155,6 +160,12 @@ export const SignInMethods: React.FC<{ methods: SignInMethod[]; link?: boolean; 
   onDone,
 }) => (
   <div className="flex flex-col gap-3">
+    {methods.includes('email') && <EmailSignIn link={link} onDone={onDone} />}
+    {methods.includes('email') && methods.length > 1 && (
+      <div className="flex items-center gap-3 text-sm font-bold text-[#d9c7a4] before:flex-1 before:h-px before:bg-[var(--night-400)] after:flex-1 after:h-px after:bg-[var(--night-400)]">
+        {t('أو')}
+      </div>
+    )}
     {(['discord', 'google'] as const)
       .filter((m) => methods.includes(m))
       .map((m) => (
@@ -166,29 +177,34 @@ export const SignInMethods: React.FC<{ methods: SignInMethod[]; link?: boolean; 
         >
           <MethodMark method={m} />
           {link
-            ? t('أضف حساب {0}', t(METHOD_NAMES[m]))
+            ? t('اربط {0}', t(METHOD_NAMES[m]))
             : m === 'google'
               ? t('تسجيل الدخول باستخدام Google')
               : t('الدخول بديسكورد')}
         </a>
       ))}
-    {methods.includes('email') && (
-      <div className={methods.length > 1 ? 'mt-1 pt-3 border-t border-[var(--night-400)]' : ''}>
-        <EmailSignIn link={link} onDone={onDone} />
-      </div>
-    )}
   </div>
 );
 
-const SignInDialog: React.FC<{ available: SignInMethod[]; onClose: () => void }> = ({ available, onClose }) => {
+const SignInDialog: React.FC<{
+  available: SignInMethod[];
+  /** The dev site sent the player here: the server remembers it and goes on from /dev/enter. */
+  forDev?: boolean;
+  onClose: () => void;
+}> = ({ available, forDev = false, onClose }) => {
   return (
-    <LobbyDialog title={t('تسجيل الدخول')} testId="signin-dialog" maxWidth="max-w-md" onClose={onClose}>
+    <LobbyDialog title={t('ادخل أو سوّ حساب')} testId="signin-dialog" maxWidth="max-w-md" onClose={onClose}>
       <div className="flex flex-col gap-4">
         <p className="text-base font-semibold leading-relaxed">
-          {t('بحسابك تلعب تنافسي، وتسوي دوريات مع أصحابك، وتحفظ نتايجك على أي جهاز.')}
+          {forDev
+            ? t('نسخة التطوير تحتاج تسجل دخولك أول.')
+            : t('بحسابك تلعب تنافسي، وتسوي دوريات مع أصحابك، وتحفظ نتايجك على أي جهاز.')}
         </p>
         {available.length > 0 ? (
-          <SignInMethods methods={available} onDone={() => window.location.assign('/?signin=ok')} />
+          <SignInMethods
+            methods={available}
+            onDone={() => window.location.assign(forDev ? apiUrl('/dev/enter') : '/?signin=ok')}
+          />
         ) : (
           <Problem error={{ ok: false, code: 'NOT_CONFIGURED' }} />
         )}

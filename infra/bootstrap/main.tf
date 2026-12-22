@@ -35,6 +35,12 @@ variable "monthly_budget_usd" {
   default = 70
 }
 
+variable "domain" {
+  description = "Such as example.com, bought anywhere. Write it here as the default, so a later apply does not forget it"
+  type        = string
+  default     = ""
+}
+
 data "aws_caller_identity" "me" {}
 data "aws_partition" "current" {}
 
@@ -178,6 +184,79 @@ resource "aws_iam_role_policy" "deploy_roles" {
   name   = "roles"
   role   = aws_iam_role.deploy.id
   policy = data.aws_iam_policy_document.deploy_roles.json
+}
+
+# --- The domain, shared by dev and prod ---
+# It is here, and not in their own Terraform, so that no release ever waits for somebody to set name servers.
+# Dev and prod only look up what is finished here, once the repository variable DOMAIN is set.
+
+resource "aws_route53_zone" "domain" {
+  count = var.domain == "" ? 0 : 1
+  name  = var.domain
+  lifecycle { prevent_destroy = true } # a new zone gets other name servers
+}
+
+# CloudFront reads certificates from us-east-1 only. This one renews itself while its record below exists
+resource "aws_acm_certificate" "domain" {
+  count                     = var.domain == "" ? 0 : 1
+  region                    = "us-east-1"
+  domain_name               = var.domain
+  subject_alternative_names = ["*.${var.domain}"]
+  validation_method         = "DNS"
+  lifecycle { create_before_destroy = true }
+}
+
+# Both names of the certificate are proven by the same record
+resource "aws_route53_record" "certificate" {
+  count   = var.domain == "" ? 0 : 1
+  zone_id = aws_route53_zone.domain[0].id
+  name    = tolist(aws_acm_certificate.domain[0].domain_validation_options)[0].resource_record_name
+  type    = tolist(aws_acm_certificate.domain[0].domain_validation_options)[0].resource_record_type
+  records = [tolist(aws_acm_certificate.domain[0].domain_validation_options)[0].resource_record_value]
+  ttl     = 300
+}
+
+# --- Mail from the domain ---
+
+resource "aws_sesv2_email_identity" "domain" {
+  count          = var.domain == "" ? 0 : 1
+  email_identity = var.domain
+}
+
+# DKIM: SES signs every mail, and these records hold its public keys
+resource "aws_route53_record" "dkim" {
+  count   = var.domain == "" ? 0 : 3
+  zone_id = aws_route53_zone.domain[0].id
+  name    = "${aws_sesv2_email_identity.domain[0].dkim_signing_attributes[0].tokens[count.index]}._domainkey.${var.domain}"
+  type    = "CNAME"
+  records = ["${aws_sesv2_email_identity.domain[0].dkim_signing_attributes[0].tokens[count.index]}.dkim.amazonses.com"]
+  ttl     = 300
+}
+
+# Bounces go to mail.<domain>, which SES reads
+resource "aws_sesv2_email_identity_mail_from_attributes" "domain" {
+  count            = var.domain == "" ? 0 : 1
+  email_identity   = aws_sesv2_email_identity.domain[0].email_identity
+  mail_from_domain = "mail.${var.domain}"
+}
+
+# SPF for that address, and DMARC: mail that only pretends to be from the domain is spam
+resource "aws_route53_record" "mail" {
+  for_each = var.domain == "" ? {} : {
+    MX    = { name = "mail", type = "MX", value = "10 feedback-smtp.${var.region}.amazonses.com" }
+    SPF   = { name = "mail", type = "TXT", value = "v=spf1 include:amazonses.com ~all" }
+    DMARC = { name = "_dmarc", type = "TXT", value = "v=DMARC1; p=quarantine" }
+  }
+  zone_id = aws_route53_zone.domain[0].id
+  name    = "${each.value.name}.${var.domain}"
+  type    = each.value.type
+  records = [each.value.value]
+  ttl     = 300
+}
+
+output "name_servers" {
+  description = "Give these to the company that sold the domain, within 72 hours: after that AWS stops checking"
+  value       = var.domain == "" ? [] : aws_route53_zone.domain[0].name_servers
 }
 
 # --- Tell a person before the bill grows. It does not stop spending ---

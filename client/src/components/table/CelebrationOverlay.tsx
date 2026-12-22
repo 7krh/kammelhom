@@ -48,19 +48,19 @@ export const CelebrationOverlay: React.FC<CelebrationOverlayProps> = ({
           <>
             <img
               ref={sunRaysRef}
-              src="/assets/fx/win-burst.webp"
+              src="assets/fx/win-burst.webp"
               alt=""
               draggable={false}
               className="absolute inset-0 w-full h-full object-contain mix-blend-screen"
             />
             <img
-              src="/assets/fx/star-glow.webp"
+              src="assets/fx/star-glow.webp"
               alt=""
               draggable={false}
               className="absolute top-6 right-12 w-28 h-28 object-contain animate-ping"
             />
             <img
-              src="/assets/fx/star-glow.webp"
+              src="assets/fx/star-glow.webp"
               alt=""
               draggable={false}
               className="absolute bottom-8 left-12 w-24 h-24 object-contain animate-pulse"

@@ -17,7 +17,7 @@ December 2026 and are linked. The privacy section is an engineering reading of t
 
 | Topic | Choice | Status |
 |---|---|---|
-| Sign-in | Discord, Google, or a one-time code by email. Passkeys later. No passwords | Decided |
+| Sign-in | Discord, Google, or a one-time code by email, on the real site only; [dev asks it](one-sign-in.md). Passkeys later. No passwords | Decided |
 | Guests | May play casual games; must sign in for ranked | Proposed |
 | Sessions | Random tokens stored in the database, so they can be revoked | Proposed |
 | Database | DynamoDB, behind an interface | Decided |
@@ -121,9 +121,36 @@ Rules:
 - An email code has 6 digits, works once, and is tied to the browser that asked. Limits: 5 codes an hour
   per email and 20 per address.
 - Accounts are never joined because two emails match. A player links a second method while signed in.
-- A new Amazon SES account can only mail verified addresses until
-  [AWS grants production access](https://docs.aws.amazon.com/ses/latest/dg/request-production-access.html),
-  so ask early.
+
+### Turning on mail
+
+Mail needs the domain: do the steps in [aws.md](aws.md#domain-and-certificates) first. `infra/bootstrap` makes the
+SES identity with DKIM, SPF and DMARC. Until AWS grants
+[production access](https://docs.aws.amazon.com/ses/latest/dg/request-production-access.html), SES only mails
+addresses that were verified by hand, so leave `PROD_MAIL_FROM` empty: the game then does not offer email codes.
+
+1. In the SES console, Region **Stockholm**, check that the domain is "Verified".
+2. Account dashboard > View Get set up page > Request production access. Mail type **Transactional**, website
+   `https://<domain>`, your own address as contact. AWS answers within 96 hours. If it asks how mail is used, send the
+   text below.
+3. When it is granted, set the repository variable `PROD_MAIL_FROM` to `codes@<domain>` and run Release.
+   Leave `DEV_MAIL_FROM` empty: nobody signs in on dev.
+
+> Kammelhom is a free online card game at https://\<domain\>. We send one kind of mail: a six-digit code that a player
+> asks for on our site to sign in or to link an email address to an account. We send no marketing or newsletters, and we
+> do not buy or import address lists.
+>
+> Each mail goes to one person, right after they asked. We allow 5 codes an hour and 15 a day per address, and 20 an
+> hour per network address. We expect fewer than 200 mails a day at first.
+>
+> Bounces and complaints: the account-level suppression list is on for both, so SES does not send again to an address
+> that bounced or complained. The game does not process bounce messages itself yet. I check the bounce and complaint
+> rates in the SES console, and will stop sending and look for the cause if they rise.
+>
+> The domain is verified with DKIM, a custom MAIL FROM domain with SPF, and DMARC.
+
+Two promises in it are yours to keep or change: the expected number, and looking at the rates. Nothing receives mail at
+`codes@<domain>`, so replies are lost.
 
 ### Guests and linking
 
@@ -212,7 +239,7 @@ data abroad, and Discord's current developer policy on stored data (its page cou
 ## 5. DynamoDB
 
 **Decided: DynamoDB, on demand.** It costs under $1 a month at this size, against about $17 for each
-PostgreSQL machine, has no single machine to fail, and works from Lambda without a private network.
+PostgreSQL machine and has no single machine to fail.
 [aws.md](aws.md#11-data-store) has the full comparison.
 
 What it costs us, and the answer:
@@ -332,7 +359,7 @@ One index, `groups`, holds every list; the first part of its key says which one.
 | Top 50 this season | `leaderboard` index |
 | My last matches | `USER#<id>`, `PLAYED#…` |
 | Do these two keep meeting? | One read of their pair item |
-| Which pairs meet too often? | A nightly Lambda reads the season's pairs and opens cases |
+| Which pairs meet too often? | A nightly job (not built) reads the season's pairs and opens cases |
 | Something new | Export to S3, then Athena |
 
 If one season's leaderboard ever becomes too busy for one key, spread it over several keys and merge pages.
@@ -720,8 +747,7 @@ normal behaviour. Neither rule has been simulated yet; that belongs to step 9 of
 6. Ratings are not rewritten after a ban; the banned player leaves the leaderboard. Recalculating
    thousands of matches would be hard to explain and easy to get wrong.
 
-Admin tools stay off the public site and need a stronger sign-in; [aws.md](aws.md) covers
-access.
+Admin tools stay off the public site and need a stronger sign-in, which is not built.
 
 **What this cannot stop:** two friends on a phone call, or a careful bot that uses only what its player can
 see. [SECURITY.md](../../SECURITY.md) already says so. Solo queue makes both less useful.

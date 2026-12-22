@@ -337,7 +337,7 @@ export const GameTable: React.FC<GameTableProps> = ({
 
               {/* SADU RUG, seen from straight above */}
               <img
-                src="/assets/table/sadu-flat.webp"
+                src="assets/table/sadu-flat.webp"
                 alt={t('بساط السدو')}
                 draggable={false}
                 className="pointer-events-none absolute z-10 max-w-none select-none rounded-[6px] shadow-[0_10px_26px_rgba(45,28,10,0.4)]"

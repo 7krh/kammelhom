@@ -56,6 +56,7 @@ jobs:
       TF_VAR_awake: ${{ needs.decide.outputs.action == 'wake' }}
       TF_VAR_settings: ${{ vars.DEV_SETTINGS || '{}' }}
       TF_VAR_mail_from: ${{ vars.DEV_MAIL_FROM }}
+      TF_VAR_domain: ${{ vars.DOMAIN }}
     steps:
       - uses: actions/checkout@v4
       - uses: aws-actions/configure-aws-credentials@v4

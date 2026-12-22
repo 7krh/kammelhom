@@ -85,5 +85,5 @@ export function assignMatchVoiceActors(matchSeed: string): Record<Seat, VoiceAct
 const VOICE_SET = 2;
 
 export function getVoiceClipUrl(actorId: VoiceActorId, clip: VoiceClipName): string {
-  return `/assets/audio/voices/${actorId}/${clip}.m4a?v=${VOICE_SET}`;
+  return `assets/audio/voices/${actorId}/${clip}.m4a?v=${VOICE_SET}`;
 }

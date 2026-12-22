@@ -27,6 +27,17 @@ variable "mail_from" {
   default     = ""
 }
 
+variable "domain" {
+  description = "A domain that infra/bootstrap has set up. Empty: players use the cloudfront.net address"
+  type        = string
+  default     = ""
+}
+
+variable "hosts" {
+  description = "What stands in front of the domain. The first is the address of the site, the others lead to it"
+  type        = list(string)
+}
+
 variable "backups" {
   description = "Keep 35 days of database history"
   type        = bool

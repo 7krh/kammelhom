@@ -75,7 +75,7 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
         {weWon && (
           <div ref={burstRef} className="pointer-events-none absolute">
             <img
-              src="/assets/fx/win-burst.webp"
+              src="assets/fx/win-burst.webp"
               alt=""
               draggable={false}
               className="w-[1500px] h-[1500px] max-w-none object-contain opacity-65 animate-spin-slow mix-blend-screen"

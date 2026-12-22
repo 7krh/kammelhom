@@ -45,8 +45,8 @@ export class LiveSessions {
     try {
       const profile = await this.accounts.get(userId);
       for (const socket of sockets) {
-        const { startedAt, user } = socket.data as { startedAt: number; user: SessionUser };
-        if (startedAt !== ended && isSignedIn(profile, startedAt)) {
+        const { startedAt, endsAt = Infinity, user } = socket.data as { startedAt: number; endsAt?: number; user: SessionUser };
+        if (startedAt !== ended && endsAt > Date.now() && isSignedIn(profile, startedAt)) {
           Object.assign(user, { ...sessionUser(profile), admin: user.admin });
         } else {
           socket.emit('session:ended', {});

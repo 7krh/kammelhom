@@ -27,6 +27,11 @@ variable "mail_from" {
   type    = string
   default = ""
 }
+variable "domain" {
+  description = "From the repository variable DOMAIN. Set it only when infra/bootstrap has the certificate"
+  type        = string
+  default     = ""
+}
 
 provider "aws" {
   region = var.region
@@ -40,6 +45,8 @@ module "game" {
   awake           = var.awake
   developers_only = false
   backups         = true
+  domain          = var.domain
+  hosts           = ["", "www."]
   mail_from       = var.mail_from
   servers         = { min = 1, max = 4, cpu_percent = 60 }
   log_days        = 30

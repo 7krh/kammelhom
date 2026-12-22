@@ -33,7 +33,7 @@ function paceAfter(s: Snap): number {
   return 910;
 }
 
-const fileUrl = (file: string) => `/assets/audio/${file}.wav`;
+const fileUrl = (file: string) => `assets/audio/${file}.wav`;
 const shortName = (url: string) => url.replace(/^.*\/audio\//, '').replace(/\.\w+$/, '');
 const noop = () => {};
 

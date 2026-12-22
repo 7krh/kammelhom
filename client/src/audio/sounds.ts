@@ -9,7 +9,7 @@ import {
 } from './voiceActors';
 
 /** Effects are chosen and rendered with `npm run sounds` (client/src/dev/SoundLab.tsx). */
-const sfx = (name: string) => `/assets/audio/${name}.wav`;
+const sfx = (name: string) => `assets/audio/${name}.wav`;
 
 export const SFX = {
   cardPick: sfx('card-pick'),

@@ -120,6 +120,11 @@ export const EN: Record<string, string> = {
   'حسابك': 'Your account',
   'تسجيل الدخول': 'Sign in',
   'الحساب': 'Account',
+  'سوّ حساب': 'Sign up',
+  'ادخل أو سوّ حساب': 'Sign in or create an account',
+  'ارجع للعبة': 'Real game',
+  'ما قدرنا ندخلك نسخة التطوير. ارجع للعبة وافتحها من حسابك مرة ثانية.':
+    "We couldn't open the dev site for you. Go back to the real game and open it from your account again.",
   'ما قدرنا نجيب بيانات حسابك': "We couldn't load your account",
   'بلاغ أو اقتراح': 'Report or suggest',
   'تم تسجيل الدخول': 'You are signed in',

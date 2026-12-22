@@ -4,6 +4,9 @@ import { config } from '../config.js';
 /** 256 random bits: impossible to guess. */
 export const randomToken = (): string => randomBytes(32).toString('base64url');
 
+/** Whether `v` can be a random token, or a SHA-256 in the same letters. */
+export const isToken = (v: unknown): v is string => typeof v === 'string' && /^[\w-]{43}$/.test(v);
+
 export const sha256 = (text: string, encoding: 'hex' | 'base64url' = 'hex'): string =>
   createHash('sha256').update(text).digest(encoding);
 

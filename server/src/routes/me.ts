@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import type { Me, SignInMethod } from '@kammelhom/engine';
+import { isDeveloper } from '../auth/developers.js';
 import { clearCookie, fail, handle, sessionOf } from '../auth/http.js';
 import type { LiveSessions } from '../auth/liveSessions.js';
 import type { Leagues } from '../leagues/leagues.js';
@@ -34,6 +35,7 @@ export function createMeRouter(
       available,
       stats: profile.stats,
       admin: user.admin,
+      canOpenDev: isDeveloper(profile) || undefined,
     } satisfies Me & { ok: true });
   }));
 

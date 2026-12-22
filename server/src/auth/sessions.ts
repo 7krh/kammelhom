@@ -20,6 +20,8 @@ interface SessionItem extends Item {
   method?: SignInMethod;
   /** When the player signed in. Stays the same when the token is replaced. */
   startedAt: number;
+  /** On the dev site: started with a pass from the real site. */
+  viaPass?: true;
   createdAt: number;
   /** The token before this one. It ends once this one is used, so a lost answer locks nobody out. */
   replaces?: string;
@@ -28,6 +30,8 @@ interface SessionItem extends Item {
 export interface Session {
   user: SessionUser;
   startedAt: number;
+  /** Only for sessions from a pass: when the developer must bring a new one. */
+  endsAt?: number;
   item: SessionItem;
 }
 
@@ -38,6 +42,7 @@ const DAY_MS = 86_400_000;
 const GUEST_UNUSED_MS = 30 * DAY_MS;
 const MEMBER_UNUSED_MS = 14 * DAY_MS;
 const MEMBER_LONGEST_MS = 30 * DAY_MS;
+const PASS_LONGEST_MS = DAY_MS / 2;
 const RENEW_AFTER_MS = DAY_MS;
 const GRACE_MS = 60_000;
 
@@ -64,15 +69,15 @@ export class Sessions {
   constructor(private db: Db, private accounts: Accounts) {}
 
   /** A new session after a sign-in, or for a guest. Returns its token. */
-  start(userId: string, method?: SignInMethod): Promise<string> {
-    return this.save({ userId, method, startedAt: Date.now() });
+  start(userId: string, method?: SignInMethod, viaPass?: true): Promise<string> {
+    return this.save({ userId, method, viaPass, startedAt: Date.now() });
   }
 
-  private async save(session: Pick<SessionItem, 'userId' | 'method' | 'startedAt' | 'replaces'>): Promise<string> {
+  private async save(session: Pick<SessionItem, 'userId' | 'method' | 'viaPass' | 'startedAt' | 'replaces'>): Promise<string> {
     const token = randomToken();
     const now = Date.now();
     const ends = session.method
-      ? Math.min(now + MEMBER_UNUSED_MS, session.startedAt + MEMBER_LONGEST_MS)
+      ? Math.min(now + MEMBER_UNUSED_MS, session.startedAt + (session.viaPass ? PASS_LONGEST_MS : MEMBER_LONGEST_MS))
       : now + GUEST_UNUSED_MS;
     const item: SessionItem = { ...sessionKey(sha256(token)), ...session, createdAt: now, ttl: inSeconds(ends) };
     await this.db.write({ put: item, expect: 'new' });
@@ -83,19 +88,21 @@ export class Sessions {
     if (typeof token !== 'string' || token.length !== 43) return null;
     const item = await this.db.get<SessionItem>(sessionKey(sha256(token)));
     if (!item) return null;
+    const endsAt = item.viaPass && item.startedAt + PASS_LONGEST_MS;
+    if (endsAt && endsAt <= Date.now()) return null;
     const profile = await this.accounts.get(item.userId);
     if (!isSignedIn(profile, item.startedAt)) return null;
     if (item.replaces) {
       this.endReplaced(item, item.replaces).catch((err: Error) => console.error('[session]', err.message));
     }
-    return { user: sessionUser(profile, item.method), startedAt: item.startedAt, item };
+    return { user: sessionUser(profile, item.method), startedAt: item.startedAt, endsAt, item };
   }
 
   /** A new token for a session whose token is more than a day old, else null. */
   async renew({ item }: Session): Promise<string | null> {
     if (Date.now() - item.createdAt < RENEW_AFTER_MS) return null;
-    const { userId, method, startedAt, pk } = item;
-    return this.save({ userId, method, startedAt, replaces: pk.slice('SESSION#'.length) });
+    const { userId, method, viaPass, startedAt, pk } = item;
+    return this.save({ userId, method, viaPass, startedAt, replaces: pk.slice('SESSION#'.length) });
   }
 
   private async endReplaced({ replaces: _done, ...item }: SessionItem, hash: string): Promise<void> {

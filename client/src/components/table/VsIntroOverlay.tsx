@@ -83,7 +83,7 @@ export const VsIntroOverlay: React.FC<VsIntroOverlayProps> = ({
           className="relative flex items-center justify-center w-[280px] h-[220px] shrink-0"
         >
           <img
-            src="/assets/fx/halo-shine.webp"
+            src="assets/fx/halo-shine.webp"
             alt=""
             draggable={false}
             className="absolute inset-0 w-full h-full object-contain animate-spin-slow opacity-90 mix-blend-screen"

@@ -4,6 +4,8 @@ import tailwindcss from '@tailwindcss/vite';
 import { soundLab } from './soundLabPlugin';
 
 export default defineConfig({
+  // Inside Discord the dev site is opened at /dev/, so no address may start with "/"
+  base: './',
   plugins: [react(), tailwindcss(), soundLab()],
   server: {
     port: 5173,

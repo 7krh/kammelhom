@@ -15,7 +15,7 @@ export const SayBubble: React.FC<{ callout: Callout; className?: string }> = ({
     >
       {callout.kind !== 'info' && (
         <img
-          src="/assets/fx/star-glow.webp"
+          src="assets/fx/star-glow.webp"
           alt=""
           draggable={false}
           className="pointer-events-none absolute -inset-4 w-[calc(100%+32px)] h-[calc(100%+32px)] max-w-none object-contain animate-word-burst"

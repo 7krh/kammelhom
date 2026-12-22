@@ -175,7 +175,7 @@ describe('1. Named Baloot voices', () => {
     for (const actor of BALOOT_VOICE_ACTORS) {
       for (const clip of BALOOT_VOICE_CLIPS) {
         const url = getVoiceClipUrl(actor, clip);
-        expect(url).toBe(`/assets/audio/voices/${actor}/${clip}.m4a?v=2`);
+        expect(url).toBe(`assets/audio/voices/${actor}/${clip}.m4a?v=2`);
         const diskPath = path.join(voicesDir, actor, `${clip}.m4a`);
         expect(fs.existsSync(diskPath)).toBe(true);
         verifiedFiles += 1;

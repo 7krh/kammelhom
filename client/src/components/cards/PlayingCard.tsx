@@ -105,14 +105,14 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
         <span className="pointer-events-none absolute -inset-4 z-0 flex items-center justify-center">
           <img
             ref={beamsRef}
-            src="/assets/fx/halo-shine.webp"
+            src="assets/fx/halo-shine.webp"
             alt=""
             draggable={false}
             className="absolute w-[155%] h-[155%] max-w-none object-contain opacity-85 mix-blend-screen"
           />
           <img
             ref={backGlowRef}
-            src="/assets/fx/card-glow.webp"
+            src="assets/fx/card-glow.webp"
             alt=""
             draggable={false}
             className="absolute w-[128%] h-[128%] max-w-none object-contain opacity-95 drop-shadow-[0_0_14px_rgba(250,204,21,0.95)]"

@@ -13,6 +13,7 @@ import {
   Settings,
   TriangleAlert,
   Trophy,
+  Undo2,
   Users,
   Volume2,
   VolumeX,
@@ -42,6 +43,11 @@ interface LobbyScreenProps {
   me: Me | null;
   onReloadMe: () => void;
   inDiscord: boolean;
+  /** Set on the dev site: where the real game is. */
+  dev?: { realGame?: string };
+  /** The dev site sent this player here to sign in. */
+  devSignIn: boolean;
+  onDevSignInClosed: () => void;
   /** Kept outside, so the menu opens where it was before the match. */
   page: LobbyPage;
   onPage: (page: LobbyPage) => void;
@@ -115,6 +121,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   me,
   onReloadMe,
   inDiscord,
+  dev,
+  devSignIn,
+  onDevSignInClosed,
   page,
   onPage,
   queue,
@@ -335,16 +344,37 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           </button>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {dev && (
+              <>
+                <span
+                  data-testid="dev-marker"
+                  className="px-1.5 rounded-md border border-[#c9973a] text-xs font-bold leading-5 text-[#f0c662]"
+                >
+                  dev
+                </span>
+                {dev.realGame && (
+                  <a
+                    href={dev.realGame}
+                    data-testid="dev-back"
+                    aria-label={t('ارجع للعبة')}
+                    className="btn-sand h-11 min-w-11 sm:px-3 rounded-xl flex items-center justify-center gap-1.5 text-sm font-bold whitespace-nowrap cursor-pointer"
+                  >
+                    <Undo2 className="w-5 h-5 rtl:-scale-x-100" />
+                    <span className="hidden sm:inline">{t('ارجع للعبة')}</span>
+                  </a>
+                )}
+              </>
+            )}
             {signIn && (
               <button
                 type="button"
                 data-testid="lobby-signin"
                 onClick={signIn}
-                aria-label={t('تسجيل الدخول')}
                 className="btn-go h-11 px-3 rounded-xl flex items-center gap-1.5 text-sm font-bold whitespace-nowrap cursor-pointer"
               >
                 <LogIn className="w-5 h-5 rtl:rotate-180 max-sm:hidden" />
-                {lang === 'ar' ? 'دخول' : 'Sign in'}
+                <span className="sm:hidden">{t('سوّ حساب')}</span>
+                <span className="max-sm:hidden">{t('ادخل أو سوّ حساب')}</span>
               </button>
             )}
             <button
@@ -424,7 +454,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           <section className="flex flex-col gap-3">
             <div className="flex-1 flex items-center justify-center">
               <img
-                src="/assets/kammelhom-logo.webp"
+                src="assets/kammelhom-logo.webp"
                 alt={t('كمّلهم')}
                 draggable={false}
                 className="lobby-logo w-auto"
@@ -682,7 +712,16 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             onClose={() => setSettingsTab(null)}
           />
         )}
-        {signingIn && me && <SignInDialog available={me.available} onClose={() => setSigningIn(false)} />}
+        {canSignIn && (signingIn || devSignIn) && (
+          <SignInDialog
+            available={me!.available}
+            forDev={devSignIn}
+            onClose={() => {
+              setSigningIn(false);
+              onDevSignInClosed();
+            }}
+          />
+        )}
         {reporting && <ReportDialog screen={`menu/${page}`} onClose={() => setReporting(false)} />}
       </Suspense>
 

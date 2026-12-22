@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Download, LogOut, Trash2 } from 'lucide-react';
+import { Download, FlaskConical, LogOut, Trash2 } from 'lucide-react';
 import type { Me, SignInMethod } from '@kammelhom/engine';
 import { api } from '../../online/api';
+import { openDevSite } from '../../online/devSite';
 import { explain } from '../../online/text';
 import { t } from '../../i18n';
 import { ConfirmDialog, LABEL, Problem, useAction } from '../lobby/OnlineParts';
@@ -26,6 +27,7 @@ const AccountPanel: React.FC<AccountPanelProps> = ({ me, inDiscord, onChanged })
   const [question, setQuestion] = useState<Question | null>(null);
   const naming = useAction();
   const other = useAction();
+  const dev = useAction();
   const clean = name.trim();
   const linked = me.methods.map((m) => m.method);
   // Discord and Google need to leave the page, which the Activity cannot do
@@ -74,7 +76,7 @@ const AccountPanel: React.FC<AccountPanelProps> = ({ me, inDiscord, onChanged })
     <div className="flex flex-col gap-5" data-testid="account-panel">
       {me.guest && !inDiscord && (
         <section>
-          <h3 className={`${LABEL} mb-2`}>{t('أنت داخل كضيف. سجّل دخولك عشان ما تضيع نتايجك')}</h3>
+          <h3 className={`${LABEL} mb-2`}>{t('أنت داخل كضيف. سوّ حسابك عشان ما تضيع نتايجك')}</h3>
           <SignInMethods
             methods={me.available}
             onDone={() => window.location.assign('/?signin=ok')}
@@ -144,10 +146,30 @@ const AccountPanel: React.FC<AccountPanelProps> = ({ me, inDiscord, onChanged })
             </p>
           )}
           {canAdd.length > 0 && (
-            <div className="mt-4">
+            <div className="mt-5" data-testid="account-link">
+              <h3 className="text-base font-bold">{t('اربط حسابك بطريقة ثانية')}</h3>
+              <p className="mt-0.5 mb-3 text-sm font-semibold text-[#d9c7a4] leading-relaxed">
+                {t('كلها تدخلك نفس الحساب بنفس رتبتك ونتايجك.')}
+              </p>
               <SignInMethods methods={canAdd} link onDone={onChanged} />
             </div>
           )}
+        </section>
+      )}
+
+      {me.canOpenDev && (
+        <section className="flex flex-col gap-2.5">
+          <button
+            type="button"
+            data-testid="account-open-dev"
+            disabled={dev.busy}
+            onClick={() => void dev.run(openDevSite())}
+            className="btn-sand h-12 px-4 rounded-xl text-base font-bold flex items-center justify-center gap-2.5 cursor-pointer"
+          >
+            <FlaskConical className="w-5 h-5" />
+            {t('افتح نسخة التطوير')}
+          </button>
+          <Problem error={dev.error} />
         </section>
       )}
 

@@ -21,6 +21,7 @@ import { linkedMail } from '../mail/templates.js';
 import { limitByAddress } from '../net/rateLimit.js';
 import type { Accounts, Identity } from '../store/accounts.js';
 import type { Db } from '../store/db.js';
+import { wantsDev } from './dev.js';
 
 const FLOW_COOKIE = 'signin';
 const FLOW_MS = 10 * 60_000;
@@ -34,10 +35,12 @@ export interface AuthParts {
   mailer: Mailer | null;
 }
 
-export const availableMethods = (mailer: Mailer | null): SignInMethod[] => [
-  ...(['discord', 'google'] as const).filter((m) => isAvailable[m]),
-  ...(mailer && !config.discordOnly ? (['email'] as const) : []),
-];
+/** None on dev once it has a real site: people sign in, and link their methods, there. */
+export const availableMethods = (mailer: Mailer | null): SignInMethod[] => {
+  if (config.developersOnly && config.realSite) return [];
+  const oauth = (['discord', 'google'] as const).filter((m) => isAvailable[m]);
+  return mailer && !config.discordOnly ? [...oauth, 'email'] : oauth;
+};
 
 /** Signing in and out, and the ways to do it. */
 export function createAuthRouter({ db, accounts, sessions, live, mailer }: AuthParts): Router {
@@ -100,10 +103,11 @@ export function createAuthRouter({ db, accounts, sessions, live, mailer }: AuthP
       const identity = await identityFrom(flow, code);
       if (flow.linkTo) {
         const result = await link(res, identity, session!);
+        if (result === 'linked' && wantsDev(req)) return res.redirect('/api/dev/enter');
         return res.redirect(`/?signin=${result === 'INVALID' ? 'failed' : result}`);
       }
       await signIn(res, identity, session);
-      res.redirect('/?signin=ok');
+      res.redirect(wantsDev(req) ? '/api/dev/enter' : '/?signin=ok');
     } catch (err) {
       console.error(`[${flow.method}] sign-in failed:`, (err as Error).message);
       res.redirect('/?signin=failed');

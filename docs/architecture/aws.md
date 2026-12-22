@@ -1,6 +1,6 @@
 # Kammelhom on AWS: architecture and delivery plan
 
-**Status:** the permanent part of dev exists on AWS and sleeps (network, database, secrets, address), and no game server has run there yet. [Section 8](#8-network-and-edge) lists what `infra/` builds now; the rest of this document is the full plan. Facts and prices were checked on 22 December 2026; sources are in [section 17](#17-sources).
+**Status:** dev and the real site (prod) are built with the same Terraform. [Section 8](#8-network-and-edge) lists what `infra/` builds now; parts called "later" or "not built" are plans. Facts and prices were checked on 22 December 2026; sources are in [section 17](#17-sources).
 
 | Label | Meaning |
 |---|---|
@@ -16,16 +16,16 @@ Kammelhom is a four-player card game with a server that deals the cards and runs
 
 | Part | Choice | State |
 |---|---|---|
-| Front door | CloudFront with WAF, static files on S3 | Decided |
+| Front door | CloudFront. WAF and static files on S3 later | Decided |
 | Live play | Game servers on ECS Fargate behind a load balancer, added and removed automatically | Decided |
 | Live tables, solo queue, messages between servers | ElastiCache Serverless for Valkey | Decided |
 | Accounts, sessions, ranks, seasons | DynamoDB | Decided |
-| Results, seasons, emails | SQS, Lambda, EventBridge Scheduler, SES | Decided |
-| Delivery | One push tests, builds one image, proves it in dev, then prod after one click | Decided |
-| Environments | Separate AWS accounts for dev and prod. Only developers can open dev | Decided |
+| Results, seasons, emails | The game servers do this themselves, with DynamoDB and SES | Built |
+| Delivery | One push tests, builds one image and proves it in dev. The Release button puts that image on the real site | Built |
+| Environments | Dev and prod, now in one AWS account. Only developers can open dev, with a pass from the real site ([one-sign-in.md](one-sign-in.md)) | Built |
 | Region | Europe (Stockholm), `eu-north-1` | Decided |
 
-**Estimated cost:** about **$52 a month** while testing and **$64** at launch, before tax and domain ([section 14](#14-cost)).
+**Estimated cost:** about **$44 a month** while testing and **$56** at launch, before tax and domain ([section 14](#14-cost)).
 
 Accounts, matchmaking and ranking are designed in [accounts-and-ranked.md](accounts-and-ranked.md). This document covers where they run.
 
@@ -39,12 +39,11 @@ Accounts, matchmaking and ranking are designed in [accounts-and-ranked.md](accou
 | A server that wakes up late cannot overwrite a table that moved | Built and tested |
 | The page takes its seat back on whichever server it reaches | Built |
 | Tables and messages between servers through Valkey | Built (`store/valkey.ts`). Cluster mode is tested with Garnet; TLS is written but **not tested**; IAM login is not built |
-| Terraform for dev, and a pipeline that deploys on every push | Written (`infra/`, `.github/workflows/ci.yml`), **not yet run against AWS** |
+| Terraform for dev and prod, a deploy to dev on every push, a Release button for prod | Built (`infra/`, `.github/workflows/`) |
 | Four players of one table connected to different servers | Built (`rooms/cluster.ts`) |
 | One lobby list and one table per account across servers | Built. Two servers could briefly disagree if a message is lost |
 | Rate limits across servers | Not built. Each server counts its own, so the real limit grows with the number of servers |
-| Accounts | One JSON file. Fargate disks are temporary, so they must move to DynamoDB first |
-| `Sessions` accepts one signing secret | Rotating it signs everyone out, until database sessions replace it |
+| Accounts, sessions, ranks, results | Built, in DynamoDB. One JSON file when no table is set |
 | `VITE_DISCORD_CLIENT_ID` can be set at image build time | Leave it empty. The client falls back to `/api/config`, so one image serves dev and prod |
 | API limits count per address | Discord players may share proxy addresses. This must be tested |
 
@@ -62,7 +61,7 @@ Accounts, matchmaking and ranking are designed in [accounts-and-ranked.md](accou
 
 **Why Stockholm.** The owner chose it. It costs about 8% less than Frankfurt for this setup. Turns last 10 seconds or more, so a delay near 100 ms is noticeable but does not decide games. A Region that works matters more than 20 ms. Stockholm has the services of the first version, including CloudFront VPC origins and Valkey Serverless, and needs no opt-in. CloudFront also has edge locations in Riyadh and Jeddah, so static files are served from inside the country and TLS starts there.
 
-**What would change this.** Stage 0 measures Stockholm, Frankfurt, Milan and Mumbai from real Saudi home and mobile connections. If one is at least 30 ms better at the 95th percentile, use it. When the Saudi Region opens, move after checking that Fargate, ALB, DynamoDB, Valkey Serverless and Lambda work there and what they cost. The Region is one Terraform variable, but moving still means copying data and changing DNS.
+**What would change this.** Stage 0 measures Stockholm, Frankfurt, Milan and Mumbai from real Saudi home and mobile connections. If one is at least 30 ms better at the 95th percentile, use it. When the Saudi Region opens, move after checking that Fargate, ALB, DynamoDB, Valkey Serverless and SES work there and what they cost. The Region is one Terraform variable, but moving still means copying data and changing DNS.
 
 **Lesson from 2026.** Several zones in one Region failed together, and data held only there was lost. Prod backups are therefore copied to a second Region ([section 12](#12-backups-and-recovery)).
 
@@ -73,7 +72,7 @@ Accounts, matchmaking and ranking are designed in [accounts-and-ranked.md](accou
 | Option | Good | Bad for this game | Verdict |
 |---|---|---|---|
 | **ECS on Fargate behind a load balancer** | Runs the existing container, no machines to patch, scales by a setting | The load balancer costs more than one container | **Decided, for live play** |
-| **Lambda with SQS** | Nothing to run, close to free at this size | Poor for a long live connection | **Decided, for short jobs** |
+| Lambda with SQS | Nothing to run, close to free at this size | Poor for a long live connection. Short jobs are few, and the game servers do them | Only if a real need appears |
 | API Gateway WebSocket + Lambda | Costs little with few players | Connections end after 2 hours, and clocks, bots and card timing would need a rewrite around delayed messages | No |
 | Kubernetes (EKS) | Well known | More cost and upkeep than one game needs | No |
 | EC2 with Auto Scaling | Cheap per CPU | We must patch servers | Only if cost matters most |
@@ -87,17 +86,13 @@ Accounts, matchmaking and ranking are designed in [accounts-and-ranked.md](accou
 flowchart TB
   B["Player in a browser"] --> CF
   D["Player in Discord"] --> DP["Discord proxy"] --> CF
-  CF["CloudFront + WAF"] -- "/assets/*" --> S3["S3: cards, sounds, scripts"]
-  CF -- "pages, /api, /socket.io" --> ALB["Load balancer"]
+  CF["CloudFront, keeps /assets/*"] --> ALB["Load balancer, private"]
   ALB --> G1["Game server 1"]
   ALB --> G2["Game server 2"]
   ALB -.-> G3["Game server 3+, when busy"]
   G1 & G2 <--> V[("Valkey: live tables, queue, messages")]
-  G1 & G2 --> DB[("DynamoDB: accounts, sessions, ranks")]
-  G1 & G2 -- "finished matches" --> Q["SQS"]
-  Q --> L["Lambda: save result, update ranks"] --> DB
-  G1 & G2 -- "sign-in codes" --> EQ["SQS"] --> EL["Lambda: send email"] --> SES["SES"]
-  SCH["EventBridge Scheduler"] --> SL["Lambda: seasons, clean-up"] --> DB
+  G1 & G2 --> DB[("DynamoDB: accounts, sessions, ranks, results")]
+  G1 & G2 -- "sign-in codes" --> SES["SES"]
 ```
 
 ### Which store holds what
@@ -107,14 +102,11 @@ flowchart TB
 | Table in play: hands, clock, chat, seed | Valkey | Changes every second, useless after the match |
 | Solo queue, who is online, lobby list, rate limits | Valkey | Shared by all servers, fine to lose |
 | Accounts, sessions, ratings, seasons, results | DynamoDB | Must never be lost |
-| Finished match waiting to be recorded | SQS | Survives a database problem |
+| Finished match waiting to be recorded | Valkey, with its table | Tried again until DynamoDB has it |
 
 ### Static files
 
-- `/assets/*` comes from S3 through CloudFront, using Origin Access Control so the bucket stays private.
-- The pipeline copies these files **out of the built image**, so there is still only one build.
-- Old files stay for 30 days, so a page opened before a release still finds its scripts.
-- `index.html` comes from the container, so a release changes the page and the server together.
+The container serves everything, and CloudFront keeps `/assets/*` near the players. Later, the pipeline can copy these files out of the built image to a private S3 bucket and keep old ones for 30 days, so a page opened before a release still finds its scripts.
 
 ### Settings, not hardcoded values
 
@@ -211,90 +203,83 @@ These are Terraform values. **How many players one server can hold is unknown un
 | Game servers | CPU and open connections | Add servers |
 | Valkey Serverless | Grows by itself | Set a cost ceiling |
 | DynamoDB on demand | Grows by itself | Spread the leaderboard over several keys if one gets hot |
-| CloudFront Free plan | 1 million requests and 100 GB a month | $15 plan |
+| CloudFront, pay as you go | 10 million requests and 1 TB a month are free | Costs grow with use |
 
 ## 8. Network and edge
 
-**First version of dev.** The code in `infra/` starts simpler than the full plan below:
-
-| Part | First version | Later |
+| Part | Built now | Later |
 |---|---|---|
-| Load balancer | Private, reached through a CloudFront VPC origin. No public address and no domain needed | The same |
-| Who can open dev | A secret link, checked by a CloudFront function. `/assets/*` is open | Cognito login, once there is a domain |
+| Load balancer | Private, reached through a CloudFront VPC origin | The same |
+| Who can open dev | Developers with a pass from the real site. `/assets/*` is open | The same |
 | Static files | From the container, cached by CloudFront | S3 |
-| AWS account | One | Dev and prod apart |
-| Accounts, ranks, seasons | One DynamoDB table | The same, with backups in prod |
+| AWS account | One, with names starting `kammelhom-dev` and `kammelhom-prod` | Dev and prod apart |
+| Accounts, ranks, seasons | One DynamoDB table each. Prod has 35 days of history | A copy in a second Region |
 | Results and mail | Written and sent by the game server itself | Lambda only if a real need appears |
-| Cost | About 5 cents an hour awake, almost nothing asleep (about $38 a month if it never slept) | The same |
+| Servers | One to three on dev, one to four on prod | Two at least on prod |
+| Address | `cloudfront.net`, or a domain when one is set | |
 
-**Sleeping.** `awake = false` removes only what costs money by the hour: load balancer, servers, Valkey and the road from CloudFront. Accounts, secrets and the address stay, so Discord and Google keep working with the same links. A push or the "Dev site" workflow wakes it, and it sleeps again after two hours without players. A match still running when someone puts it to sleep by hand is lost.
-
+**Sleeping.** `awake = false` removes only what costs money by the hour: load balancer, servers, Valkey and the road from CloudFront. Accounts, secrets and the address stay, so Discord and Google keep working with the same links. Dev wakes with a push or the "Dev site" workflow, and sleeps after two hours without players. Prod sleeps only when somebody runs Release with "close". A match still running at that moment is lost.
 
 ```mermaid
 flowchart TB
-  I["Internet"] --> CF["CloudFront + WAF"]
-  subgraph VPC["VPC 10.x.0.0/16"]
-    subgraph Z1["Zone A"]
-      P1["Public subnet: ALB node, game task"]
-      R1["Private subnet: Valkey endpoint"]
-    end
-    subgraph Z2["Zone B"]
-      P2["Public subnet: ALB node, second game server"]
-      R2["Private subnet: Valkey endpoint"]
-    end
-    GW["Gateway endpoints: S3, DynamoDB"]
+  I["Internet"] --> CF["CloudFront"]
+  subgraph VPC["VPC, two zones"]
+    R["Private subnets: load balancer, Valkey"]
+    P["Public subnets: game servers"]
+    GW["Gateway endpoint: DynamoDB"]
   end
-  CF -- "HTTPS, CloudFront addresses only" --> P1
-  CF -- "HTTPS, CloudFront addresses only" --> P2
-  P1 -- "Valkey port with TLS, game servers only" --> R1
-  P1 --> GW
-  P1 -- "outbound only" --> IGW["Internet gateway: ECR, Discord API"]
+  CF -- "VPC origin" --> R
+  R -- "port 3001, from the load balancer only" --> P
+  P -- "Valkey with TLS" --> R
+  P --> GW
+  P -- "outbound only" --> IGW["Internet gateway: ECR, SES, Discord, Google"]
 ```
 
-Valkey has no public address and accepts connections only from the game servers. DynamoDB is reached through a free gateway endpoint and allows only the roles in [section 9](#iam-roles). The Lambda functions need neither Valkey nor the VPC.
+Game servers have a public IPv4 address but accept connections only from the load balancer. That saves a NAT gateway, about $38 a month each. The trade-off: one wrong security group rule could expose a server. IPv6 only, without NAT, does not work today: `discord.com` published no IPv6 address when checked, and sign-in needs it.
 
-### Avoiding the NAT gateway
+CloudFront's Free flat-rate plan is not used, because it does not allow VPC origins. WAF is not built and is billed separately.
 
-A NAT gateway costs about $38 a month in Frankfurt plus data, more than four times the game container.
+### Domain and certificates
 
-| | Student setup | Hardened setup |
-|---|---|---|
-| Tasks | Public subnet, public IPv4, **no inbound access except from the ALB** | Private subnets |
-| Outbound | Internet gateway | One NAT gateway per zone in prod |
-| ALB | Public, accepts only CloudFront | Internal, reached through a CloudFront VPC origin |
-| Trade-off | One wrong security group rule could expose a task | About $84 more a month in prod |
+Without a domain, players use the `cloudfront.net` addresses. With one, the real site is `<domain>`, `www` leads to it, and dev is `dev.<domain>`.
 
-IPv6 only, without NAT, does not work today: `discord.com` published no IPv6 address when checked, and sign-in needs it.
+DNS lives in a Route 53 zone, wherever the domain was bought: Terraform can then make the certificate, the addresses and the mail records itself, and nobody copies records by hand. Dev and prod share the zone, so `infra/bootstrap` owns it, together with one certificate and the mail identity. Dev and prod only look up what is finished. If the certificate is not ready, their plan fails and nothing changes, so no release ever waits for name servers.
 
-### Protecting the ALB in the student setup
+**Steps, in this order:**
 
-1. The security group allows only AWS's managed list of CloudFront addresses.
-2. CloudFront adds a secret header, and the ALB rejects requests without it. This stops someone pointing their own CloudFront at our ALB.
+1. Buy the domain. Leave DNSSEC off at the registrar.
+2. Write it as the default of `domain` in `infra/bootstrap/main.tf`, commit it, and run `terraform -chdir=infra/bootstrap apply -var budget_email=<your mail>`. It prints four name servers.
+3. At the registrar, replace the name servers with those four **within 72 hours**. After that AWS stops checking, and the certificate and mail identity must be made again (`apply -replace=...`).
+4. Wait until this says `ISSUED`, usually within hours: `aws acm list-certificates --region us-east-1 --query "CertificateSummaryList[].[DomainName,Status]"`
+5. Add the new redirect addresses beside the old ones: `https://<domain>/api/auth/discord/callback` in Discord and `https://<domain>/api/auth/google/callback` in Google.
+6. On GitHub, set the repository variable `DOMAIN` to the bare domain, and change the addresses in the settings below. Run "Dev site" with "wake", then "Release" with "release".
+7. In Discord's URL mappings, change the targets to the new addresses.
+8. Turn on mail: [accounts-and-ranked.md](accounts-and-ranked.md#turning-on-mail).
 
-### CloudFront plan
+The old addresses keep working. Pages opened there move to the domain, except inside Discord's frame, and API calls and sockets are answered as before. Cookies do not move: players sign in once more, and **a guest who never signed in starts again**, so do this before there are many players.
 
-The student setup uses CloudFront's **Free flat-rate plan** ($0, no overage charges): 1 million requests and 100 GB a month, WebSockets, five WAF rules, a certificate and DNS. Limits to know:
+### Settings of the two sites
 
-- No VPC origins (they need the $200 Business plan or pay-as-you-go) and no access logs.
-- It is not available to accounts on the AWS Free Tier, and allows three free plans per account.
-- CloudFormation supports it. I did not confirm native Terraform support, so Terraform may need to wrap a small CloudFormation stack.
-- The plan must be cancelled before the distribution can be deleted.
+Each site reads one JSON object from a repository variable. None of these values is secret; secrets are in SSM.
 
-The hardened setup uses pay-as-you-go, whose always-free allowance is 1 TB and 10 million requests a month, with WAF billed separately.
+| Variable | Must contain for the shared sign-in |
+|---|---|
+| `DEV_SETTINGS` | `"REAL_SITE_URL": "https://<real site>"` |
+| `PROD_SETTINGS` | `"DEV_SITE_URL": "https://<dev site>"`, `"DEVELOPER_IDS": "<Discord user id>,<another>"`, `"DISCORD_CLIENT_ID"`, `"GOOGLE_CLIENT_ID"`, `"GITHUB_REPO"` |
 
-### TLS, domain and timeouts
+Dev needs no Discord or Google secret: those places on SSM keep the word `unset`, which turns the feature off. The Discord app maps `/dev` to the dev site first and `/` to the real site second.
 
-- Route 53 hosts the domain in prod. `dev.<domain>` is a separate zone in the dev account.
-- ACM issues free certificates: in `us-east-1` for CloudFront and in the game's Region for the ALB. Traffic is encrypted on both hops.
+### Timeouts
+
 - The ALB closes idle connections after 60 seconds and CloudFront after 10 minutes. Socket.IO already pings every 25 seconds.
-- Set `TRUST_PROXY=2` (CloudFront and ALB). Test that a fake `X-Forwarded-For` header is ignored.
+- `TRUST_PROXY=2` (CloudFront and ALB). Test that a fake `X-Forwarded-For` header is ignored.
 
 ### Rate limits
 
 | Layer | Limit |
 |---|---|
-| WAF | A high limit per address to stop floods. It must be generous: mobile networks and Discord's proxy put many players behind one address |
-| WAF | AWS managed rules, in count-only mode for the first week |
+| WAF (not built) | A high limit per address to stop floods. It must be generous: mobile networks and Discord's proxy put many players behind one address |
+| WAF (not built) | AWS managed rules, in count-only mode for the first week |
 | Application | Existing limits per account, kept when a player reconnects, and at most five connections per account |
 
 ## 9. Accounts, access and secrets
@@ -311,83 +296,59 @@ A single account is simpler, but "developers can do anything in dev" would then 
 
 ### Who can reach the dev game
 
-| Option | Browser | Discord Activity | Verdict |
-|---|---|---|---|
-| IP allow-list | Weak: home and mobile addresses change | Fails: requests come from Discord | No |
-| VPN | Strong, but AWS Client VPN bills hourly | Fails: Discord cannot join a VPN | No |
-| CloudFront signed cookies | Good, but we must build the login | Awkward | No |
-| **ALB + Cognito login** | Strong, no app code, invite-only with MFA | Fails: the login redirect does not suit an iframe | **Yes, for browsers** |
-| **Separate Discord app + allow-list** | Not applicable | Works | **Yes, for Discord** |
+Everybody signs in on the real site, and there is one public Discord app. A developer gets a pass there that opens dev; the design is in [one-sign-in.md](one-sign-in.md). The pipeline, and developers while the real site is down, use a secret key that a CloudFront function checks (`infra/modules/game/gate.js`).
 
-Dev therefore has two doors:
+One accepted gap: dev pages and files under `/assets/*` can be downloaded without a pass. They are art and scripts from the repository. Accounts, rooms and the API stay closed.
 
-1. **`dev.<domain>`** requires a Cognito login at the ALB before any page or socket opens. Accounts are created by invitation only.
-2. **`activity.dev.<domain>`** is for Discord. It uses a second Discord application that is never published, so it appears only to its owner and team members. The server then checks the Discord ID against a developer list before giving a session (not built). As an extra layer, Discord's URL mapping can point to a long random path, and the ALB refuses every other path. Whether Discord and the ALB handle this correctly for sockets must be tested in stage 4.
+### Review tools (not built)
 
-The pipeline enters through door 1 with a short-lived secret cookie checked by an ALB rule.
-
-One accepted gap: dev files under `/assets/*` can be downloaded without a login. They are art and scripts from a public repository. Accounts, rooms and the API stay closed.
-
-### Review tools
-
-The accounts plan needs an admin tool for human reviews. It gets its own address, `admin.<domain>`, behind the same ALB and Cognito login pattern with required MFA, in a user pool separate from dev. The server also checks the reviewer's role on every action.
+The accounts plan needs an admin tool for human reviews. It should get its own address and a stronger sign-in than the game, and the server checks the reviewer's role on every action.
 
 ### Secrets
 
 | Secret | Notes |
 |---|---|
-| Session signing key | Different in dev and prod, the same on every server. Not needed after the move to database sessions |
-| Valkey login | IAM login with short-lived tokens, so there is no password. DynamoDB needs none either |
-| Discord client secret | One per Discord application |
-| Origin header secret | Shared by CloudFront and the ALB |
+| `SESSION_SECRET` | Different in dev and prod, the same on every server |
+| Discord, Google and GitHub secrets | A person fills them in on SSM. Dev needs neither Discord nor Google |
+| Dev key | Made by Terraform and kept in its encrypted, private state. The pipeline has a copy as the GitHub secret `DEVELOPER_KEY` |
 
-Student setup: SSM Parameter Store `SecureString`, free for standard parameters. Hardened setup: Secrets Manager at $0.40 per secret, for planned rotation. ECS injects them when the task starts. Secrets never go into the image, GitHub or Terraform files. Terraform creates empty entries and a person fills them in once. The exception is the origin header secret: CloudFront and the ALB need its value, so it is stored in the Terraform state, which is encrypted and private.
+The first two are in SSM Parameter Store as `SecureString`, which is free. ECS injects them when a server starts. They never go into the image, GitHub or Terraform's state. Valkey accepts connections from the game servers only; IAM login for it is not built.
 
 ### IAM roles
 
-| Role | May do | May not do |
-|---|---|---|
-| Task role (the game) | Read and write the game tables, connect to Valkey, send to the queues, send metrics | Anything else |
-| Execution role (ECS) | Pull the image, write logs, read the listed secrets | Read player data |
-| Lambda roles, one per function | Read its own queue and write only the items it needs | Reach Valkey or other functions' data |
-| `gha-plan` | Read, for Terraform plans | Change anything |
-| `gha-deploy` | Push images and files, update the game service and functions | Edit IAM or data |
-| `gha-infra` | Apply Terraform, under a permissions boundary | Create roles stronger than itself |
+| Role | May do |
+|---|---|
+| `kammelhom-<env>-game` | Read and write its own table, send mail from its own address |
+| `kammelhom-<env>-start` (ECS) | Pull the image, write logs, read the listed secrets |
+| `github-deploy-kammelhom` | Apply Terraform for dev and prod. It can make roles only inside a permissions boundary, and cannot change itself |
 
 ### GitHub to AWS without stored keys
 
-GitHub gives each job a short-lived signed token (OIDC), and AWS swaps it for temporary credentials. Each deploy role trusts only one repository **and** one GitHub environment, `dev` or `prod`. The read-only `gha-plan` role also accepts pull requests from this repository, but not from forks.
+GitHub gives each job a short-lived signed token (OIDC), and AWS swaps it for temporary credentials. The deploy role trusts only the `main` branch of this repository, so pull requests get no access.
 
-GitHub changed the token format: repositories created after 15 July 2026 include numeric owner and repository IDs in the subject. Check which format this repository sends before writing the trust policy.
+GitHub changed the token format: repositories created after 15 July 2026 include numeric owner and repository IDs in the subject, as this one does.
 
 ## 10. CI/CD: one push does everything
 
 ```mermaid
 flowchart TB
-  PR["Pull request"] --> T1["Checks: types, unit, integration, hidden cards"]
-  T1 --> T2["Container and browser tests, Terraform plan"]
-  T2 --> M["Push or merge to main"]
-  M --> T3["All checks again"]
-  T3 --> BI["Build one Arm image, scan it, sign it"]
-  BI --> DD["Dev: apply Terraform, deploy"]
-  DD --> DT["Dev: smoke, four-player match, kill a server mid-match"]
-  DT --> AP{"Prod approval"}
-  AP --> CP["Copy the same digest to prod"]
-  CP --> PD["Prod: apply Terraform, start new servers beside the old"]
-  PD --> SM["Health checks and smoke tests"]
-  SM --> FL["Old servers hand over their tables, watch for 10 minutes"]
-  FL -- "healthy" --> DR["Done"]
-  FL -- "alarm" --> RB["Roll back to the last good image"]
+  M["Push to main"] --> T["Checks: types, tests, container, browser, Terraform"]
+  T --> BI["Build one Arm image"]
+  BI --> DD["Dev: apply Terraform, new servers beside the old"]
+  DD --> DT["Dev: four players meet at one table"]
+  DT --> AP{"Actions > Release"}
+  AP --> PD["Prod: apply Terraform with the same image"]
+  PD --> SM["Prod: four players meet at one table"]
 ```
 
 ### Rules
 
-- **Build once.** The image is identified by its digest, a hash of its contents. Prod receives a copy of the exact digest tested in dev. If one byte changed, the digest would differ. A dev administrator therefore cannot swap the image unnoticed.
-- **Proof of origin.** GitHub signs the image. The prod job checks the signature and digest before deploying.
-- **Approval.** GitHub's `prod` environment needs one click by default. Required reviewers are free for public repositories. Turning this off makes one push fully automatic.
-- **Forks get no AWS access.** Pull requests from forks run tests only.
+- **Build once.** The image is identified by its digest, a hash of its contents. Release refuses a commit that did not pass on dev, or an image that dev is not running.
+- **Release is a button.** Actions > Release > Run workflow (`release.yml`). "release" opens or updates the real site; "close" stops it and nearly all of its cost, and keeps accounts.
+- **No AWS for npm packages.** The jobs that play on dev and prod have no AWS access. The dev one needs the repository secret `DEVELOPER_KEY`; the command to set it is in `ci.yml`.
+- **Forks get no AWS access.** Pull requests run tests only.
 - **One deployment at a time** per environment, never cancelled halfway.
-- **Pinned tools.** Pin actions to a commit. The current workflow installs `playwright@latest`; pin that too.
+- **Not built:** signing images, pinning actions to a commit, pinning `playwright@latest`.
 
 ### Tests
 
@@ -397,21 +358,18 @@ flowchart TB
 | Pull request | Container health, phone and desktop browser run | Exists |
 | Pull request | Terraform format, validate, security scan and plan | Not built |
 | Pull request | Store tests against Valkey and DynamoDB Local | Not built |
-| Dev | Four clients finish a match over real WebSockets | Not built |
+| Dev, prod | Four players sit down over real WebSockets, get cards, and one comes back to the same seat | Exists (`e2e/live-check.mjs`) |
 | Pull request | Two servers: crash, planned shutdown, late wake-up | Exists |
 | Dev | **Release and crash during a match:** it continues with the same cards | Not built |
-| Dev | Without a login, every dev page and socket is refused | Not built |
+| Dev | A stranger is refused by the API and sent to the real site | Exists |
 | Weekly in dev | Load test: how many tables fit in one server | Not built |
-| Prod | Health, version, page load, one private bot match | Not built |
 
 ### Rollback
 
 | Problem | Action |
 |---|---|
 | New task does not start | The ECS circuit breaker stops it. Players never saw it |
-| Smoke test fails | Roll back to the last good image. Tables move back the same way |
-| Alarm within 10 minutes of release | ECS rolls back automatically |
-| Problem found later | Run the workflow with the previous digest. No rebuild |
+| Smoke test fails, or a problem is found later | Revert the commit, push, release again. Tables move the same way. A button for the previous image is not built |
 | Bad infrastructure change | Revert the commit and apply again |
 
 A rollback moves live tables to the older version, so the saved format rule in [section 6](#release) applies in both directions.
@@ -433,16 +391,16 @@ Rolling back the application never rolls back data.
 | Monthly cost, dev and prod | Under $1 at this size | About $20 |
 | If a machine dies | Keeps working, copies in three zones | Down until it is back, unless we pay for a second one |
 | Growing | By itself | We resize it |
-| Reached by | IAM, no network rules, works from any Lambda | Private network and connection pools |
+| Reached by | IAM, no network rules | Private network and connection pools |
 | New kinds of questions | Must be planned | Easy |
 
-**Decided: DynamoDB.** The cost is the first reason, but it also removes the only single machine in the design and suits Lambda better.
+**Decided: DynamoDB.** The cost is the first reason, but it also removes the only single machine in the design.
 
 **What we give up:** free-form questions during fair play reviews. We answer that by storing "who met whom" from the first day, and by exporting to S3 for Athena when a question was not planned. The tables, keys and transactions are in [accounts-and-ranked.md](accounts-and-ranked.md#6-data-model).
 
 **Valkey is still needed.** DynamoDB cannot push a move to another server in milliseconds.
 
-**Results.** The server sends a finished match to SQS with its match ID. Lambda saves the match and four ratings in one transaction. A repeated message changes nothing. After five failures the message goes to a dead-letter queue and raises an alarm, so a result waits instead of disappearing.
+**Results.** The game server saves a finished match and its four ratings in one transaction. Until that worked, the finished table stays in Valkey and the server tries again, also after a crash. A repeated attempt changes nothing.
 
 ## 12. Backups and recovery
 
@@ -472,7 +430,7 @@ Logs are JSON with a match ID, room, server and version. They never contain card
 | Event loop delay | Shows overload before CPU does | Over 100 ms for 5 minutes |
 | ALB 5xx, unhealthy tasks | Basic health | Over 1% for 5 minutes; any |
 | Valkey storage and units, DynamoDB throttling | Cost or a hot key | Over twice the normal day; any throttling |
-| Oldest result in the queue, dead-letter queue | Matches finished but not recorded | Over 5 minutes; any |
+| Finished tables not recorded yet | A result is waiting | Over 5 minutes |
 | Failed Discord sign-ins | Discord problem or expired secret | Over 20% for 10 minutes |
 
 - **Dashboard:** one per environment, with a line marking each release. CloudWatch gives three free.
@@ -484,7 +442,7 @@ Logs are JSON with a match ID, room, server and version. They never contain card
 
 Stockholm, US dollars, 730 hours a month, on-demand prices without tax or credits. Published AWS price data read on 22 December 2026.
 
-**Unit prices:** Fargate Arm $0.0356 per vCPU-hour and $0.00392 per GB-hour · ALB $0.02394 per hour and $0.0076 per LCU-hour · public IPv4 $0.005 per hour · Valkey Serverless $0.089 per GB-hour (at least 0.1 GB) and $0.0024 per million units · DynamoDB $0.67 per million write units · SQS $0.40 per million requests after the first million · Frankfurt prices, not rechecked: NAT gateway $0.052 per hour and per GB, logs $0.63 per GB.
+**Unit prices:** Fargate Arm $0.0356 per vCPU-hour and $0.00392 per GB-hour · ALB $0.02394 per hour and $0.0076 per LCU-hour · public IPv4 $0.005 per hour · Valkey Serverless $0.089 per GB-hour (at least 0.1 GB) and $0.0024 per million units · DynamoDB $0.67 per million write units · Frankfurt prices, not rechecked: NAT gateway $0.052 per hour and per GB, logs $0.63 per GB.
 
 ### Student setup
 
@@ -494,82 +452,67 @@ Dev wakes on each push and sleeps at night, assumed 60 hours a month.
 |---|---:|---:|---:|
 | Game servers: one, then two (0.25 vCPU, 0.5 GB) | 7.93 | 15.86 | 0.65 |
 | Load balancer with light traffic | 18.03 | 18.03 | 1.48 |
-| Public IPv4: two for the load balancer, one per server | 10.95 | 14.60 | 0.90 |
+| Public IPv4, one per server | 3.65 | 7.30 | 0.30 |
 | Valkey Serverless (deleted while dev sleeps) | 6.62 | 6.62 | 0.54 |
 | DynamoDB, rounded up | 1.00 | 1.00 | 0.10 |
-| CloudFront Free plan with WAF | 0.00 | 0.00 | 0.00 |
-| SQS, Lambda, Scheduler, inside free allowances | 0.00 | 0.00 | 0.00 |
+| CloudFront, inside its free allowance | 0.00 | 0.00 | 0.00 |
 | Logs, metrics, alarms | 2.15 | 2.15 | 0.45 |
 | Images, files, DNS zone | 0.65 | 0.65 | 0.65 |
-| **Total** | **about 47** | **about 59** | **about 5** |
+| **Total** | **about 40** | **about 52** | **about 4** |
 
-**With dev: about $52 a month while testing, about $64 at launch.** Usage-based lines are estimates. A domain is extra.
+**With dev: about $44 a month while testing, about $56 at launch.** Usage-based lines are estimates. The price of the domain is extra. Mail costs $0.10 per 1,000 messages.
 
 ### Hardened setup, for later
 
-Private subnets with NAT gateways (about $126 for both environments), pay-as-you-go CloudFront with WAF rules (about $22), larger servers, scripted checks and audit logs bring it to roughly $300 a month. These are Terraform settings, not a redesign.
+Private subnets with NAT gateways (about $126 for both environments), WAF rules (about $22), larger servers, scripted checks and audit logs bring it to roughly $300 a month. These are Terraform settings, not a redesign.
 
 ### Spending less
 
 - **Park it.** Remove the load balancer, servers and Valkey between demos: a few dollars a month remain.
-- **Credits.** New AWS customers can get up to $200 over six months. An account on the Free Tier plan cannot use the CloudFront Free plan.
+- **Credits.** New AWS customers can get up to $200 over six months.
 
 ## 15. Decisions for the owner
 
-Decided: AWS only, the mix of always-on servers and serverless parts, Valkey, DynamoDB, separate dev and prod, one push does everything.
+Decided: AWS only, Valkey, DynamoDB, separate dev and prod, one push to dev, one button to prod.
 
 | # | Decision | Recommendation |
 |---|---|---|
 | 1 | Region | Decided: Stockholm. Review Saudi Arabia after launch |
-| 2 | AWS accounts | Three: management, dev, prod |
-| 3 | Prod approval | One click at first. Automatic after about ten clean releases |
+| 2 | AWS accounts | One today. Three later: management, dev, prod |
+| 3 | Prod approval | Decided: the Release button |
 | 4 | Dev schedule | Decided: wakes on a push or a button, sleeps after two unused hours |
-| 5 | Domain name | Buy one in Route 53 or move an existing one. Needed by stage 4 |
-| 6 | Browser play in prod | `DISCORD_ONLY` defaults to true in production. Keep it until website sign-in exists |
+| 5 | Domain name | Buy it at any registrar, then follow [section 8](#domain-and-certificates). Needed for mail |
+| 6 | Browser play in prod | Decided: open (`DISCORD_ONLY=false`), with guests |
 | 7 | Monthly limit | Decided for dev: warnings from $10, limit $20 |
 
 ## 16. Building it
 
-### Terraform layout (proposed)
+### Terraform layout
 
 ```text
 infra/
-  bootstrap/          state bucket and GitHub OIDC, applied once per account
-  org/                accounts, organization policies, Identity Center
-  modules/
-    network/          VPC, subnets, gateway endpoints, optional NAT
-    edge/             CloudFront, WAF, certificates, DNS, static bucket
-    game/             load balancer, ECS service, scaling, optional Cognito login
-    live/             Valkey Serverless
-    data/             DynamoDB tables and backups
-    jobs/             SQS queues, Lambda functions, schedules, SES
-    observability/    logs, alarms, dashboard, budget
-    ci_roles/         GitHub deployment roles
-  envs/
-    dev/              persistent/ and runtime/
-    prod/             persistent/ and runtime/
+  bootstrap/          applied by hand: state bucket, image store, GitHub's role, budget, domain, mail identity
+  modules/game/       network, CloudFront, database, secrets, roles
+    live/             what sleeps: load balancer, servers, scaling, Valkey
+  envs/dev, envs/prod the same module with different settings, each with its own state
 ```
-
-- Dev and prod use the same modules with different settings, so dev is a real copy.
-- `persistent` holds data, DNS, images and CloudFront. `runtime` holds the load balancer, servers and Valkey, so dev can sleep without losing accounts.
-- Each has its own state file, so a mistake in one cannot delete the other.
 
 ### Build order
 
 Each stage ends with something that can be shown working.
 
-| Stage | Build | Finished when |
+| Stage | Build | State, or finished when |
 |---|---|---|
 | **1. Shared tables** | Save, take over, hand over | **Done** |
 | **2. Two real servers** | Valkey store, passing moves between servers, shared lobby | **Done** on one PC: four players on two servers, one server killed |
-| **3. Accounts** | DynamoDB store, sessions, sign-in (steps 1 to 5 of the accounts plan) | Restarting the game keeps accounts |
-| **0. Measure** | Latency tests from Saudi networks, any time before stage 4 | Region confirmed with real numbers |
-| **4. Dev online** | AWS accounts, budgets, network, load balancer, servers, Valkey, DynamoDB, CloudFront | A match can be played at the dev address, and a stranger is refused |
-| **5. Pipeline** | Build, scan, sign, deploy to dev, live tests | One push updates dev and a broken commit is stopped |
-| **6. Prod** | Same modules, approval, alarms, rollback, load test | A deliberately bad release rolls itself back, a killed server loses no match, and a restore test passes |
-| **7. Ranked** | Queue, results through SQS, seasons | The kill tests of the accounts plan pass |
+| **3. Accounts** | DynamoDB store, sessions, sign-in | **Done** |
+| **0. Measure** | Latency tests from Saudi networks | Region confirmed with real numbers |
+| **4. Dev online** | Budget, network, load balancer, servers, Valkey, DynamoDB, CloudFront | **Done** |
+| **5. Pipeline** | Build, deploy to dev, live check | **Done** |
+| **6. Prod** | Same module, Release button. Alarms, rollback and load test are not built | A deliberately bad release rolls itself back, a killed server loses no match, and a restore test passes |
+| **7. Ranked** | Queue, results, seasons | Built. The accounts plan names what is missing |
 
-Tear down with `terraform -chdir=infra/envs/<env>/runtime destroy`, dev first, reading the plan before typing yes. To remove an environment completely, also cancel the CloudFront plan, turn off deletion protection on purpose, then destroy `persistent`. **This permanently deletes player data.** Take a backup first.
+To stop paying by the hour, use "Dev site" with "sleep" and "Release" with "close". To remove an environment completely, turn off deletion protection on purpose and destroy `infra/envs/<env>`, dev first, reading the plan before typing yes. **This permanently deletes player data.** Take a backup first.
 
 ### Main risks
 
@@ -578,12 +521,11 @@ Tear down with `terraform -chdir=infra/envs/<env>/runtime destroy`, dev first, r
 | Passing moves between servers adds delay or bugs | Stage 2 proves it on one PC before any AWS cost |
 | Discord's proxy changes headers, paths or addresses | Test every release in dev through a real Activity |
 | Valkey Serverless runs in cluster mode only | Keep everything about one table under one key |
-| CloudFront Free plan limits are exceeded | AWS does not bill extra but may slow delivery. Watch usage and move to the $15 plan |
 | Too much to build for one student | Stages 1 to 5 are already a complete, explainable project |
 
 ### Explaining this in an interview
 
-**In 30 seconds:** "It is a real-time card game. Matches are long and live, so I keep each table in shared memory with one owner at a time. If a server crashes or is replaced, another one takes the table and players keep the same cards. Live play runs on Fargate, and everything short, such as saving results, runs on SQS and Lambda."
+**In 30 seconds:** "It is a real-time card game. Matches are long and live, so I keep each table in shared memory with one owner at a time. If a server crashes or is replaced, another one takes the table and players keep the same cards. It runs on Fargate, and results go to DynamoDB in one transaction."
 
 Say "designed" until a stage is built, and "built" only for finished stages.
 
@@ -594,10 +536,10 @@ Say "designed" until a stage is built, and "built" only for finished stages.
 | Why both Valkey and DynamoDB? | One is fast and temporary, the other is permanent |
 | How do you stop two servers running one table? | A lease, and a check on every save. A server that lost its lease cannot write |
 | Why Europe for Saudi players? | Bahrain and the UAE lost capacity in 2026, and the Saudi Region was not open. A turn-based game can accept about 100 ms |
-| Why public subnets? | It saves about $38 a month per NAT gateway. Inbound traffic is still limited to the load balancer |
-| How do you know prod runs what you tested? | The same digest, and a signature check |
+| Why public subnets? | It saves about $38 a month per NAT gateway. Only the load balancer, which is private, can reach the servers |
+| How do you know prod runs what you tested? | The same digest, and Release refuses anything else |
 
-**AWS SAA topics covered:** multi-account design, VPC and endpoints, load balancing, CloudFront, ECS scaling, ElastiCache, DynamoDB, SQS and dead-letter queues, Lambda, IAM roles and OIDC, backups, high availability and cost trade-offs.
+**AWS SAA topics covered:** VPC and endpoints, load balancing, CloudFront, Route 53 and certificates, ECS scaling, ElastiCache, DynamoDB, SES, IAM roles and OIDC, backups, high availability and cost trade-offs.
 
 ## 17. Sources
 
@@ -610,14 +552,15 @@ All read on 22 December 2026. Prices come from the public data files that AWS's 
 
 **Prices**
 - [Fargate](https://aws.amazon.com/fargate/pricing/) · [Load balancing](https://aws.amazon.com/elasticloadbalancing/pricing/) · [VPC, IPv4 and NAT](https://aws.amazon.com/vpc/pricing/) · [CloudFront plans](https://aws.amazon.com/cloudfront/pricing/) · [CloudFront pay-as-you-go](https://aws.amazon.com/cloudfront/pricing/pay-as-you-go/) · [WAF](https://aws.amazon.com/waf/pricing/)
-- [ElastiCache](https://aws.amazon.com/elasticache/pricing/) · [DynamoDB](https://aws.amazon.com/dynamodb/pricing/on-demand/) · [SQS](https://aws.amazon.com/sqs/pricing/) · [Lambda](https://aws.amazon.com/lambda/pricing/) · [RDS for PostgreSQL](https://aws.amazon.com/rds/postgresql/pricing/) · [CloudWatch](https://aws.amazon.com/cloudwatch/pricing/) · [Secrets Manager](https://aws.amazon.com/secrets-manager/pricing/) · [Systems Manager](https://aws.amazon.com/systems-manager/pricing/) · [Budgets](https://aws.amazon.com/aws-cost-management/aws-budgets/pricing/) · [Free Tier](https://aws.amazon.com/free/)
+- [ElastiCache](https://aws.amazon.com/elasticache/pricing/) · [DynamoDB](https://aws.amazon.com/dynamodb/pricing/on-demand/) · [SES](https://aws.amazon.com/ses/pricing/) · [RDS for PostgreSQL](https://aws.amazon.com/rds/postgresql/pricing/) · [CloudWatch](https://aws.amazon.com/cloudwatch/pricing/) · [Secrets Manager](https://aws.amazon.com/secrets-manager/pricing/) · [Systems Manager](https://aws.amazon.com/systems-manager/pricing/) · [Budgets](https://aws.amazon.com/aws-cost-management/aws-budgets/pricing/) · [Free Tier](https://aws.amazon.com/free/)
 
 **Behaviour and limits**
 - ECS: [stop timeout](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_definition_parameters.html) · [Fargate maintenance](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-maintenance.html) · [Express Mode](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/express-service-overview.html)
 - [App Runner availability change](https://docs.aws.amazon.com/apprunner/latest/dg/apprunner-availability-change.html) · [API Gateway WebSocket limits](https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-execution-service-websocket-limits-table.html)
-- ALB: [target groups and stickiness](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html) · [login](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/listener-authenticate-users.html) · [path rewrites](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/rule-transforms.html) · [limits](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-limits.html)
-- Valkey: [serverless design](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.corecomponents.html) · [supported commands](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/SupportedCommands.html). SQS: [delay queues](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-delay-queues.html)
+- ALB: [target groups and stickiness](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html) · [path rewrites](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/rule-transforms.html) · [limits](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-limits.html)
+- Valkey: [serverless design](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.corecomponents.html) · [supported commands](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/SupportedCommands.html)
 - CloudFront: [flat-rate plans](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/flat-rate-pricing-plan.html) · [WebSockets](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/distribution-working-with.websockets.html) · [VPC origins](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-vpc-origins.html) · [quotas](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html) · [edge locations](https://aws.amazon.com/cloudfront/features/)
+- Domain and mail: [certificate checks](https://docs.aws.amazon.com/acm/latest/userguide/dns-validation.html) · [SES records per Region](https://docs.aws.amazon.com/general/latest/gr/ses.html)
 - GitHub: [environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) · [OIDC with AWS](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws) · [image signatures](https://docs.github.com/en/actions/concepts/security/artifact-attestations)
 - Discord: [networking and cookies](https://docs.discord.com/developers/activities/development-guides/networking) · [local development and URL mapping](https://docs.discord.com/developers/activities/development-guides/local-development)
 - [Socket.IO Redis adapter](https://socket.io/docs/v4/redis-adapter/) · [Terraform S3 state locking](https://developer.hashicorp.com/terraform/language/backend/s3)

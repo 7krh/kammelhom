@@ -1,0 +1,88 @@
+import { Router, type Response } from 'express';
+import { isSame, isToken, randomToken, sha256 } from '../auth/crypto.js';
+import { clearCookie, fail, handle, readCookie, sessionOf, setCookie, setSessionCookie } from '../auth/http.js';
+import type { DevPerson } from '../auth/passes.js';
+import type { Sessions } from '../auth/sessions.js';
+import { config } from '../config.js';
+import { limitByAddress } from '../net/rateLimit.js';
+import type { Accounts } from '../store/accounts.js';
+
+const DOOR_COOKIE = 'door';
+const DOOR_MS = 10 * 60_000;
+
+/** A page instead of a redirect, so a failure cannot go round in circles. */
+function showPage(res: Response, status: number, text: string): void {
+  res.status(status).send(
+    `<!doctype html><meta name="viewport" content="width=device-width"><title>Kammelhom dev</title><body style="display:grid;place-items:center;min-height:90vh;font:20px sans-serif;background:#dcc9a3;color:#3a2f27"><p>${text}</p>`
+  );
+}
+
+/** Asks the real site who the pass belongs to. Null if the pass is not good. */
+async function personOf(code: string, verifier: string): Promise<DevPerson | null> {
+  const res = await fetch(`${config.realSite}/api/dev/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code, verifier }),
+    redirect: 'error',
+    signal: AbortSignal.timeout(8000),
+  });
+  if (res.status === 403) return null;
+  if (!res.ok) throw new Error(`real site: HTTP ${res.status}`);
+  const { person } = (await res.json()) as { person?: DevPerson };
+  if (typeof person?.discordId !== 'string' || !person.discordId) throw new Error('real site: no person');
+  return person;
+}
+
+/** On the dev site: lets in who brings a pass from the real site. See docs/architecture/one-sign-in.md */
+export function createDoorRouter(accounts: Accounts, sessions: Sessions): Router {
+  const router = Router();
+  router.use('/door', limitByAddress());
+
+  async function startSession({ discordId, name, avatarUrl }: DevPerson): Promise<string> {
+    const userId = await accounts.signIn({ method: 'discord', subject: discordId, label: name, name, avatarUrl });
+    return sessions.start(userId, 'discord', true);
+  }
+
+  router.get('/door/start', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!config.realSite) return showPage(res, 503, 'The dev site is not set up yet.');
+    const [state, verifier] = [randomToken(), randomToken()];
+    setCookie(res, DOOR_COOKIE, `${state}.${verifier}`, DOOR_MS);
+    const params = new URLSearchParams({ state, challenge: sha256(verifier, 'base64url') });
+    res.redirect(`${config.realSite}/api/dev/enter?${params}`);
+  });
+
+  router.get('/door/callback', async (req, res) => {
+    const [ourState, verifier] = (readCookie(req.headers, DOOR_COOKIE) ?? '').split('.');
+    clearCookie(res, DOOR_COOKIE);
+    res.setHeader('Cache-Control', 'no-store');
+    const { code, state } = req.query;
+    const isOurs = isToken(ourState) && isToken(verifier) && isToken(state) && isSame(state, ourState);
+    try {
+      const person = config.realSite && isOurs && isToken(code) ? await personOf(code, verifier) : null;
+      if (person) {
+        setSessionCookie(res, await startSession(person));
+        const before = sessionOf(req);
+        if (before) await sessions.end(before);
+        return res.redirect('/');
+      }
+    } catch (err) {
+      console.error('[door] sign-in failed:', (err as Error).message);
+    }
+    showPage(res, 403, 'Could not open the dev site. <a href="/api/door/start">Try again</a>');
+  });
+
+  /** For the Activity, where cookies do not work: it gets the session itself. */
+  router.post('/door/pass', handle(async (req, res) => {
+    if (!config.realSite) return fail(res, 'NOT_CONFIGURED');
+    const { code, verifier } = (req.body ?? {}) as { code?: unknown; verifier?: unknown };
+    if (!isToken(code) || !isToken(verifier)) return fail(res, 'INVALID');
+    const person = await personOf(code, verifier);
+    if (!person) return fail(res, 'NOT_ALLOWED');
+    const session = await startSession(person);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, session, name: person.name, avatarUrl: person.avatarUrl });
+  }));
+
+  return router;
+}

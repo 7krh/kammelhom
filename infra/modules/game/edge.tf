@@ -2,21 +2,53 @@ data "aws_cloudfront_cache_policy" "off" { name = "Managed-CachingDisabled" }
 data "aws_cloudfront_cache_policy" "on" { name = "Managed-CachingOptimized" }
 data "aws_cloudfront_origin_request_policy" "all" { name = "Managed-AllViewer" }
 
+locals {
+  hosts = var.domain == "" ? [] : [for host in var.hosts : "${host}${var.domain}"]
+  url   = "https://${var.domain == "" ? aws_cloudfront_distribution.this.domain_name : local.hosts[0]}"
+}
+
+# Not ready yet: the plan fails here and nothing changes
+data "aws_acm_certificate" "domain" {
+  count       = var.domain == "" ? 0 : 1
+  region      = "us-east-1"
+  domain      = var.domain
+  statuses    = ["ISSUED"]
+  most_recent = true
+}
+
+data "aws_route53_zone" "domain" {
+  count = var.domain == "" ? 0 : 1
+  name  = var.domain
+}
+
+resource "aws_route53_record" "site" {
+  for_each = { for pair in setproduct(local.hosts, ["A", "AAAA"]) : join(" ", pair) => { name = pair[0], type = pair[1] } }
+  zone_id  = data.aws_route53_zone.domain[0].id
+  name     = each.value.name
+  type     = each.value.type
+  alias {
+    name                   = aws_cloudfront_distribution.this.domain_name
+    zone_id                = aws_cloudfront_distribution.this.hosted_zone_id
+    evaluate_target_health = false
+  }
+}
+
 resource "random_password" "developer_key" {
   count   = var.developers_only ? 1 : 0
   length  = 40
   special = false
 }
 
-# Lets developers in, and answers for the servers while they sleep
+# Lets developers in, leads other addresses to the domain, and answers for the servers while they sleep
 resource "aws_cloudfront_function" "gate" {
-  count   = var.developers_only || !var.awake ? 1 : 0
+  count   = var.developers_only || !var.awake || var.domain != "" ? 1 : 0
   name    = "${var.name}-gate"
   runtime = "cloudfront-js-2.0"
   publish = true
   code = templatefile("${path.module}/gate.js", {
     key   = var.developers_only ? random_password.developer_key[0].result : ""
     awake = var.awake
+    host  = var.domain == "" ? "" : local.hosts[0]
   })
   lifecycle { create_before_destroy = true }
 }
@@ -28,7 +60,9 @@ resource "aws_cloudfront_distribution" "this" {
   http_version    = "http2and3"
   price_class     = "PriceClass_All" # the cheaper classes leave out the Middle East
 
-  # The address of this distribution never changes, asleep or awake: Discord and Google know it
+  aliases = local.hosts
+
+  # The cloudfront.net address never changes and keeps working beside the domain
   origin {
     origin_id   = "game"
     domain_name = var.awake ? module.live[0].origin.domain : "asleep.invalid" # the gate answers, and no such place exists
@@ -87,11 +121,16 @@ resource "aws_cloudfront_distribution" "this" {
   restrictions {
     geo_restriction { restriction_type = "none" }
   }
-  viewer_certificate { cloudfront_default_certificate = true }
+  viewer_certificate {
+    cloudfront_default_certificate = var.domain == ""
+    acm_certificate_arn            = one(data.aws_acm_certificate.domain[*].arn)
+    ssl_support_method             = var.domain == "" ? null : "sni-only"
+    minimum_protocol_version       = var.domain == "" ? null : "TLSv1.2_2021"
+  }
 }
 
 output "url" {
-  value = "https://${aws_cloudfront_distribution.this.domain_name}"
+  value = local.url
 }
 
 output "developer_key" {

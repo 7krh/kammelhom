@@ -1,3 +1,5 @@
+import type { SiteConfig } from '@kammelhom/engine';
+
 export interface DiscordIdentity {
   inDiscord: boolean;
   /** True in production when opened outside Discord (shows Discord-only gate). */
@@ -7,6 +9,8 @@ export interface DiscordIdentity {
   username: string;
   avatarUrl?: string;
   instanceId?: string;
+  /** Set on the dev site only. */
+  dev?: { realGame?: string };
 }
 
 export function isRunningInsideDiscord(): boolean {
@@ -14,25 +18,73 @@ export function isRunningInsideDiscord(): boolean {
   return params.has('frame_id') && params.has('instance_id');
 }
 
-async function fetchClientId(): Promise<string | null> {
+/** The dev game, opened from the real one inside Discord. */
+export const isDevInDiscord = () => isRunningInsideDiscord() && window.location.pathname.startsWith('/dev/');
+
+/** Where the server of this game answers. Inside Discord everything goes through its proxy. */
+export const serverUrl = (path: string) =>
+  isRunningInsideDiscord() ? `/.proxy${isDevInDiscord() ? '/dev' : ''}${path}` : path;
+
+/** The real game, from the dev game inside Discord. */
+export const realGameInDiscord = () => `/${window.location.search}`;
+
+async function fetchConfig(): Promise<SiteConfig | null> {
   try {
-    const res = await fetch('/.proxy/api/config');
-    if (res.ok) return ((await res.json()) as { discordClientId: string | null }).discordClientId;
+    const res = await fetch(serverUrl('/api/config'));
+    if (res.ok) return (await res.json()) as SiteConfig;
   } catch {
-    // goes on as if none was set
+    // goes on as if nothing was set
   }
   return null;
 }
 
 const SESSION_KEY = 'kammelhom_session';
+const DOOR_KEY = 'kammelhom_door';
 
-async function askSession(url: string, body: object): Promise<{ session?: string } | 'refused'> {
+/** The pass the real game gave, `code.verifier`. Taken out of the address before anything else runs. */
+const pass = (() => {
+  if (!isDevInDiscord() || !window.location.hash.startsWith('#pass=')) return null;
+  const found = window.location.hash.slice('#pass='.length);
+  window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  return found;
+})();
+
+interface DoorAnswer {
+  session: string;
+  name: string;
+  avatarUrl?: string;
+}
+
+/** Trades the pass for a session on dev. A pass works once, so a reloaded page goes on with what it got. */
+async function enterDev(): Promise<DoorAnswer> {
+  if (pass === null) {
+    const before = sessionStorage.getItem(DOOR_KEY);
+    if (before === null) throw new Error('No pass');
+    return JSON.parse(before) as DoorAnswer;
+  }
+  sessionStorage.removeItem(DOOR_KEY);
+  const dot = pass.lastIndexOf('.');
+  const res = await fetch(serverUrl('/api/door/pass'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code: pass.slice(0, dot), verifier: pass.slice(dot + 1) }),
+  });
+  if (!res.ok) throw new Error(`Pass HTTP ${res.status}`);
+  const { session, name, avatarUrl } = (await res.json()) as DoorAnswer;
+  if (!session) throw new Error('Pass without a session');
+  sessionStorage.setItem(DOOR_KEY, JSON.stringify({ session, name, avatarUrl }));
+  return { session, name, avatarUrl };
+}
+let entering: Promise<DoorAnswer> | undefined;
+
+async function askSession(url: string, body: object): Promise<{ session?: string } | 'refused' | 'no-pass'> {
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
   if (res.status === 401) return 'refused';
+  if (res.status === 403) return 'no-pass';
   if (!res.ok) throw new Error(`Session HTTP ${res.status}`);
   return (await res.json()) as { session?: string };
 }
@@ -41,11 +93,21 @@ async function askSession(url: string, body: object): Promise<{ session?: string
  * On the website the session is in a cookie that scripts cannot read. Continues it, or starts a guest.
  * False when only Discord players may join.
  */
-async function websiteSession(): Promise<boolean> {
+async function websiteSession(config: Promise<SiteConfig | null>): Promise<boolean> {
   // Before cookies, guests had their session here. The server swaps it for a cookie, once.
   const old = localStorage.getItem(SESSION_KEY);
   const answer = await askSession('/api/session', { session: old ?? undefined });
   if (answer === 'refused') return false;
+  if (answer === 'no-pass') {
+    // Dev asks the real site who this is. Only once: after that the player presses "try again".
+    const asked = sessionStorage.getItem(DOOR_KEY) !== null;
+    sessionStorage.removeItem(DOOR_KEY);
+    if (asked || (await config)?.site !== 'dev') throw new Error('Not allowed here');
+    sessionStorage.setItem(DOOR_KEY, 'asked');
+    window.location.replace('/api/door/start');
+    return new Promise(() => {}); // the page is leaving
+  }
+  sessionStorage.removeItem(DOOR_KEY);
   if (old !== null) localStorage.removeItem(SESSION_KEY);
   return true;
 }
@@ -53,14 +115,14 @@ async function websiteSession(): Promise<boolean> {
 /** For developing inside Discord without a client ID. */
 async function activityGuest(): Promise<string> {
   const known = localStorage.getItem(SESSION_KEY) ?? undefined;
-  const answer = await askSession('/.proxy/api/session', { client: 'activity', session: known });
-  if (answer === 'refused' || !answer.session) throw new Error('No guests here');
+  const answer = await askSession(serverUrl('/api/session'), { client: 'activity', session: known });
+  if (typeof answer === 'string' || !answer.session) throw new Error('No guests here');
   localStorage.setItem(SESSION_KEY, answer.session);
   return answer.session;
 }
 
 /**
- * Signs the player in: with Discord inside a Discord Activity, otherwise as a guest.
+ * Signs the player in: with Discord inside a Discord Activity (on dev with the pass), otherwise as a guest.
  * Throws when sign-in fails, so nobody plays without a session.
  */
 export async function initDiscordIdentity(): Promise<DiscordIdentity> {
@@ -69,18 +131,35 @@ export async function initDiscordIdentity(): Promise<DiscordIdentity> {
 
   if (!inDiscord) {
     const forcePreviewGate = params.get('preview') === 'discord-gate';
-    const blocked = forcePreviewGate || !(await websiteSession());
+    const asking = fetchConfig();
+    const blocked = forcePreviewGate || !(await websiteSession(asking));
+    const config = await asking;
     return {
       inDiscord: false,
       discordOnlyBlocked: blocked,
       session: blocked ? null : '',
       username: 'أبو محمد',
+      dev: config?.site === 'dev' ? { realGame: config.realSite } : undefined,
+    };
+  }
+
+  if (isDevInDiscord()) {
+    entering ??= enterDev();
+    const { session, name, avatarUrl } = await entering;
+    return {
+      inDiscord: true,
+      discordOnlyBlocked: false,
+      session,
+      username: name,
+      avatarUrl,
+      instanceId: params.get('instance_id') ?? undefined,
+      dev: { realGame: realGameInDiscord() },
     };
   }
 
   const clientId =
     (import.meta.env.VITE_DISCORD_CLIENT_ID as string | undefined)?.trim() ||
-    (await fetchClientId());
+    (await fetchConfig())?.discordClientId;
 
   if (!clientId) {
     return {
@@ -105,7 +184,7 @@ export async function initDiscordIdentity(): Promise<DiscordIdentity> {
     scope: ['identify'],
   });
 
-  const tokenRes = await fetch('/.proxy/api/token', {
+  const tokenRes = await fetch(serverUrl('/api/token'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ code }),

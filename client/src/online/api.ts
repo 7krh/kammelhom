@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Me, OnlineFailure } from '@kammelhom/engine';
-import { isRunningInsideDiscord } from '../discord/sdk';
+import { serverUrl } from '../discord/sdk';
 
 /** LIMIT means "too many of these", or `tooFast`: too many requests. */
 export type Failure = OnlineFailure & { tooFast?: boolean };
@@ -10,7 +10,7 @@ let token: string | null = null;
 /** The Discord Activity has no cookie, so it sends its session with every request. */
 export const setApiToken = (session: string | null) => void (token = session);
 
-export const apiUrl = (path: string) => `${isRunningInsideDiscord() ? '/.proxy' : ''}/api${path}`;
+export const apiUrl = (path: string) => serverUrl(`/api${path}`);
 
 /** Never throws: no connection or a broken answer counts as UNAVAILABLE. */
 export async function api<T = object>(method: string, path: string, body?: unknown): Promise<Answer<T>> {

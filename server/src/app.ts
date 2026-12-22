@@ -4,9 +4,10 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
-import { developersOnly } from './auth/developers.js';
+import { developersOnly, hasDevSite } from './auth/developers.js';
 import { checkOrigin, findSession, isAllowedOrigin, playerOf, readCookie } from './auth/http.js';
 import { LiveSessions } from './auth/liveSessions.js';
+import { Passes } from './auth/passes.js';
 import { Sessions } from './auth/sessions.js';
 import { config } from './config.js';
 import { Leagues } from './leagues/leagues.js';
@@ -18,6 +19,8 @@ import { Reports } from './reports/reports.js';
 import { createRankedRouter } from './ranked/routes.js';
 import { RoomManager } from './rooms/RoomManager.js';
 import { availableMethods, createAuthRouter } from './routes/auth.js';
+import { createDevRouter } from './routes/dev.js';
+import { createDoorRouter } from './routes/door.js';
 import { createMeRouter } from './routes/me.js';
 import { createReportRouter } from './routes/report.js';
 import { createSessionRouter } from './routes/session.js';
@@ -82,12 +85,17 @@ export function createKammelhomServer(options?: {
   const mailer = options?.mailer ?? createMailer();
   const reports = new Reports(db, createGitHub());
 
-  const door = config.developersOnly ? developersOnly(sessions, accounts) : null;
-  if (door) app.use(door.http);
+  const door = config.developersOnly ? developersOnly(sessions) : null;
 
   // API routes (also reachable via Discord's /.proxy/api/*)
   const api = express.Router();
+  if (door) {
+    app.use(door.pages);
+    api.use(door.api);
+  }
   api.use(checkOrigin, createSessionRouter(accounts, sessions), findSession(sessions));
+  if (door) api.use(createDoorRouter(accounts, sessions));
+  if (hasDevSite) api.use(createDevRouter(new Passes(db, accounts)));
   api.use(createAuthRouter({ db, accounts, sessions, live, mailer }));
   api.use(createMeRouter(accounts, leagues, live, availableMethods(mailer)));
   api.use(createReportRouter(db, reports));
@@ -136,8 +144,8 @@ export function createKammelhomServer(options?: {
     try {
       const token = auth.session ?? readCookie(headers, 'session');
       const session = await sessions.verify(token);
-      if (!session || (door && !(await door.mayConnect(headers, token)))) return next(new Error('unauthorized'));
-      Object.assign(socket.data, { user: session.user, startedAt: session.startedAt });
+      if (!session || (door && !door.mayEnter(headers, session))) return next(new Error('unauthorized'));
+      Object.assign(socket.data, { user: session.user, startedAt: session.startedAt, endsAt: session.endsAt });
       next();
     } catch (err) {
       console.error('[session] could not check a connection:', (err as Error).message);

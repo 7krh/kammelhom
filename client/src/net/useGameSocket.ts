@@ -22,7 +22,7 @@ import {
   TrickPlay,
   teamOf,
 } from '@kammelhom/engine';
-import { isRunningInsideDiscord } from '../discord/sdk';
+import { serverUrl } from '../discord/sdk';
 import { createGameAudio } from '../audio/gameAudio';
 import { soundEngine } from '../audio/sounds';
 import type { VoiceActorId } from '../audio/voiceActors';
@@ -186,12 +186,8 @@ export function useGameSocket(session: string | null) {
 
   useEffect(() => {
     if (session === null) return;
-    const socketPath = isRunningInsideDiscord()
-      ? '/.proxy/socket.io'
-      : '/socket.io';
-
     const socket = io({
-      path: socketPath,
+      path: serverUrl('/socket.io'),
       transports: ['websocket'], // with several servers, polling would need sticky sessions
       auth: session ? { session } : {},
     });

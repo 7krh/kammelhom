@@ -151,12 +151,15 @@ jobs:
     permissions:
       contents: read
       id-token: write # lets AWS check who is asking, instead of a stored key
+    outputs:
+      url: ${{ steps.apply.outputs.url }}
     env:
       TF_IN_AUTOMATION: 'true'
       TF_VAR_region: ${{ vars.AWS_REGION }}
       TF_VAR_awake: 'true'
       TF_VAR_settings: ${{ vars.DEV_SETTINGS || '{}' }}
       TF_VAR_mail_from: ${{ vars.DEV_MAIL_FROM }}
+      TF_VAR_domain: ${{ vars.DOMAIN }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -192,16 +195,26 @@ jobs:
           terraform_wrapper: false
 
       - name: Update AWS and release
+        id: apply
         working-directory: infra/envs/dev
         env:
           TF_VAR_image: ${{ vars.ECR_REPOSITORY }}@${{ steps.image.outputs.digest }}
         run: |
           terraform init -input=false -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}" -backend-config="region=${{ vars.AWS_REGION }}"
           terraform apply -input=false -auto-approve
-          KEY=$(terraform output -raw developer_key)
-          echo "::add-mask::$KEY"
-          echo "DEVELOPER_KEY=$KEY" >> "$GITHUB_ENV"
-          echo "BASE_URL=$(terraform output -raw url)" >> "$GITHUB_ENV"
+          echo "url=$(terraform output -raw url)" >> "$GITHUB_OUTPUT"
+          echo "Dev site: $(terraform output -raw url)" >> "$GITHUB_STEP_SUMMARY"
+
+  # Runs packages from npm, so it gets no access to AWS. GitHub drops job outputs that hold a secret, so the
+  # key comes from a repository secret. Set it once, and again if Terraform ever makes a new key:
+  #   terraform -chdir=infra/envs/dev output -raw developer_key | gh secret set DEVELOPER_KEY
+  check-dev:
+    name: Play on the dev site
+    needs: deploy-dev
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
@@ -209,8 +222,13 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Play on the dev site
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Four players meet at one table
+        env:
+          BASE_URL: ${{ needs.deploy-dev.outputs.url }}
+          DEVELOPER_KEY: ${{ secrets.DEVELOPER_KEY }}
         run: |
-          npm ci
+          [ -n "$DEVELOPER_KEY" ] || { echo "::error::The repository secret DEVELOPER_KEY is missing, see ci.yml"; exit 1; }
           node e2e/live-check.mjs
-          echo "Dev site: $BASE_URL" >> "$GITHUB_STEP_SUMMARY"
