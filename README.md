@@ -4,7 +4,7 @@
 
 # Kammelhom · كمّلهم
 
-**Saudi Baloot with your friends, in the browser or inside Discord. Free, with no ads.**
+**A free Baloot game for the browser and Discord, with no ads.**
 
 ### [▶ Play now](https://d274n3q1xv17wr.cloudfront.net) · [Add to Discord](https://discord.com/oauth2/authorize?client_id=1582105128461410447)
 

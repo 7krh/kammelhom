@@ -23,7 +23,7 @@ interface ReportDialogProps {
   onClose: () => void;
 }
 
-/** Sends a problem or an idea. It becomes a public issue, so the player sees everything that goes with it. */
+/** Sends a problem or an idea. It becomes a public issue. The privacy page says what goes with it. */
 const ReportDialog: React.FC<ReportDialogProps> = ({ screen, error: crash, onClose }) => {
   const language = useLang();
   const [kind, setKind] = useState<ProblemReport['kind']>(crash ? 'crash' : 'bug');
@@ -38,13 +38,6 @@ const ReportDialog: React.FC<ReportDialogProps> = ({ screen, error: crash, onClo
     language,
     device,
     ...(crash && { error: crash }),
-  };
-  const labels: Record<keyof typeof details, string> = {
-    version: t('الإصدار'),
-    screen: t('الشاشة'),
-    language: t('اللغة'),
-    device: t('الجهاز'),
-    error: t('الخطأ'),
   };
 
   return (
@@ -97,19 +90,6 @@ const ReportDialog: React.FC<ReportDialogProps> = ({ screen, error: crash, onClo
           <p className="text-sm font-bold text-[#f0c662] leading-relaxed">
             {t('البلاغ ينشر للعامة على GitHub، فلا تكتب اسمك أو رقمك أو أي معلومة شخصية.')}
           </p>
-          <div>
-            <h3 className={`${LABEL} mb-1.5`}>{t('ينرسل معه هذا فقط')}</h3>
-            <dl data-testid="report-details" className="rounded-xl bg-black/20 px-3.5 py-2 text-sm font-semibold">
-              {(Object.keys(details) as Array<keyof typeof details>).map((key) => (
-                <div key={key} className="py-1 flex gap-3">
-                  <dt className="w-16 shrink-0 text-[#d9c7a4]">{labels[key]}</dt>
-                  <dd dir="ltr" className="flex-1 min-w-0 text-end rtl:text-start break-words whitespace-pre-wrap max-h-28 overflow-y-auto">
-                    {details[key]}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </div>
           <Problem error={error} />
           <button
             type="submit"

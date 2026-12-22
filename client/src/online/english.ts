@@ -250,12 +250,6 @@ addEnglish({
   'وش تقترح؟': 'What do you suggest?',
   'وش كنت تسوي؟ (اختياري)': 'What were you doing? (optional)',
   'البلاغ ينشر للعامة على GitHub، فلا تكتب اسمك أو رقمك أو أي معلومة شخصية.': "Your report becomes public on GitHub, so don't write your name, number or anything personal.",
-  'ينرسل معه هذا فقط': 'Only this is sent with it',
-  'الإصدار': 'Version',
-  'الشاشة': 'Screen',
-  'اللغة': 'Language',
-  'الجهاز': 'Device',
-  'الخطأ': 'Error',
   'وصلنا بلاغك، شكراً لك': 'We got your report, thank you',
   'اسم المستخدم': 'Username',
 });

@@ -206,7 +206,7 @@ revoked tokens, which is the same lookup with more parts.
 
 ## 4. Privacy
 
-This section is the design, and some of it is not built. What the game does today is in its
+This section is the design, and some of it is not built. Players read a short version on the
 [privacy page](../../client/public/privacy.html).
 
 ### What is stored
