@@ -33,6 +33,7 @@ import { HandCard } from './HandCard';
 import { QaydCatchTray } from '../modals/QaydModal';
 import { CircularTimer } from './CircularTimer';
 import { ProjectDeclarationPanel } from './ProjectDeclarationPanel';
+import { dir, t } from '../../i18n';
 
 interface BottomDockProps {
   match: ClientMatchView;
@@ -206,7 +207,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
     if (round.biddingPhase !== plannedBid.biddingPhase) {
       setPlannedBid(null);
       if (round.biddingPhase !== 'settled') {
-        actionsRef.current.onNotify('تغيّر الشراء قبل دورك، اختر من جديد');
+        actionsRef.current.onNotify(t('تغيّر الشراء قبل دورك، اختر من جديد'));
       }
     }
   }, [biddingPredetermination, plannedBid, round?.biddingPhase]);
@@ -216,7 +217,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
     if (!biddingPredetermination || !plannedBid || !controls.bidding.isLiveTurn) return;
     if (!isPlannedBidStillValid(match, plannedBid)) {
       setPlannedBid(null);
-      actionsRef.current.onNotify('اختيارك المسبق ما عاد متاح، اختر من جديد');
+      actionsRef.current.onNotify(t('اختيارك المسبق ما عاد متاح، اختر من جديد'));
       return;
     }
     const toFire = plannedBid;
@@ -235,7 +236,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
     if (decision !== 'play') {
       setQueuedCard(null);
       if (decision === 'blocked') {
-        actionsRef.current.onNotify('الورقة اللي اخترتها ما تمشي على هذا اللون، اختر غيرها');
+        actionsRef.current.onNotify(t('الورقة اللي اخترتها ما تمشي على هذا اللون، اختر غيرها'));
       }
       return;
     }
@@ -358,7 +359,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
 
     // Rule: clicking Sawa with >4 cards shows localized error and NEVER emits `game:sawa`!
     if (sb.blockedMessageAr) {
-      onNotify(sb.blockedMessageAr);
+      onNotify(t(sb.blockedMessageAr));
       return;
     }
 
@@ -394,7 +395,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
 
   return (
     <div
-      dir="rtl"
+      dir={dir()}
       className="relative flex flex-col items-center select-none w-full"
       style={{ width: `${dockWidth}px` }}
     >
@@ -402,11 +403,11 @@ export const BottomDock: React.FC<BottomDockProps> = ({
       {myCallout && (
         <div
           key={myCallout.id}
-          dir="rtl"
+          dir={dir()}
           className={`animate-pop-in absolute z-[15] whitespace-nowrap rounded-2xl say px-7 py-1 text-[33px] font-bold ${calloutAccent}`}
           style={{ left: '60%', bottom: dockHeight + 14 }}
         >
-          {myCallout.text}
+          {t(myCallout.text)}
         </div>
       )}
 
@@ -482,13 +483,13 @@ export const BottomDock: React.FC<BottomDockProps> = ({
 
         {controls.panels.sawaConfirmPanelOpen && (
           <div
-            dir="rtl"
+            dir={dir()}
             data-testid="sawa-confirm-panel"
             style={{ marginBottom: trayGap }}
             className="animate-sawa-slide absolute bottom-full left-[2%] z-30 w-[96%] bg-[#36383c]/96 border-2 border-amber-400/50 rounded-t-[24px] rounded-b-[14px] px-5 py-4 shadow-[0_-8px_28px_rgba(0,0,0,0.5)] flex flex-col gap-3 select-none"
           >
             <p className="text-[22px] font-bold text-slate-100 text-center">
-              اضغط تأكيد السوا لإتمام السوا بالأوراق الحالية. بإمكانك التراجع بالضغط على إلغاء.
+              {t('اضغط تأكيد السوا لإتمام السوا بالأوراق الحالية. بإمكانك التراجع بالضغط على إلغاء.')}
             </p>
             <div className="flex items-center justify-center gap-3">
               <button
@@ -497,7 +498,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                 onClick={handleConfirmSawa}
                 className="btn-go flex-1 py-3.5 rounded-2xl text-[26px] font-bold cursor-pointer"
               >
-                تأكيد السوا
+                {t('تأكيد السوا')}
               </button>
               <button
                 type="button"
@@ -505,7 +506,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                 onClick={() => setSawaPanelOpen(false)}
                 className="btn-night px-8 py-3.5 rounded-2xl text-[25px] font-bold cursor-pointer"
               >
-                إلغاء
+                {t('إلغاء')}
               </button>
             </div>
             <label className="flex items-center justify-center gap-2 text-[19px] font-semibold text-slate-300 cursor-pointer">
@@ -515,7 +516,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                 onChange={(e) => setDontConfirmSawaAgain(e.target.checked)}
                 className="w-5 h-5 accent-amber-400"
               />
-              <span>لا تكرر هذا التأكيد</span>
+              <span>{t('لا تكرر هذا التأكيد')}</span>
             </label>
           </div>
         )}
@@ -525,11 +526,11 @@ export const BottomDock: React.FC<BottomDockProps> = ({
           style={{ height: isPhone ? 62 : 66, marginBottom: isPhone ? 14 : 8 }}>
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="bg-gradient-to-b from-[#efe0be] to-[#d4ba88] text-[#452e14] border border-white/60 text-[20px] font-bold px-3 py-0.5 rounded-lg shadow-sm">
-              {isSpectator ? 'مشاهد' : 'لاعب'}
+              {isSpectator ? t('مشاهد') : t('لاعب')}
             </span>
             {isDealer && (
               <span className="shrink-0 rounded-lg bg-[#ffe21f] px-3 py-0.5 text-[21px] font-bold text-slate-900 shadow">
-                الموزع
+                {t('الموزع')}
               </span>
             )}
             <span className="text-[27px] font-bold text-white truncate max-w-[210px]">
@@ -543,13 +544,13 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                 <span>
                   {iAmTentativeHokm
                     ? round.hokm2Pending
-                      ? 'حكم ثاني'
-                      : 'حكم'
+                      ? t('حكم ثاني')
+                      : t('حكم')
                     : round.ashkalUsed
-                      ? 'أشكل'
+                      ? t('أشكل')
                       : round.mode === 'sun'
-                        ? 'صن'
-                        : 'حكم'}
+                        ? t('صن')
+                        : t('حكم')}
                 </span>
                 {myContractSuit && (round.mode === 'hokm' || iAmTentativeHokm) && (
                   <span
@@ -564,7 +565,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                 )}
                 {iAmBuyer && round.doubleLevel !== 1 && (
                   <span className="text-orange-600 text-[19px]">
-                    {round.doubleLevel === 'gahwa' ? 'قهوة' : `×${round.doubleLevel}`}
+                    {round.doubleLevel === 'gahwa' ? t('قهوة') : `×${round.doubleLevel}`}
                   </span>
                 )}
               </span>
@@ -601,7 +602,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                 type="button"
                 onClick={() => onSendEmote(HYPE_EMOTE)}
                 className="btn-sand w-[64px] h-[48px] rounded-xl flex items-center justify-center cursor-pointer shrink-0"
-                title="حماس"
+                title={t('حماس')}
               >
                 <Flame className="w-7 h-7 text-slate-800" />
               </button>
@@ -616,11 +617,11 @@ export const BottomDock: React.FC<BottomDockProps> = ({
         >
           {match.phase === 'waiting' ? (
             <div className="text-center text-[25px] font-bold text-slate-300/80">
-              جاهز لبدء الصكة
+              {t('جاهز لبدء الصكة')}
             </div>
           ) : isSpectator ? (
             <div className="text-center text-[24px] font-bold text-slate-300/80">
-              أنت مشاهد
+              {t('أنت مشاهد')}
             </div>
           ) : isAfkReplaced ? (
             <div
@@ -628,14 +629,14 @@ export const BottomDock: React.FC<BottomDockProps> = ({
               className="w-full flex items-center justify-between gap-4 bg-black/35 border border-white/15 rounded-2xl px-6 py-3.5"
             >
               <span className="text-[26px] font-bold text-slate-200">
-                تم استبدالك بالكمبيوتر حتى نهاية الجولة
+                {t('تم استبدالك بالكمبيوتر حتى نهاية الجولة')}
               </span>
               <button
                 type="button"
                 onClick={onReturnFromAfk}
                 className="btn-go px-8 py-2.5 rounded-xl text-white font-bold text-[24px] cursor-pointer shrink-0"
               >
-                العودة للعب
+                {t('العودة للعب')}
               </button>
             </div>
           ) : match.phase === 'cutting' && round && isMyTurn ? (
@@ -653,7 +654,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                 onClick={() => onCut(cutVal)}
                 className="btn-sand px-10 py-4 rounded-2xl font-bold text-[30px] cursor-pointer"
               >
-                قص الورق ({cutVal})
+                {t('قص الورق (')}{cutVal})
               </button>
             </div>
           ) : !inPlayStage ? (
@@ -698,7 +699,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                       'animate-btn-in flex-1 px-2 rounded-2xl font-bold cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap',
                     ].join(' ')}
                   >
-                    <span>{btn.labelAr}</span>
+                    <span>{t(btn.labelAr)}</span>
                     {displaySuit && (
                       <span
                         className={
@@ -731,7 +732,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                       }}
                       className="btn-night px-4 py-3 rounded-xl hover:brightness-115 text-[23px] font-bold text-white cursor-pointer"
                     >
-                      {em}
+                      {t(em)}
                     </button>
                   ))}
                 </div>
@@ -745,7 +746,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                 onClick={handleSawaButtonClick}
                 className={playButtonClass(controls.playing.sawaButton.enabled)}
               >
-                <span>سوا</span>
+                <span>{t('سوا')}</span>
               </button>
 
               {/* Usable in Trick 1 only, before the viewer's first card */}
@@ -765,7 +766,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                 )}
               >
                 <span>
-                  المشاريع
+                  {t('المشاريع')}
                   {controls.playing.projectsButton.enabled && totalSelectedProjects > 0
                     ? ` (${totalSelectedProjects})`
                     : ''}
@@ -785,7 +786,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                     controls.playing.manualEkka.isArmed ? 'btn-gold' : undefined
                   )}
                 >
-                  <span>إكة</span>
+                  <span>{t('إكة')}</span>
                 </button>
               )}
 
@@ -802,7 +803,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                     controls.panels.catchPanelOpen ? 'btn-gold' : undefined
                   )}
                 >
-                  <span>قيدها</span>
+                  <span>{t('قيدها')}</span>
                 </button>
               )}
 
@@ -811,11 +812,11 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                 type="button"
                 onClick={() => setShowEmotes((v) => !v)}
                 className="btn-sand btn-round aspect-square h-full rounded-full flex flex-col items-center justify-center shrink-0 cursor-pointer"
-                title="تعابير"
+                title={t('تعابير')}
               >
                 <Smile className="w-9 h-9 text-slate-800" />
                 <span className="text-[21px] font-bold leading-none text-slate-800 mt-1">
-                  تعابير
+                  {t('تعابير')}
                 </span>
               </button>
             </div>

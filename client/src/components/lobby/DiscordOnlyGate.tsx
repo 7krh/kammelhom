@@ -1,5 +1,6 @@
 import React from 'react';
 import { Gamepad2 } from 'lucide-react';
+import { dir, t } from '../../i18n';
 
 /**
  * Shown in production when someone opens the site outside of Discord.
@@ -8,7 +9,7 @@ import { Gamepad2 } from 'lucide-react';
 export const DiscordOnlyGate: React.FC = () => {
   return (
     <div
-      dir="rtl"
+      dir={dir()}
       data-testid="discord-only-gate"
       className="kammelhom-lobby-bg min-h-screen w-screen flex items-center justify-center p-6"
     >
@@ -21,7 +22,7 @@ export const DiscordOnlyGate: React.FC = () => {
         <div className="absolute -top-20 left-1/2 -translate-x-1/2 w-56 pointer-events-none select-none drop-shadow-[0_12px_20px_rgba(0,0,0,0.4)]">
           <img
             src="/assets/kammelhom-logo.png"
-            alt="كمّلهم"
+            alt={t('كمّلهم')}
             draggable={false}
             className="w-full h-auto object-contain"
           />
@@ -32,10 +33,10 @@ export const DiscordOnlyGate: React.FC = () => {
         </div>
 
         <h1 className="text-2xl font-bold text-[#fff5e2] mb-2">
-          كمّلهم متاح داخل ديسكورد فقط
+          {t('كمّلهم متاح داخل ديسكورد فقط')}
         </h1>
         <p className="text-sm font-semibold text-[#e8d6b9] leading-relaxed">
-          افتح اللعبة من قائمة الأنشطة داخل أي قناة صوتية في ديسكورد.
+          {t('افتح اللعبة من قائمة الأنشطة داخل أي قناة صوتية في ديسكورد.')}
         </p>
       </div>
     </div>

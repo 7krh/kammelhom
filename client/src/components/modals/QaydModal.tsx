@@ -17,6 +17,7 @@ import {
 import { soundEngine } from '../../audio/sounds';
 import { PlayingCard } from '../cards/PlayingCard';
 import { CircularTimer } from '../table/CircularTimer';
+import { dir, nameOf, t } from '../../i18n';
 
 interface QaydCatchTrayProps {
   match: ClientMatchView;
@@ -45,7 +46,7 @@ export const QaydCatchTray: React.FC<QaydCatchTrayProps> = ({
 
   return (
     <div
-      dir="rtl"
+      dir={dir()}
       data-testid="qayd-catching-panel"
       data-orientation={isVertical ? 'vertical' : 'horizontal'}
       className={[
@@ -68,7 +69,7 @@ export const QaydCatchTray: React.FC<QaydCatchTrayProps> = ({
               : 'btn-night opacity-45 cursor-not-allowed',
           ].join(' ')}
         >
-          اكشف الورق
+          {t('اكشف الورق')}
         </button>
       )}
 
@@ -87,7 +88,7 @@ export const QaydCatchTray: React.FC<QaydCatchTrayProps> = ({
               : 'btn-night opacity-45 cursor-not-allowed',
           ].join(' ')}
         >
-          سوا خطأ
+          {t('سوا خطأ')}
         </button>
       )}
 
@@ -106,7 +107,7 @@ export const QaydCatchTray: React.FC<QaydCatchTrayProps> = ({
               : 'btn-night opacity-45 cursor-not-allowed',
           ].join(' ')}
         >
-          إكة خاطئة
+          {t('إكة خاطئة')}
         </button>
       )}
     </div>
@@ -214,7 +215,7 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
   const accuserSeat = isVerdict ? verdict!.accuserSeat : session!.accuserSeat;
   const isAccuser = isReview && accuserSeat === match.viewerSeat;
   const accuserTeam = teamOf(accuserSeat);
-  const accuserName = match.players[accuserSeat]?.name ?? 'لاعب';
+  const accuserName = nameOf(match.players[accuserSeat]);
 
   const viewer = match.viewerSeat;
   const seatBottom = viewer;
@@ -308,7 +309,7 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
       className="absolute inset-y-0 -inset-x-[2000px] z-50 bg-black/70 flex items-center justify-center p-6"
     >
       <div
-        dir="rtl"
+        dir={dir()}
         className="animate-modal-in w-[880px] max-h-[90%] bg-[var(--night-600)] border-2 border-white/15 rounded-[30px] shadow-[0_28px_80px_rgba(0,0,0,0.75)] flex flex-col overflow-hidden select-none"
       >
         {/* TOP HEADER BAR */}
@@ -317,10 +318,10 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
           <div className="shrink-0 px-6 py-4 bg-[var(--night-800)] border-b border-white/10 grid grid-cols-2 gap-4 items-center">
             <div className="h-[74px] rounded-2xl bg-[var(--night-900)] border border-white/15 px-5 flex items-center justify-center text-[25px] font-bold text-slate-100">
               {verdict.violationType === 'WRONG_SAWA'
-                ? 'تقييد سوا'
+                ? t('تقييد سوا')
                 : verdict.violationType
-                  ? `نوع القيد : ${VIOLATION_LABELS_AR[verdict.violationType]}`
-                  : 'نوع القيد :'}
+                  ? t('نوع القيد : {0}', t(VIOLATION_LABELS_AR[verdict.violationType]))
+                  : t('نوع القيد :')}
             </div>
             <div
               data-testid="qayd-verdict-banner"
@@ -333,11 +334,11 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
             >
               {verdict.valid
                 ? verdict.violationType === 'WRONG_SAWA'
-                  ? 'قيد صحيح'
-                  : 'نتيجة القيد: صحيح'
+                  ? t('قيد صحيح')
+                  : t('نتيجة القيد: صحيح')
                 : verdict.summaryAr.includes('لا يوجد غش')
-                  ? 'لا يوجد غش'
-                  : 'نتيجة القيد: خاطئ'}
+                  ? t('لا يوجد غش')
+                  : t('نتيجة القيد: خاطئ')}
             </div>
           </div>
         ) : (
@@ -345,22 +346,22 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
           <div className="shrink-0 px-6 py-4 bg-[var(--night-800)] border-b border-white/10 flex flex-col gap-3">
             <div className="grid grid-cols-[0.85fr_1.15fr] gap-4 items-center">
               <div className="h-[68px] rounded-2xl bg-[var(--night-900)] border border-white/15 px-4 flex items-center justify-center text-[25px] font-bold text-slate-100">
-                {isHokm ? 'نوع القيد' : 'نوع القيد : قاطع'}
+                {isHokm ? t('نوع القيد') : t('نوع القيد : قاطع')}
               </div>
               <div
                 data-testid="qayd-status-pill"
                 className="h-[68px] rounded-2xl bg-[var(--night-900)] border border-white/15 px-4 flex items-center justify-center text-[23px] font-bold text-center"
               >
                 {!isAccuser ? (
-                  <span className="text-slate-200">جاري فحص الأوراق...</span>
+                  <span className="text-slate-200">{t('جاري فحص الأوراق...')}</span>
                 ) : !cheatCard ? (
-                  <span className="text-rose-400">اختر الورقة التي تم الغش بها</span>
+                  <span className="text-rose-400">{t('اختر الورقة التي تم الغش بها')}</span>
                 ) : needsProofCard && !proofCardId ? (
                   <span className="text-emerald-400">
-                    اختر الورقة الدليل لـ {match.players[cheatCard.seat]?.name}
+                    {t('اختر الورقة الدليل لـ')} {nameOf(match.players[cheatCard.seat])}
                   </span>
                 ) : (
-                  <span className="text-amber-300">جاهز — اضغط «قيدها» بالأسفل</span>
+                  <span className="text-amber-300">{t('جاهز — اضغط «قيدها» بالأسفل')}</span>
                 )}
               </div>
             </div>
@@ -391,7 +392,7 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
                           : 'btn-night text-slate-200 cursor-pointer',
                       ].join(' ')}
                     >
-                      {item.label}
+                      {t(item.label)}
                     </button>
                   );
                 })}
@@ -415,7 +416,7 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
               >
                 <div className="bg-gradient-to-b from-[var(--night-400)] to-[var(--night-500)] px-5 py-2 flex items-center justify-between border-b border-black/30">
                   <span className="text-[23px] font-bold text-white">
-                    الأكلة {trick.index + 1}
+                    {t('الأكلة')} {trick.index + 1}
                   </span>
                   <span className="text-[18px] font-semibold text-slate-200/80">
                     {trick.plays.length} / 4
@@ -432,7 +433,7 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
                     const isGreen = greenCardId === play.card.id && !isPink;
                     const canClick = isAccuser && isOpponentPlay;
                     const tilt = CARD_TILTS[idx % CARD_TILTS.length];
-                    const playerName = match.players[play.seat]?.name ?? '';
+                    const playerName = nameOf(match.players[play.seat]);
 
                     return (
                       <div
@@ -481,7 +482,7 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
                           )}
                         </div>
                         <span
-                          dir="rtl"
+                          dir={dir()}
                           className={[
                             'px-2.5 py-0.5 rounded-full text-[17px] font-bold max-w-[136px] truncate',
                             isPink
@@ -526,7 +527,7 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
                   >
                     <div className="bg-gradient-to-b from-[var(--night-400)] to-[var(--night-500)] px-4 py-2 flex items-center justify-between border-b border-black/30">
                       <span className="text-[21px] font-bold text-white truncate">
-                        {p.name}
+                        {nameOf(p)}
                       </span>
                       <SeatCompassDots relPos={rel} />
                     </div>
@@ -537,7 +538,7 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
                     >
                       {cards.length === 0 ? (
                         <div className="col-span-3 text-slate-500 text-[18px] font-semibold py-6">
-                          لا توجد أوراق متبقية
+                          {t('لا توجد أوراق متبقية')}
                         </div>
                       ) : (
                         cards.map((card) => {
@@ -594,7 +595,7 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
               </div>
             )}
             <div className="text-[23px] font-bold text-slate-100">
-              المقيد: <span className="text-amber-300">{accuserName}</span>
+              {t('المقيد:')} <span className="text-amber-300">{accuserName}</span>
             </div>
           </div>
 
@@ -605,7 +606,7 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
               onClick={onDismissVerdict}
               className="btn-sand px-12 py-3.5 rounded-2xl text-[28px] font-bold cursor-pointer"
             >
-              إغلاق
+              {t('إغلاق')}
             </button>
           ) : isAccuser ? (
             <div className="flex items-center gap-3">
@@ -614,9 +615,9 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
                 data-testid="qayd-no-cheat-btn"
                 onClick={onCancelQayd}
                 className="btn-night px-6 py-3.5 rounded-2xl text-[22px] font-bold cursor-pointer"
-                title="إنهاء القيد بدون مخالفة"
+                title={t('إنهاء القيد بدون مخالفة')}
               >
-                لا يوجد غش
+                {t('لا يوجد غش')}
               </button>
               <button
                 type="button"
@@ -630,12 +631,12 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
                     : 'btn-night opacity-45 cursor-not-allowed',
                 ].join(' ')}
               >
-                قيدها
+                {t('قيدها')}
               </button>
             </div>
           ) : (
             <div className="text-[22px] font-semibold text-slate-300 px-4">
-              بانتظار قرار المقيد...
+              {t('بانتظار قرار المقيد...')}
             </div>
           )}
         </div>

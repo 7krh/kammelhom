@@ -3,6 +3,7 @@ import { Check, Volume2, X } from 'lucide-react';
 import { BALOOT_VOICE_ACTORS, VoiceActorId } from '../../audio/voiceActors';
 import { soundEngine } from '../../audio/sounds';
 import { UserAccount, UserPreferences } from '../../net/useGameSocket';
+import { dir, t } from '../../i18n';
 
 const VOICE_LABELS_AR: Record<VoiceActorId, string> = {
   Turki: 'تركي',
@@ -34,7 +35,7 @@ export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
 }) => {
   if (!open) return null;
 
-  const displayName = account?.displayName || fallbackName || 'لاعب';
+  const displayName = account?.displayName || fallbackName || t('لاعب');
   const avatarUrl = account?.avatarUrl || fallbackAvatarUrl;
   const prefs: UserPreferences = account?.preferences ?? {
     voiceActor: 'Turki',
@@ -47,7 +48,7 @@ export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
 
   return (
     <div
-      dir="rtl"
+      dir={dir()}
       data-testid="account-settings-backdrop"
       onClick={onClose}
       className="animate-fade-in fixed inset-0 z-50 bg-black/65 backdrop-blur-[2px] flex items-center justify-center p-4"
@@ -62,12 +63,12 @@ export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
       >
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/15 bg-black/20">
-          <h2 className="text-lg font-bold text-[#fff3dd]">الحساب والإعدادات</h2>
+          <h2 className="text-lg font-bold text-[#fff3dd]">{t('الحساب والإعدادات')}</h2>
           <button
             type="button"
             onClick={onClose}
             className="w-9 h-9 rounded-xl bg-black/30 hover:bg-black/50 flex items-center justify-center cursor-pointer transition"
-            aria-label="إغلاق"
+            aria-label={t('إغلاق')}
           >
             <X className="w-5 h-5" />
           </button>
@@ -88,16 +89,16 @@ export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
             <div className="min-w-0 flex-1">
               <div className="text-base font-bold text-white truncate">{displayName}</div>
               <div className="mt-1.5 flex items-center gap-3 text-xs font-semibold text-[#e6d3b3]">
-                <span>لعب: {stats.played}</span>
-                <span className="text-emerald-300">فوز: {stats.wins}</span>
-                <span className="text-rose-300">خسارة: {stats.losses}</span>
+                <span>{t('لعب:')} {stats.played}</span>
+                <span className="text-emerald-300">{t('فوز:')} {stats.wins}</span>
+                <span className="text-rose-300">{t('خسارة:')} {stats.losses}</span>
               </div>
             </div>
           </div>
 
           {/* Voice Actor Picker (8 named Baloot actors with live sample preview) */}
           <div>
-            <div className="text-sm font-bold text-[#f5dfb8] mb-2.5">صوتك في اللعب</div>
+            <div className="text-sm font-bold text-[#f5dfb8] mb-2.5">{t('صوتك في اللعب')}</div>
             <div className="grid grid-cols-2 gap-2">
               {BALOOT_VOICE_ACTORS.map((actor) => {
                 const selected = prefs.voiceActor === actor;
@@ -130,7 +131,7 @@ export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
                       >
                         {selected && <Check className="w-3.5 h-3.5" />}
                       </span>
-                      <span>{VOICE_LABELS_AR[actor]}</span>
+                      <span>{t(VOICE_LABELS_AR[actor])}</span>
                     </button>
                     <button
                       type="button"
@@ -141,7 +142,7 @@ export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
                           ? 'bg-amber-900/15 hover:bg-amber-900/25 text-slate-800'
                           : 'bg-white/10 hover:bg-white/20 text-amber-200',
                       ].join(' ')}
-                      aria-label={`استماع لصوت ${VOICE_LABELS_AR[actor]}`}
+                      aria-label={t('استماع لصوت {0}', t(VOICE_LABELS_AR[actor]))}
                     >
                       <Volume2 className="w-4 h-4" />
                     </button>
@@ -153,7 +154,7 @@ export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
 
           {/* Audio Channels */}
           <div>
-            <div className="text-sm font-bold text-[#f5dfb8] mb-2">الصوتيات</div>
+            <div className="text-sm font-bold text-[#f5dfb8] mb-2">{t('الصوتيات')}</div>
             <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
@@ -166,7 +167,7 @@ export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
                     : 'bg-black/25 border-white/15 text-slate-300',
                 ].join(' ')}
               >
-                المؤثرات: {prefs.sfxEnabled ? 'مفعّلة' : 'مغلقة'}
+                {t('المؤثرات:')} {prefs.sfxEnabled ? t('مفعّلة') : t('مغلقة')}
               </button>
               <button
                 type="button"
@@ -179,13 +180,13 @@ export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
                     : 'bg-black/25 border-white/15 text-slate-300',
                 ].join(' ')}
               >
-                الأصوات: {prefs.voiceEnabled ? 'مفعّلة' : 'مغلقة'}
+                {t('الأصوات:')} {prefs.voiceEnabled ? t('مفعّلة') : t('مغلقة')}
               </button>
             </div>
           </div>
           {/* Gameplay Preferences (`تحديد شراء مسبق` & `تأكيد السوا`) */}
           <div>
-            <div className="text-sm font-bold text-[#f5dfb8] mb-2">خيارات اللعب</div>
+            <div className="text-sm font-bold text-[#f5dfb8] mb-2">{t('خيارات اللعب')}</div>
             <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
@@ -202,7 +203,7 @@ export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
                     : 'bg-black/25 border-white/15 text-slate-300',
                 ].join(' ')}
               >
-                شراء مسبق: {prefs.biddingPredetermination ? 'مفعّل' : 'مغلق'}
+                {t('شراء مسبق:')} {prefs.biddingPredetermination ? t('مفعّل') : t('مغلق')}
               </button>
               <button
                 type="button"
@@ -219,7 +220,7 @@ export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
                     : 'bg-black/25 border-white/15 text-slate-300',
                 ].join(' ')}
               >
-                تأكيد السوا: {(prefs.sawaConfirmation ?? true) ? 'مفعّل' : 'مغلق'}
+                {t('تأكيد السوا:')} {(prefs.sawaConfirmation ?? true) ? t('مفعّل') : t('مغلق')}
               </button>
             </div>
           </div>

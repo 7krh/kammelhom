@@ -3,6 +3,7 @@ import { ClientMatchView, Seat, teamOf } from '@kammelhom/engine';
 import { VS_INTRO_MS } from '../../animations/cardMotion';
 import { useMotion } from '../../animations/useMotion';
 import { CardBack } from '../cards/PlayingCard';
+import { dir, nameOf, t } from '../../i18n';
 
 interface VsIntroOverlayProps {
   match: ClientMatchView;
@@ -37,7 +38,7 @@ export const VsIntroOverlay: React.FC<VsIntroOverlayProps> = ({
     const p = match.players[seat];
     return (
       <div
-        dir="rtl"
+        dir={dir()}
         className={[
           'relative flex items-center gap-4 seat-plate rounded-3xl px-6 py-4 shadow-2xl w-[360px]',
           side === 'us' ? 'animate-vs-enter-right' : 'animate-vs-enter-left',
@@ -52,15 +53,15 @@ export const VsIntroOverlay: React.FC<VsIntroOverlayProps> = ({
           {p.avatarUrl ? (
             <img src={p.avatarUrl} alt={p.name} className="w-full h-full object-cover" />
           ) : (
-            <span className="text-[32px] font-black text-slate-700">{p.name.slice(0, 1)}</span>
+            <span className="text-[32px] font-black text-slate-700">{nameOf(p).slice(0, 1)}</span>
           )}
         </div>
         <div className="text-right min-w-0">
           <div className="text-[20px] font-black text-[#5c3d18]">
-            {side === 'us' ? 'فريقنا (لنا)' : 'الخصم (لهم)'}
+            {side === 'us' ? t('فريقنا (لنا)') : t('الخصم (لهم)')}
           </div>
           <div className="text-[28px] font-black text-slate-900 truncate">
-            {p.name}
+            {nameOf(p)}
           </div>
         </div>
       </div>
@@ -72,7 +73,7 @@ export const VsIntroOverlay: React.FC<VsIntroOverlayProps> = ({
       data-testid="vs-intro-overlay"
       onClick={() => onCompleteRef.current()}
       className="absolute inset-y-0 -inset-x-[2000px] z-50 bg-black/55 flex items-center justify-center p-10 cursor-pointer"
-      title="اضغط للتخطي"
+      title={t('اضغط للتخطي')}
     >
       <div className="relative flex flex-col items-center justify-center gap-8">
         <div className="flex items-center justify-center gap-6 flex-wrap">
@@ -97,7 +98,7 @@ export const VsIntroOverlay: React.FC<VsIntroOverlayProps> = ({
             draggable={false}
             className="absolute -top-3 -right-3 w-20 h-20 object-contain animate-pulse"
           />
-          <span className="shout relative z-10 text-[130px]">ضد</span>
+          <span className="shout relative z-10 text-[130px]">{t('ضد')}</span>
         </div>
 
         <div className="flex items-center justify-center gap-6 flex-wrap">

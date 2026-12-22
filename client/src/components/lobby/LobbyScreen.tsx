@@ -22,6 +22,7 @@ import {
   UserPreferences,
 } from '../../net/useGameSocket';
 import { AccountSettingsModal } from './AccountSettingsModal';
+import { dir, setLang, t, useLang } from '../../i18n';
 
 interface LobbyScreenProps {
   connected: boolean;
@@ -62,6 +63,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   onUpdatePrefs,
   onJoinRoom,
 }) => {
+  const lang = useLang();
   const [tab, setTab] = useState<LobbyTab>('browse');
   const [filter, setFilter] = useState<RoomFilter>('all');
   const [joinCode, setJoinCode] = useState('');
@@ -84,7 +86,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   const [enteredPassword, setEnteredPassword] = useState('');
   const [passwordError, setPasswordError] = useState<string | null>(null);
 
-  const displayName = account?.displayName || discordName || 'لاعب';
+  const displayName = t(account?.displayName || discordName || 'لاعب');
   const avatarUrl = account?.avatarUrl || discordAvatarUrl;
   const voiceActor = account?.preferences.voiceActor ?? 'Turki';
 
@@ -176,7 +178,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       setEnteredPassword('');
       setPasswordError(null);
     } else {
-      setPasswordError(res.error || 'كلمة المرور غير صحيحة');
+      setPasswordError(res.error || t('كلمة المرور غير صحيحة'));
     }
   };
 
@@ -215,11 +217,11 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
     }
   };
 
-  const formatTimer = (sec: number) => (sec === 0 ? 'مفتوح' : `${sec}ث`);
+  const formatTimer = (sec: number) => (sec === 0 ? t('مفتوح') : t('{0}ث', sec));
 
   return (
     <div
-      dir="rtl"
+      dir={dir()}
       data-testid="lobby-screen"
       className="kammelhom-lobby-bg min-h-screen w-screen flex flex-col items-center p-3 sm:p-5 overflow-y-auto"
     >
@@ -249,9 +251,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                 <span
                   className={`w-2 h-2 rounded-full ${connected ? 'bg-lime-400' : 'bg-amber-300 animate-pulse'}`}
                 />
-                <span>{connected ? 'متصل' : 'جاري الاتصال...'}</span>
+                <span>{connected ? t('متصل') : t('جاري الاتصال...')}</span>
                 {account && account.stats.played > 0 && (
-                  <span className="text-emerald-300">• فوز {account.stats.wins}</span>
+                  <span className="text-emerald-300">{t('• فوز')} {account.stats.wins}</span>
                 )}
               </div>
             </div>
@@ -260,24 +262,33 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           <div className="flex items-center gap-2 shrink-0">
             <img
               src="/assets/kammelhom-logo.png"
-              alt="كمّلهم"
+              alt={t('كمّلهم')}
               draggable={false}
               className="hidden sm:block h-10 w-auto object-contain ml-1"
             />
             <button
               type="button"
-              data-testid="lobby-settings-btn"
+              data-testid="lobby-language-btn"
+              onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}
+              lang={lang === 'ar' ? 'en' : 'ar'}
+              className="btn-sand px-3 py-2 rounded-xl text-xs sm:text-sm font-bold cursor-pointer"
+            >
+              {lang === 'ar' ? 'English' : 'العربية'}
+            </button>
+            <button
+              type="button"
+              data-testid="lobby-settings-btn" aria-label={t('الإعدادات')}
               onClick={() => setShowSettings(true)}
               className="btn-sand px-3 py-2 rounded-xl flex items-center gap-1.5 text-xs sm:text-sm font-bold cursor-pointer"
             >
               <Settings className="w-4 h-4" />
-              <span>الإعدادات</span>
+              <span className="hidden sm:inline">{t('الإعدادات')}</span>
             </button>
             <button
               type="button"
               onClick={toggleMute}
               className="btn-sand w-10 h-10 rounded-xl flex items-center justify-center cursor-pointer"
-              aria-label="الصوت"
+              aria-label={t('الصوت')}
             >
               {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
             </button>
@@ -288,14 +299,14 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
         {activeRoomId && (
           <div className="animate-fade-in rounded-2xl bg-[var(--night-800)] border-2 border-amber-400/80 px-4 py-3 flex items-center justify-between gap-3 shadow-lg">
             <div className="text-sm font-bold text-amber-200">
-              لديك جلسة جارية <span dir="ltr">#{activeRoomId}</span>
+              {t('لديك جلسة جارية')} <span dir="ltr">#{activeRoomId}</span>
             </div>
             <button
               type="button"
               onClick={() => void onJoinRoom({ ...baseIdentity, roomId: activeRoomId })}
               className="btn-go px-4 py-1.5 rounded-xl text-xs sm:text-sm font-bold text-white cursor-pointer"
             >
-              عودة للجلسة
+              {t('عودة للجلسة')}
             </button>
           </div>
         )}
@@ -303,14 +314,14 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
         {voiceChannelRoom && voiceChannelRoom.roomId !== activeRoomId && (
           <div className="animate-fade-in rounded-2xl bg-[var(--night-800)] border-2 border-emerald-400/70 px-4 py-3 flex items-center justify-between gap-3 shadow-lg">
             <div className="text-sm font-bold text-emerald-200">
-              جلسة القناة الصوتية ({voiceChannelRoom.playerCount}/4)
+              {t('جلسة القناة الصوتية (')}{voiceChannelRoom.playerCount}/4)
             </div>
             <button
               type="button"
               onClick={() => void handleRoomClick(voiceChannelRoom)}
               className="btn-go px-4 py-1.5 rounded-xl text-xs sm:text-sm font-bold text-white cursor-pointer"
             >
-              انضمام
+              {t('انضمام')}
             </button>
           </div>
         )}
@@ -340,7 +351,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                 ].join(' ')}
               >
                 <Users className="w-4 h-4" />
-                <span>الجلسات</span>
+                <span>{t('الجلسات')}</span>
                 <span
                   className={[
                     'text-xs px-1.5 py-0.5 rounded-md',
@@ -363,7 +374,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                 ].join(' ')}
               >
                 <Plus className="w-4 h-4" />
-                <span>إنشاء جلسة</span>
+                <span>{t('إنشاء جلسة')}</span>
               </button>
             </div>
 
@@ -375,7 +386,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               className="btn-go px-4 py-2 rounded-xl text-white text-sm font-bold flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
             >
               <Play className="w-4 h-4 fill-current" />
-              <span>لعب سريع</span>
+              <span>{t('لعب سريع')}</span>
             </button>
           </div>
 
@@ -387,11 +398,11 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                 <div className="flex items-center gap-1.5 flex-wrap">
                   {(
                     [
-                      ['all', 'الكل'],
-                      ['qayd', 'حر'],
-                      ['guided', 'محدود'],
-                      ['open', 'عامة'],
-                      ['locked', 'خاصة'],
+                      ['all', t('الكل')],
+                      ['qayd', t('حر')],
+                      ['guided', t('محدود')],
+                      ['open', t('عامة')],
+                      ['locked', t('خاصة')],
                     ] as const
                   ).map(([key, label]) => (
                     <button
@@ -412,7 +423,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                     type="button"
                     onClick={onRefreshRooms}
                     className="w-7 h-7 rounded-lg bg-black/25 hover:bg-black/40 text-[#ebd8b7] flex items-center justify-center cursor-pointer"
-                    aria-label="تحديث"
+                    aria-label={t('تحديث')}
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
                   </button>
@@ -424,7 +435,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                     dir="ltr"
                     value={joinCode}
                     onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-                    placeholder="كود الجلسة"
+                    placeholder={t('كود الجلسة')}
                     maxLength={10}
                     className="w-28 rounded-lg bg-[var(--night-900)]/90 border border-white/15 focus:border-amber-300 outline-none px-2.5 py-1.5 text-xs font-bold text-center text-white"
                   />
@@ -433,7 +444,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                     disabled={!connected || !joinCode.trim()}
                     className="btn-sand px-3 py-1.5 rounded-lg text-xs font-bold disabled:opacity-45 cursor-pointer"
                   >
-                    دخول
+                    {t('دخول')}
                   </button>
                 </form>
               </div>
@@ -446,14 +457,14 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                 {filteredRooms.length === 0 ? (
                   <div className="flex-1 flex flex-col items-center justify-center gap-3 py-10 text-center">
                     <div className="text-sm font-semibold text-slate-300">
-                      لا توجد جلسات حالياً
+                      {t('لا توجد جلسات حالياً')}
                     </div>
                     <button
                       type="button"
                       onClick={() => setTab('create')}
                       className="btn-sand px-4 py-2 rounded-xl text-xs font-bold cursor-pointer"
                     >
-                      إنشاء جلسة جديدة
+                      {t('إنشاء جلسة جديدة')}
                     </button>
                   </div>
                 ) : (
@@ -499,7 +510,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                             </div>
                             <div className="mt-1 flex items-center gap-2 text-[11px] font-semibold text-slate-300">
                               <span className="px-1.5 py-0.5 rounded bg-black/25 text-amber-200">
-                                {room.ruleMode === 'qayd' ? 'حر' : 'محدود'}
+                                {room.ruleMode === 'qayd' ? t('حر') : t('محدود')}
                               </span>
                               <span className="flex items-center gap-0.5">
                                 <Clock className="w-3 h-3" />
@@ -525,7 +536,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                             isFull ? 'btn-night text-slate-100' : 'btn-sand',
                           ].join(' ')}
                         >
-                          {isFull ? 'مشاهدة' : 'انضمام'}
+                          {isFull ? t('مشاهدة') : t('انضمام')}
                         </button>
                       </div>
                     );
@@ -544,7 +555,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             >
               {/* Rule Mode */}
               <div>
-                <div className="text-xs font-bold text-[#f5dfb8] mb-1.5">نوع اللعب</div>
+                <div className="text-xs font-bold text-[#f5dfb8] mb-1.5">{t('نوع اللعب')}</div>
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
@@ -557,7 +568,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                         : 'bg-black/25 border-white/15 text-[#f0dec0]',
                     ].join(' ')}
                   >
-                    حر
+                    {t('حر')}
                   </button>
                   <button
                     type="button"
@@ -570,14 +581,14 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                         : 'bg-black/25 border-white/15 text-[#f0dec0]',
                     ].join(' ')}
                   >
-                    محدود
+                    {t('محدود')}
                   </button>
                 </div>
               </div>
 
               {/* Turn Timer */}
               <div>
-                <div className="text-xs font-bold text-[#f5dfb8] mb-1.5">وقت الدور</div>
+                <div className="text-xs font-bold text-[#f5dfb8] mb-1.5">{t('وقت الدور')}</div>
                 <div className="grid grid-cols-4 gap-2">
                   {TIMER_OPTIONS.map((opt) => (
                     <button
@@ -592,7 +603,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                           : 'bg-black/25 border-white/15 text-[#f0dec0]',
                       ].join(' ')}
                     >
-                      {opt.label}
+                      {t(opt.label)}
                     </button>
                   ))}
                 </div>
@@ -600,7 +611,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
 
               {/* Privacy (Public vs Locked Private with PIN) */}
               <div>
-                <div className="text-xs font-bold text-[#f5dfb8] mb-1.5">الخصوصية</div>
+                <div className="text-xs font-bold text-[#f5dfb8] mb-1.5">{t('الخصوصية')}</div>
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
@@ -616,7 +627,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                         : 'bg-black/25 border-white/15 text-[#f0dec0]',
                     ].join(' ')}
                   >
-                    عامة
+                    {t('عامة')}
                   </button>
                   <button
                     type="button"
@@ -630,7 +641,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                     ].join(' ')}
                   >
                     <Lock className="w-4 h-4" />
-                    <span>خاصة</span>
+                    <span>{t('خاصة')}</span>
                   </button>
                 </div>
 
@@ -640,7 +651,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                     data-testid="create-password-input"
                     value={createPassword}
                     onChange={(e) => setCreatePassword(e.target.value)}
-                    placeholder="كلمة مرور الجلسة"
+                    placeholder={t('كلمة مرور الجلسة')}
                     maxLength={20}
                     required
                     className="animate-fade-in mt-2 w-full rounded-xl bg-[var(--night-900)]/90 border border-amber-300/60 focus:border-amber-300 outline-none px-3.5 py-2.5 text-sm font-bold text-white"
@@ -650,7 +661,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
 
               {/* Start Mode */}
               <div>
-                <div className="text-xs font-bold text-[#f5dfb8] mb-1.5">المقاعد</div>
+                <div className="text-xs font-bold text-[#f5dfb8] mb-1.5">{t('المقاعد')}</div>
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
@@ -663,7 +674,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                     ].join(' ')}
                   >
                     <Users className="w-4 h-4" />
-                    <span>انتظار لاعبين</span>
+                    <span>{t('انتظار لاعبين')}</span>
                   </button>
                   <button
                     type="button"
@@ -676,7 +687,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                     ].join(' ')}
                   >
                     <Bot className="w-4 h-4" />
-                    <span>ضد بوتات</span>
+                    <span>{t('ضد بوتات')}</span>
                   </button>
                 </div>
               </div>
@@ -687,7 +698,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                 disabled={!connected || (isPrivate && !createPassword.trim())}
                 className="btn-go w-full py-3 rounded-2xl text-white font-bold text-base disabled:opacity-50 cursor-pointer"
               >
-                إنشاء الجلسة
+                {t('إنشاء الجلسة')}
               </button>
             </form>
           )}
@@ -707,7 +718,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       {/* Password Prompt Modal for Locked Private Sessions */}
       {passwordPromptRoom && (
         <div
-          dir="rtl"
+          dir={dir()}
           data-testid="room-password-modal"
           onClick={() => setPasswordPromptRoom(null)}
           className="animate-fade-in fixed inset-0 z-50 bg-black/65 backdrop-blur-[2px] flex items-center justify-center p-4"
@@ -723,7 +734,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-base font-bold text-white">
                 <Lock className="w-4 h-4 text-amber-300" />
-                <span>جلسة خاصة #{passwordPromptRoom.roomId}</span>
+                <span>{t('جلسة خاصة #')}{passwordPromptRoom.roomId}</span>
               </div>
               <button
                 type="button"
@@ -742,7 +753,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                 setEnteredPassword(e.target.value);
                 setPasswordError(null);
               }}
-              placeholder="أدخل كلمة المرور"
+              placeholder={t('أدخل كلمة المرور')}
               className="w-full rounded-xl bg-[var(--night-900)] border border-white/20 focus:border-amber-300 outline-none px-3.5 py-2.5 text-sm font-bold text-white"
             />
             {passwordError && (
@@ -754,7 +765,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               disabled={!enteredPassword.trim()}
               className="btn-go w-full py-2.5 rounded-xl text-white text-sm font-bold disabled:opacity-45 cursor-pointer"
             >
-              دخول
+              {t('دخول')}
             </button>
           </form>
         </div>

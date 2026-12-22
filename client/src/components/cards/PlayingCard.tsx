@@ -3,6 +3,7 @@ import { Card } from '@kammelhom/engine';
 import { useMotion } from '../../animations/useMotion';
 import { DEFAULT_CARD_BACK } from './cardAssets';
 import { PlayingCardFace } from './PlayingCardFace';
+import { t } from '../../i18n';
 
 export type CardGlowMode = 'none' | 'trump' | 'winner' | 'unique';
 
@@ -74,10 +75,10 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
   const flat = !faceDown && !turning;
 
   const altText = faceDown
-    ? 'ظهر ورقة كمّلهم'
+    ? t('ظهر ورقة كمّلهم')
     : card
       ? `${card.rank} ${card.suit}`
-      : 'ورقة لعب';
+      : t('ورقة لعب');
 
   return (
     <button
@@ -162,7 +163,7 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
         {!flat && <span className="card-face card-face-back rounded-[inherit] overflow-hidden shadow-[0_5px_14px_rgba(0,0,0,0.38)] border border-[#f5e7cc]/80">
           <img
             src={backImage}
-            alt="ظهر ورقة كمّلهم"
+            alt={t('ظهر ورقة كمّلهم')}
             draggable={false}
             className="w-full h-full object-cover block"
           />
@@ -189,7 +190,7 @@ export const CardBack: React.FC<{
     >
       <img
         src={backImage}
-        alt="ظهر ورقة كمّلهم"
+        alt={t('ظهر ورقة كمّلهم')}
         draggable={false}
         className="w-full h-full object-cover block"
       />

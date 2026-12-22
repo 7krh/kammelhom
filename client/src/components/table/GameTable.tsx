@@ -35,6 +35,7 @@ import { SeatBadge } from './SeatBadge';
 import { PhoneChatSheet, TableTopbar } from './SidePanel';
 import { TrickArea } from './TrickArea';
 import { VsIntroOverlay } from './VsIntroOverlay';
+import { dir, t } from '../../i18n';
 
 interface GameTableProps {
   match: ClientMatchView;
@@ -197,7 +198,7 @@ export const GameTable: React.FC<GameTableProps> = ({
 
   const handleShare = () => {
     navigator.clipboard?.writeText(match.roomId).catch(() => {});
-    onNotify(`تم نسخ كود الجلسة: ${match.roomId}`);
+    onNotify(t('تم نسخ كود الجلسة: {0}', match.roomId));
   };
 
   const myAfkUntil = meta.afkUntilBySeat[viewer] ?? null;
@@ -316,7 +317,7 @@ export const GameTable: React.FC<GameTableProps> = ({
               {/* SADU RUG, seen from straight above */}
               <img
                 src="/assets/table/sadu-flat.webp"
-                alt="بساط السدو"
+                alt={t('بساط السدو')}
                 draggable={false}
                 className="pointer-events-none absolute z-10 max-w-none select-none rounded-[6px] shadow-[0_10px_26px_rgba(45,28,10,0.4)]"
                 style={{
@@ -436,28 +437,28 @@ export const GameTable: React.FC<GameTableProps> = ({
                   }}
                 >
                   <div
-                    dir="rtl"
+                    dir={dir()}
                     data-testid="waiting-room-card"
                     className="pointer-events-auto animate-modal-in bg-[#f7ead1]/96 border-4 border-[#c8a972] rounded-[34px] p-8 w-[560px] shrink-0 text-center shadow-[0_24px_60px_rgba(45,28,10,0.45)] flex flex-col gap-5 text-slate-900"
                   >
                     <div className="flex flex-col items-center gap-2">
                       <h2 className="text-[38px] font-bold text-[#4b3419] leading-tight">
-                        جلسة <span dir="ltr">#{match.roomId}</span>
+                        {t('جلسة')} <span dir="ltr">#{match.roomId}</span>
                       </h2>
                       <div className="flex items-center justify-center gap-2.5 text-[21px] font-bold">
                         <span className="px-3.5 py-1 rounded-xl bg-[#4b3419]/10 text-[#4b3419]">
-                          {match.settings.ruleMode === 'qayd' ? 'حر' : 'محدود'}
+                          {match.settings.ruleMode === 'qayd' ? t('حر') : t('محدود')}
                         </span>
                         <span className="px-3.5 py-1 rounded-xl bg-[#4b3419]/10 text-[#4b3419]">
                           {match.settings.turnTimeoutSec === 0
-                            ? 'وقت مفتوح'
-                            : `${match.settings.turnTimeoutSec}ث للدور`}
+                            ? t('وقت مفتوح')
+                            : t('{0}ث للدور', match.settings.turnTimeoutSec)}
                         </span>
                       </div>
                     </div>
 
                     <p className="text-[21px] font-semibold text-slate-600">
-                      اضغط على أي مقعد فارغ لتبديل مكانك
+                      {t('اضغط على أي مقعد فارغ لتبديل مكانك')}
                     </p>
 
                     <button
@@ -467,7 +468,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                       className="btn-go w-full py-5 rounded-2xl text-white font-bold text-[32px] flex items-center justify-center gap-3 cursor-pointer"
                     >
                       <Play className="w-9 h-9 fill-current" />
-                      <span>ابدأ الصكة</span>
+                      <span>{t('ابدأ الصكة')}</span>
                     </button>
                   </div>
                 </div>

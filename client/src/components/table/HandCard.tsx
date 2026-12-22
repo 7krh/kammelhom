@@ -6,6 +6,7 @@ import {
   stageScaleOf,
 } from '../../animations/cardMotion';
 import { PlayingCard } from '../cards/PlayingCard';
+import { dir, t } from '../../i18n';
 
 const DRAG_START_PX = 8;
 /** How far up (design px) a card must be dragged to count as played. */
@@ -178,11 +179,11 @@ export const HandCard: React.FC<HandCardProps> = ({
       </div>
       {queued && (
         <span
-          dir="rtl"
+          dir={dir()}
           data-testid="queued-card-tag"
           className="animate-pop-in pointer-events-none absolute -top-5 left-2 whitespace-nowrap rounded-full border-2 border-amber-100 bg-gradient-to-b from-amber-300 to-amber-500 px-3.5 py-0.5 text-[19px] font-bold text-amber-950 shadow-lg"
         >
-          جاهزة
+          {t('جاهزة')}
         </span>
       )}
     </div>

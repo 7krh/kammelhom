@@ -13,6 +13,7 @@ import {
   getTotalSelectedProjects,
 } from '../../gameplay/projectSelection';
 import { PlayingCard } from '../cards/PlayingCard';
+import { dir, t } from '../../i18n';
 
 const TRAY_LABELS: Record<ProjectType, string> = {
   sira: 'سرا',
@@ -85,7 +86,7 @@ export const ProjectDeclarationPanel: React.FC<ProjectDeclarationPanelProps> = (
             </span>
 
             <span className="flex-1 text-center text-[32px] font-bold leading-none">
-              {TRAY_LABELS[type]}
+              {t(TRAY_LABELS[type])}
             </span>
           </button>
         );
@@ -202,7 +203,7 @@ export const ProjectRevealLayer: React.FC<ProjectRevealLayerProps> = ({
                   );
                 })}
                 <span
-                  dir="rtl"
+                  dir={dir()}
                   className="animate-pop-in absolute z-10 whitespace-nowrap rounded-full say px-5 text-[26px] font-bold leading-[40px]"
                   style={{ translate: '-50% 0', top: sideways ? Math.sign(slot.rot) * (((n - 1) / 2) * spread + 64) - 20 : 66 }}
                 >

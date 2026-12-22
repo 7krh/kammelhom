@@ -7,6 +7,7 @@ import {
 } from '@kammelhom/engine';
 import { Trophy } from 'lucide-react';
 import { useMotion } from '../../animations/useMotion';
+import { dir, t } from '../../i18n';
 
 interface RoundSummaryModalProps {
   match: ClientMatchView;
@@ -59,7 +60,7 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
     return (
       <div className="absolute inset-y-0 -inset-x-[2000px] z-50 bg-black/70 flex items-center justify-center p-10">
         <div
-          dir="rtl"
+          dir={dir()}
           className="animate-pop-in relative bg-[#f7ead1] border-4 border-amber-500 rounded-[40px] p-10 w-[860px] text-center shadow-2xl"
         >
           {weWon && (
@@ -74,17 +75,17 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
           )}
           <Trophy className="w-28 h-28 text-amber-600 mx-auto mb-4" />
           <h2 className="text-[48px] font-black text-slate-900">
-            {weWon ? 'مبروك! فزنا بالصكة 🎉' : 'انتهت الصكة — فاز الخصم'}
+            {weWon ? t('مبروك! فزنا بالصكة 🎉') : t('انتهت الصكة — فاز الخصم')}
           </h2>
           <div className="grid grid-cols-2 gap-6 my-8">
             <div className="rounded-3xl bg-white border-2 border-stone-300 p-7 shadow">
-              <div className="text-[26px] font-extrabold text-[#8a5a08]">لنا</div>
+              <div className="text-[26px] font-extrabold text-[#8a5a08]">{t('لنا')}</div>
               <div className="text-[64px] font-black text-slate-900 leading-none mt-2">
                 {myTotal}
               </div>
             </div>
             <div className="rounded-3xl bg-white border-2 border-stone-300 p-7 shadow">
-              <div className="text-[26px] font-extrabold text-rose-700">لهم</div>
+              <div className="text-[26px] font-extrabold text-rose-700">{t('لهم')}</div>
               <div className="text-[64px] font-black text-slate-900 leading-none mt-2">
                 {oppTotal}
               </div>
@@ -95,7 +96,7 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
             onClick={onRematch}
             className="btn-go w-full py-5 rounded-3xl text-white font-black text-[34px] cursor-pointer"
           >
-            صكة جديدة
+            {t('صكة جديدة')}
           </button>
         </div>
       </div>
@@ -128,11 +129,11 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
   const ptsUs = usIsOurTeam ? summary.pointsUs : summary.pointsThem;
   const ptsThem = usIsOurTeam ? summary.pointsThem : summary.pointsUs;
 
-  const buyerLabel = summary.buyerTeam === myTeam ? 'فريقنا' : 'فريق الخصم';
+  const buyerLabel = summary.buyerTeam === myTeam ? t('فريقنا') : t('فريق الخصم');
   const modeLabel =
     summary.mode === 'sun'
-      ? 'صن'
-      : `حكم ${summary.trumpSuit ? `${SUIT_NAMES_AR[summary.trumpSuit]} ${SUIT_SYMBOLS[summary.trumpSuit]}` : ''}`;
+      ? t('صن')
+      : `${t('حكم')} ${summary.trumpSuit ? `${t(SUIT_NAMES_AR[summary.trumpSuit])} ${SUIT_SYMBOLS[summary.trumpSuit]}` : ''}`;
 
   const purchaseGood =
     summary.outcome !== 'khosara' &&
@@ -145,7 +146,7 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
       className="absolute inset-y-0 -inset-x-[2000px] z-50 bg-black/65 flex items-center justify-center p-8"
     >
       <div
-        dir="rtl"
+        dir={dir()}
         className="animate-pop-in relative w-[920px] flex flex-col gap-5"
       >
         {/* Winner / Loser Score Animation accent */}
@@ -165,23 +166,23 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
         <div className="bg-[#f4f4f5] rounded-3xl border-2 border-stone-300 shadow-2xl overflow-hidden text-slate-800">
           <div className="grid grid-cols-2 text-center text-[28px] font-extrabold py-4 px-5 border-b border-stone-200 bg-white">
             <div>
-              اللعبة: <span className="font-black text-slate-950">{modeLabel}</span>
+              {t('اللعبة:')} <span className="font-black text-slate-950">{modeLabel}</span>
             </div>
             <div>
-              المشتري أو المدبل:{' '}
+              {t('المشتري أو المدبل:')}{' '}
               <span className="font-black text-slate-950">{buyerLabel}</span>
             </div>
           </div>
           <div className="py-3.5 text-center text-[30px] font-black bg-[#eceef0]">
-            نتيجة الشراء:{' '}
+            {t('نتيجة الشراء:')}{' '}
             <span className={purchaseGood ? 'text-emerald-600' : 'text-rose-600'}>
               {summary.outcome === 'khosara'
-                ? 'خسرانة'
+                ? t('خسرانة')
                 : summary.outcome === 'kaboot'
-                  ? 'كبّوت!'
+                  ? t('كبّوت!')
                   : summary.outcome === 'qayd_valid' || summary.outcome === 'qayd_false'
-                    ? summary.outcomeLabelAr
-                    : 'ربحانة'}
+                    ? t(summary.outcomeLabelAr)
+                    : t('ربحانة')}
             </span>
           </div>
         </div>
@@ -196,7 +197,7 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
                 : 'bg-rose-50 border-rose-500 text-rose-800',
             ].join(' ')}
           >
-            {summary.qaydResult.summaryAr}
+            {t(summary.qaydResult.summaryAr)}
           </div>
         )}
 
@@ -204,19 +205,19 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
         <div className="flex items-stretch shadow-2xl rounded-3xl overflow-hidden border-2 border-stone-400">
           {/* Titles Column (Main title Bar + Result title bar) */}
           <div className="w-[240px] bg-[#a7aaae] text-slate-900 font-black text-[28px] flex flex-col justify-between text-center shrink-0">
-            <div className="bg-[#56585c] text-white py-4">النشرة</div>
-            <div className="py-4">الأكلات</div>
-            <div className="py-4">الأرض</div>
-            <div className="py-6 flex-1 flex items-center justify-center">المشاريع</div>
-            <div className="py-4 border-t-2 border-black/15">الأبناط</div>
-            <div className="py-5 bg-[#92b386] text-slate-950 font-black">النتيجة</div>
+            <div className="bg-[#56585c] text-white py-4">{t('النشرة')}</div>
+            <div className="py-4">{t('الأكلات')}</div>
+            <div className="py-4">{t('الأرض')}</div>
+            <div className="py-6 flex-1 flex items-center justify-center">{t('المشاريع')}</div>
+            <div className="py-4 border-t-2 border-black/15">{t('الأبناط')}</div>
+            <div className="py-5 bg-[#92b386] text-slate-950 font-black">{t('النتيجة')}</div>
           </div>
 
           {/* Team 1 (لنا) & Team 2 (لهم) Numbers Sheet */}
           <div className="flex-1 bg-[#f5f6f7] text-slate-900 flex flex-col justify-between">
             <div className="grid grid-cols-2 text-center font-black text-[30px] py-4 border-b-2 border-stone-300 bg-white">
-              <div>لنا</div>
-              <div className="border-r-2 border-stone-300">لهم</div>
+              <div>{t('لنا')}</div>
+              <div className="border-r-2 border-stone-300">{t('لهم')}</div>
             </div>
 
             <div className="grid grid-cols-2 text-center font-black text-[34px] py-4">
@@ -236,7 +237,7 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
                   const p = projectsForUs[i];
                   return (
                     <div key={i} className="flex items-center justify-between min-h-[34px]">
-                      <span>{p ? p.labelAr : i === 0 && projectsForUs.length === 0 ? '—' : ''}</span>
+                      <span>{p ? t(p.labelAr) : i === 0 && projectsForUs.length === 0 ? '—' : ''}</span>
                       <span className="font-black">{p ? p.abnat : ''}</span>
                     </div>
                   );
@@ -247,7 +248,7 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
                   const p = projectsForThem[i];
                   return (
                     <div key={i} className="flex items-center justify-between min-h-[34px]">
-                      <span>{p ? p.labelAr : i === 0 && projectsForThem.length === 0 ? '—' : ''}</span>
+                      <span>{p ? t(p.labelAr) : i === 0 && projectsForThem.length === 0 ? '—' : ''}</span>
                       <span className="font-black">{p ? p.abnat : ''}</span>
                     </div>
                   );
@@ -277,8 +278,8 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
           >
             {summary.totalUsAfter >= match.settings.targetScore ||
             summary.totalThemAfter >= match.settings.targetScore
-              ? 'عرض نتيجة الصكة'
-              : 'عودة / الجولة التالية'}
+              ? t('عرض نتيجة الصكة')
+              : t('عودة / الجولة التالية')}
           </button>
         </div>
       </div>

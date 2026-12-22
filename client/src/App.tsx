@@ -4,9 +4,11 @@ import { useGameSocket } from './net/useGameSocket';
 import { DiscordOnlyGate } from './components/lobby/DiscordOnlyGate';
 import { LobbyScreen } from './components/lobby/LobbyScreen';
 import { GameTable } from './components/table/GameTable';
+import { dir, t, useLang } from './i18n';
 
 export const App: React.FC = () => {
   const [identity, setIdentity] = useState<DiscordIdentity | null>(null);
+  const lang = useLang();
   const [signInFailed, setSignInFailed] = useState(false);
   const game = useGameSocket(identity?.session ?? null);
 
@@ -26,22 +28,22 @@ export const App: React.FC = () => {
   if (!identity) {
     return (
       <div
-        dir="rtl"
+        dir={dir()}
         className="kammelhom-lobby-bg min-h-screen w-screen flex flex-col gap-4 items-center justify-center text-[#4a3a2c] font-bold text-base"
       >
         {signInFailed ? (
           <>
-            تعذر تسجيل الدخول
+            {t('تعذر تسجيل الدخول')}
             <button
               type="button"
               onClick={() => window.location.reload()}
               className="btn-gold px-5 py-2 rounded-xl cursor-pointer"
             >
-              حاول مرة ثانية
+              {t('حاول مرة ثانية')}
             </button>
           </>
         ) : (
-          'جاري التحميل...'
+          t('جاري التحميل...')
         )}
       </div>
     );
@@ -55,15 +57,16 @@ export const App: React.FC = () => {
     <>
       {game.toast && (
         <div
-          dir="rtl"
+          dir={dir()}
           className="fixed top-4 left-1/2 -translate-x-1/2 z-[60] animate-modal-in bg-slate-950/95 border border-amber-400/70 text-amber-200 px-5 py-2 rounded-full text-xs sm:text-sm font-bold shadow-2xl"
         >
-          {game.toast}
+          {t(game.toast)}
         </div>
       )}
 
       {!game.match ? (
         <LobbyScreen
+          key={lang}
           connected={game.connected}
           account={game.account}
           discordName={identity.username}
@@ -77,6 +80,7 @@ export const App: React.FC = () => {
         />
       ) : (
         <GameTable
+          key={lang}
           match={game.match}
           meta={game.meta}
           connected={game.connected}

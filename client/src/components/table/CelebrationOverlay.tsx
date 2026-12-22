@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ClientMatchView, teamOf } from '@kammelhom/engine';
 import { useMotion } from '../../animations/useMotion';
+import { t } from '../../i18n';
 
 interface CelebrationOverlayProps {
   match: ClientMatchView;
@@ -71,7 +72,7 @@ export const CelebrationOverlay: React.FC<CelebrationOverlayProps> = ({
           ref={wordRef}
           className={`shout relative z-10 text-[190px] ${weWonKaboot ? '' : 'shout-loss'}`}
         >
-          كبوت!
+          {t('كبوت!')}
         </div>
       </div>
     </div>

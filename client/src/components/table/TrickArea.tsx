@@ -25,6 +25,7 @@ import {
   PLAYED_CARD_SLOTS,
 } from '../../layout/stageAdapter';
 import { CardBack, PlayingCard } from '../cards/PlayingCard';
+import { dir, t } from '../../i18n';
 
 interface TrickAreaProps {
   match: ClientMatchView;
@@ -324,22 +325,22 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
           type="button"
           data-testid="tap-to-take-area"
           onClick={onTakeTrick}
-          aria-label="اضغط للمّ الأكلة"
+          aria-label={t('اضغط للمّ الأكلة')}
           className="absolute -inset-[300px] z-40 bg-transparent border-0 cursor-pointer flex items-end justify-center pb-4"
         >
           {trickReveal?.isLastTrick ? (
             <span
-              dir="rtl"
+              dir={dir()}
               className="pointer-events-none px-5 py-1.5 rounded-full bg-black/70 border border-amber-300/70 text-amber-200 text-[22px] font-bold shadow-lg"
             >
-              {iAlreadyTapped ? 'تم ✓ بانتظار البقية...' : 'اضغط للمّ الأكلة الأخيرة'}
+              {iAlreadyTapped ? t('تم ✓ بانتظار البقية...') : t('اضغط للمّ الأكلة الأخيرة')}
             </span>
           ) : iWonTrick && trickReveal ? (
             <span
-              dir="rtl"
+              dir={dir()}
               className="pointer-events-none px-5 py-1.5 rounded-full bg-black/65 border border-amber-300/70 text-amber-200 text-[21px] font-bold shadow-lg"
             >
-              اضغط للمّ الأكلة
+              {t('اضغط للمّ الأكلة')}
             </span>
           ) : null}
         </button>

@@ -12,6 +12,7 @@ import {
 import { CardBack, PlayingCard } from '../cards/PlayingCard';
 import { SEAT_HEIGHT, SEAT_WIDTH } from '../../layout/stageAdapter';
 import { CircularTimer } from './CircularTimer';
+import { dir, nameOf, t } from '../../i18n';
 
 interface SeatBadgeProps {
   player: SeatPlayer;
@@ -106,7 +107,7 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
             />
           ) : (
             <span className="text-[50px] font-black">
-              {player.name.slice(0, 1)}
+              {nameOf(player).slice(0, 1)}
             </span>
           )}
           {isTurn && (
@@ -131,13 +132,13 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
       >
         <span
           role="img"
-          aria-label={player.isBot ? 'كمبيوتر' : 'لاعب'}
+          aria-label={player.isBot ? t('كمبيوتر') : t('لاعب')}
           className="mb-1.5 text-[var(--night-600)]"
         >
           {player.isBot ? <Bot size={32} strokeWidth={2.4} /> : <User size={32} strokeWidth={2.4} />}
         </span>
         <div className="w-full bg-white/95 rounded-full px-3 py-1 text-[24px] font-black text-slate-800 truncate text-center shadow-inner">
-          {player.name}
+          {nameOf(player)}
         </div>
       </button>
 
@@ -150,12 +151,12 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
         >
           <span>
             {isTentativeHokm && !mode
-              ? 'حكم'
+              ? t('حكم')
               : ashkalUsed
-                ? 'أشكل'
+                ? t('أشكل')
                 : mode === 'sun'
-                  ? 'صن'
-                  : 'حكم'}
+                  ? t('صن')
+                  : t('حكم')}
           </span>
           {(mode === 'hokm' || (isTentativeHokm && !mode)) && displaySuit && (
             <span
@@ -170,14 +171,14 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
           )}
           {isBuyer && doubleLevel !== 1 && (
             <span className="text-[20px] font-bold text-orange-600">
-              {doubleLevel === 'gahwa' ? 'قهوة' : `×${doubleLevel}`}
+              {doubleLevel === 'gahwa' ? t('قهوة') : `×${doubleLevel}`}
             </span>
           )}
         </div>
       )}
       {isDealer && (
         <div className="animate-tab-drop rounded-b-[15px] bg-[#ffe21f] px-2 pt-1 text-center text-[26px] font-bold leading-[42px] text-slate-900 shadow-[0_4px_8px_rgba(0,0,0,0.3)]">
-          الموزع
+          {t('الموزع')}
         </div>
       )}
       </div>
@@ -212,7 +213,7 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
       {callout && (
         <div
           key={callout.id}
-          dir="rtl"
+          dir={dir()}
           className={[
             'animate-pop-in absolute z-40 whitespace-nowrap rounded-2xl say px-7 py-1 text-[33px] font-bold',
             callout.kind === 'ekka'
@@ -235,7 +236,7 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
               className="pointer-events-none absolute -inset-4 w-[calc(100%+32px)] h-[calc(100%+32px)] max-w-none object-contain animate-word-burst"
             />
           )}
-          <span className="relative z-10">{callout.text}</span>
+          <span className="relative z-10">{t(callout.text)}</span>
         </div>
       )}
     </div>

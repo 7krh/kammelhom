@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { ChatMessage, SpectatorInfo } from '../../net/useGameSocket';
+import { dir, t } from '../../i18n';
 
 interface TableTopbarProps {
   match: ClientMatchView;
@@ -83,7 +84,7 @@ export const TableTopbar: React.FC<TableTopbarProps> = ({
 
   return (
     <header
-      dir="rtl"
+      dir={dir()}
       data-testid="table-topbar"
       className="relative overflow-hidden"
       style={{ width, height }}
@@ -98,27 +99,27 @@ export const TableTopbar: React.FC<TableTopbarProps> = ({
           transformOrigin: 'top left',
         }}
       >
-        <div dir="rtl" className="flex flex-row-reverse gap-4">
-          <TopbarButton label="خروج" testId="btn-leave-room" onClick={onLeave}>
+        <div dir={dir()} className="flex flex-row-reverse gap-4">
+          <TopbarButton label={t('خروج')} testId="btn-leave-room" onClick={onLeave}>
             <LogOut className="h-14 w-14" />
           </TopbarButton>
-          <TopbarButton label="الصوت" onClick={onToggleMute}>
+          <TopbarButton label={t('الصوت')} onClick={onToggleMute}>
             {muted ? <VolumeX className="h-14 w-14" /> : <Volume2 className="h-14 w-14" />}
           </TopbarButton>
         </div>
 
         <button
           type="button"
-          dir="rtl"
+          dir={dir()}
           data-testid="topbar-score-btn"
           onClick={onOpenScoreboard}
-          title="النشرة"
+          title={t('النشرة')}
           className="flex h-[150px] w-[340px] flex-col overflow-hidden rounded-[24px] bg-gradient-to-b from-[#f8eed8] to-[#e9d6b0] text-[var(--night-700)] shadow-[0_5px_12px_rgba(0,0,0,0.35)] cursor-pointer"
         >
           <div className="flex flex-1 items-center justify-around px-2">
             {[
-              ['لنا', myScore],
-              ['لهم', oppScore],
+              [t('لنا'), myScore],
+              [t('لهم'), oppScore],
             ].map(([label, score]) => (
               <div key={label} className="w-[142px] text-center">
                 <div className="text-[26px] font-bold leading-[34px]">{label}</div>
@@ -133,12 +134,12 @@ export const TableTopbar: React.FC<TableTopbarProps> = ({
               <span data-testid="topbar-contract-pill" className="flex items-center gap-2 text-[#ffe63b]">
                 <span>
                   {round.ashkalUsed
-                    ? 'أشكل'
+                    ? t('أشكل')
                     : activeMode === 'sun'
-                      ? 'صن'
+                      ? t('صن')
                       : round.hokm2Pending
-                        ? 'حكم ثاني'
-                        : 'حكم'}
+                        ? t('حكم ثاني')
+                        : t('حكم')}
                 </span>
                 {activeMode === 'hokm' && activeSuit && (
                   <span className={isRedSuit ? 'text-[#ff6b6b]' : 'text-white'}>
@@ -148,12 +149,12 @@ export const TableTopbar: React.FC<TableTopbarProps> = ({
                 {round.doubleLevel !== 1 && (
                   <span className="text-orange-300">
                     {round.doubleLevel === 'gahwa'
-                      ? 'قهوة'
+                      ? t('قهوة')
                       : `×${round.doubleLevel}${
                           activeMode === 'hokm'
                             ? round.hokmOpenMode === 'closed'
-                              ? ' مقفول'
-                              : ' مفتوح'
+                              ? ` ${t('مقفول')}`
+                              : ` ${t('مفتوح')}`
                             : ''
                         }`}
                   </span>
@@ -165,18 +166,18 @@ export const TableTopbar: React.FC<TableTopbarProps> = ({
                   className={`h-3 w-3 rounded-full ${connected ? 'bg-emerald-400' : 'bg-amber-400'}`}
                 />
                 <span>
-                  جلسة <bdi>{match.roomId}</bdi>
+                  {t('جلسة')} <bdi>{match.roomId}</bdi>
                 </span>
               </>
             )}
           </div>
         </button>
 
-        <div dir="rtl" className="flex flex-row-reverse gap-4">
-          <TopbarButton label="مشاركة" onClick={onShare}>
+        <div dir={dir()} className="flex flex-row-reverse gap-4">
+          <TopbarButton label={t('مشاركة')} onClick={onShare}>
             <Share2 className="h-14 w-14" />
           </TopbarButton>
-          <TopbarButton label="دردشة" testId="phone-chat-btn" onClick={onOpenDrawer}>
+          <TopbarButton label={t('دردشة')} testId="phone-chat-btn" onClick={onOpenDrawer}>
             <MessageSquare className="h-14 w-14" />
             {unreadChatCount > 0 && (
               <span className="absolute -left-1 -top-1 flex h-[40px] min-w-[40px] items-center justify-center rounded-full bg-rose-500 px-2 text-[24px] font-bold text-white shadow">
@@ -236,7 +237,7 @@ export const PhoneChatSheet: React.FC<PhoneChatSheetProps> = ({
 
   return (
     <div
-      dir="rtl"
+      dir={dir()}
       data-testid="phone-chat-sheet"
       onClick={onClose}
       className="animate-fade-in fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px] flex justify-start"
@@ -252,10 +253,10 @@ export const PhoneChatSheet: React.FC<PhoneChatSheetProps> = ({
         {/* Header */}
         <div className="px-4 py-3.5 bg-[#2d2f32] border-b border-white/10 flex items-center justify-between gap-2">
           <div>
-            <div className="text-base font-bold text-white">الدردشة</div>
+            <div className="text-base font-bold text-white">{t('الدردشة')}</div>
             <div className="text-xs font-semibold text-amber-200">
-              جلسة <span dir="ltr">#{roomId}</span>
-              {spectators.length > 0 && ` · مشاهدون: ${spectators.length}`}
+              {t('جلسة')} <span dir="ltr">#{roomId}</span>
+              {spectators.length > 0 && ` · ${t('مشاهدون')}: ${spectators.length}`}
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -265,13 +266,13 @@ export const PhoneChatSheet: React.FC<PhoneChatSheetProps> = ({
               className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold flex items-center gap-1 cursor-pointer"
             >
               <Share2 className="w-3.5 h-3.5" />
-              <span>نسخ الكود</span>
+              <span>{t('نسخ الكود')}</span>
             </button>
             <button
               type="button"
               onClick={onClose}
               className="w-8 h-8 rounded-lg bg-black/30 flex items-center justify-center cursor-pointer"
-              aria-label="إغلاق الدردشة"
+              aria-label={t('إغلاق الدردشة')}
             >
               <X className="w-5 h-5" />
             </button>
@@ -281,7 +282,7 @@ export const PhoneChatSheet: React.FC<PhoneChatSheetProps> = ({
         {/* Spectators strip if any */}
         {spectators.length > 0 && (
           <div className="px-4 py-2 bg-black/20 border-b border-white/10 flex items-center gap-2 overflow-x-auto text-xs font-semibold text-slate-200">
-            <span className="text-slate-400 shrink-0">المشاهدون:</span>
+            <span className="text-slate-400 shrink-0">{t('المشاهدون:')}</span>
             {spectators.map((sp) => (
               <span key={sp.id} className="bg-black/30 rounded-full px-2.5 py-0.5 shrink-0">
                 {sp.name}
@@ -298,7 +299,7 @@ export const PhoneChatSheet: React.FC<PhoneChatSheetProps> = ({
         >
           {chat.length === 0 ? (
             <div className="text-center text-slate-400 my-auto text-sm font-semibold">
-              لا توجد رسائل بعد
+              {t('لا توجد رسائل بعد')}
             </div>
           ) : (
             chat.map((m) => (
@@ -311,9 +312,9 @@ export const PhoneChatSheet: React.FC<PhoneChatSheetProps> = ({
                 }
               >
                 {!m.isSystem && (
-                  <span className="font-bold text-amber-300 ml-1.5">{m.senderName}:</span>
+                  <span className="font-bold text-amber-300 ml-1.5">{m.seat === undefined ? t(m.senderName) : m.senderName}:</span>
                 )}
-                <span>{m.text}</span>
+                <span>{m.isSystem ? t(m.text) : m.text}</span>
               </div>
             ))
           )}
@@ -329,7 +330,7 @@ export const PhoneChatSheet: React.FC<PhoneChatSheetProps> = ({
             data-testid="phone-chat-input"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="اكتب رسالتك..."
+            placeholder={t('اكتب رسالتك...')}
             maxLength={140}
             className="flex-1 rounded-xl bg-black/35 border border-white/15 focus:border-amber-300 outline-none px-3 py-2 text-sm text-white placeholder:text-slate-400 select-text"
           />
@@ -338,7 +339,7 @@ export const PhoneChatSheet: React.FC<PhoneChatSheetProps> = ({
             data-testid="phone-chat-send"
             disabled={!input.trim()}
             className="w-10 h-10 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:bg-slate-600 text-slate-950 disabled:text-slate-300 flex items-center justify-center transition cursor-pointer shrink-0"
-            aria-label="إرسال"
+            aria-label={t('إرسال')}
           >
             <ArrowUp className="w-5 h-5" />
           </button>
