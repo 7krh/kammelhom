@@ -14,9 +14,10 @@ import type { Leagues } from '../leagues/leagues.js';
 import { MemoryBus } from '../net/bus.js';
 import type { Connection } from '../net/connection.js';
 import { createLimits, createListener, type Ack } from '../net/listen.js';
-import type { JoinRequest } from '../net/parse.js';
+import { parseJoin, type JoinRequest } from '../net/parse.js';
 import { KeyedBuckets } from '../net/rateLimit.js';
 import type { QueueHost } from '../ranked/queue.js';
+import { Quick, type QuickHost } from '../ranked/quick.js';
 import { Ranked } from '../ranked/ranked.js';
 import { type Accounts, isValidVoiceActor, type UserPreferences, type VoiceActorId } from '../store/accounts.js';
 import type { Db } from '../store/db.js';
@@ -30,14 +31,26 @@ import {
   forgiveAbsence,
   isPlaying,
   isRanked,
+  isQuickRoom,
   isRankedRoom,
+  isReservedRoom,
   mustStay,
   noCardPlayed,
 } from './contestRules.js';
 import { Contests, type ContestHost, type LeagueTable } from './contests.js';
 import { registerGameHandlers } from './gameHandlers.js';
 import { registerLobbyHandlers } from './lobbyHandlers.js';
-import { countHumanPlayers, ensureDistinctBotVoices, makeBot, SEATS, seatOfUser } from './seats.js';
+import { QuickTables, type QuickTableHost } from './quickTables.js';
+import {
+  countHumanPlayers,
+  ensureDistinctBotVoices,
+  keepHost,
+  makeBot,
+  makeOpenSeat,
+  openSeats,
+  SEATS,
+  seatOfUser,
+} from './seats.js';
 import { SharedTables } from './sharedTables.js';
 import { createTable } from './table.js';
 import { RoomTurns, type RoomOutput } from './turns.js';
@@ -54,14 +67,18 @@ const ANSWERED_HERE = new Set([
   'queue:join',
   'queue:leave',
   'queue:answer',
+  'quick:join',
+  'quick:leave',
 ]);
+/** Eight of these: about 850 billion codes, far too many to find a private table by trying. */
+const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 /** No answer after this long: the server that ran the table is probably gone. */
 const JOIN_ANSWER_MS = 1000;
 /** How long a table waits for its players to reconnect. */
 const EMPTY_ROOM_MS = 5 * 60 * 1000;
 
 /** Owns the open rooms: who sits where, joining, leaving and sending each player their own view. */
-export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestHost {
+export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestHost, QuickHost, QuickTableHost {
   /** Players connected to this server, and players of this server's tables connected elsewhere. */
   readonly connections = new Map<string, Connection>();
   readonly rooms = new Map<string, RoomContext>();
@@ -76,6 +93,8 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
   private cluster: Cluster;
   readonly ranked: Ranked;
   readonly contests: Contests;
+  readonly quick: Quick;
+  private quickTables: QuickTables;
   readonly turns = new RoomTurns(this);
 
   constructor(
@@ -86,6 +105,7 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
     shared: SharedLink = {
       tables: new MemoryTableStore(),
       queue: new MemoryQueueStore(),
+      quick: new MemoryQueueStore(),
       bus: new MemoryBus().connect(),
     }
   ) {
@@ -94,6 +114,8 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
     this.cluster = new Cluster(serverId, shared.bus, config.tableLeaseMs, this);
     this.ranked = new Ranked(db, this.accounts, shared.queue, this);
     this.contests = new Contests(this, this.tables, this.ranked, accounts, leagues);
+    this.quick = new Quick(shared.quick, this.ranked, this);
+    this.quickTables = new QuickTables(this, this.tables, this.quick);
     setInterval(() => this.removeEmptyRooms(), 60 * 1000).unref();
   }
 
@@ -115,6 +137,7 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
     registerGameHandlers(listen, socket, this);
     socket.on('disconnect', () => {
       this.connections.delete(socket.id);
+      this.quick.lost(socket);
       this.cluster.leaveRoute(socket, false);
       this.leave(socket, false);
     });
@@ -131,15 +154,16 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
     const list: PublicRoomSummary[] = [];
     for (const ctx of this.rooms.values()) {
       const humanCount = countHumanPlayers(ctx);
-      if (humanCount === 0 && ctx.spectators.size === 0) continue;
+      if (ctx.seatBySocket.size === 0 && ctx.spectators.size === 0) continue;
       // Reachable only by people who were given the code
-      if (ctx.isPrivate && !ctx.password && ctx.contest?.kind !== 'league') continue;
+      if (ctx.isPrivate && ctx.contest?.kind !== 'league') continue;
       if (isRanked(ctx)) continue;
       list.push({
         roomId: ctx.state.roomId,
         hostName: ctx.hostName,
         hostAvatarUrl: ctx.hostAvatarUrl,
         playerCount: humanCount,
+        openSeats: openSeats(ctx).length,
         maxPlayers: 4,
         spectatorCount: ctx.spectators.size,
         phase: ctx.state.phase,
@@ -187,12 +211,13 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
 
   // --- Tables shared between servers ---
 
-  private async newRoomCode(): Promise<string> {
+  private async newRoomCode(isPrivate: boolean): Promise<string> {
+    const secretCode = () => Array.from({ length: 8 }, () => CODE_LETTERS[randomInt(CODE_LETTERS.length)]).join('');
     for (let i = 0; i < 20; i++) {
-      const code = String(randomInt(1000, 10_000));
+      const code = isPrivate ? secretCode() : String(randomInt(1000, 10_000));
       if (!this.rooms.has(code) && (await this.tables.reserve(code))) return code;
     }
-    return String(randomInt(100_000, 1_000_000));
+    return isPrivate ? secretCode() : String(randomInt(100_000, 1_000_000));
   }
 
   /**
@@ -221,7 +246,8 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
 
   adopt(ctx: RoomContext): void {
     ctx.emptySince = Date.now();
-    if (isRanked(ctx)) forgiveAbsence(ctx);
+    if (isRanked(ctx) || ctx.state.phase === 'waiting') forgiveAbsence(ctx);
+    if (ctx.quick) Object.assign(ctx.quick, { openedAt: Date.now(), closing: false });
     this.rooms.set(ctx.state.roomId, ctx);
     this.turns.restore(ctx, config.tableReturnMs);
     setTimeout(() => {
@@ -253,6 +279,8 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
   async handOver(): Promise<void> {
     this.contests.close();
     this.ranked.close();
+    this.quick.close();
+    this.quickTables.close();
     for (const ctx of this.rooms.values()) this.turns.clearAllTimers(ctx);
     await this.tables.handOver();
     this.cluster.close();
@@ -290,13 +318,16 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
       const prefs = account?.preferences;
       const req: JoinRequest = {
         ...asked,
-        roomId: asked.roomId || (await this.newRoomCode()),
+        roomId: asked.roomId || (await this.newRoomCode(asked.isPrivate)),
         voiceActor: isValidVoiceActor(asked.voiceActor) ? asked.voiceActor : prefs?.voiceActor,
       };
       const reached = await this.reach(socket, req);
       if (!socket.connected) return;
       if (reached !== 'here') {
-        if (reached.ok) this.leave(socket, true);
+        if (reached.ok) {
+          this.leave(socket, true);
+          this.leaveQuickPlay(socket, req.roomId);
+        }
         ack(reached);
         return;
       }
@@ -313,11 +344,21 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
       }
       if (!socket.connected) return;
       this.join(socket, req, ack, prefs, league);
-      if (this.getRoomForSocket(socket.id)?.state.roomId === req.roomId) this.cluster.leaveRoute(socket, true);
+      if (this.getRoomForSocket(socket.id)?.state.roomId === req.roomId) {
+        this.cluster.leaveRoute(socket, true);
+        this.leaveQuickPlay(socket, req.roomId);
+      }
     } catch (err) {
       console.error('[socket] room:join failed', err);
       ack({ ok: false, error: 'حدث خطأ غير متوقع' });
     }
+  }
+
+  /** Whoever sits down or watches anywhere stops looking for a quick match. */
+  private leaveQuickPlay(socket: Connection, roomId: string): void {
+    // For a player of another server, that server does it
+    if (isQuickRoom(roomId) || this.cluster.isGuest(socket.id)) return;
+    this.quick.leave(userOf(socket).id).catch((err: Error) => console.error('[quick]', err.message));
   }
 
   private join(
@@ -343,8 +384,17 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
     }
 
     let ctx = this.rooms.get(roomId);
+    if (ctx?.quick?.closing) {
+      ack({ ok: false, error: 'لا توجد جلسة بهذا الكود' });
+      return;
+    }
+    if (ctx?.removed.includes(user.id)) {
+      ack({ ok: false, code: 'NOT_ALLOWED', error: 'صاحب الجلسة أخرجك منها' });
+      return;
+    }
+    const playsBots = !ctx && req.soloBots && !league;
     if (!ctx) {
-      if (req.spectate || !req.mayOpen || isRankedRoom(roomId)) {
+      if (req.spectate || !req.mayOpen || isReservedRoom(roomId)) {
         ack({ ok: false, error: 'لا توجد جلسة بهذا الكود' });
         return;
       }
@@ -352,12 +402,8 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
         ack({ ok: false, error: 'السيرفر ممتلئ حالياً، حاول بعد قليل' });
         return;
       }
-      const players: Record<Seat, SeatPlayer> = {
-        0: makeBot(0),
-        1: makeBot(1),
-        2: makeBot(2),
-        3: makeBot(3),
-      };
+      const empty = playsBots ? makeBot : makeOpenSeat;
+      const players: Record<Seat, SeatPlayer> = { 0: empty(0), 1: empty(1), 2: empty(2), 3: empty(3) };
       const state = createMatchState(roomId, players, {
         ruleMode: req.settings.ruleMode ?? prefs?.defaultRuleMode ?? 'qayd',
         turnTimeoutSec: req.settings.turnTimeoutSec ?? prefs?.defaultTurnTimeoutSec ?? 15,
@@ -369,7 +415,7 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
         state,
         hostName: name,
         hostAvatarUrl: user.avatarUrl,
-        isPrivate: Boolean(league) || req.isPrivate || req.password.length > 0,
+        isPrivate: Boolean(league) || req.isPrivate,
         password: league ? null : req.password || null,
         discordInstanceId: req.discordInstanceId,
         contest: league && { kind: 'league', leagueId: league.leagueId, name: league.name },
@@ -397,7 +443,9 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
 
     let seat = seatOfUser(ctx, user.id);
     if (seat === undefined && !req.spectate) {
-      const isFree = (s: Seat) => ctx.state.players[s].isBot;
+      // Before the match, a bot sits where the host wants one
+      const isRoom = ctx.state.phase === 'waiting' && !playsBots;
+      const isFree = (s: Seat) => ctx.state.players[s][isRoom ? 'open' : 'isBot'] === true;
       const inMatch = ctx.state.phase !== 'waiting' && ctx.state.phase !== 'match_over';
       const left = inMatch ? ctx.leftSeats.get(user.id) : undefined;
       // They have seen that hand: a second seat would show them another one
@@ -417,6 +465,7 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
     }
 
     if (isRanked(ctx)) cameBack(ctx, seat);
+    else delete ctx.away[seat];
     ctx.state.players[seat] = {
       seat,
       id: user.id,
@@ -426,6 +475,7 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
       isBot: false,
       connected: true,
     };
+    keepHost(ctx);
     ensureDistinctBotVoices(ctx);
     delete ctx.afkUntilBySeat[seat];
     // One connection per seat: an older tab stops receiving this hand
@@ -435,7 +485,8 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
     this.cluster.seated(user.id, roomId, socket.id);
 
     this.pushSystemChat(ctx, `انضم ${name} إلى الجلسة`);
-    if (req.soloBots && ctx.state.phase === 'waiting' && !ctx.contest) startMatch(ctx.state, ctx.shuffle.rng);
+    const allSit = SEATS.every((s) => ctx.socketBySeat[s]);
+    if (playsBots || (ctx.quick && ctx.state.phase === 'waiting' && allSit)) startMatch(ctx.state, ctx.shuffle.rng);
 
     this.broadcastAll(ctx);
     this.broadcastRoomList();
@@ -461,30 +512,57 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
     return seat;
   }
 
-  /** Sends a connection back to the lobby because its account now plays somewhere else. */
-  private dropSocket(ctx: RoomContext, socketId: string | undefined): void {
+  /** Sends a connection back to the lobby: with the reason, or because its account now plays somewhere else. */
+  private dropSocket(ctx: RoomContext, socketId: string | undefined, reason?: string): void {
     const socket = socketId ? this.connections.get(socketId) : undefined;
     if (!socket) return;
     this.stepOut(socket, ctx);
-    socket.emit('room:replaced');
+    socket.emit('room:replaced', ...(reason ? [{ error: reason }] : []));
+  }
+
+  dismiss(ctx: RoomContext, message: string): void {
+    for (const id of [...ctx.seatBySocket.keys(), ...ctx.spectators.keys()]) this.dropSocket(ctx, id, message);
+    this.remove(ctx);
+  }
+
+  /** The host empties a seat or puts a bot there. A player on it goes to the menu and may not come back. */
+  setSeat(ctx: RoomContext, seat: Seat, to: 'open' | 'bot'): void {
+    const player = ctx.state.players[seat];
+    if (!player.isBot) {
+      ctx.removed.push(player.id);
+      this.dropSocket(ctx, ctx.socketBySeat[seat], 'صاحب الجلسة أخرجك منها');
+      this.pushSystemChat(ctx, `غادر ${player.name} الجلسة`);
+    }
+    delete ctx.away[seat];
+    ctx.state.players[seat] = to === 'bot' ? makeBot(seat) : makeOpenSeat(seat);
+    ensureDistinctBotVoices(ctx);
+    this.broadcastAll(ctx);
+    this.broadcastRoomList();
   }
 
   /** A player left `seat` for good (a bot takes over), or lost the connection and may come back. */
   vacate(ctx: RoomContext, seat: Seat, forGood: boolean): void {
     this.dropSocket(ctx, ctx.socketBySeat[seat]);
+    if (ctx.quick && ctx.state.phase === 'waiting') {
+      if (forGood) ctx.quick.left.push(seat);
+      void this.quickTables.giveUp(ctx);
+      return;
+    }
     const player = ctx.state.players[seat];
-    if (ctx.state.phase === 'waiting' || forGood) {
+    if (forGood) {
       // Leaving a ranked table after the match is no leaving
       const counts = isRanked(ctx) ? isPlaying(ctx) : ctx.state.phase !== 'waiting';
       if (counts) ctx.leftSeats.set(player.id, seat);
-      ctx.state.players[seat] = makeBot(seat);
+      ctx.state.players[seat] = ctx.state.phase === 'waiting' ? makeOpenSeat(seat) : makeBot(seat);
       delete ctx.afkUntilBySeat[seat];
       ctx.autoPlaySeats.delete(seat);
+      if (!isRanked(ctx)) delete ctx.away[seat];
+      keepHost(ctx);
       ensureDistinctBotVoices(ctx);
       this.pushSystemChat(ctx, `غادر ${player.name} الجلسة`);
     } else {
       player.connected = false;
-      if (isRanked(ctx)) dropped(ctx, seat);
+      if (isRanked(ctx) || ctx.state.phase === 'waiting') dropped(ctx, seat);
     }
     // Nothing was played yet, or nobody is left to play it
     const isPointless = noCardPlayed(ctx) || countHumanPlayers(ctx) === 0;
@@ -520,6 +598,7 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
 
   queueChangedElsewhere(): void {
     this.ranked.queueChanged();
+    this.quick.look();
   }
 
   localPlayers(): Connection[] {
@@ -528,6 +607,27 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
 
   openRankedTable(matchId: string): Promise<boolean> {
     return this.contests.openRankedTable(matchId);
+  }
+
+  openQuickTable(roomId: string, userIds: string[]): Promise<boolean> {
+    return this.quickTables.open(roomId, userIds);
+  }
+
+  dropQuickTable(roomId: string): void {
+    const ctx = this.rooms.get(roomId);
+    if (ctx?.state.phase === 'waiting') this.remove(ctx);
+  }
+
+  isAt(socket: Connection, roomId: string): boolean {
+    return (this.socketToRoom.get(socket.id) ?? this.cluster.roomOf(socket.id)) === roomId;
+  }
+
+  takeSeat(socket: Connection, roomId: string, playerName: string): Promise<JoinResult> {
+    const req = parseJoin({ roomId, playerName, rejoin: true })!;
+    return new Promise((resolve) => {
+      // No answer when the connection closed meanwhile
+      void this.findAndJoin(socket, req, (res) => resolve(res as JoinResult)).then(() => resolve({ ok: false }));
+    });
   }
 
   tellUser(userId: string, event: string, data: unknown): void {

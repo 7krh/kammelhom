@@ -3,6 +3,7 @@ import type { ClientMatchView } from '@kammelhom/engine';
 import type { Socket } from 'socket.io-client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { emptyQueue } from '../src/ranked/queueState.js';
+import { emptyQuick } from '../src/ranked/quickState.js';
 import type { Db } from '../src/store/db.js';
 import { MemoryDb } from '../src/store/memoryDb.js';
 import type { MatchItem } from '../src/ranked/matches.js';
@@ -22,7 +23,7 @@ afterEach(async () => {
 });
 
 /** A server whose link to the others and to the shared store can be cut. */
-async function startServer({ tables, queue, bus }: SharedLink, database: Db = new MemoryDb()) {
+async function startServer({ tables, queue, quick, bus }: SharedLink, database: Db = new MemoryDb()) {
   const link = { up: true };
   const cuttable = <T extends object>(store: T): T =>
     new Proxy(store, {
@@ -36,6 +37,7 @@ async function startServer({ tables, queue, bus }: SharedLink, database: Db = ne
     shared: {
       tables: cuttable(tables),
       queue: cuttable(queue),
+      quick: cuttable(quick),
       bus: {
         listen: (id, receive) => bus.listen(id, (message) => link.up && receive(message)),
         send: (id, message) => link.up && bus.send(id, message),
@@ -88,6 +90,7 @@ export function sharedTablesSuite(name: string, newLinks: () => () => SharedLink
       await sleep(50); // the table reaches the shared store
     }
     expect(players.map((p) => p.join.seat)).toEqual(on.map((_, i) => i));
+    for (const seat of [1, 2, 3].slice(on.length - 1)) await ask(players[0].socket, 'room:set_seat', { seat, to: 'bot' });
     players[0].socket.emit('game:start');
     await vi.waitFor(() => {
       for (const p of players) expect(p.view?.round?.myHand.length).toBeGreaterThan(0);
@@ -282,6 +285,100 @@ export function sharedTablesSuite(name: string, newLinks: () => () => SharedLink
         timeout: 15_000,
         interval: 200,
       });
+    });
+
+    it('keeps the seat and role of a host who comes back on another server, also after a crash', { timeout: 20_000 }, async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      cleanups.push(() => vi.restoreAllMocks());
+      const link = newLinks();
+      const db = new MemoryDb();
+      const [a, b] = [await startServer(link(), db), await startServer(link(), db)];
+      const session = await newSession(a.url);
+      const room = newRoom();
+      const host = await sitDown(a.url, session, room);
+      expect(host.join.seat).toBe(0);
+      host.socket.disconnect();
+      await sleep(100);
+
+      const moved = await sitDown(b.url, session, room, true); // the table still runs on a
+      expect(moved.join).toMatchObject({ ok: true, seat: 0 });
+      expect([a.runs(room), b.runs(room)]).toEqual([true, false]);
+      moved.socket.disconnect();
+      await sleep(100);
+      expect(a.server.roomManager.rooms.get(room)?.state.players[0]).toMatchObject({ isBot: false, connected: false });
+
+      a.link.up = false;
+      const again = await sitDown(b.url, session, room, true);
+      expect(again.join).toMatchObject({ ok: true, seat: 0 });
+      expect(b.runs(room)).toBe(true);
+      expect(await ask(again.socket, 'room:set_seat', { seat: 1, to: 'bot' })).toEqual({ ok: true });
+    });
+
+    /** Four guests, two on each server, who want a quick match. */
+    async function startQuick() {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      cleanups.push(() => vi.restoreAllMocks());
+      const link = newLinks();
+      const first = link();
+      const { version } = await first.quick.read();
+      await first.quick.write(JSON.stringify(emptyQuick()), version);
+      const db = new MemoryDb();
+      const servers = { a: await startServer(first, db), b: await startServer(link(), db) };
+      const players = await Promise.all(
+        [0, 1, 2, 3].map(async (i) => {
+          const url = servers[i % 2 ? 'b' : 'a'].url;
+          const session = await newSession(url);
+          return quickPlayer(url, session);
+        })
+      );
+      return { ...servers, players };
+    }
+
+    async function quickPlayer(url: string, session: string) {
+      const socket = createClient(url, session);
+      cleanups.push(() => socket.disconnect());
+      const p = { socket, session, url, starts: [] as { roomId: string; seat: number }[], view: null as ClientMatchView | null };
+      socket.on('quick:start', (s) => p.starts.push(s));
+      socket.on('game:state', (v) => (p.view = v));
+      await new Promise<void>((done) => socket.once('connect', done));
+      return p;
+    }
+
+    it('makes one quick match of four players on two servers, however fast they press', { timeout: 20_000 }, async () => {
+      const { a, b, players } = await startQuick();
+      const joins = players.flatMap((p) => [1, 2].map(() => ask(p.socket, 'quick:join', {})));
+      expect(await Promise.all(joins)).toEqual(joins.map(() => ({ ok: true })));
+      await vi.waitFor(() => players.forEach((p) => expect(p.view?.round?.myHand.length).toBeGreaterThan(0)), { timeout: 6000 });
+      await sleep(1500);
+      expect(players.map((p) => p.starts.length)).toEqual([1, 1, 1, 1]);
+      const { roomId } = players[0].starts[0];
+      expect(new Set(players.map((p) => p.starts[0].roomId)).size).toBe(1);
+      expect(players.map((p) => p.starts[0].seat).sort()).toEqual([0, 1, 2, 3]);
+      expect([a.runs(roomId), b.runs(roomId), a.seated(roomId) ?? b.seated(roomId)].filter(Boolean)).toEqual([4]);
+      const people = Object.values(players[0].view!.players);
+      expect(people.every((p) => !p.isBot && p.connected)).toBe(true);
+    });
+
+    it('still makes the quick match when the server that found it dies', { timeout: 30_000 }, async () => {
+      const { a, b, players } = await startQuick();
+      // It takes the four out of the queue, and is gone before their table exists
+      const [dying, other] = [a, b];
+      vi.spyOn(dying.server.roomManager, 'openQuickTable').mockImplementation(() => new Promise(() => {}));
+      vi.spyOn(other.server.roomManager.quick, 'look').mockImplementation(() => {});
+      for (const p of players) expect(await ask(p.socket, 'quick:join', {})).toEqual({ ok: true });
+      await vi.waitFor(() => expect(dying.server.roomManager.openQuickTable).toHaveBeenCalled(), { timeout: 4000 });
+      dying.link.up = false;
+      dying.server.io.disconnectSockets(true);
+      vi.mocked(other.server.roomManager.quick.look).mockRestore();
+      const now = await Promise.all(
+        players.map(async (p) => {
+          if (p.url === other.url) return p;
+          p.socket.disconnect();
+          return quickPlayer(other.url, p.session);
+        })
+      );
+      await vi.waitFor(() => now.forEach((p) => expect(p.view?.round?.myHand.length).toBeGreaterThan(0)), { timeout: 15_000 });
+      expect(new Set(now.map((p) => p.starts.at(-1)!.roomId)).size).toBe(1);
     });
 
     it('does not open a new table for someone whose match is gone', async () => {

@@ -56,6 +56,7 @@ const HTTP_STATUS: Partial<Record<OnlineError, number>> = {
   NOT_ALLOWED: 403,
   NOT_FOUND: 404,
   USED_BY_OTHER: 409,
+  NAME_TAKEN: 409,
   LAST_METHOD: 409,
   LIMIT: 429,
   NOT_CONFIGURED: 503,

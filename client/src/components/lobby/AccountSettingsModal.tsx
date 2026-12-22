@@ -5,7 +5,7 @@ import { BALOOT_VOICE_ACTORS, VoiceActorId } from '../../audio/voiceActors';
 import { soundEngine } from '../../audio/sounds';
 import { UserAccount, UserPreferences } from '../../net/useGameSocket';
 import { t } from '../../i18n';
-import { Avatar, Choice, LobbyDialog } from './LobbyParts';
+import { Avatar, Choice, LobbyDialog, SiteLinks } from './LobbyParts';
 
 const AccountPanel = lazy(() => import('../account/AccountPanel'));
 
@@ -216,6 +216,7 @@ const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
             </button>
           </>
         )}
+        {!inDiscord && <SiteLinks className="-my-2 text-[#d9c7a4]" />}
       </div>
     </LobbyDialog>
   );

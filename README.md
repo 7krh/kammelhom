@@ -33,8 +33,9 @@ flowchart LR
 Some decisions worth reading: [per-player views](packages/engine/src/match.ts) (`createClientView`),
 [the provable shuffle](server/src/fair/shuffle.ts) and [message checks](server/src/net/listen.ts).
 
-Plans, not built yet: [hosting on AWS, where a match survives a crash or a release](docs/architecture/aws.md)
-and [accounts, matchmaking and ranked play](docs/architecture/accounts-and-ranked.md).
+How the bigger parts are designed: [hosting on AWS, where a match survives a crash or a release](docs/architecture/aws.md)
+and [accounts, matchmaking and ranked play](docs/architecture/accounts-and-ranked.md). Both are in use; each document says
+which of its parts are not built yet.
 
 ## Run it
 
@@ -47,7 +48,7 @@ npm run dev      # http://localhost:5173
 
 | Command | |
 |---|---|
-| `npm run ci` | Asset check, types, tests and build, the same as GitHub Actions |
+| `npm run ci` | Asset check, types, tests and build. GitHub Actions runs these and more |
 | `npm test` | Tests only |
 | `npm run test:kill` | Kill a server in the middle of a match (needs Valkey, see `.env.example`) |
 | `npm run voices` | Record your own voice calls (none are included) |

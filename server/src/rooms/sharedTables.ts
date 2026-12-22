@@ -96,6 +96,11 @@ export class SharedTables {
     return this.inOrder(roomId, () => this.store.reserve(roomId, this.owner, this.leaseMs));
   }
 
+  /** Asks the store whether this server still runs the table. */
+  async isMine(roomId: string): Promise<boolean> {
+    return (await this.inOrder(roomId, () => this.store.renew(roomId, this.owner, this.leaseMs))) !== 'lost';
+  }
+
   /** Takes over a table whose server is gone. */
   async take(roomId: string): Promise<RoomContext | { busy: string } | 'missing'> {
     const found = await this.inOrder(roomId, () => this.store.take(roomId, this.owner, this.leaseMs));

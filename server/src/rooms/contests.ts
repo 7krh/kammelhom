@@ -16,7 +16,7 @@ import { rankedRoomId } from '../ranked/queue.js';
 import type { Ranked } from '../ranked/ranked.js';
 import type { Accounts } from '../store/accounts.js';
 import type { JoinResult } from './cluster.js';
-import { CONTEST, dropped, goneTooLong, isOutage, isPlaying, isRanked, owesResult } from './contestRules.js';
+import { CONTEST, dropped, goneTooLong, isOutage, isPlaying, isRanked, owesResult, seatsToFree } from './contestRules.js';
 import { humansBySeat, SEATS, seatOfUser } from './seats.js';
 import type { SharedTables } from './sharedTables.js';
 import { createTable } from './table.js';
@@ -141,6 +141,7 @@ export class Contests {
   private watch(): void {
     for (const ctx of [...this.host.rooms.values()]) {
       this.recordIfOver(ctx);
+      if (ctx.state.phase === 'waiting') for (const seat of seatsToFree(ctx)) this.host.vacate(ctx, seat, true);
       if (!isRanked(ctx) || !isPlaying(ctx)) continue;
       if (isOutage(ctx)) this.host.endWithoutWinner(ctx);
       else for (const seat of goneTooLong(ctx)) if (isPlaying(ctx)) this.host.vacate(ctx, seat, true);

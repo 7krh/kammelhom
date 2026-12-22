@@ -5,7 +5,7 @@ site from inside it, and nobody else can.
 
 | | Real site | Dev site |
 |---|---|---|
-| Signs people in | Yes: email code, Discord, Google, linked to each other | No, it asks the real site |
+| Signs people in | Yes: username and password, email code, Discord, Google, linked to each other | No, it asks the real site |
 | Knows who is a developer | Yes, `DEVELOPER_IDS` (Discord user ids) | No, it only believes a pass |
 | Data | Real accounts, ranks, seasons | Its own. The same person, but nothing done on dev touches a real rank |
 | Secrets | Its own | Its own. Never a secret or a session of the real site |

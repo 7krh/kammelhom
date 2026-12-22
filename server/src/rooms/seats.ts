@@ -15,6 +15,25 @@ export function makeBot(seat: Seat, voiceActor?: VoiceActorId): SeatPlayer {
   };
 }
 
+export const makeOpenSeat = (seat: Seat): SeatPlayer => ({ ...makeBot(seat), open: true });
+
+export const openSeats = (ctx: RoomContext): Seat[] => SEATS.filter((s) => ctx.state.players[s].open);
+
+/** Someone keeps a seat, but is not connected. */
+export const hasAway = (ctx: RoomContext): boolean =>
+  SEATS.some((s) => !ctx.state.players[s].isBot && !ctx.socketBySeat[s]);
+
+export const hostSeatOf = (ctx: RoomContext): Seat | null =>
+  ctx.hostId === null ? null : (seatOfUser(ctx, ctx.hostId) ?? null);
+
+/** Call after someone sat down or left: a friendly table has a host while someone is there. */
+export function keepHost(ctx: RoomContext): void {
+  if (ctx.quick || ctx.contest?.kind === 'ranked' || hostSeatOf(ctx) !== null) return;
+  const next = SEATS.map((s) => ctx.state.players[s]).find((p) => !p.isBot && p.connected);
+  ctx.hostId = next?.id ?? null;
+  if (next) [ctx.hostName, ctx.hostAvatarUrl] = [next.name, next.avatarUrl];
+}
+
 export function ensureDistinctBotVoices(ctx: RoomContext): void {
   const used = new Set<string>();
   for (const s of [0, 1, 2, 3] as Seat[]) {

@@ -23,6 +23,7 @@ export interface PublicRoomSummary {
   roomId: string;
   hostName: string;
   hostAvatarUrl?: string;
+  /** People only, no bots. */
   playerCount: number;
   maxPlayers: 4;
   spectatorCount: number;
@@ -32,6 +33,8 @@ export interface PublicRoomSummary {
   targetScore: number;
   isPrivate: boolean;
   hasPassword: boolean;
+  /** Before the match: seats a player can take. */
+  openSeats: number;
   discordInstanceId?: string;
   createdAt: number;
   contest?: Contest;
@@ -60,13 +63,23 @@ export interface RoomMetaPayload {
   /** Proof of a fair deal: the seed's SHA-256 from the start, the seed once the match is over. */
   fairness: { commitment: string; seed: string | null };
   contest?: Contest;
+  /** Who may change and start a friendly table. Null at ranked and quick play tables. */
+  hostSeat: Seat | null;
+  /** A quick play table: it starts by itself. */
+  quick: boolean;
 }
 
 export interface RoomContext {
   state: MatchState;
   shuffle: MatchShuffle;
+  /** The account of the host. */
+  hostId: string | null;
   hostName: string;
   hostAvatarUrl?: string;
+  /** Accounts the host took out. They may not come back. */
+  removed: string[];
+  /** Set at quick play tables. `left`: seats whose player left before the match. */
+  quick: { openedAt: number; left: Seat[]; closing: boolean } | null;
   isPrivate: boolean;
   password: string | null;
   passwordTries: TokenBucket;
@@ -78,7 +91,7 @@ export interface RoomContext {
   contestRecorded: boolean;
   /** Who played when the match started. Set for contests only. */
   starters: Partial<Record<Seat, string>>;
-  /** Used in ranked matches only. */
+  /** Used in ranked matches, and before friendly ones. */
   away: Partial<Record<Seat, Away>>;
   /** Seats people left during this match: they may only come back to the same hand. */
   leftSeats: Map<string, Seat>;

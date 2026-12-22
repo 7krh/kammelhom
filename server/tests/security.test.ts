@@ -69,7 +69,7 @@ describe('a hostile client', () => {
   it('cannot crash the server with malformed messages', async () => {
     const junk = [undefined, null, 7, NaN, '', 'x'.repeat(9000), [], [[]], {}, { action: {} }, { cardId: [] },
       { __proto__: null, offenderSeat: 9 }, { offenderSeat: 1, trickIndex: 1e9 }, { settings: 5, roomId: {} }, -1, 99];
-    const events = ['account:sync', 'account:update_prefs', 'room:update_settings', 'room:switch_seat', 'game:cut',
+    const events = ['account:sync', 'account:update_prefs', 'room:update_settings', 'room:switch_seat', 'room:set_seat', 'quick:join', 'game:cut',
       'game:bid', 'game:double', 'game:declare_projects', 'game:play_card', 'game:qayd_submit', 'game:qayd_quick',
       'chat:send', 'emote:send'];
     await Promise.all(events.map(async (event) => {
@@ -195,6 +195,7 @@ describe('a hostile client', () => {
     visitor.socket.onAny((e: string) => events.visitor.push(e));
     await ask(visitor.socket, 'rooms:list');
     await ask(player.socket, 'room:join', { playerName: 'x', settings: { turnTimeoutSec: 0 } });
+    for (const seat of [1, 2, 3]) await ask(player.socket, 'room:set_seat', { seat, to: 'bot' });
     await sleep(1200);
     expect(events.visitor).toContain('rooms:updated');
     expect(events.player).not.toContain('rooms:updated');

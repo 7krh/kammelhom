@@ -127,7 +127,6 @@ describe('@kammelhom/server HTTP & Socket.IO integration', () => {
           {
             roomId: 'LOCK-77',
             playerName: 'أبو خالد',
-            isPrivate: true,
             password: '4321',
             settings: { ruleMode: 'qayd', turnTimeoutSec: 0 },
           },

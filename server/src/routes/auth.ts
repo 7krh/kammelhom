@@ -13,6 +13,7 @@ import {
   setSessionCookie,
 } from '../auth/http.js';
 import type { LiveSessions } from '../auth/liveSessions.js';
+import { knownMark, Passwords, type SignedIn } from '../auth/passwords.js';
 import { authorizeUrl, identityFrom, isAvailable, newFlow, type Flow } from '../auth/providers.js';
 import type { Session, Sessions } from '../auth/sessions.js';
 import { config } from '../config.js';
@@ -25,6 +26,8 @@ import { wantsDev } from './dev.js';
 
 const FLOW_COOKIE = 'signin';
 const FLOW_MS = 10 * 60_000;
+const KNOWN_COOKIE = 'known';
+const KNOWN_MS = 365 * 86_400_000;
 
 export interface AuthParts {
   db: Db;
@@ -39,7 +42,8 @@ export interface AuthParts {
 export const availableMethods = (mailer: Mailer | null): SignInMethod[] => {
   if (config.developersOnly && config.realSite) return [];
   const oauth = (['discord', 'google'] as const).filter((m) => isAvailable[m]);
-  return mailer && !config.discordOnly ? [...oauth, 'email'] : oauth;
+  if (config.discordOnly) return oauth;
+  return [...oauth, ...(mailer ? (['email'] as const) : []), 'password'];
 };
 
 /** Signing in and out, and the ways to do it. */
@@ -47,6 +51,7 @@ export function createAuthRouter({ db, accounts, sessions, live, mailer }: AuthP
   const router = Router();
   const limit = limitByAddress();
   const codes = mailer && new EmailCodes(db, mailer);
+  const passwords = availableMethods(mailer).includes('password') ? new Passwords(db, accounts) : null;
 
   /** Signs this browser in. The session it had ends, so nobody who knew its token comes along. */
   async function signIn(res: Response, identity: Identity, before: Session | undefined): Promise<void> {
@@ -55,8 +60,8 @@ export function createAuthRouter({ db, accounts, sessions, live, mailer }: AuthP
     await replaceSession(res, userId, identity.method, before);
   }
 
-  async function replaceSession(res: Response, userId: string, method: SignInMethod, before?: Session): Promise<void> {
-    setSessionCookie(res, await sessions.start(userId, method));
+  async function replaceSession(res: Response, userId: string, method: SignInMethod, before?: Session, startedAt?: number): Promise<void> {
+    setSessionCookie(res, await sessions.start(userId, method, undefined, startedAt));
     if (before) await sessions.end(before);
     await live.changed(userId);
   }
@@ -67,11 +72,16 @@ export function createAuthRouter({ db, accounts, sessions, live, mailer }: AuthP
     const result = await accounts.link(id, identity);
     if (result !== 'linked') return result;
     if (kind === 'guest') await replaceSession(res, id, identity.method, session);
-    const email = (await accounts.get(id))?.methods.find((m) => m.method === 'email')?.subject;
-    if (mailer && email && identity.method !== 'email' && kind === 'member') {
-      mailer.send({ to: email, ...linkedMail(identity.method) }).catch((err: Error) => console.error('[mail]', err.message));
-    }
+    else await tellByMail(id, identity.method);
     return result;
+  }
+
+  /** Tells the owner that `method` was added to their account. */
+  async function tellByMail(userId: string, method: SignInMethod): Promise<void> {
+    const email = (await accounts.get(userId))?.methods.find((m) => m.method === 'email')?.subject;
+    if (mailer && email && method !== 'email') {
+      mailer.send({ to: email, ...linkedMail(method) }).catch((err: Error) => console.error('[mail]', err.message));
+    }
   }
 
   // --- Discord and Google on the website ---
@@ -155,13 +165,74 @@ export function createAuthRouter({ db, accounts, sessions, live, mailer }: AuthP
     res.json({ ok: true });
   }));
 
+  // --- Username and password ---
+
+  /** Signs this browser in, and lets it keep its own tries for this name. */
+  async function enter(res: Response, { userId, username, startedAt }: SignedIn, before?: Session): Promise<void> {
+    setCookie(res, KNOWN_COOKIE, knownMark(username), KNOWN_MS);
+    await replaceSession(res, userId, 'password', before, startedAt);
+  }
+
+  router.post('/auth/password/register', limit, handle(async (req, res) => {
+    const session = sessionOf(req);
+    if (!passwords) return fail(res, 'NOT_CONFIGURED');
+    if (!session) return fail(res, 'SIGN_IN_REQUIRED');
+    const isMember = session.user.kind === 'member';
+    const isLink = req.body?.link === true;
+    if (bearerOf(req) && !(isLink && isMember)) return fail(res, 'NOT_ALLOWED');
+    const result = await passwords.register(req.body ?? {}, req.ip ?? '', isLink || !isMember ? session.user.id : undefined);
+    if (!result.ok) return fail(res, result.code, result.retryAt);
+    if (isLink && isMember) {
+      await live.changed(result.userId);
+      await tellByMail(result.userId, 'password');
+    } else await enter(res, result, session);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, recoveryCode: result.recoveryCode });
+  }));
+
+  router.post('/auth/password/login', limit, handle(async (req, res) => {
+    if (!passwords) return fail(res, 'NOT_CONFIGURED');
+    if (bearerOf(req)) return fail(res, 'NOT_ALLOWED');
+    const result = await passwords.login(req.body ?? {}, req.ip ?? '', readCookie(req.headers, KNOWN_COOKIE));
+    if (!result.ok) return fail(res, result.code, result.retryAt);
+    await enter(res, result, sessionOf(req));
+    res.json({ ok: true });
+  }));
+
+  router.post('/auth/password/reset', limit, handle(async (req, res) => {
+    if (!passwords) return fail(res, 'NOT_CONFIGURED');
+    if (bearerOf(req)) return fail(res, 'NOT_ALLOWED');
+    const result = await passwords.reset(req.body ?? {}, req.ip ?? '');
+    if (!result.ok) return fail(res, result.code, result.retryAt);
+    await enter(res, result, sessionOf(req));
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, recoveryCode: result.recoveryCode });
+  }));
+
+  router.post('/auth/password/change', limit, handle(async (req, res) => {
+    const session = sessionOf(req);
+    if (!passwords) return fail(res, 'NOT_CONFIGURED');
+    if (!session) return fail(res, 'SIGN_IN_REQUIRED');
+    const { id } = session.user;
+    const result = await passwords.change(req.body ?? {}, id);
+    if (!result.ok) return fail(res, result.code, result.retryAt);
+    if (bearerOf(req)) await sessions.restart(session, result.startedAt);
+    else {
+      setSessionCookie(res, await sessions.start(id, session.item.method, undefined, result.startedAt));
+      await sessions.end(session);
+    }
+    // This browser keeps its connection, and its seat if it is playing
+    await live.changed(id, undefined, { from: session.startedAt, to: result.startedAt });
+    res.json({ ok: true });
+  }));
+
   // --- Signing out ---
 
   router.post('/auth/unlink', limit, handle(async (req, res) => {
     const session = sessionOf(req);
     if (!session) return fail(res, 'SIGN_IN_REQUIRED');
     const { method } = (req.body ?? {}) as { method?: SignInMethod };
-    if (method !== 'discord' && method !== 'google' && method !== 'email') return fail(res, 'INVALID');
+    if (method !== 'discord' && method !== 'google' && method !== 'email' && method !== 'password') return fail(res, 'INVALID');
     const result = await accounts.unlink(session.user.id, method);
     if (result !== 'unlinked') return fail(res, result);
     await live.changed(session.user.id);

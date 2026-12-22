@@ -9,8 +9,18 @@ import { MemoryQueueStore } from '../src/store/queueStore.js';
 import { MemoryTableStore } from '../src/store/tableStore.js';
 
 sharedTablesSuite('memory', () => {
-  const [tables, queue, bus] = [new MemoryTableStore(), new MemoryQueueStore(), new MemoryBus()];
-  return () => ({ tables, queue, bus: bus.connect() });
+  const [tables, queue, quick, bus] = [new MemoryTableStore(), new MemoryQueueStore(), new MemoryQueueStore(), new MemoryBus()];
+  return () => ({ tables, queue, quick, bus: bus.connect() });
+});
+
+it('gives a table saved before there were hosts a host and open seats', () => {
+  const person = { ...makeBot(1), id: 'p', name: 'p', isBot: false };
+  const state = createMatchState('S', { 0: makeBot(0), 1: person, 2: makeBot(2), 3: makeBot(3) });
+  const saved = JSON.parse(saveTable(createTable({ state, hostName: 'x', isPrivate: false, password: null })));
+  for (const added of ['hostId', 'removed', 'quick']) delete saved.progress[added];
+  const ctx = loadTable(JSON.stringify(saved))!;
+  expect(ctx).toMatchObject({ hostId: 'p', removed: [], quick: null });
+  expect([0, 1, 2, 3].map((s) => Boolean(ctx.state.players[s as 0].open))).toEqual([true, false, true, true]);
 });
 
 it('continues the same secret shuffle, and refuses a format it does not know', () => {

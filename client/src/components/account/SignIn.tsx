@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { Mail } from 'lucide-react';
+import { KeyRound, Mail } from 'lucide-react';
 import type { SignInMethod } from '@kammelhom/engine';
 import { api, apiUrl } from '../../online/api';
-import { clock, useNow } from '../../online/text';
+import { clock, latinDigits, useNow } from '../../online/text';
 import { useLang, t } from '../../i18n';
-import { LobbyDialog } from '../lobby/LobbyParts';
-import { LABEL, Problem, Spinner, useAction } from '../lobby/OnlineParts';
+import { LobbyDialog, SiteLinks } from '../lobby/LobbyParts';
+import { Problem, Spinner, useAction } from '../lobby/OnlineParts';
+import { PasswordSignIn } from './Password';
 
 export const METHOD_NAMES: Record<SignInMethod, string> = {
   discord: 'ديسكورد',
@@ -16,6 +17,7 @@ export const METHOD_NAMES: Record<SignInMethod, string> = {
 
 export const MethodMark: React.FC<{ method: SignInMethod }> = ({ method }) => {
   if (method === 'email') return <Mail className="w-5 h-5 shrink-0" />;
+  if (method === 'password') return <KeyRound className="w-5 h-5 shrink-0" />;
   if (method === 'discord') {
     return (
       <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0" fill="currentColor" aria-hidden="true">
@@ -57,10 +59,7 @@ const EmailSignIn: React.FC<{ link: boolean; onDone: () => void }> = ({ link, on
   };
 
   const typeCode = (text: string) => {
-    const digits = text
-      .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x660))
-      .replace(/\D/g, '')
-      .slice(0, 6);
+    const digits = latinDigits(text).replace(/\D/g, '').slice(0, 6);
     setCode(digits);
     setError(null);
     if (digits.length === 6 && !busy) void verify(digits);
@@ -154,19 +153,64 @@ const EmailSignIn: React.FC<{ link: boolean; onDone: () => void }> = ({ link, on
   );
 };
 
+const Or: React.FC = () => (
+  <div className="flex items-center gap-3 text-sm font-bold text-[#d9c7a4] before:flex-1 before:h-px before:bg-[var(--night-400)] after:flex-1 after:h-px after:bg-[var(--night-400)]">
+    {t('أو')}
+  </div>
+);
+
+/** In a window of its own, so password managers do not fill in the other fields of the account page. */
+const LinkPassword: React.FC<{ onDone: () => void }> = ({ onDone }) => {
+  const [isOpen, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        data-testid="link-password"
+        onClick={() => setOpen(true)}
+        className="btn-sand h-12 px-4 rounded-xl text-base font-bold flex items-center justify-center gap-2.5 cursor-pointer"
+      >
+        <MethodMark method="password" />
+        {t('أضف اسم المستخدم')}
+      </button>
+      {isOpen && (
+        <LobbyDialog
+          title={t('ادخل باسم مستخدم وكلمة مرور')}
+          testId="link-password-dialog"
+          maxWidth="max-w-sm"
+          onClose={() => setOpen(false)}
+        >
+          <PasswordSignIn
+            link
+            onDone={() => {
+              setOpen(false);
+              onDone();
+            }}
+          />
+        </LobbyDialog>
+      )}
+    </>
+  );
+};
+
 /** The ways to sign in, or with `link` to add to this account. */
-export const SignInMethods: React.FC<{ methods: SignInMethod[]; link?: boolean; onDone: () => void }> = ({
-  methods,
-  link = false,
-  onDone,
-}) => (
+export const SignInMethods: React.FC<{
+  methods: SignInMethod[];
+  link?: boolean;
+  /** Most likely has an account already. */
+  hasAccount?: boolean;
+  onDone: () => void;
+}> = ({ methods, link = false, hasAccount = false, onDone }) => (
   <div className="flex flex-col gap-3">
-    {methods.includes('email') && <EmailSignIn link={link} onDone={onDone} />}
-    {methods.includes('email') && methods.length > 1 && (
-      <div className="flex items-center gap-3 text-sm font-bold text-[#d9c7a4] before:flex-1 before:h-px before:bg-[var(--night-400)] after:flex-1 after:h-px after:bg-[var(--night-400)]">
-        {t('أو')}
-      </div>
+    {!link && methods.includes('password') && (
+      <>
+        <PasswordSignIn start={hasAccount ? 'in' : 'new'} onDone={onDone} />
+        {methods.length > 1 && <Or />}
+      </>
     )}
+    {methods.includes('email') && <EmailSignIn link={link} onDone={onDone} />}
+    {methods.includes('email') && methods.some((m) => m !== 'email' && (link || m !== 'password')) && <Or />}
+    {link && methods.includes('password') && <LinkPassword onDone={onDone} />}
     {(['discord', 'google'] as const)
       .filter((m) => methods.includes(m))
       .map((m) => (
@@ -204,6 +248,7 @@ const SignInDialog: React.FC<{
         {available.length > 0 ? (
           <SignInMethods
             methods={available}
+            hasAccount={forDev}
             onDone={() => window.location.assign(forDev ? apiUrl('/dev/enter') : '/?signin=ok')}
           />
         ) : (
@@ -212,6 +257,7 @@ const SignInDialog: React.FC<{
         <p className="text-sm font-semibold text-[#d9c7a4] leading-relaxed">
           {t('عندك حساب من قبل؟ بندخلك عليه، ونتايجك كضيف ما تنتقل معك.')}
         </p>
+        <SiteLinks className="text-[#d9c7a4]" />
       </div>
     </LobbyDialog>
   );

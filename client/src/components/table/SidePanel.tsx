@@ -31,7 +31,7 @@ interface TableTopbarProps {
   muted: boolean;
   unreadChatCount: number;
   onToggleMute: () => void;
-  onShare: () => void;
+  onReport: () => void;
   onOpenScoreboard: () => void;
   onOpenDrawer: () => void;
   onLeave: () => void;
@@ -57,6 +57,9 @@ const TopbarButton: React.FC<{
   </button>
 );
 
+/** Quick play tables have no code to share. */
+const isQuick = (roomId: string) => roomId.startsWith('QUICK-');
+
 const contestName = (contest: Contest) => (contest.kind === 'ranked' ? t('تنافسي') : contest.name);
 
 /** Table top bar: large labelled buttons either side of the score plate (tap it for النشرة). */
@@ -69,7 +72,7 @@ export const TableTopbar: React.FC<TableTopbarProps> = ({
   muted,
   unreadChatCount,
   onToggleMute,
-  onShare,
+  onReport,
   onOpenScoreboard,
   onOpenDrawer,
   onLeave,
@@ -180,7 +183,7 @@ export const TableTopbar: React.FC<TableTopbarProps> = ({
                   <bdi className="max-w-[75%] truncate">{contestName(contest)}</bdi>
                 ) : (
                   <span>
-                    {t('جلسة')} <bdi>{match.roomId}</bdi>
+                    {isQuick(match.roomId) ? t('لعب سريع') : <>{t('جلسة')} <bdi>{match.roomId}</bdi></>}
                   </span>
                 )}
               </>
@@ -189,11 +192,9 @@ export const TableTopbar: React.FC<TableTopbarProps> = ({
         </button>
 
         <div dir={dir()} className="flex flex-row-reverse gap-4">
-          {contest?.kind !== 'ranked' && (
-            <TopbarButton label={t('مشاركة')} onClick={onShare}>
-              <Share2 className="h-14 w-14" />
-            </TopbarButton>
-          )}
+          <TopbarButton label={t('بلاغ')} testId="topbar-report" onClick={onReport}>
+            <MessageSquareWarning className="h-14 w-14" />
+          </TopbarButton>
           <TopbarButton label={t('دردشة')} testId="phone-chat-btn" onClick={onOpenDrawer}>
             <MessageSquare className="h-14 w-14" />
             {unreadChatCount > 0 && (
@@ -289,6 +290,8 @@ export const PhoneChatSheet: React.FC<PhoneChatSheetProps> = ({
             <div className="text-sm font-semibold">
               {contest?.kind === 'ranked' ? (
                 t('تنافسي')
+              ) : isQuick(roomId) ? (
+                t('لعب سريع')
               ) : (
                 <>
                   {t('جلسة')} <span dir="ltr">#{roomId}</span>
@@ -297,7 +300,7 @@ export const PhoneChatSheet: React.FC<PhoneChatSheetProps> = ({
             </div>
           </div>
           <div className="flex items-center gap-2">
-            {contest?.kind !== 'ranked' && (
+            {contest?.kind !== 'ranked' && !isQuick(roomId) && (
               <button
                 type="button"
                 onClick={onShare}

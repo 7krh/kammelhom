@@ -33,8 +33,6 @@ interface SeatBadgeProps {
   /** Revealed remaining cards around the seat during Free-mode `sawa_pending` */
   sawaRevealedHand?: Card[];
   callout?: Callout;
-  canClickToSit?: boolean;
-  onSitClick?: () => void;
 }
 
 /** The top player's words go above the avatar, or beside it when the top bar is right there. */
@@ -62,8 +60,6 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
   cardCount,
   sawaRevealedHand = [],
   callout,
-  canClickToSit,
-  onSitClick,
 }) => {
   const visibleBacks = Math.min(cardCount, 8);
   const displaySuit = trumpSuit ?? (isTentativeHokm ? tentativeSuit : null);
@@ -126,15 +122,7 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
       </div>
 
       {/* Nameplate */}
-      <button
-        type="button"
-        disabled={!canClickToSit}
-        onClick={onSitClick}
-        className={[
-          'seat-plate absolute bottom-0 left-0 z-10 h-[154px] w-full rounded-2xl px-2.5 pb-3 flex flex-col items-center justify-end transition',
-          canClickToSit ? 'cursor-pointer hover:brightness-110' : 'cursor-default',
-        ].join(' ')}
-      >
+      <div className="seat-plate absolute bottom-0 left-0 z-10 h-[154px] w-full rounded-2xl px-2.5 pb-3 flex flex-col items-center justify-end">
         <span
           role="img"
           aria-label={player.isBot ? t('كمبيوتر') : t('لاعب')}
@@ -145,7 +133,7 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
         <div className="w-full bg-white/95 rounded-full px-1.5 py-0.5 text-[28px] font-bold text-[var(--night-700)] truncate text-center shadow-inner">
           {nameOf(player)}
         </div>
-      </button>
+      </div>
 
       {/* Tabs dropping out from under the plate: contract, then dealer */}
       <div

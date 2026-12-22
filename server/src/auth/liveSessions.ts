@@ -8,6 +8,12 @@ interface AccountMessage {
   userId: string;
   /** Start of the one session that ended. */
   ended?: number;
+  /** The one session that goes on when the others end, with its new start. */
+  kept?: Kept;
+}
+interface Kept {
+  from: number;
+  to: number;
 }
 const isAccountMessage = (m: unknown): m is AccountMessage => (m as { type?: unknown } | null)?.type === 'account';
 
@@ -24,7 +30,7 @@ export class LiveSessions {
     this.bus = {
       listen: (id, receive) =>
         fullBus.listen(id, (message) => {
-          if (isAccountMessage(message)) void this.check(message.userId, message.ended);
+          if (isAccountMessage(message)) void this.check(message.userId, message.ended, message.kept);
           else receive(message);
         }),
       send: (id, message) => fullBus.send(id, message),
@@ -34,17 +40,18 @@ export class LiveSessions {
   }
 
   /** The account changed: new name, new sign-in, or its sessions (or the one from `ended`) are over. */
-  async changed(userId: string, ended?: number): Promise<void> {
-    this.fullBus.sendAll({ type: 'account', userId, ended } satisfies AccountMessage);
-    await this.check(userId, ended); // also when the bus is down
+  async changed(userId: string, ended?: number, kept?: Kept): Promise<void> {
+    this.fullBus.sendAll({ type: 'account', userId, ended, kept } satisfies AccountMessage);
+    await this.check(userId, ended, kept); // also when the bus is down
   }
 
-  private async check(userId: string, ended?: number): Promise<void> {
+  private async check(userId: string, ended?: number, kept?: Kept): Promise<void> {
     const sockets = [...this.io.sockets.sockets.values()].filter((s) => userOf(s).id === userId);
     if (sockets.length === 0) return;
     try {
       const profile = await this.accounts.get(userId);
       for (const socket of sockets) {
+        if (kept && socket.data.startedAt === kept.from) socket.data.startedAt = kept.to;
         const { startedAt, endsAt = Infinity, user } = socket.data as { startedAt: number; endsAt?: number; user: SessionUser };
         if (startedAt !== ended && endsAt > Date.now() && isSignedIn(profile, startedAt)) {
           Object.assign(user, { ...sessionUser(profile), admin: user.admin });

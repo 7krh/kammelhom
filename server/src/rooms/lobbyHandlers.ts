@@ -12,13 +12,15 @@ import {
   parsePlayerReport,
   parsePreferences,
   parseProfile,
+  parseQuickJoin,
   parseSeat,
+  parseSetSeat,
   parseSettings,
   parseText,
 } from '../net/parse.js';
 import { isPlaying, isRanked } from './contestRules.js';
 import type { RoomManager } from './RoomManager.js';
-import { ensureDistinctBotVoices, makeBot } from './seats.js';
+import { ensureDistinctBotVoices, hostSeatOf, makeOpenSeat } from './seats.js';
 
 /** Account, rooms, seats, chat and reactions: everything outside the card game. */
 export function registerLobbyHandlers(on: Listen, socket: Connection, rooms: RoomManager): void {
@@ -58,6 +60,7 @@ export function registerLobbyHandlers(on: Listen, socket: Connection, rooms: Roo
   on('room:update_settings', parseSettings, (settings) => {
     const { ctx, seat } = rooms.requireSeated(socket.id);
     if (!ctx || seat === undefined || ctx.state.phase !== 'waiting' || ctx.contest) return;
+    if (seat !== hostSeatOf(ctx)) return;
     const next: MatchSettings = {
       ...ctx.state.settings,
       ...settings,
@@ -73,15 +76,26 @@ export function registerLobbyHandlers(on: Listen, socket: Connection, rooms: Roo
   on('room:switch_seat', parseSeat, (target) => {
     const { ctx, seat } = rooms.requireSeated(socket.id);
     if (!ctx || seat === undefined || seat === target || ctx.state.phase !== 'waiting') return;
-    if (!ctx.state.players[target].isBot) return;
+    if (!ctx.state.players[target].open) return;
 
     ctx.state.players[target] = { ...ctx.state.players[seat], seat: target };
-    ctx.state.players[seat] = makeBot(seat);
+    ctx.state.players[seat] = makeOpenSeat(seat);
     ensureDistinctBotVoices(ctx);
     delete ctx.socketBySeat[seat];
     ctx.socketBySeat[target] = socket.id;
     ctx.seatBySocket.set(socket.id, target);
     rooms.broadcastAll(ctx);
+  });
+
+  on('room:set_seat', parseSetSeat, ({ seat: target, to }, ack) => {
+    const { ctx, seat } = rooms.requireSeated(socket.id);
+    if (!ctx || seat === undefined || seat !== hostSeatOf(ctx)) {
+      return ack({ ok: false, error: 'صاحب الجلسة وحده يغيّر المقاعد' });
+    }
+    if (ctx.state.phase !== 'waiting') return ack({ ok: false, error: 'المقاعد تتغير قبل بداية الصكة فقط' });
+    if (seat === target) return ack({ ok: false, error: 'هذا مقعدك أنت' });
+    rooms.setSeat(ctx, target, to);
+    ack({ ok: true });
   });
 
   on(
@@ -125,7 +139,16 @@ export function registerLobbyHandlers(on: Listen, socket: Connection, rooms: Roo
 
   // --- Ranked queue: answered by the server the player is connected to ---
 
-  on('queue:join', nothing, async (_, ack) => ack(await rooms.ranked.joinQueue(user.id)), 'join');
+  on(
+    'queue:join',
+    nothing,
+    async (_, ack) => {
+      const joined = await rooms.ranked.joinQueue(user.id);
+      if (joined.ok) await rooms.quick.leave(user.id);
+      ack(joined);
+    },
+    'join'
+  );
 
   on('queue:leave', nothing, async (_, ack) => {
     await rooms.ranked.leaveQueue(user.id);
@@ -134,6 +157,13 @@ export function registerLobbyHandlers(on: Listen, socket: Connection, rooms: Roo
 
   on('queue:answer', parseAnswer, async ({ offerId, accept }, ack) => {
     ack(await rooms.ranked.answerOffer(user.id, offerId, accept));
+  });
+
+  on('quick:join', parseQuickJoin, async ({ playerName }, ack) => ack(await rooms.quick.join(socket, playerName)), 'join');
+
+  on('quick:leave', nothing, async (_, ack) => {
+    await rooms.quick.leave(user.id);
+    ack({ ok: true });
   });
 
   on(

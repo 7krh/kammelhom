@@ -2,7 +2,7 @@
 
 A design for signing in, storing results, finding fair matches and ranking players in Kammelhom.
 
-**Status: accounts, sign-in with Discord, Google and email, ranked play, custom seasons and problem reports are
+**Status: accounts, sign-in with Discord, Google, email and a username, ranked play, custom seasons and problem reports are
 built; the parts of ranked play that are not are named in its sections.** Signing out everywhere stores a time
 on the account, and sessions older than that no longer count. Outside facts were checked in
 December 2026 and are linked. The privacy section is an engineering reading of the law, not legal advice.
@@ -17,7 +17,7 @@ December 2026 and are linked. The privacy section is an engineering reading of t
 
 | Topic | Choice | Status |
 |---|---|---|
-| Sign-in | Discord, Google, or a one-time code by email, on the real site only; [dev asks it](one-sign-in.md). Passkeys later. No passwords | Decided |
+| Sign-in | Discord, Google, a username with a password, or a one-time code by email, on the real site only; [dev asks it](one-sign-in.md). Passkeys later | Decided |
 | Guests | May play casual games; must sign in for ranked | Proposed |
 | Sessions | Random tokens stored in the database, so they can be revoked | Proposed |
 | Database | DynamoDB, behind an interface | Decided |
@@ -62,7 +62,7 @@ but would break ranked. Ranked tables now follow the right-hand column:
 | **Discord** | Works today; no secret of ours to leak; also covers the Activity | Needs a Discord account | **First** |
 | **Email code** | No password to store; anyone can use it | Depends on mail delivery and on the player's mailbox | **Second** |
 | **Passkeys** | Very hard to phish; nothing secret on our side | Needs a recovery path; may be awkward inside the Discord frame | Later, as an extra |
-| **Passwords** | Familiar | Needs resets, breach checks and defence against reused passwords | No |
+| **Username and password** | Familiar; needs no other service, mail or domain | Needs recovery and defence against guessing and reused passwords | **Yes**, for players without the others |
 | **Amazon Cognito** | AWS runs the user store | A second identity system beside ours; hosted pages to translate and style | No, but a fair alternative |
 
 - **Cognito cost:** [10,000 monthly users are free](https://aws.amazon.com/cognito/pricing/) for direct
@@ -72,13 +72,14 @@ but would break ranked. Ranked tables now follow the right-hand column:
   Discord players that is about $29 a month, more than the database.
 - **Passwords:** current NIST guidance asks for
   [15 characters and a blocklist check](https://pages.nist.gov/800-63-4/sp800-63b.html) when a password is
-  the only factor. That is a lot of duty for little gain here.
+  the only factor. We ask for 8, because a game that holds no money should be easy to join, and refuse
+  the most common ones. Admins must not use it (section 11).
 - **Email has a limit too.** The same guidance does not accept email as an authentication factor. It is
   reasonable for a game that holds no money. Admins must not use it (section 11).
 - **A code, not a link.** Mail scanners open links, and phones often open them in a different browser.
 - **Passkeys** can use [SimpleWebAuthn](https://simplewebauthn.dev/docs/packages/server) (MIT).
 
-**Recommendation:** ship Discord first, then email codes. We never store a password.
+**Decided:** Discord and Google, a username with a password, and email codes once there is a domain.
 
 ### Flow
 
@@ -121,6 +122,26 @@ Rules:
 - An email code has 6 digits, works once, and is tied to the browser that asked. Limits: 5 codes an hour
   per email and 20 per address.
 - Accounts are never joined because two emails match. A player links a second method while signed in.
+
+### Username and password
+
+Code: `server/src/auth/passwords.ts`.
+
+| Topic | Rule |
+|---|---|
+| Username | 3 to 20 of `a-z 0-9 _ .`, capitals count as small letters. Only for signing in: other players see the name in the game. No Arabic letters, because some look the same but are different characters |
+| Password | 8 to 128 characters, any kind. Refused: the username, the most common ones, repeats, rows of digits |
+| Hash | scrypt, N=2^14, r=8, p=5 ([accepted by OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)): 16 MB each. One at a time per server, at most 10 waiting, so many sign-ins cannot crowd out the game |
+| Recovery code | 16 letters and digits, 80 bits, shown once. A reset replaces it. Without it or another linked method the account is lost |
+| Same answer | An unknown name costs a hash too, so neither the answer nor the time tells it from a wrong password |
+| Sessions | A reset or a change ends all others. A sign-in with the old password at the same moment ends too |
+
+| Limit | Per address | Per account |
+|---|---|---|
+| Sign in | 60 an hour | 10 in 15 minutes. Browsers that signed in to it before (a cookie, 1 year) share 10 of their own |
+| Reset | 20 an hour | None: the code cannot be guessed, so strangers can never close this way in |
+| Change | | 10 in 15 minutes |
+| New account | 10 an hour, 30 a day; 60 tries an hour | |
 
 ### Turning on mail
 
@@ -191,6 +212,7 @@ revoked tokens, which is the same lookup with more parts.
 |---|---|---|
 | Discord id, name, avatar link | Sign-in, table display | Until deletion |
 | Email, only if used to sign in | Sending codes | Until deletion |
+| Username and hashes of password and recovery code, only if used to sign in | Sign-in | Until deletion |
 | Settings, casual totals | The game | Until deletion |
 | Ranked results and ratings | Ranking and seasons | Kept; no longer linked to a person after deletion |
 | Moves and thinking times in ranked | Fair play reviews, checking deals | 90 days, or until an open case closes |
@@ -293,6 +315,7 @@ tells them apart.
 | User | `USER#<id>` | `PROFILE` | Name, avatar, status, ranked ban, casual totals, created |
 | Settings | `USER#<id>` | `PREFS` | Current settings |
 | Identity | `IDENTITY#<provider>#<subject>` | `IDENTITY` | User id |
+| Password | `IDENTITY#password#<username>` | `IDENTITY` | User id and both hashes. Not under `USER#`, so never in a download, and gone with the identity |
 | Session | `SESSION#<token hash>` | `SESSION` | User id, client, last used, expiry |
 | Login code | `LOGIN#<email hash>` | `CODE` | Code hash, browser hash, tries, expiry |
 | Seasons | `SEASONS` | `ALL` | All of them in one item, so overlaps are impossible |
@@ -763,6 +786,7 @@ existing `createListener`, so it is limited and checked.
 | `GET /api/auth/discord/start`, `/callback` | Website sign-in with Discord |
 | `POST /api/token` | Discord Activity sign-in (exists, changes) |
 | `POST /api/auth/email/start`, `/verify` | Email code |
+| `POST /api/auth/password/register`, `/login`, `/reset`, `/change` | Username and password |
 | `POST /api/auth/logout`, `/logout-all` | End one session, or all |
 | `GET /api/me`, `GET /api/me/export`, `DELETE /api/me` | Profile, download, deletion |
 | `GET /api/ranked` | Season, rank lines, own rating, and why one may not play now (exists) |
@@ -870,7 +894,7 @@ Already decided: DynamoDB, solo queue only, flag pairs who keep meeting, human r
 
 | # | Question | Recommendation |
 |---|---|---|
-| 1 | Which sign-in methods? | Discord and email code. No passwords. Passkeys later |
+| 1 | Which sign-in methods? | Decided: Discord, Google, username and password, email code. Passkeys later |
 | 2 | Which rules in ranked? | One mode only, so players are not split. Qayd mode, since it is the game's default. The bot-match figures used guided mode, so check match length in Qayd |
 | 3 | When is ranked open? | Set evening hours until about 50 people play at once |
 | 4 | Free chat in ranked? | No, preset reactions only until the match ends |

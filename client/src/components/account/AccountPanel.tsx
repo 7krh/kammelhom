@@ -6,6 +6,7 @@ import { openDevSite } from '../../online/devSite';
 import { explain } from '../../online/text';
 import { t } from '../../i18n';
 import { ConfirmDialog, LABEL, Problem, useAction } from '../lobby/OnlineParts';
+import { ChangePassword } from './Password';
 import { METHOD_NAMES, MethodMark, SignInMethods } from './SignIn';
 
 interface AccountPanelProps {
@@ -25,13 +26,14 @@ const startAgain = () => window.location.reload();
 const AccountPanel: React.FC<AccountPanelProps> = ({ me, inDiscord, onChanged }) => {
   const [name, setName] = useState(me.name);
   const [question, setQuestion] = useState<Question | null>(null);
+  const [changing, setChanging] = useState(false);
   const naming = useAction();
   const other = useAction();
   const dev = useAction();
   const clean = name.trim();
   const linked = me.methods.map((m) => m.method);
   // Discord and Google need to leave the page, which the Activity cannot do
-  const canAdd = me.available.filter((m) => !linked.includes(m) && (!inDiscord || m === 'email'));
+  const canAdd = me.available.filter((m) => !linked.includes(m) && (!inDiscord || m === 'email' || m === 'password'));
 
   const download = async () => {
     const data = await other.run(api<Record<string, unknown>>('GET', '/me/export'));
@@ -46,7 +48,7 @@ const AccountPanel: React.FC<AccountPanelProps> = ({ me, inDiscord, onChanged })
 
   const questions: Record<Question, { title: string; confirm: string; text: string; request: () => ReturnType<typeof api> }> = {
     ...(Object.fromEntries(
-      (['discord', 'google', 'email'] as const).map((method) => [
+      (['discord', 'google', 'email', 'password'] as const).map((method) => [
         method,
         {
           title: t('إزالة {0}', t(METHOD_NAMES[method])),
@@ -67,7 +69,7 @@ const AccountPanel: React.FC<AccountPanelProps> = ({ me, inDiscord, onChanged })
       confirm: t('احذف حسابي'),
       text: me.guest
         ? t('بنحذف اسمك ونتايجك الحين، وما نقدر نرجعها.')
-        : t('بنحذف اسمك وطرق دخولك ونتايجك ورتبتك بعد 7 أيام. إذا غيّرت رأيك، سجّل دخولك قبلها ويرجع حسابك.'),
+        : t('بنحذف اسمك وصورتك وطرق دخولك بعد 7 أيام. نتايجك في التنافسي والدوريات تبقى بدون اسمك، تحت «لاعب محذوف». إذا غيّرت رأيك، سجّل دخولك قبلها ويرجع حسابك.'),
       request: () => api('DELETE', '/me'),
     },
   };
@@ -128,6 +130,17 @@ const AccountPanel: React.FC<AccountPanelProps> = ({ me, inDiscord, onChanged })
                 <div className="text-base font-bold">{t(METHOD_NAMES[method])}</div>
                 <bdi className="block text-sm font-semibold text-[#d9c7a4] truncate">{label}</bdi>
               </div>
+              {method === 'password' && (
+                <button
+                  type="button"
+                  data-testid="change-password-open"
+                  aria-label={t('تغيير كلمة المرور')}
+                  onClick={() => setChanging(true)}
+                  className="lobby-quiet h-11 px-3 rounded-xl text-sm font-bold cursor-pointer"
+                >
+                  {t('تغيير')}
+                </button>
+              )}
               {linked.length > 1 && (
                 <button
                   type="button"
@@ -204,6 +217,12 @@ const AccountPanel: React.FC<AccountPanelProps> = ({ me, inDiscord, onChanged })
         <Problem error={other.error} />
       </section>
 
+      {changing && (
+        <ChangePassword
+          username={me.methods.find((m) => m.method === 'password')?.label ?? ''}
+          onClose={() => setChanging(false)}
+        />
+      )}
       {question && (
         <ConfirmDialog
           title={questions[question].title}

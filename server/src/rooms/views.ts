@@ -1,4 +1,5 @@
 import { createClientView, type ClientMatchView, type MatchState, type Seat } from '@kammelhom/engine';
+import { hostSeatOf } from './seats.js';
 import type { RoomContext, RoomMetaPayload } from './types.js';
 
 /** Everything about a room that is not the card game itself. */
@@ -21,6 +22,8 @@ export function buildMeta(ctx: RoomContext, isSpectator = false): RoomMetaPayloa
       seed: ctx.state.phase === 'match_over' ? ctx.shuffle.seed : null,
     },
     contest: ctx.contest ?? undefined,
+    hostSeat: hostSeatOf(ctx),
+    quick: ctx.quick !== null,
   };
 }
 

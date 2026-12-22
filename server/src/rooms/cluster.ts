@@ -1,4 +1,4 @@
-import type { OnlineError } from '@kammelhom/engine';
+import type { OnlineError, Seat } from '@kammelhom/engine';
 import type { SessionUser } from '../auth/sessions.js';
 import type { Ack } from '../net/listen.js';
 import type { Bus } from '../net/bus.js';
@@ -39,7 +39,7 @@ export interface ClusterHost {
   findAgain(socket: Connection, req: JoinRequest): void;
 }
 
-export type JoinResult = { ok: boolean; moved?: boolean; error?: string; code?: OnlineError };
+export type JoinResult = { ok: boolean; seat?: Seat; moved?: boolean; error?: string; code?: OnlineError };
 
 const ANSWER_MS = 4000;
 
@@ -169,6 +169,11 @@ export class Cluster {
   /** Connections of this server whose table runs on another one. */
   playingElsewhere(): Iterable<string> {
     return this.routes.keys();
+  }
+
+  /** The table of a connection that plays on another server. */
+  roomOf(socketId: string): string | undefined {
+    return this.routes.get(socketId)?.req.roomId;
   }
 
   isGuest(socketId: string): boolean {

@@ -7,7 +7,7 @@ import { LobbyDialog } from '../lobby/LobbyParts';
 import { Spinner } from '../lobby/OnlineParts';
 import { RankedOutcome } from './RankedOutcome';
 
-/** Under the menu's header while searching, on every page. */
+/** Under the menu's header while searching. */
 export const QueueBar: React.FC<{ status: QueueStatus; connected: boolean; onLeave: () => void }> = ({
   status,
   connected,
@@ -43,8 +43,8 @@ export const QueueBar: React.FC<{ status: QueueStatus; connected: boolean; onLea
 };
 
 /** The rug with its four places: one lights up for everyone who accepted. */
-const Places: React.FC<{ accepted: number }> = ({ accepted }) => (
-  <svg viewBox="0 0 120 120" className="h-36 short:h-20 mx-auto shrink-0" aria-hidden="true" fill="none" strokeWidth="2">
+export const Places: React.FC<{ accepted: number; className: string }> = ({ accepted, className }) => (
+  <svg viewBox="0 0 120 120" className={`shrink-0 ${className}`} aria-hidden="true" fill="none" strokeWidth="2">
     {[
       [60, 108],
       [108, 60],
@@ -82,7 +82,7 @@ export const OfferDialog: React.FC<{ offer: QueueOffer; onAnswer: (accept: boole
   return (
     <LobbyDialog title={t('لقينا لك صكة!')} testId="queue-offer" maxWidth="max-w-sm">
       <div className="flex flex-col gap-4 short:gap-2.5 text-center">
-        <Places accepted={offer.accepted} />
+        <Places accepted={offer.accepted} className="h-36 short:h-20 mx-auto" />
         <div role="status" className="text-base font-bold">
           {t('قبل {0} من 4', offer.accepted)}
         </div>

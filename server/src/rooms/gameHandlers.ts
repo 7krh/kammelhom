@@ -32,7 +32,7 @@ import {
 } from '../net/parse.js';
 import { cameBack, isRanked, owesResult } from './contestRules.js';
 import type { RoomManager } from './RoomManager.js';
-import { humansBySeat } from './seats.js';
+import { countHumanPlayers, hasAway, hostSeatOf, humansBySeat, openSeats } from './seats.js';
 import type { RoomContext } from './types.js';
 
 /** The card game. Only seated players reach these handlers, and the engine decides what is legal. */
@@ -78,15 +78,30 @@ export function registerGameHandlers(on: Listen, socket: Connection, rooms: Room
     return res;
   };
 
-  seated('game:start', nothing, async ({ ctx }, _, ack) => {
+  seated('game:start', nothing, async ({ ctx, seat }, _, ack) => {
     // A ranked match is made by the queue, once
     const mayStart = () =>
       (ctx.state.phase === 'waiting' || ctx.state.phase === 'match_over') && !isRanked(ctx) && !owesResult(ctx);
     if (!mayStart()) return ack({ ok: false });
+    if (ctx.quick) {
+      // The first match starts by itself, and another one needs the four of them
+      const allHere = ctx.state.phase === 'match_over' && countHumanPlayers(ctx) === 4;
+      if (!allHere) return ack({ ok: false, error: 'اللعب السريع يحتاج أربعة لاعبين' });
+    } else if (ctx.state.phase === 'waiting' && seat !== hostSeatOf(ctx)) {
+      return ack({ ok: false, error: 'صاحب الجلسة وحده يبدأ الصكة' });
+    }
+    const someoneMissing = () => {
+      if (openSeats(ctx).length > 0) return 'فيه مقعد فاضي: انتظر لاعباً أو حط بوت مكانه';
+      const isAway = ctx.state.phase === 'waiting' && hasAway(ctx);
+      return isAway ? 'فيه لاعب انقطع اتصاله: انتظره أو أخرجه من مقعده' : null;
+    };
+    let missing = someoneMissing();
+    if (missing) return ack({ ok: false, error: missing });
     if (ctx.contest) {
       const refused = await rooms.contests.refuseLeagueStart(ctx);
       if (refused) return ack(refused);
       if (!mayStart()) return ack({ ok: false }); // somebody else pressed it too
+      if ((missing = someoneMissing())) return ack({ ok: false, error: missing });
     }
     turns.clearAllTimers(ctx);
     ctx.afkUntilBySeat = {};

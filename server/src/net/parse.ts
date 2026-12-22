@@ -93,6 +93,13 @@ export const parseJoin: Parser<JoinRequest> = (v) => {
   };
 };
 
+export const parseQuickJoin: Parser<{ playerName: string }> = (v) => ({
+  playerName: isObject(v) ? cleanText(v.playerName, 28) : '',
+});
+
+export const parseSetSeat: Parser<{ seat: Seat; to: 'open' | 'bot' }> = (v) =>
+  isObject(v) && isSeat(v.seat) && (v.to === 'open' || v.to === 'bot') ? { seat: v.seat, to: v.to } : null;
+
 export const parseAnswer: Parser<{ offerId: string; accept: boolean }> = (v) =>
   isObject(v) && shortString(v.offerId) && typeof v.accept === 'boolean' ? { offerId: v.offerId, accept: v.accept } : null;
 

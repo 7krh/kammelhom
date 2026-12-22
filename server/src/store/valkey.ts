@@ -52,10 +52,11 @@ type Commands = Record<keyof typeof SCRIPTS, (...args: (string | number)[]) => P
 export interface SharedLink {
   tables: TableStore;
   queue: QueueStore;
+  /** Quick play. */
+  quick: QueueStore;
   bus: Bus;
 }
 
-const QUEUE = 'kammelhom:queue';
 const EVERYONE = 'kammelhom:servers';
 const inbox = (serverId: string) => `kammelhom:server:${serverId}`;
 const key = (roomId: string) => `kammelhom:table:${roomId}`;
@@ -87,6 +88,14 @@ export function connectValkey(url: string, cluster = false): SharedLink {
     });
   };
 
+  const queueAt = (name: string): QueueStore => ({
+    read: async () => {
+      const [version, text] = await client.hmget(name, 'v', 't');
+      return { text, version: Number(version ?? 0) };
+    },
+    write: async (text, version) => (await run.queueWrite(name, version, text)) === 1,
+  });
+
   return {
     tables: {
       reserve: async (roomId, owner, leaseMs) => (await run.tableReserve(key(roomId), owner, leaseMs)) === 1,
@@ -102,13 +111,8 @@ export function connectValkey(url: string, cluster = false): SharedLink {
       release: async (roomId, owner) => void (await run.tableRelease(key(roomId), owner)),
       remove: async (roomId, owner) => void (await run.tableRemove(key(roomId), owner)),
     },
-    queue: {
-      read: async () => {
-        const [version, text] = await client.hmget(QUEUE, 'v', 't');
-        return { text, version: Number(version ?? 0) };
-      },
-      write: async (text, version) => (await run.queueWrite(QUEUE, version, text)) === 1,
-    },
+    queue: queueAt('kammelhom:queue'),
+    quick: queueAt('kammelhom:quick'),
     bus: {
       listen: (serverId, receive) => {
         listener = open();

@@ -16,6 +16,12 @@ export const CONTEST = {
   firstTurnMs: 20_000,
 };
 
+/** Before a friendly match: a phone drops the connection when its owner sends the code to friends. */
+export const WAITING_ROOM = {
+  /** How long a player without a connection keeps their seat and the host role. */
+  keepSeatMs: 120_000,
+};
+
 /** A player who is disconnected or lets turns run out. */
 export interface Away {
   /** Null while the player is here. */
@@ -28,6 +34,9 @@ export interface Away {
 
 export const isRanked = (ctx: RoomContext): boolean => ctx.contest?.kind === 'ranked';
 export const isRankedRoom = (roomId: string): boolean => roomId.startsWith('RANKED-');
+/** Only the server opens these tables. */
+export const isReservedRoom = (roomId: string): boolean => isRankedRoom(roomId) || isQuickRoom(roomId);
+export const isQuickRoom = (roomId: string): boolean => roomId.startsWith('QUICK-');
 export const isPlaying = ({ state }: RoomContext): boolean => state.phase !== 'waiting' && state.phase !== 'match_over';
 
 /** The match is over, but its result is not in the database yet. */
@@ -71,6 +80,13 @@ export const goneTooLong = (ctx: RoomContext, now = Date.now()): Seat[] =>
     const { since, totalMs } = awayOf(ctx, seat);
     if (!isHeld(ctx, seat) || since === null) return false;
     return now - since >= CONTEST.awayMs || totalMs + now - since >= CONTEST.awayTotalMs;
+  });
+
+/** Before the match: seats whose player did not come back in time. */
+export const seatsToFree = (ctx: RoomContext, now = Date.now()): Seat[] =>
+  SEATS.filter((seat) => {
+    const since = ctx.away[seat]?.since ?? null;
+    return isHeld(ctx, seat) && since !== null && now - since >= WAITING_ROOM.keepSeatMs;
   });
 
 /** Most of the table vanished at once and stayed away. */

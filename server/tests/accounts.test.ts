@@ -151,6 +151,22 @@ it('moves an identity only from an account that was never used', async () => {
   expect((await accounts.get(me))!.methods.map((m) => m.method)).toEqual(['discord', 'google']);
 });
 
+it('refuses a sign-in with a password that was changed in the meantime', async () => {
+  const { db, accounts } = setup();
+  const name: Identity = { method: 'password', subject: 'saad', label: 'Saad' };
+  const made = await accounts.register(name, { password: 'old', recovery: 'r' });
+  const item = (await accounts.passwordOf('saad'))!;
+  const results = await Promise.all([accounts.usePassword(item), accounts.usePassword(item, { password: 'new' })]);
+  const { signedOutAt } = (await accounts.get((made as { userId: string }).userId))!;
+  expect(results[1]).toBeGreaterThan(signedOutAt!);
+  if (results[0]) expect(results[0]).toBeLessThanOrEqual(signedOutAt!);
+  expect(await accounts.usePassword(item)).toBeNull();
+
+  await accounts.requestDeletion(item.userId);
+  await accounts.removeDue(Date.now() + 7 * 86_400_000 + 1000);
+  expect(JSON.stringify([...(db as unknown as { items: Map<string, Item> }).items.values()])).toBe('[]');
+});
+
 it('never removes the last way to sign in, not even two at once', async () => {
   const { accounts, ownerOf } = setup();
   const id = await accounts.signIn(discord('1'));

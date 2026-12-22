@@ -650,11 +650,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
               : { height: rowHeight }
           }
         >
-          {match.phase === 'waiting' ? (
-            <div className="text-center text-[30px] font-bold text-[var(--night-ink)]">
-              {t('جاهز لبدء الصكة')}
-            </div>
-          ) : isSpectator ? (
+          {isSpectator ? (
             <div className="text-center text-[30px] font-bold text-[var(--night-ink)]">
               {t('أنت مشاهد')}
             </div>

@@ -79,6 +79,7 @@ export function createKammelhomServer(options?: {
   const shared = options?.shared ?? {
     tables: new MemoryTableStore(),
     queue: new MemoryQueueStore(),
+    quick: new MemoryQueueStore(),
     bus: new MemoryBus().connect(),
   };
   const live = new LiveSessions(io, shared.bus, accounts);

@@ -1,7 +1,7 @@
 import type { SignInMethod } from '@kammelhom/engine';
 import { config } from '../config.js';
 import type { Accounts, Profile } from '../store/accounts.js';
-import { inSeconds, type Db, type Item, type Key } from '../store/db.js';
+import { inSeconds, update, type Db, type Item, type Key } from '../store/db.js';
 import { randomToken, sha256 } from './crypto.js';
 
 /** Who a connection belongs to. Always decided by the server, never read from a game message. */
@@ -59,8 +59,8 @@ export function sessionUser(profile: Profile, method?: SignInMethod): SessionUse
     kind: isMember ? 'member' : 'guest',
     name: isMember || profile.nameChosen ? profile.displayName : undefined,
     avatarUrl: profile.avatarUrl,
-    // A mailbox alone is not enough to run the game
-    admin: isMember && method !== undefined && method !== 'email' && config.adminUserIds.has(profile.userId),
+    // A mailbox or a password alone is not enough to run the game
+    admin: isMember && (method === 'discord' || method === 'google') && config.adminUserIds.has(profile.userId),
   };
 }
 
@@ -69,8 +69,13 @@ export class Sessions {
   constructor(private db: Db, private accounts: Accounts) {}
 
   /** A new session after a sign-in, or for a guest. Returns its token. */
-  start(userId: string, method?: SignInMethod, viaPass?: true): Promise<string> {
-    return this.save({ userId, method, viaPass, startedAt: Date.now() });
+  start(userId: string, method?: SignInMethod, viaPass?: true, startedAt = Date.now()): Promise<string> {
+    return this.save({ userId, method, viaPass, startedAt });
+  }
+
+  /** Keeps this session when all others end. Its token stays, for the Activity, which cannot get a new one. */
+  async restart({ item }: Session, startedAt: number): Promise<void> {
+    await update<SessionItem>(this.db, { pk: item.pk, sk: item.sk }, (s) => s && { ...s, startedAt });
   }
 
   private async save(session: Pick<SessionItem, 'userId' | 'method' | 'viaPass' | 'startedAt' | 'replaces'>): Promise<string> {

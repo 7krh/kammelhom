@@ -156,6 +156,27 @@
   outline-offset: 2px;
 }
 
+/* Quiet buttons and links that stand on the sand itself */
+.lobby-on-sand { color: #4a3a2c; }
+.lobby-on-sand:focus-visible { outline: 3px solid var(--night-700); outline-offset: 2px; }
+
+/* A seat in the room before the match: a person, a bot, or nobody yet */
+.room-seat {
+  position: relative;
+  background: #f8ebcf;
+  border: 2px solid #b98f4e;
+  color: var(--night-700);
+  box-shadow: 0 6px 14px rgba(64, 42, 16, 0.3);
+}
+.room-seat[data-kind='bot'] { background: var(--night-600); border-color: var(--night-900); color: var(--night-ink); }
+.room-seat[data-kind='bot'] .room-seat-icon { background: var(--night-800); }
+.room-seat[data-away] { background: #dcc9a4; box-shadow: none; }
+.room-seat[data-kind='open'] { background: #eadbc2; border: 2px dashed #7d5f36; color: #4a3a2c; box-shadow: none; }
+button.room-seat { cursor: pointer; }
+button.room-seat:active { transform: translateY(2px); }
+button.room-seat:focus-visible { outline: 3px solid var(--night-700); outline-offset: 2px; }
+@media (hover: hover) { button.room-seat:hover { filter: brightness(1.05); } }
+
 /* Accounts, ranked play and leagues */
 /* A name in the other language still lines up with the text around it */
 bdi { text-align: match-parent; text-align: -webkit-match-parent; }

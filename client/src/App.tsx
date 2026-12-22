@@ -16,6 +16,9 @@ const ResultDialog = lazy(() => import('./components/ranked/QueueLayer').then((m
 /** The table a player was at when the page reloaded for its missing file. Kept until the file loads. */
 const RELOADED = 'kammelhom_reloaded';
 
+/** The table whose room this page is in, so a reload before the match goes back there. */
+const WAITING_AT = 'kammelhom_waiting_at';
+
 const SIGN_IN_RESULTS: Record<string, string> = {
   ok: 'تم تسجيل الدخول',
   linked: 'تمت إضافة طريقة الدخول',
@@ -32,12 +35,24 @@ const signInResult = (() => {
   return result;
 })();
 
+/** The table of an opened invite link. Kept here, because signing in may leave the page. */
+const INVITE = 'kammelhom_invite';
+(() => {
+  const url = new URL(window.location.href);
+  const code = url.searchParams.get('table');
+  if (code === null) return;
+  url.searchParams.delete('table');
+  window.history.replaceState(null, '', url);
+  if (/^[A-Z0-9]{4,10}$/i.test(code)) sessionStorage.setItem(INVITE, code.toUpperCase());
+})();
+
 const Game: React.FC = () => {
   const [identity, setIdentity] = useState<DiscordIdentity | null>(null);
   const lang = useLang();
   const [signInFailed, setSignInFailed] = useState(false);
   const game = useGameSocket(identity?.session ?? null);
   const { me, reload: reloadMe } = useMe(Boolean(identity && !identity.discordOnlyBlocked));
+  const [invite, setInvite] = useState(() => sessionStorage.getItem(INVITE));
   const [page, setPage] = useState<LobbyPage>('home');
   const [devSignIn, setDevSignIn] = useState(signInResult === 'needed');
   const [usedByOther, setUsedByOther] = useState(signInResult === 'USED_BY_OTHER');
@@ -58,6 +73,12 @@ const Game: React.FC = () => {
   const liveRef = useRef(game);
   liveRef.current = game;
   const returnTo = useRef(sessionStorage.getItem(RELOADED));
+  const waitedAt = useRef(sessionStorage.getItem(WAITING_AT));
+  const waitingAt = game.match?.phase === 'waiting' && !game.meta.isSpectator ? game.match.roomId : null;
+  useEffect(() => {
+    if (waitingAt) sessionStorage.setItem(WAITING_AT, waitingAt);
+    else sessionStorage.removeItem(WAITING_AT);
+  }, [waitingAt]);
 
   // The table is a separate file, so the menu opens sooner. It loads right away, before anyone clicks.
   const [GameTable, setGameTable] = useState<typeof GameTableType | null>(null);
@@ -103,18 +124,19 @@ const Game: React.FC = () => {
   // Automatically sync Discord account & saved voice/audio preferences upon connection
   useEffect(() => {
     if (!identity || identity.discordOnlyBlocked || !game.connected) return;
-    void game.syncAccount({ displayName: identity.username }).then(async ({ ok }) => {
+    void game.syncAccount({ displayName: identity.username }).then(async ({ ok, activeRoomId }) => {
       // Reconnected during a game: the new connection has to take its seat again
       const { match, meta, joinRoom, leaveRoom, showToast } = liveRef.current;
-      const reloadedAt = returnTo.current;
-      returnTo.current = null;
+      const waited = waitedAt.current === activeRoomId && !invite ? waitedAt.current : null;
+      const reloadedAt = returnTo.current || waited;
+      returnTo.current = waitedAt.current = null;
       if (ok && !match && reloadedAt) {
         void joinRoom({ roomId: reloadedAt, playerName: identity.username, rejoin: true });
       }
       if (!ok || !match) return;
       const { roomId, phase } = match;
       const spectate = Boolean(meta.isSpectator);
-      const rejoin = !spectate && phase !== 'waiting' && phase !== 'match_over';
+      const rejoin = !spectate && phase !== 'match_over';
       const joined = await joinRoom({ roomId, playerName: identity.username, spectate, rejoin });
       if (joined.ok) return;
       leaveRoom();
@@ -141,13 +163,17 @@ const Game: React.FC = () => {
           </>
         ) : signInFailed || game.sessionExpired ? (
           <>
-            {t('تعذر تسجيل الدخول')}
+            <p className="px-6 text-center">
+              {game.sessionExpired
+                ? t('انتهى تسجيل دخولك على هذا الجهاز. افتح اللعبة وادخل حسابك مرة ثانية.')
+                : t('تعذر تسجيل الدخول')}
+            </p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="btn-gold px-5 py-2 rounded-xl cursor-pointer"
+              className="btn-gold h-11 px-5 rounded-xl cursor-pointer"
             >
-              {t('حاول مرة ثانية')}
+              {game.sessionExpired ? t('افتح اللعبة') : t('حاول مرة ثانية')}
             </button>
           </>
         ) : (
@@ -196,6 +222,9 @@ const Game: React.FC = () => {
           page={page}
           onPage={setPage}
           queue={game.queue}
+          quick={game.quick}
+          onJoinQuick={game.joinQuick}
+          onLeaveQuick={game.leaveQuick}
           onJoinQueue={game.joinQueue}
           onLeaveQueue={game.leaveQueue}
           onNotify={game.showToast}
@@ -205,7 +234,11 @@ const Game: React.FC = () => {
           discordInstanceId={identity.instanceId}
           activeRoomId={game.activeRoomId}
           rooms={game.rooms}
-          onRefreshRooms={game.refreshRooms}
+          invite={invite}
+          onInviteUsed={() => {
+            sessionStorage.removeItem(INVITE);
+            setInvite(null);
+          }}
           onUpdatePrefs={game.updatePreferences}
           onJoinRoom={game.joinRoom}
         />
@@ -219,6 +252,7 @@ const Game: React.FC = () => {
           preferences={game.account?.preferences}
           onUpdatePrefs={game.updatePreferences}
           onUpdateSettings={game.updateSettings}
+          onSetSeat={game.setSeat}
           onSwitchSeat={game.switchSeat}
           onStartGame={game.startGame}
           onCut={game.cutDeckAction}

@@ -1,6 +1,7 @@
 import type { Contest } from '@kammelhom/engine';
 import { MatchShuffle } from '../fair/shuffle.js';
 import { TokenBucket } from '../net/rateLimit.js';
+import { keepHost, SEATS } from './seats.js';
 import type { RoomContext } from './types.js';
 
 /** Raise it when a saved table changes shape: a server never guesses at a format it does not know. */
@@ -15,6 +16,9 @@ type TableStart = Pick<
 export function createTable(start: TableStart): RoomContext {
   return {
     ...start,
+    hostId: null,
+    removed: [],
+    quick: null,
     contest: start.contest ?? null,
     contestRecorded: false,
     starters: {},
@@ -56,6 +60,9 @@ const freeze = (ctx: RoomContext) => ({
     contest: ctx.contest,
   } satisfies TableStart,
   progress: {
+    hostId: ctx.hostId,
+    removed: ctx.removed,
+    quick: ctx.quick,
     createdAt: ctx.createdAt,
     statsRecorded: ctx.statsRecorded,
     contestRecorded: ctx.contestRecorded,
@@ -79,11 +86,17 @@ export const saveTable = (ctx: RoomContext): string => JSON.stringify(freeze(ctx
 export function loadTable(saved: string): RoomContext | null {
   const data = JSON.parse(saved) as ReturnType<typeof freeze>;
   if (data.format !== FORMAT) return null;
-  return {
+  const ctx: RoomContext = {
     ...createTable(data.start),
     ...data.progress,
     shuffle: new MatchShuffle(data.seed, data.drawn),
     leftSeats: new Map(data.leftSeats),
     autoPlaySeats: new Set(data.autoPlaySeats),
   };
+  // Saved before tables had a host and open seats, when anyone could take the seat of a bot
+  if (data.progress.hostId === undefined && ctx.state.phase === 'waiting') {
+    for (const s of SEATS) if (ctx.state.players[s].isBot) ctx.state.players[s].open = true;
+  }
+  keepHost(ctx);
+  return ctx;
 }

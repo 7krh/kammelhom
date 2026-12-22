@@ -16,6 +16,7 @@ import {
   QaydClaim,
   QueueOffer,
   QueueStatus,
+  QuickStatus,
   RankedResult,
   Seat,
   Suit,
@@ -48,6 +49,7 @@ export interface PublicRoomSummary {
   hostName: string;
   hostAvatarUrl?: string;
   playerCount: number;
+  openSeats: number;
   maxPlayers: 4;
   spectatorCount: number;
   phase: Phase;
@@ -106,6 +108,10 @@ export interface RoomMeta {
   hasPassword: boolean;
   isSpectator?: boolean;
   contest?: Contest;
+  /** Who may start, and change the seats and the settings. */
+  hostSeat: Seat | null;
+  /** Made by quick play: the match starts by itself. */
+  quick: boolean;
   /** Proof of a fair deal: the seed's SHA-256 from the start, the seed once the match is over. */
   fairness?: { commitment: string; seed: string | null };
 }
@@ -126,6 +132,15 @@ export interface JoinParams {
   leagueId?: string;
 }
 
+export interface JoinAnswer {
+  ok: boolean;
+  roomId?: string;
+  seat?: Seat;
+  spectator?: boolean;
+  needsPassword?: boolean;
+  error?: string;
+}
+
 const QUEUE_ENDED = {
   declined: 'طلعت من البحث',
   other_declined: 'أحد اللاعبين ما قبل، ورجعناك للبحث',
@@ -144,6 +159,8 @@ export const EMPTY_META: RoomMeta = {
   isPrivate: false,
   hasPassword: false,
   isSpectator: false,
+  hostSeat: null,
+  quick: false,
 };
 
 /** Connects once the player has a session (`null` while signing in, empty when a cookie has it). */
@@ -158,6 +175,9 @@ export function useGameSocket(session: string | null) {
   const [meta, setMeta] = useState<RoomMeta>(EMPTY_META);
   const [toast, setToast] = useState<string | null>(null);
   const [queue, setQueue] = useState<QueueStatus | null>(null);
+  const [quick, setQuick] = useState<QuickStatus | null>(null);
+  /** When the search began, by this device's clock if it began here: it may differ from the server's. */
+  const quickSinceRef = useRef<number | null>(null);
   const [offer, setOffer] = useState<QueueOffer | null>(null);
   const [rankedResult, setRankedResult] = useState<RankedResult | null>(null);
 
@@ -197,6 +217,7 @@ export function useGameSocket(session: string | null) {
       setConnected(true);
       // The server tells a new connection what still holds
       setQueue(null);
+      setQuick(null);
       setOffer(null);
       socket.emit('rooms:list', (list: PublicRoomSummary[]) => setRooms(list));
     });
@@ -235,13 +256,25 @@ export function useGameSocket(session: string | null) {
     });
     socket.on('ranked:result', setRankedResult);
 
-    // The same account opened this table in another tab
-    socket.on('room:replaced', () => {
+    socket.on('quick:status', (status: QuickStatus | null) => {
+      if (status) quickSinceRef.current ??= status.waitingSince;
+      else quickSinceRef.current = null;
+      setQuick(status && { ...status, waitingSince: quickSinceRef.current! });
+    });
+    // The server has seated this player already
+    socket.on('quick:start', () => {
+      quickSinceRef.current = null;
+      setQuick(null);
+    });
+
+    // Taken out of the table, with the reason. Without one, the same account opened it in another tab
+    socket.on('room:replaced', (why?: { error: string }) => {
       soundEngine.cancelAll();
       setMatch(null);
       setMeta(EMPTY_META);
+      if (why) setActiveRoomId(null);
       socket.emit('rooms:list', (list: PublicRoomSummary[]) => setRooms(list)); // not sent during a game
-      showToast('فتحت اللعبة في نافذة ثانية');
+      showToast(why?.error ?? 'فتحت اللعبة في نافذة ثانية');
     });
 
     socket.on('room:meta', (incomingMeta: RoomMeta) => {
@@ -260,7 +293,7 @@ export function useGameSocket(session: string | null) {
   }, [session, showToast]);
 
   const emitWithAck = useCallback(
-    <T = { ok: boolean; error?: string }>(event: string, payload?: unknown): Promise<T> => {
+    <T = { ok: boolean; error?: string }>(event: string, payload?: unknown, quiet = false): Promise<T> => {
       return new Promise((resolve) => {
         const sock = socketRef.current;
         if (!sock) {
@@ -268,7 +301,7 @@ export function useGameSocket(session: string | null) {
           return;
         }
         const cb = (res: T & { ok?: boolean; error?: string }) => {
-          if (res && res.ok === false && res.error) {
+          if (res && res.ok === false && res.error && !quiet) {
             showToast(res.error);
           }
           resolve(res);
@@ -323,27 +356,35 @@ export function useGameSocket(session: string | null) {
     });
   }, []);
 
+  /** Gives up the search for four real people. */
+  const leaveQuick = useCallback(() => {
+    socketRef.current?.emit('quick:leave', {});
+    quickSinceRef.current = null;
+    setQuick(null);
+  }, []);
+
+  /** `quiet`: the caller shows what went wrong. */
   const joinRoom = useCallback(
-    (params: JoinParams) => {
+    async (params: JoinParams, quiet = false) => {
       soundEngine.unlock();
       soundEngine.cancelAll();
       audioRef.current.reset();
       lastChatIdRef.current = undefined;
-      return emitWithAck<{
-        ok: boolean;
-        roomId?: string;
-        seat?: Seat;
-        spectator?: boolean;
-        needsPassword?: boolean;
-        error?: string;
-      }>('room:join', params);
+      const res = await emitWithAck<JoinAnswer>('room:join', params, quiet);
+      if (res.ok && quickSinceRef.current !== null) leaveQuick();
+      return res;
     },
-    [emitWithAck]
+    [emitWithAck, leaveQuick]
   );
 
   const updateSettings = useCallback((settings: Partial<MatchSettings>) => {
     socketRef.current?.emit('room:update_settings', settings);
   }, []);
+
+  const setSeat = useCallback(
+    (seat: Seat, to: 'open' | 'bot') => emitWithAck('room:set_seat', { seat, to }),
+    [emitWithAck]
+  );
 
   const switchSeat = useCallback((seat: Seat) => {
     socketRef.current?.emit('room:switch_seat', seat);
@@ -477,6 +518,16 @@ export function useGameSocket(session: string | null) {
     setQueue(null);
   }, []);
 
+  /** Null once the search has started. */
+  const joinQuick = useCallback(async (playerName: string): Promise<OnlineFailure | null> => {
+    soundEngine.unlock();
+    quickSinceRef.current = Date.now();
+    const res = await emitWithAck<{ ok: true } | OnlineFailure>('quick:join', { playerName });
+    if (res.ok) return null;
+    quickSinceRef.current = null;
+    return { ...res, code: res.code ?? 'UNAVAILABLE' };
+  }, [emitWithAck]);
+
   const answerOffer = useCallback((offerId: string, accept: boolean) => {
     socketRef.current?.emit('queue:answer', { offerId, accept });
     if (!accept) setOffer(null);
@@ -512,6 +563,9 @@ export function useGameSocket(session: string | null) {
     toast,
     showToast,
     queue,
+    quick,
+    joinQuick,
+    leaveQuick,
     offer,
     rankedResult,
     clearRankedResult,
@@ -524,6 +578,7 @@ export function useGameSocket(session: string | null) {
     refreshRooms,
     joinRoom,
     updateSettings,
+    setSeat,
     switchSeat,
     startGame,
     cutDeckAction,

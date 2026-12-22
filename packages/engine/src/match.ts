@@ -1695,6 +1695,7 @@ function publicPlayer(p: SeatPlayer): SeatPlayer {
     voiceActor: p.voiceActor,
     isBot: p.isBot,
     connected: p.connected,
+    open: p.open,
   };
 }
 

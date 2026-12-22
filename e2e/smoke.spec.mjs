@@ -3,7 +3,7 @@
  * Verifies both Desktop (1280x800) and Phone (390x844):
  * - Zero console errors, zero page errors, zero failed network requests
  * - Unclipped reference stage (y >= 0, bottom <= viewport height)
- * - Clean lobby -> Quick Play match launch -> card table & 3-button Qayd open/close
+ * - Clean lobby -> match against bots -> card table & 3-button Qayd open/close
  */
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -28,7 +28,7 @@ async function verifyReconnect(browser) {
     };
   });
   await page.goto(BASE_URL);
-  await page.click('[data-testid="lobby-quick-play"]:not([disabled])');
+  await page.click('[data-testid="lobby-bots"]:not([disabled])');
   await page.locator('[data-testid="game-reference-stage"]').waitFor();
   await page.waitForTimeout(1500);
   await drop();
@@ -40,6 +40,36 @@ async function verifyReconnect(browser) {
   assert.equal(await page.locator('[data-testid="game-reference-stage"]').count(), 1);
   await page.close();
   console.log('[Reconnect] back at the same table');
+}
+
+/** Four people who press quick play get one table, and a private table is joined by its link. */
+async function verifyTogether(browser) {
+  const open = async (url = BASE_URL) => {
+    const page = await (await browser.newContext({ viewport: { width: 844, height: 390 } })).newPage();
+    await page.goto(url);
+    return page;
+  };
+  const players = [await open(), await open(), await open(), await open()];
+  for (const page of players) await page.click('[data-testid="lobby-quick-play"]:not([disabled])');
+  for (const page of players) await page.locator('[data-testid="game-reference-stage"]').waitFor();
+  for (const page of players) await page.context().close();
+  console.log('[Together] four players, one table');
+
+  const host = await open();
+  await host.click('[data-testid="tab-create"]');
+  await host.click('[data-testid="create-privacy-private"]');
+  await host.click('[data-testid="create-session-submit"]');
+  const code = (await host.locator('[data-testid="room-code"]').innerText()).trim();
+  const friend = await open(`${BASE_URL}/?table=${code}`);
+  await friend.locator('[data-testid="waiting-room"]').waitFor();
+  await host.locator('[data-kind="person"]').nth(1).waitFor();
+  assert.ok(await host.locator('[data-testid="waiting-start-btn"]').isDisabled(), '[Together] started with open seats');
+  await host.click('[data-testid="room-fill-bots"]');
+  await host.click('[data-testid="waiting-start-btn"]:not([disabled])');
+  await friend.locator('[data-testid="game-reference-stage"]').waitFor();
+  await host.context().close();
+  await friend.context().close();
+  console.log('[Together] joined by link and started');
 }
 
 async function verifyViewport(browser, { name, width, height, expectedMode }) {
@@ -65,18 +95,18 @@ async function verifyViewport(browser, { name, width, height, expectedMode }) {
   console.log(`[${name}] Opening ${BASE_URL} (${width}x${height})...`);
   await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
 
-  // Wait until Socket.IO connects and enables Quick Play
-  const quickPlayBtn = page.locator('[data-testid="lobby-quick-play"]');
-  await quickPlayBtn.waitFor({ state: 'visible', timeout: 15000 });
+  // Wait until Socket.IO connects and enables the buttons
+  const botsBtn = page.locator('[data-testid="lobby-bots"]');
+  await botsBtn.waitFor({ state: 'visible', timeout: 15000 });
   await page.waitForFunction(
     () => {
-      const btn = document.querySelector('[data-testid="lobby-quick-play"]');
+      const btn = document.querySelector('[data-testid="lobby-bots"]');
       return btn && !btn.hasAttribute('disabled');
     },
     { timeout: 15000 }
   );
-  await quickPlayBtn.click();
-  console.log(`[${name}] Quick Play clicked`);
+  await botsBtn.click();
+  console.log(`[${name}] Bots match started`);
 
   // Wait for game reference stage to mount
   const stage = page.locator('[data-testid="game-reference-stage"]');
@@ -212,6 +242,7 @@ try {
   await verifyViewport(browser, { name: 'Desktop', width: 1280, height: 800, expectedMode: 'tablet' });
   await verifyViewport(browser, { name: 'Phone', width: 390, height: 844, expectedMode: 'phone' });
   await verifyReconnect(browser);
+  await verifyTogether(browser);
 } finally {
   await browser.close();
 }

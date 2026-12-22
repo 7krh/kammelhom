@@ -266,7 +266,7 @@ describe('Discord and Google', () => {
     const before = browser.session!;
     expect(await browser.signIn('discord')).toBe('ok');
     expect(await browser.me()).toMatchObject({
-      id, name: 'سعد', guest: false, methods: [{ method: 'discord', label: 'سعد' }], available: ['discord', 'google', 'email'],
+      id, name: 'سعد', guest: false, methods: [{ method: 'discord', label: 'سعد' }], available: ['discord', 'google', 'email', 'password'],
     });
     const thief = new Browser();
     thief.cookies.set('__Host-session', before);
@@ -387,6 +387,173 @@ describe('email codes', () => {
     expect(mails).toMatchObject([{ to: 'a@b.test' }]);
     expect(mails[0].html).toContain('dir="rtl"');
     expect(mails[0].text).toContain('Google');
+  });
+});
+
+describe('username and password', () => {
+  const PASSWORD = 'سر طويل 77';
+  type Done = { ok: boolean; code?: string; recoveryCode: string; retryAt?: number };
+  const register = (browser: Browser, username: string, more: object = {}) =>
+    browser.ask<Done>('POST', '/auth/password/register', { username, password: PASSWORD, ...more });
+  const login = (browser: Browser, username: string, password: unknown = PASSWORD) =>
+    browser.ask<Done>('POST', '/auth/password/login', { username, password });
+  const reset = (browser: Browser, username: string, recoveryCode: string, password = 'another one 5') =>
+    browser.ask<Done>('POST', '/auth/password/reset', { username, recoveryCode, password });
+  const stored = () => JSON.stringify([...(db as unknown as { items: Map<string, Item> }).items.values()]);
+
+  it('keep the guest as the new account, and sign in anywhere, also in capital letters', async () => {
+    const browser = await guest();
+    const { id, name } = await browser.me();
+    const before = browser.session;
+    const { ok, recoveryCode } = await register(browser, 'Abu.Fahd_1');
+    expect(ok).toBe(true);
+    expect(recoveryCode).toMatch(/^([0-9A-HJKMNP-TV-Z]{4}-){3}[0-9A-HJKMNP-TV-Z]{4}$/);
+    expect(await browser.me()).toMatchObject({
+      id, name, guest: false, admin: false, methods: [{ method: 'password', label: 'Abu.Fahd_1' }],
+    });
+    expect(browser.session).not.toBe(before);
+    for (const secret of [PASSWORD, recoveryCode, recoveryCode.replaceAll('-', '')]) expect(stored()).not.toContain(secret);
+    const file = JSON.stringify(await browser.ask('GET', '/me/export'));
+    expect(file).toContain('Abu.Fahd_1');
+    expect(file).not.toMatch(/scrypt|recovery/);
+
+    const other = await guest();
+    expect(await login(other, ' ABU.fahd_1 ')).toEqual({ ok: true });
+    expect((await other.me()).id).toBe(id);
+    expect(await register(await guest(), 'abu.FAHD_1')).toMatchObject({ code: 'NAME_TAKEN' });
+  });
+
+  it('give a name to one of two players who take it at once, and never the other one the account', async () => {
+    const [a, b] = [await guest(), await guest()];
+    const ids = [(await a.me()).id, (await b.me()).id];
+    const answers = await Promise.all([register(a, 'saad'), register(b, 'SAAD')]);
+    expect(answers.map((r) => r.code ?? 'ok').sort()).toEqual(['NAME_TAKEN', 'ok']);
+    expect([(await a.me()).id, (await b.me()).id]).toEqual(ids);
+  });
+
+  it('refuse bad names and passwords', async () => {
+    const browser = await guest();
+    for (const name of ['ab', 'a'.repeat(21), 'sa ad', 'sa-ad', 'سعد', 'sааd', '', 7]) {
+      expect(await register(browser, name as string)).toMatchObject({ code: 'INVALID' });
+    }
+    const bad = ['short 7', 'x7'.repeat(65), 'Password123', '12345678', '98765432', '12341234', 'zzzzzzzzz', 'SAAD.2030', null];
+    for (const password of bad) expect(await register(browser, 'saad.2030', { password })).toMatchObject({ code: 'INVALID' });
+    expect((await browser.me()).guest).toBe(true);
+  });
+
+  it('answer the same for a wrong password and an unknown name, also when there were too many tries', async () => {
+    await register(await guest(), 'known');
+    const answers = async (name: string) => {
+      const other = await guest();
+      const codes: unknown[] = [];
+      for (let i = 0; i < 11; i++) codes.push((await login(other, name, 'wrong one')).code);
+      return codes;
+    };
+    const expected = [...Array(10).fill('WRONG_PASSWORD'), 'LIMIT'];
+    expect(await answers('known')).toEqual(expected);
+    expect(await answers('nobody')).toEqual(expected);
+    const other = await guest();
+    const [wrong, unknown] = [await reset(other, 'known', 'AAAA'), await reset(other, 'nobody', 'AAAA')];
+    expect(wrong).toEqual({ ok: false, code: 'WRONG_CODE' });
+    expect(unknown).toEqual(wrong);
+  });
+
+  it('stop guessing from strangers, but not the player, and only for a quarter of an hour', async () => {
+    const [owner, stranger, newPhone] = [await guest(), await guest(), await guest()];
+    const { recoveryCode } = await register(owner, 'saad');
+    await Promise.all(Array.from({ length: 5 }, () => login(stranger, 'saad', 'wrong one')));
+    await Promise.all(Array.from({ length: 5 }, () => login(stranger, 'saad', 'wrong one')));
+    expect(await login(newPhone, 'saad')).toMatchObject({ code: 'LIMIT' });
+    await owner.ask('POST', '/auth/logout');
+    expect(await login(owner, 'saad')).toEqual({ ok: true });
+    // The mark of one name helps with no other
+    stranger.cookies.set('__Host-known', owner.cookies.get('__Host-known')!);
+    await register(await guest(), 'other');
+    for (let i = 0; i < 10; i++) await login(stranger, 'other', 'wrong one');
+    expect(await login(stranger, 'other')).toMatchObject({ code: 'LIMIT' });
+
+    expect(await reset(newPhone, 'saad', recoveryCode)).toMatchObject({ ok: true });
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 15 * 60_000 + 1000 });
+    expect(await login(await guest(), 'saad', 'another one 5')).toEqual({ ok: true });
+  });
+
+  it('limit new accounts from one address, but not for a taken name', async () => {
+    const browser = await guest();
+    await register(browser, 'name0');
+    for (let i = 0; i < 12; i++) expect(await register(browser, 'name0')).toMatchObject({ code: 'NAME_TAKEN' });
+    const codes: unknown[] = [];
+    for (let i = 1; i < 11; i++) codes.push((await register(await guest(), `name${i}`)).code);
+    expect(codes).toEqual([...Array(9).fill(undefined), 'LIMIT']);
+  });
+
+  it('let the recovery code set a new password once, and end every other session', async () => {
+    const [browser, lost] = [await guest(), await guest()];
+    const { recoveryCode } = await register(browser, 'saad');
+    const { id } = await browser.me();
+    const over = ended(await connect(browser));
+    expect(await reset(lost, 'saad', recoveryCode, '12345678')).toMatchObject({ code: 'INVALID' });
+    // Typed by hand: small letters, no lines, O for zero
+    const typed = recoveryCode.toLowerCase().replaceAll('-', ' ').replaceAll('0', 'o').replaceAll('1', 'l');
+    const done = await reset(lost, 'Saad', typed);
+    expect(done.ok).toBe(true);
+    expect(done.recoveryCode).not.toBe(recoveryCode);
+    await over;
+    expect((await browser.me()).code).toBe('SIGN_IN_REQUIRED');
+    expect((await lost.me()).id).toBe(id);
+    expect(await reset(await guest(), 'saad', recoveryCode)).toMatchObject({ code: 'WRONG_CODE' });
+    const other = await guest();
+    expect(await login(other, 'saad')).toMatchObject({ code: 'WRONG_PASSWORD' });
+    expect(await login(other, 'saad', 'another one 5')).toEqual({ ok: true });
+  });
+
+  it('change with the old password, and only this browser stays in', async () => {
+    const [browser, other] = [await guest(), await guest()];
+    await register(browser, 'saad');
+    await login(other, 'saad');
+    const [mine, theirs] = [await connect(browser), await connect(other)];
+    const change = (password: string, newPassword: string, as = browser) =>
+      as.ask('POST', '/auth/password/change', { password, newPassword });
+    expect(await change('wrong one', 'another one 5')).toMatchObject({ code: 'WRONG_PASSWORD' });
+    expect(await change(PASSWORD, 'saad')).toMatchObject({ code: 'INVALID' });
+    const [over, before] = [ended(theirs), browser.session];
+    expect(await change(PASSWORD, 'another one 5')).toEqual({ ok: true });
+    await over;
+    expect(browser.session).not.toBe(before);
+    expect((await browser.me()).ok).toBe(true);
+    expect((await other.me()).code).toBe('SIGN_IN_REQUIRED');
+    expect(mine.connected).toBe(true);
+    expect(await change(PASSWORD, 'another one 5', await guest())).toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('can be added to a Discord account and removed, also in the Activity', async () => {
+    const { session } = await new Browser().ask<{ session: string }>('POST', '/token', { code: 'c' });
+    const activity = async (path: string, body?: object) =>
+      (await (await new Browser().open(body ? 'POST' : 'GET', path, body, { Authorization: `Bearer ${session}` })).json()) as Me & Done;
+    const account = { username: 'saad', password: PASSWORD };
+    expect(await activity('/auth/password/register', account)).toMatchObject({ code: 'NOT_ALLOWED' });
+    expect(await activity('/auth/password/login', account)).toMatchObject({ code: 'NOT_ALLOWED' });
+    expect((await activity('/auth/password/register', { ...account, link: true })).recoveryCode).toHaveLength(19);
+    expect(await activity('/auth/password/register', { ...account, username: 'two', link: true })).toMatchObject({ code: 'INVALID' });
+
+    const browser = await guest();
+    await login(browser, 'saad');
+    const { id } = await activity('/me');
+    expect((await browser.me()).id).toBe(id);
+    expect(await activity('/auth/password/change', { password: PASSWORD, newPassword: 'another one 5' })).toEqual({ ok: true });
+    expect((await activity('/me')).id).toBe(id);
+    expect((await browser.me()).ok).toBe(false);
+
+    expect(await activity('/auth/unlink', { method: 'password' })).toEqual({ ok: true });
+    expect(stored()).not.toContain('scrypt');
+    expect(await activity('/auth/unlink', { method: 'discord' })).toMatchObject({ code: 'LAST_METHOD' });
+  });
+
+  it('take a Discord name and picture when Discord is added later', async () => {
+    const browser = await guest();
+    await register(browser, 'saad');
+    discordUser = { ...discordUser, avatar: 'abc' };
+    expect(await browser.signIn('discord', { link: true })).toBe('linked');
+    expect((await browser.me()).avatarUrl).toContain('abc');
   });
 });
 

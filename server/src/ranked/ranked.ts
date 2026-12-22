@@ -72,6 +72,15 @@ export class Ranked {
     return this.queue.leave(userId);
   }
 
+  /** Leaves the queue without a penalty. False when a match was already offered. */
+  stopWaiting(userId: string): Promise<boolean> {
+    return this.queue.stopWaiting(userId);
+  }
+
+  isQueued(userId: string): Promise<boolean> {
+    return this.queue.has(userId);
+  }
+
   async answerOffer(userId: string, offerId: string, accept: boolean): Promise<{ ok: true } | OnlineFailure> {
     return (await this.queue.answer(userId, offerId, accept)) ? { ok: true } : { ok: false, code: 'ENDED' };
   }

@@ -12,10 +12,12 @@ import {
   join,
   leave,
   started,
+  stopWaiting,
   viewFor,
   type Offer,
   type QueueState,
 } from './queueState.js';
+import { SharedQueue } from './sharedQueue.js';
 
 /** What the queue needs from the server it runs in. */
 export interface QueueHost {
@@ -27,7 +29,6 @@ export interface QueueHost {
   openRankedTable(matchId: string): Promise<boolean>;
 }
 
-const LOOK_EVERY_MS = 1000;
 /** The server of the last player to accept starts the match. After this long any other one may. */
 const START_ALONE_MS = 3000;
 
@@ -42,21 +43,17 @@ interface Told {
 }
 
 /** This server's end of the shared queue: changes it for its players and tells them what happened. */
-export class Queue {
+export class Queue extends SharedQueue<QueueState> {
   private told = new WeakMap<Connection, Told>();
   private starting = new Set<string>();
-  private timer: NodeJS.Timeout;
-  private looking: Promise<void> | null = null;
-  private lookAgain = false;
-  private closed = false;
 
   constructor(
-    private store: QueueStore,
+    store: QueueStore,
     private matches: Matches,
     private host: QueueHost,
     private isOpen: () => Promise<boolean>
   ) {
-    this.timer = setInterval(() => this.look(), LOOK_EVERY_MS).unref();
+    super('ranked', store, emptyQueue, host);
   }
 
   async join(entry: { userId: string; mu: number; sigma: number; partners: string[] }): Promise<void> {
@@ -81,49 +78,18 @@ export class Queue {
     return result !== 'gone';
   }
 
-  close(): void {
-    this.closed = true;
-    clearInterval(this.timer);
+  /** Leaves without a penalty. False when a match was already offered. */
+  stopWaiting(userId: string): Promise<boolean> {
+    return this.change((q) => stopWaiting(q, userId));
   }
 
-  // --- The shared state ---
-
-  private async read(): Promise<{ q: QueueState; text: string; version: number }> {
-    const { text, version } = await this.store.read();
-    return { q: text ? (JSON.parse(text) as QueueState) : emptyQueue(), text: text ?? '', version };
+  async has(userId: string): Promise<boolean> {
+    return viewFor((await this.read()).q, userId).status !== null;
   }
 
-  private async change<T>(run: (q: QueueState) => T): Promise<T> {
-    for (let i = 0; i < 30; i++) {
-      const { q, text, version } = await this.read();
-      const result = run(q);
-      const next = JSON.stringify(q);
-      if (next === text) return result;
-      if (await this.store.write(next, version)) {
-        this.host.queueChanged();
-        this.tell(q);
-        return result;
-      }
-      await new Promise((ok) => setTimeout(ok, Math.random() * 10 * (i + 1)));
-    }
-    throw new Error('the ranked queue is too busy');
-  }
+  // --- Looking ---
 
-  /** Looks at the queue now. Calls during a look lead to one more. */
-  look(): void {
-    if (this.closed) return;
-    this.lookAgain = true;
-    this.looking ??= (async () => {
-      while (this.lookAgain && !this.closed) {
-        this.lookAgain = false;
-        await this.lookOnce();
-      }
-    })()
-      .catch((err: Error) => console.error('[ranked] queue:', err.message))
-      .finally(() => (this.looking = null));
-  }
-
-  private async lookOnce(): Promise<void> {
+  protected async lookOnce(): Promise<void> {
     const { q, text, version } = await this.read();
     if (!isIdle(q)) {
       const now = Date.now();
@@ -132,8 +98,7 @@ export class Queue {
       const next = JSON.stringify(q);
       if (next !== text) {
         // Somebody else changed it: their news come with the next look
-        if (!(await this.store.write(next, version))) return;
-        this.host.queueChanged();
+        if (!(await this.save(next, version))) return;
       }
       for (const userId of silent) await this.matches.declined(userId, now);
       for (const offer of q.offers) {
@@ -174,7 +139,7 @@ export class Queue {
 
   // --- Telling players ---
 
-  private tell(q: QueueState): void {
+  protected tell(q: QueueState): void {
     for (const socket of this.host.localPlayers()) {
       const userId = userOf(socket).id;
       let told = this.told.get(socket);

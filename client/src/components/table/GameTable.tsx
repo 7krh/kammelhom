@@ -14,7 +14,6 @@ import {
   Seat,
   Suit,
 } from '@kammelhom/engine';
-import { Play } from 'lucide-react';
 import { soundEngine } from '../../audio/sounds';
 import { computeTableControlsState } from '../../gameplay/controlsState';
 import {
@@ -39,7 +38,8 @@ import { SeatBadge } from './SeatBadge';
 import { PhoneChatSheet, TableTopbar } from './SidePanel';
 import { TrickArea } from './TrickArea';
 import { VsIntroOverlay } from './VsIntroOverlay';
-import { dir, t } from '../../i18n';
+import { WaitingRoom } from './WaitingRoom';
+import { t } from '../../i18n';
 
 const ReportDialog = lazy(() => import('../report/ReportDialog'));
 
@@ -51,6 +51,7 @@ interface GameTableProps {
   preferences?: UserPreferences;
   onUpdatePrefs?: (patch: Partial<UserPreferences>) => void;
   onUpdateSettings: (settings: Partial<MatchSettings>) => void;
+  onSetSeat?: (seat: Seat, to: 'open' | 'bot') => Promise<{ ok: boolean }>;
   onSwitchSeat: (seat: Seat) => void;
   onStartGame: () => void;
   onCut: (cutIndex: number) => void;
@@ -88,9 +89,11 @@ export const GameTable: React.FC<GameTableProps> = ({
   match,
   meta,
   connected,
+  inDiscord,
   preferences,
   onUpdatePrefs,
-  onUpdateSettings: _onUpdateSettings,
+  onUpdateSettings,
+  onSetSeat = async () => ({ ok: false }),
   onSwitchSeat,
   onStartGame,
   onCut,
@@ -303,197 +306,165 @@ export const GameTable: React.FC<GameTableProps> = ({
 
   return (
     <>
-      <ReferenceStage topbarHeight={(stage) => getStageRegion(stage).topbarHeight}>
-        {(stage) => {
-          const region = getStageRegion(stage);
-          const seatOffset = (x: number, y: number) => ({
-            x: (x - region.playgroundCenterX) / region.playgroundScale,
-            y: (y - region.playgroundCenterY) / region.playgroundScale,
-          });
+      {match.phase === 'waiting' ? (
+        <WaitingRoom
+          match={match}
+          meta={meta}
+          connected={connected}
+          inDiscord={inDiscord}
+          muted={muted}
+          unreadChatCount={unreadChatCount}
+          onToggleMute={toggleMute}
+          onOpenChat={() => setShowChatDrawer(true)}
+          onReport={() => setOpen('problem')}
+          onLeave={onLeave}
+          onNotify={onNotify}
+          onUpdateSettings={onUpdateSettings}
+          onSetSeat={onSetSeat}
+          onSwitchSeat={onSwitchSeat}
+          onStart={onStartGame}
+        />
+      ) : (
+        <ReferenceStage topbarHeight={(stage) => getStageRegion(stage).topbarHeight}>
+          {(stage) => {
+            const region = getStageRegion(stage);
+            const seatOffset = (x: number, y: number) => ({
+              x: (x - region.playgroundCenterX) / region.playgroundScale,
+              y: (y - region.playgroundCenterY) / region.playgroundScale,
+            });
 
-          return (
-            <div
-              data-testid="game-reference-stage"
-              data-layout-mode={stage.mode}
-              className="kammelhom-stage relative w-full h-full overflow-x-visible overflow-y-clip"
-            >
-              {/* UNIFIED COMPACT TOPBAR (BOTH Desktop & Phone — ZERO permanent sidebar!) */}
-              <div className="absolute top-0 left-0 z-40">
-                <TableTopbar
-                  match={match}
-                  contest={meta.contest}
-                  width={region.canvasW}
-                  height={region.topbarHeight}
-                  connected={connected}
-                  muted={muted}
-                  unreadChatCount={unreadChatCount}
-                  onToggleMute={toggleMute}
-                  onShare={handleShare}
-                  onOpenScoreboard={() => setShowScoreboard(true)}
-                  onOpenDrawer={() => setShowChatDrawer(true)}
-                  onLeave={handleLeave}
-                />
-              </div>
-
-              {/* SADU RUG, seen from straight above */}
-              <img
-                src="assets/table/sadu-flat.webp"
-                alt={t('بساط السدو')}
-                draggable={false}
-                className="pointer-events-none absolute z-10 max-w-none select-none rounded-[6px] shadow-[0_10px_26px_rgba(45,28,10,0.4)]"
-                style={{
-                  left: region.playgroundCenterX - region.rugWidth / 2,
-                  top: region.playgroundCenterY - region.rugHeight / 2,
-                  width: region.rugWidth,
-                  height: region.rugHeight,
-                }}
-              />
-
-              {/* TOP OPPONENT SEAT (Partner — خويك) */}
+            return (
               <div
-                className="absolute z-30 origin-top -translate-x-1/2"
-                style={{
-                  scale: region.seatScale,
-                  left: `${region.playgroundCenterX}px`,
-                  top: `${region.topSeatTop}px`,
-                }}
+                data-testid="game-reference-stage"
+                data-layout-mode={stage.mode}
+                className="kammelhom-stage relative w-full h-full overflow-x-visible overflow-y-clip"
               >
-                <SeatBadge
-                  player={match.players[seatTop]}
-                  position="top"
-                  isTurn={activeTurnSeat === seatTop}
-                  turnDeadlineAt={activeTurnSeat === seatTop ? meta.turnDeadlineAt : null}
-                  turnTotalSec={meta.turnTotalSec}
-                  isDealer={round?.dealerSeat === seatTop}
-                  isBuyer={round?.buyerSeat === seatTop}
-                  isTentativeHokm={round?.tentativeHokmSeat === seatTop && !round.mode}
-                  ashkalUsed={Boolean(round?.ashkalUsed)}
-                  mode={round?.mode ?? null}
-                  trumpSuit={round?.trumpSuit ?? null}
-                  tentativeSuit={tentativeSuit}
-                  doubleLevel={round?.doubleLevel ?? 1}
-                  cardCount={round?.handCounts[seatTop] ?? 0}
-                  sawaRevealedHand={
-                    match.phase === 'sawa_pending' ? round?.revealedHands[seatTop] : undefined
-                  }
-                  callout={latestCalloutBySeat[seatTop]}
-                  canClickToSit={match.phase === 'waiting' && match.players[seatTop].isBot}
-                  onSitClick={() => onSwitchSeat(seatTop)}
-                />
-              </div>
-
-              {/* LEFT OPPONENT SEAT */}
-              <div
-                className="absolute z-30 -translate-x-1/2 -translate-y-1/2"
-                style={{
-                  scale: region.seatScale,
-                  left: `${region.leftSeatLeft}px`,
-                  top: `${region.sideSeatY}px`,
-                }}
-              >
-                <SeatBadge
-                  player={match.players[seatLeft]}
-                  position="left"
-                  isTurn={activeTurnSeat === seatLeft}
-                  turnDeadlineAt={activeTurnSeat === seatLeft ? meta.turnDeadlineAt : null}
-                  turnTotalSec={meta.turnTotalSec}
-                  isDealer={round?.dealerSeat === seatLeft}
-                  isBuyer={round?.buyerSeat === seatLeft}
-                  isTentativeHokm={round?.tentativeHokmSeat === seatLeft && !round.mode}
-                  ashkalUsed={Boolean(round?.ashkalUsed)}
-                  mode={round?.mode ?? null}
-                  trumpSuit={round?.trumpSuit ?? null}
-                  tentativeSuit={tentativeSuit}
-                  doubleLevel={round?.doubleLevel ?? 1}
-                  cardCount={round?.handCounts[seatLeft] ?? 0}
-                  sawaRevealedHand={
-                    match.phase === 'sawa_pending' ? round?.revealedHands[seatLeft] : undefined
-                  }
-                  callout={latestCalloutBySeat[seatLeft]}
-                  canClickToSit={match.phase === 'waiting' && match.players[seatLeft].isBot}
-                  onSitClick={() => onSwitchSeat(seatLeft)}
-                />
-              </div>
-
-              {/* RIGHT OPPONENT SEAT */}
-              <div
-                className="absolute z-30 -translate-x-1/2 -translate-y-1/2"
-                style={{
-                  scale: region.seatScale,
-                  left: `${region.rightSeatLeft}px`,
-                  top: `${region.sideSeatY}px`,
-                }}
-              >
-                <SeatBadge
-                  player={match.players[seatRight]}
-                  position="right"
-                  isTurn={activeTurnSeat === seatRight}
-                  turnDeadlineAt={activeTurnSeat === seatRight ? meta.turnDeadlineAt : null}
-                  turnTotalSec={meta.turnTotalSec}
-                  isDealer={round?.dealerSeat === seatRight}
-                  isBuyer={round?.buyerSeat === seatRight}
-                  isTentativeHokm={round?.tentativeHokmSeat === seatRight && !round.mode}
-                  ashkalUsed={Boolean(round?.ashkalUsed)}
-                  mode={round?.mode ?? null}
-                  trumpSuit={round?.trumpSuit ?? null}
-                  tentativeSuit={tentativeSuit}
-                  doubleLevel={round?.doubleLevel ?? 1}
-                  cardCount={round?.handCounts[seatRight] ?? 0}
-                  sawaRevealedHand={
-                    match.phase === 'sawa_pending' ? round?.revealedHands[seatRight] : undefined
-                  }
-                  callout={latestCalloutBySeat[seatRight]}
-                  canClickToSit={match.phase === 'waiting' && match.players[seatRight].isBot}
-                  onSitClick={() => onSwitchSeat(seatRight)}
-                />
-              </div>
-
-              {/* COMPACT WAITING ROOM START CARD (NO duplicate settings toggles — already chosen in Lobby!) */}
-              {match.phase === 'waiting' && (
-                <div
-                  className="absolute z-30 -translate-x-1/2 -translate-y-1/2 land:-translate-y-[34%]"
-                  style={{ left: region.playgroundCenterX, top: region.playgroundCenterY }}
-                >
-                  <div
-                    dir={dir()}
-                    data-testid="waiting-room-card"
-                    className="paper animate-modal-in p-7 w-[590px] text-center flex flex-col gap-4"
-                  >
-                    <div className="flex flex-col items-center gap-2">
-                      <h2 className="text-[42px] font-bold leading-tight">
-                        {t('جلسة')} <span dir="ltr">#{match.roomId}</span>
-                      </h2>
-                      <div className="flex items-center justify-center gap-2.5 text-[28px] font-bold">
-                        <span className="px-4 rounded-xl bg-[#ead7b0]">
-                          {match.settings.ruleMode === 'qayd' ? t('حر') : t('محدود')}
-                        </span>
-                        <span className="px-4 rounded-xl bg-[#ead7b0]">
-                          {match.settings.turnTimeoutSec === 0
-                            ? t('وقت مفتوح')
-                            : t('{0}ث للدور', match.settings.turnTimeoutSec)}
-                        </span>
-                      </div>
-                    </div>
-
-                    <p className="text-[28px] leading-snug font-semibold">
-                      {t('اضغط على أي مقعد فارغ لتبديل مكانك')}
-                    </p>
-
-                    <button
-                      type="button"
-                      data-testid="waiting-start-btn"
-                      onClick={onStartGame}
-                      className="btn-go w-full py-5 mb-1 rounded-2xl font-bold text-[36px] flex items-center justify-center gap-3 cursor-pointer"
-                    >
-                      <Play className="w-9 h-9 fill-current" />
-                      <span>{t('ابدأ الصكة')}</span>
-                    </button>
-                  </div>
+                {/* UNIFIED COMPACT TOPBAR (BOTH Desktop & Phone — ZERO permanent sidebar!) */}
+                <div className="absolute top-0 left-0 z-40">
+                  <TableTopbar
+                    match={match}
+                    contest={meta.contest}
+                    width={region.canvasW}
+                    height={region.topbarHeight}
+                    connected={connected}
+                    muted={muted}
+                    unreadChatCount={unreadChatCount}
+                    onToggleMute={toggleMute}
+                    onReport={() => setOpen('problem')}
+                    onOpenScoreboard={() => setShowScoreboard(true)}
+                    onOpenDrawer={() => setShowChatDrawer(true)}
+                    onLeave={handleLeave}
+                  />
                 </div>
-              )}
 
-              {/* PLAYGROUND CENTER (Dead-center over the Sadu Carpet) */}
-              {match.phase !== 'waiting' && (
+                {/* SADU RUG, seen from straight above */}
+                <img
+                  src="assets/table/sadu-flat.webp"
+                  alt={t('بساط السدو')}
+                  draggable={false}
+                  className="pointer-events-none absolute z-10 max-w-none select-none rounded-[6px] shadow-[0_10px_26px_rgba(45,28,10,0.4)]"
+                  style={{
+                    left: region.playgroundCenterX - region.rugWidth / 2,
+                    top: region.playgroundCenterY - region.rugHeight / 2,
+                    width: region.rugWidth,
+                    height: region.rugHeight,
+                  }}
+                />
+
+                {/* TOP OPPONENT SEAT (Partner — خويك) */}
+                <div
+                  className="absolute z-30 origin-top -translate-x-1/2"
+                  style={{
+                    scale: region.seatScale,
+                    left: `${region.playgroundCenterX}px`,
+                    top: `${region.topSeatTop}px`,
+                  }}
+                >
+                  <SeatBadge
+                    player={match.players[seatTop]}
+                    position="top"
+                    isTurn={activeTurnSeat === seatTop}
+                    turnDeadlineAt={activeTurnSeat === seatTop ? meta.turnDeadlineAt : null}
+                    turnTotalSec={meta.turnTotalSec}
+                    isDealer={round?.dealerSeat === seatTop}
+                    isBuyer={round?.buyerSeat === seatTop}
+                    isTentativeHokm={round?.tentativeHokmSeat === seatTop && !round.mode}
+                    ashkalUsed={Boolean(round?.ashkalUsed)}
+                    mode={round?.mode ?? null}
+                    trumpSuit={round?.trumpSuit ?? null}
+                    tentativeSuit={tentativeSuit}
+                    doubleLevel={round?.doubleLevel ?? 1}
+                    cardCount={round?.handCounts[seatTop] ?? 0}
+                    sawaRevealedHand={
+                      match.phase === 'sawa_pending' ? round?.revealedHands[seatTop] : undefined
+                    }
+                    callout={latestCalloutBySeat[seatTop]}
+                  />
+                </div>
+
+                {/* LEFT OPPONENT SEAT */}
+                <div
+                  className="absolute z-30 -translate-x-1/2 -translate-y-1/2"
+                  style={{
+                    scale: region.seatScale,
+                    left: `${region.leftSeatLeft}px`,
+                    top: `${region.sideSeatY}px`,
+                  }}
+                >
+                  <SeatBadge
+                    player={match.players[seatLeft]}
+                    position="left"
+                    isTurn={activeTurnSeat === seatLeft}
+                    turnDeadlineAt={activeTurnSeat === seatLeft ? meta.turnDeadlineAt : null}
+                    turnTotalSec={meta.turnTotalSec}
+                    isDealer={round?.dealerSeat === seatLeft}
+                    isBuyer={round?.buyerSeat === seatLeft}
+                    isTentativeHokm={round?.tentativeHokmSeat === seatLeft && !round.mode}
+                    ashkalUsed={Boolean(round?.ashkalUsed)}
+                    mode={round?.mode ?? null}
+                    trumpSuit={round?.trumpSuit ?? null}
+                    tentativeSuit={tentativeSuit}
+                    doubleLevel={round?.doubleLevel ?? 1}
+                    cardCount={round?.handCounts[seatLeft] ?? 0}
+                    sawaRevealedHand={
+                      match.phase === 'sawa_pending' ? round?.revealedHands[seatLeft] : undefined
+                    }
+                    callout={latestCalloutBySeat[seatLeft]}
+                  />
+                </div>
+
+                {/* RIGHT OPPONENT SEAT */}
+                <div
+                  className="absolute z-30 -translate-x-1/2 -translate-y-1/2"
+                  style={{
+                    scale: region.seatScale,
+                    left: `${region.rightSeatLeft}px`,
+                    top: `${region.sideSeatY}px`,
+                  }}
+                >
+                  <SeatBadge
+                    player={match.players[seatRight]}
+                    position="right"
+                    isTurn={activeTurnSeat === seatRight}
+                    turnDeadlineAt={activeTurnSeat === seatRight ? meta.turnDeadlineAt : null}
+                    turnTotalSec={meta.turnTotalSec}
+                    isDealer={round?.dealerSeat === seatRight}
+                    isBuyer={round?.buyerSeat === seatRight}
+                    isTentativeHokm={round?.tentativeHokmSeat === seatRight && !round.mode}
+                    ashkalUsed={Boolean(round?.ashkalUsed)}
+                    mode={round?.mode ?? null}
+                    trumpSuit={round?.trumpSuit ?? null}
+                    tentativeSuit={tentativeSuit}
+                    doubleLevel={round?.doubleLevel ?? 1}
+                    cardCount={round?.handCounts[seatRight] ?? 0}
+                    sawaRevealedHand={
+                      match.phase === 'sawa_pending' ? round?.revealedHands[seatRight] : undefined
+                    }
+                    callout={latestCalloutBySeat[seatRight]}
+                  />
+                </div>
+
+                {/* PLAYGROUND CENTER (Dead-center over the Sadu Carpet) */}
                 <div
                   className="absolute z-20 flex items-center justify-center"
                   style={{
@@ -521,102 +492,102 @@ export const GameTable: React.FC<GameTableProps> = ({
                     getRelativePosition={getRelativePosition}
                   />
                 </div>
-              )}
 
-              <ProjectRevealLayer
-                region={region}
-                projectsBySeat={round?.placedProjectsBySeat}
-                getRelativePosition={getRelativePosition}
-              />
+                <ProjectRevealLayer
+                  region={region}
+                  projectsBySeat={round?.placedProjectsBySeat}
+                  getRelativePosition={getRelativePosition}
+                />
 
-              {/* CENTERED 1080-WIDE BOTTOM DOCK + HAND + SLIM TRAYS */}
-              <div
-                className="absolute bottom-0 z-30"
-                style={{
-                  left: `${region.bottomPanelLeft}px`,
-                  width: `${region.bottomPanelWidth}px`,
-                }}
-              >
-                <BottomDock
+                {/* CENTERED 1080-WIDE BOTTOM DOCK + HAND + SLIM TRAYS */}
+                <div
+                  className="absolute bottom-0 z-30"
+                  style={{
+                    left: `${region.bottomPanelLeft}px`,
+                    width: `${region.bottomPanelWidth}px`,
+                  }}
+                >
+                  <BottomDock
+                    match={match}
+                    layoutMode={stage.mode}
+                    dockWidth={region.bottomPanelWidth}
+                    handWidth={region.handWidth}
+                    dockHeight={region.dockHeight}
+                    handOverlap={region.handOverlap}
+                    handCardW={region.handCardW}
+                    handCardH={region.handCardH}
+                    isMyTurn={activeTurnSeat === viewer}
+                    isSpectator={Boolean(meta.isSpectator)}
+                    trickRevealActive={Boolean(meta.trickReveal)}
+                    turnDeadlineAt={activeTurnSeat === viewer ? meta.turnDeadlineAt : null}
+                    turnTotalSec={meta.turnTotalSec}
+                    afkUntil={myAfkUntil}
+                    onReturnFromAfk={onReturnFromAfk}
+                    biddingPredetermination={Boolean(preferences?.biddingPredetermination)}
+                    sawaConfirmation={preferences?.sawaConfirmation ?? true}
+                    onDisableSawaConfirmation={() =>
+                      onUpdatePrefs?.({ sawaConfirmation: false })
+                    }
+                    manualEkkaArmed={manualEkkaArmed}
+                    onToggleManualEkka={handleToggleManualEkka}
+                    selectedProjectCounts={selectedProjectCounts}
+                    onSelectProjectType={handleSelectProjectType}
+                    myCallout={latestCalloutBySeat[viewer]}
+                    onCut={onCut}
+                    onBid={onBid}
+                    onPlayCard={handlePlayCard}
+                    onClaimStandardSawa={onClaimSawa}
+                    onToggleCatchPanel={handleToggleCatchPanel}
+                    onCatchAction={handleCatchAction}
+                    catchPanelOpen={catchPanelOpen}
+                    onCloseCatchPanel={() => setCatchPanelOpen(false)}
+                    onSendEmote={onSendEmote}
+                    onNotify={onNotify}
+                  />
+                </div>
+
+                {/* DEAD-CENTERED OVERLAYS & MODALS */}
+                {showVsIntro && (
+                  <VsIntroOverlay
+                    match={match}
+                    onComplete={() => setShowVsIntro(false)}
+                  />
+                )}
+
+                <CelebrationOverlay match={match} />
+
+                {showScoreboard && (
+                  <ScoreboardModal match={match} onClose={() => setShowScoreboard(false)} />
+                )}
+
+                {myAfkUntil && myAfkUntil > Date.now() && (
+                  <AfkModal afkUntil={myAfkUntil} onReturn={onReturnFromAfk} />
+                )}
+
+                {/* `اكشف الورق` Qayd 2-Card Inspection & Verdict Modal */}
+                <QaydInspectModal
                   match={match}
                   layoutMode={stage.mode}
-                  dockWidth={region.bottomPanelWidth}
-                  handWidth={region.handWidth}
-                  dockHeight={region.dockHeight}
-                  handOverlap={region.handOverlap}
-                  handCardW={region.handCardW}
-                  handCardH={region.handCardH}
-                  isMyTurn={activeTurnSeat === viewer}
-                  isSpectator={Boolean(meta.isSpectator)}
-                  trickRevealActive={Boolean(meta.trickReveal)}
-                  turnDeadlineAt={activeTurnSeat === viewer ? meta.turnDeadlineAt : null}
-                  turnTotalSec={meta.turnTotalSec}
-                  afkUntil={myAfkUntil}
-                  onReturnFromAfk={onReturnFromAfk}
-                  biddingPredetermination={Boolean(preferences?.biddingPredetermination)}
-                  sawaConfirmation={preferences?.sawaConfirmation ?? true}
-                  onDisableSawaConfirmation={() =>
-                    onUpdatePrefs?.({ sawaConfirmation: false })
-                  }
-                  manualEkkaArmed={manualEkkaArmed}
-                  onToggleManualEkka={handleToggleManualEkka}
-                  selectedProjectCounts={selectedProjectCounts}
-                  onSelectProjectType={handleSelectProjectType}
-                  myCallout={latestCalloutBySeat[viewer]}
-                  onCut={onCut}
-                  onBid={onBid}
-                  onPlayCard={handlePlayCard}
-                  onClaimStandardSawa={onClaimSawa}
-                  onToggleCatchPanel={handleToggleCatchPanel}
-                  onCatchAction={handleCatchAction}
-                  catchPanelOpen={catchPanelOpen}
-                  onCloseCatchPanel={() => setCatchPanelOpen(false)}
-                  onSendEmote={onSendEmote}
-                  onNotify={onNotify}
+                  onSubmitQayd={onSubmitQayd}
+                  onCancelQayd={onCancelQayd}
+                  onDismissVerdict={onDismissQaydVerdict}
                 />
+
+                {(match.phase === 'round_over' || match.phase === 'match_over') && (
+                  <RoundSummaryModal
+                    match={match}
+                    contest={meta.contest}
+                    rankedResult={rankedResult}
+                    onNextRound={onNextRound}
+                    onRematch={onStartGame}
+                    onLeave={onLeave}
+                  />
+                )}
               </div>
-
-              {/* DEAD-CENTERED OVERLAYS & MODALS */}
-              {showVsIntro && (
-                <VsIntroOverlay
-                  match={match}
-                  onComplete={() => setShowVsIntro(false)}
-                />
-              )}
-
-              <CelebrationOverlay match={match} />
-
-              {showScoreboard && (
-                <ScoreboardModal match={match} onClose={() => setShowScoreboard(false)} />
-              )}
-
-              {myAfkUntil && myAfkUntil > Date.now() && (
-                <AfkModal afkUntil={myAfkUntil} onReturn={onReturnFromAfk} />
-              )}
-
-              {/* `اكشف الورق` Qayd 2-Card Inspection & Verdict Modal */}
-              <QaydInspectModal
-                match={match}
-                layoutMode={stage.mode}
-                onSubmitQayd={onSubmitQayd}
-                onCancelQayd={onCancelQayd}
-                onDismissVerdict={onDismissQaydVerdict}
-              />
-
-              {(match.phase === 'round_over' || match.phase === 'match_over') && (
-                <RoundSummaryModal
-                  match={match}
-                  contest={meta.contest}
-                  rankedResult={rankedResult}
-                  onNextRound={onNextRound}
-                  onRematch={onStartGame}
-                  onLeave={onLeave}
-                />
-              )}
-            </div>
-          );
-        }}
-      </ReferenceStage>
+            );
+          }}
+        </ReferenceStage>
+      )}
 
       {/* Native 1:1 viewport Chat & Spectators Sliding Sheet (BOTH Desktop & Phone!) */}
       <PhoneChatSheet

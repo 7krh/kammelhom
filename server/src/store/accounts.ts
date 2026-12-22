@@ -40,7 +40,7 @@ export interface UserAccount {
   lastSeenAt: number;
 }
 
-/** A way to sign in. `subject` is Discord's or Google's id of the player, or the email address. */
+/** A way to sign in. `subject` is Discord's or Google's id of the player, the email address, or the username in small letters. */
 export interface LinkedMethod {
   method: SignInMethod;
   subject: string;
@@ -56,6 +56,13 @@ export interface Identity extends LinkedMethod {
 interface IdentityItem extends Item {
   userId: string;
 }
+
+/** Hashes only. They are part of the identity, so they go with it and are in no download. */
+export interface PasswordSecrets {
+  password: string;
+  recovery: string;
+}
+export type PasswordItem = IdentityItem & PasswordSecrets;
 
 /** The stored account. An account without sign-in methods is a guest. */
 export interface Profile extends Item, UserAccount {
@@ -140,13 +147,15 @@ export function accountView(p: Profile): UserAccount {
   return { userId, displayName, avatarUrl, stats, preferences, createdAt, lastSeenAt };
 }
 
+const hasPicture = (method: SignInMethod) => method === 'discord' || method === 'google';
+
 /** Discord or Google gives the name and picture, whichever was added first. */
 function withIdentity(profile: Profile, identity: Identity): Profile {
   const { method, subject, label, name, avatarUrl } = identity;
   const isNew = !profile.methods.some((m) => m.method === method);
   const linked = { method, subject, label };
   const methods = isNew ? [...profile.methods, linked] : profile.methods.map((m) => (m.method === method ? linked : m));
-  const leads = method !== 'email' && methods.find((m) => m.method !== 'email') === linked;
+  const leads = methods.find((m) => hasPicture(m.method)) === linked;
   return seen({
     ...profile,
     methods,
@@ -156,7 +165,7 @@ function withIdentity(profile: Profile, identity: Identity): Profile {
 }
 
 function withoutMethod(profile: Profile, method: SignInMethod): Profile {
-  const hadPicture = profile.methods.find((m) => m.method !== 'email')?.method === method;
+  const hadPicture = profile.methods.find((m) => hasPicture(m.method))?.method === method;
   return {
     ...profile,
     methods: profile.methods.filter((m) => m.method !== method),
@@ -310,6 +319,46 @@ export class Accounts {
         { remove: identityKey(linked) }
       );
       return isDone ? 'unlinked' : undefined;
+    });
+  }
+
+  // --- Username and password ---
+
+  passwordOf(username: string): Promise<PasswordItem | null> {
+    return this.db.get<PasswordItem>(identityKey({ method: 'password', subject: username }));
+  }
+
+  /** Gives the account a username, or makes a new account for it. Never touches the account of a taken name. */
+  register(identity: Identity, secrets: PasswordSecrets, userId?: string): Promise<Profile | 'NAME_TAKEN' | 'INVALID'> {
+    return retry(async () => {
+      const [me, owner] = await Promise.all([userId ? this.get(userId) : newProfile(randomUUID()), this.owner(identity)]);
+      if (owner) return 'NAME_TAKEN';
+      if (!me || me.deleteAt !== undefined || me.methods.some((m) => m.method === identity.method)) return 'INVALID';
+      const isDone = await this.db.write(
+        { put: withIdentity(me, identity), expect: me.v ?? 'new' },
+        { put: { ...identityKey(identity), userId: me.userId, ...secrets } as PasswordItem, expect: 'new' }
+      );
+      return isDone ? me : undefined;
+    });
+  }
+
+  /**
+   * Signs in after the password or recovery code in `item` was right, and answers when the session starts.
+   * With `next` it saves new hashes and ends every session. Null if `item` changed since it was checked.
+   */
+  usePassword(item: PasswordItem, next?: Partial<PasswordSecrets>): Promise<number | null> {
+    return retry(async () => {
+      const [current, profile] = await Promise.all([this.db.get(item), this.get(item.userId)]);
+      // After reading: a sign-in with the old password that was saved before `next` is then always older
+      const now = Date.now();
+      if (current?.v !== item.v || !profile || (profile.deleteAt ?? Infinity) <= now) return null;
+      const { deleteAt: _undone, gpk: _gpk, gsk: _gsk, ...kept } = profile;
+      const isDone = await this.db.write(
+        { put: seen(next ? { ...kept, signedOutAt: now } : kept), expect: profile.v! },
+        next ? { put: { ...item, ...next } as PasswordItem, expect: item.v! } : { check: item, expect: item.v! }
+      );
+      if (!isDone) return undefined;
+      return next ? now + 1 : now;
     });
   }
 

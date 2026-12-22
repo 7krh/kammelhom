@@ -87,6 +87,13 @@ export function leave(q: QueueState, userId: string, now: number): boolean {
   return offer ? answer(q, offer.id, userId, false, now) === 'declined' : false;
 }
 
+/** Leaves the waiting players only. False when the player has an offer. */
+export function stopWaiting(q: QueueState, userId: string): boolean {
+  if (offerOf(q, userId)) return false;
+  q.waiting = q.waiting.filter((p) => p.userId !== userId);
+  return true;
+}
+
 export function answer(
   q: QueueState,
   offerId: string,
