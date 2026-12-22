@@ -4,6 +4,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
+import { developersOnly } from './auth/developers.js';
 import { checkOrigin, findSession, isAllowedOrigin, playerOf, readCookie } from './auth/http.js';
 import { LiveSessions } from './auth/liveSessions.js';
 import { Sessions } from './auth/sessions.js';
@@ -81,6 +82,9 @@ export function createKammelhomServer(options?: {
   const mailer = options?.mailer ?? createMailer();
   const reports = new Reports(db, createGitHub());
 
+  const door = config.developersOnly ? developersOnly(sessions, accounts) : null;
+  if (door) app.use(door.http);
+
   // API routes (also reachable via Discord's /.proxy/api/*)
   const api = express.Router();
   api.use(checkOrigin, createSessionRouter(accounts, sessions), findSession(sessions));
@@ -130,8 +134,9 @@ export function createKammelhomServer(options?: {
   io.use(async (socket, next) => {
     const { auth, headers } = socket.handshake;
     try {
-      const session = await sessions.verify(auth.session ?? readCookie(headers, 'session'));
-      if (!session) return next(new Error('unauthorized'));
+      const token = auth.session ?? readCookie(headers, 'session');
+      const session = await sessions.verify(token);
+      if (!session || (door && !(await door.mayConnect(headers, token)))) return next(new Error('unauthorized'));
       Object.assign(socket.data, { user: session.user, startedAt: session.startedAt });
       next();
     } catch (err) {

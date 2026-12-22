@@ -54,7 +54,7 @@ variable "settings" {
 }
 
 variable "developers_only" {
-  description = "Ask for a key before showing anything"
+  description = "Let in only the Discord accounts in the setting DEVELOPER_IDS, and whoever has the key"
   type        = bool
 }
 

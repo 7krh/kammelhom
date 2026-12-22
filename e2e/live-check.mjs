@@ -27,7 +27,11 @@ async function connect(player, roomId, rejoin) {
 }
 
 try {
-  if (key) check((await fetch(url)).status === 403, 'strangers are refused');
+  if (key) {
+    check((await fetch(`${url}/api/config`, { headers: { 'x-dev-door': 'open' } })).status === 403, 'strangers are refused');
+    const door = await fetch(url, { headers: { accept: 'text/html' }, redirect: 'manual' });
+    check(door.headers.get('location') === '/api/auth/discord/start', 'and are asked to sign in');
+  }
   const page = await fetch(url, { headers });
   check(page.ok && (await page.text()).includes('/assets/'), 'the page opens');
 

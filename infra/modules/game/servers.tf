@@ -143,7 +143,7 @@ module "live" {
     TABLE_NAME  = aws_dynamodb_table.game.name
     MAIL_FROM   = var.mail_from
     PUBLIC_URL  = "https://${aws_cloudfront_distribution.this.domain_name}"
-  }, var.settings)
+  }, var.settings, { DEVELOPERS_ONLY = tostring(var.developers_only) })
   network = {
     vpc            = aws_vpc.this.id
     public         = aws_subnet.servers[*].id

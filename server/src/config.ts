@@ -13,6 +13,8 @@ const setting = (name: string): string => {
   return value === 'unset' ? '' : value;
 };
 
+const idsIn = (name: string) => new Set(setting(name).split(',').map((id) => id.trim()).filter(Boolean));
+
 export const dataDir =
   process.env.DATA_DIR ?? (fs.existsSync('/data') ? '/data' : path.resolve(process.cwd(), '.kammelhom-data'));
 
@@ -78,5 +80,9 @@ export const config = {
   githubRepo: setting('GITHUB_REPO'),
   githubToken: setting('GITHUB_ISSUES_TOKEN'),
   /** Account ids, separated by commas. */
-  adminUserIds: new Set(setting('ADMIN_USER_IDS').split(',').map((id) => id.trim()).filter(Boolean)),
+  adminUserIds: idsIn('ADMIN_USER_IDS'),
+  /** For the dev site: only these Discord ids get in, and everyone else goes to the real site. */
+  developersOnly: process.env.DEVELOPERS_ONLY === 'true',
+  developerIds: idsIn('DEVELOPER_IDS'),
+  realSite: setting('REAL_SITE_URL'),
 };

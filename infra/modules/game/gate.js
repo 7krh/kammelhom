@@ -1,5 +1,6 @@
-// Runs on CloudFront before anything else. Opening https://<address>/?key=<key> once lets a browser in.
-// Discord can't open that link, so its URL mapping points to <address>/activity-<key> instead.
+// Runs on CloudFront before anything else. Developers sign in on the site itself (server/src/auth/developers.ts).
+// The key opens the door without that, for the pipeline and for Discord, whose URL mapping points to
+// <address>/activity-<key>. Only this function may set x-dev-door.
 function handler(event) {
   var request = event.request;
   var key = '${key}';
@@ -14,11 +15,13 @@ function handler(event) {
       body: '<!doctype html><meta name="viewport" content="width=device-width"><title>Kammelhom</title><body style="display:grid;place-items:center;min-height:90vh;font:20px sans-serif;background:#dcc9a3;color:#3a2f27"><p>Kammelhom is asleep right now.</p>',
     };
   }
-  if (fromDiscord) {
-    request.uri = request.uri.slice(inside.length) || '/';
+  delete request.headers['x-dev-door'];
+  if (!key) return request;
+  if (fromDiscord) request.uri = request.uri.slice(inside.length) || '/';
+  if (fromDiscord || (request.cookies.dev_key && request.cookies.dev_key.value === key)) {
+    request.headers['x-dev-door'] = { value: 'open' };
     return request;
   }
-  if (!key || (request.cookies.dev_key && request.cookies.dev_key.value === key)) return request;
   if (request.querystring.key && request.querystring.key.value === key) {
     return {
       statusCode: 302,
@@ -27,5 +30,5 @@ function handler(event) {
       cookies: { dev_key: { value: key, attributes: 'Path=/; Max-Age=2592000; Secure; HttpOnly; SameSite=Lax' } },
     };
   }
-  return { statusCode: 403, statusDescription: 'Forbidden', body: 'Developers only' };
+  return request;
 }
