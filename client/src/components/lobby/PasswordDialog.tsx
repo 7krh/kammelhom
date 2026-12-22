@@ -17,7 +17,7 @@ export const PasswordDialog: React.FC<{
       title={
         <>
           <Lock className="w-5 h-5 text-[#f0c662]" />
-          {t('طاولة خاصة')} <bdi>{roomId}</bdi>
+          {t('جلسة خاصة')} <bdi>{roomId}</bdi>
         </>
       }
       testId="room-password-modal"

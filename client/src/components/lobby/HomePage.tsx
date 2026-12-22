@@ -80,7 +80,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         <TableStrip
           text={
             <>
-              {t('طاولة القناة الصوتية')}{' '}
+              {t('جلسة القناة الصوتية')}{' '}
               <bdi dir="ltr" className="ms-1 text-[#f0c662]">
                 {voiceRoom.playerCount}/4
               </bdi>
@@ -135,7 +135,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 )}
                 <span className="text-start">
                   <span className="block text-2xl lg:text-3xl leading-tight font-bold">{t('لعب سريع')}</span>
-                  <span className="block text-sm lg:text-base leading-snug font-semibold">{t('مع لاعبين حقيقيين')}</span>
+                  <span className="block text-sm lg:text-base leading-snug font-semibold">{t('أونلاين')}</span>
                 </span>
               </button>
             )}
@@ -147,7 +147,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               </button>
               <button type="button" data-testid="tab-create" onClick={onOpenTable} className={`${mode} btn-sand`}>
                 <Plus className="w-5 h-5" />
-                {t('افتح طاولة')}
+                {t('افتح جلسة')}
               </button>
               <button type="button" data-testid="lobby-leagues" onClick={() => onPage('leagues')} className={`${mode} btn-night`}>
                 <Users className="w-5 h-5" />
@@ -181,8 +181,8 @@ export const HomePage: React.FC<HomePageProps> = ({
                 data-testid="join-code-input"
                 value={code}
                 onChange={(e) => setCode(e.target.value.toUpperCase())}
-                placeholder={t('كود الطاولة')}
-                aria-label={t('كود الطاولة')}
+                placeholder={t('كود الجلسة')}
+                aria-label={t('كود الجلسة')}
                 maxLength={10}
                 className="lobby-field flex-1 min-w-0 h-11 lg:h-12 rounded-xl px-3 text-base font-bold text-center"
               />

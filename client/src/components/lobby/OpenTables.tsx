@@ -95,14 +95,14 @@ export const OpenTables: React.FC<OpenTablesProps> = ({ rooms, connected, onJoin
     <section className="lobby-panel sm:h-0 sm:min-h-full flex flex-col" aria-labelledby="open-tables">
       <div className="lobby-weave" />
       <h2 id="open-tables" className="px-4 lg:px-5 min-h-12 lg:min-h-14 flex items-center text-base lg:text-lg font-bold shrink-0">
-        {t('طاولات مفتوحة')}
+        {t('جلسات مفتوحة')}
         {free > 0 && <span className="ms-2 text-[#f0c662]">{free}</span>}
       </h2>
       <div data-testid="sessions-list" className="flex-1 min-h-0 overflow-y-auto border-t border-[var(--night-400)] bg-black/15 flex flex-col">
         {rooms.length === 0 ? (
           <div className="flex-1 flex flex-col items-center justify-center gap-3 p-4 pb-5 text-center text-sm lg:text-base font-semibold text-[#d9c7a4]">
             <EmptyTable />
-            {connected ? t('ما فيه طاولات مفتوحة الحين') : t('جاري الاتصال...')}
+            {connected ? t('ما فيه جلسات مفتوحة الحين') : t('جاري الاتصال...')}
             {connected && (
               <button
                 type="button"
@@ -110,7 +110,7 @@ export const OpenTables: React.FC<OpenTablesProps> = ({ rooms, connected, onJoin
                 className="btn-sand h-11 px-5 rounded-xl text-sm lg:text-base font-bold flex items-center gap-1.5 cursor-pointer"
               >
                 <Plus className="w-5 h-5" />
-                {t('افتح أول طاولة')}
+                {t('افتح أول جلسة')}
               </button>
             )}
           </div>

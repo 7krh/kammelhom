@@ -288,7 +288,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       )}
       {inviteProblem && (
         <LobbyDialog
-          title={t('ما قدرنا ندخلك الطاولة')}
+          title={t('ما قدرنا ندخلك الجلسة')}
           testId="invite-problem"
           maxWidth="max-w-sm"
           onClose={() => setInviteProblem(null)}
@@ -296,7 +296,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           <p className="text-base font-semibold leading-relaxed">
             {t(inviteProblem)}
             <br />
-            {t('يمكن أصحابك قفلوها. اطلب منهم رابط جديد، أو افتح طاولة وأرسل لهم رابطها.')}
+            {t('يمكن أصحابك قفلوها. اطلب منهم رابط جديد، أو افتح جلسة وأرسل لهم رابطها.')}
           </p>
           <div className="grid grid-cols-2 gap-2.5 mt-5 mb-1">
             <button
@@ -314,7 +314,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               }}
               className="btn-go h-12 rounded-xl font-bold cursor-pointer"
             >
-              {t('افتح طاولة')}
+              {t('افتح جلسة')}
             </button>
           </div>
         </LobbyDialog>

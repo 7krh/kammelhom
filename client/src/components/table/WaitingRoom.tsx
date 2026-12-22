@@ -67,7 +67,7 @@ const SeatCard: React.FC<{
         </span>
       )}
       <span className="max-w-full flex items-center gap-1 text-sm lg:text-base font-bold leading-tight">
-        {isHost && <Crown role="img" aria-label={t('صاحب الطاولة')} className="w-4 h-4 shrink-0 text-[#8a5a08]" />}
+        {isHost && <Crown role="img" aria-label={t('صاحب الجلسة')} className="w-4 h-4 shrink-0 text-[#8a5a08]" />}
         <bdi className="truncate">{name}</bdi>
       </span>
       {kind === 'person' && !player.connected && <span className="text-xs lg:text-sm leading-tight font-semibold">{t('غايب شوي')}</span>}
@@ -139,7 +139,7 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
   };
   const link = `${window.location.origin}/?table=${roomId}`;
   const share = () =>
-    navigator.share({ title: t('كمّلهم'), text: t('تعال العب معي بلوت، كود الطاولة {0}', roomId), url: link }).catch(() => {
+    navigator.share({ title: t('كمّلهم'), text: t('تعال العب معي بلوت، كود الجلسة {0}', roomId), url: link }).catch(() => {
       // closed without sending
     });
 
@@ -165,7 +165,7 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
       : host && !host.isBot
         ? t('ننتظر {0} يبدأ الصكة', host.name)
         : t('ننتظر بداية الصكة');
-  const ready = away === undefined ? t('الطاولة جاهزة') : t('ننتظر {0} يرجع', players[away].name);
+  const ready = away === undefined ? t('الجلسة جاهزة') : t('ننتظر {0} يرجع', players[away].name);
   const seatsLeft = [ready, t('باقي مقعد واحد فاضي'), t('باقي مقعدين فاضيين'), t('باقي 3 مقاعد فاضية')][openSeats.length];
 
   const topButton = 'btn-sand relative h-11 min-w-11 rounded-xl flex items-center justify-center gap-1.5 text-sm font-bold whitespace-nowrap cursor-pointer';
@@ -184,9 +184,9 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
             ) : meta.contest?.kind === 'league' ? (
               <bdi>{meta.contest.name}</bdi>
             ) : meta.isPrivate ? (
-              t('طاولة خاصة')
+              t('جلسة خاصة')
             ) : (
-              t('طاولة عامة')
+              t('جلسة عامة')
             )}
           </h1>
           <div className="flex items-center gap-1.5 sm:gap-2">
@@ -245,7 +245,7 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
               <div className="lobby-weave" />
               <div className="p-3 pb-4 lg:p-5 flex flex-col gap-3 lg:gap-4">
                 <div className="flex items-center sm:short:gap-2 gap-3 justify-between">
-                  <span className="text-sm lg:text-base font-bold text-[#d9c7a4]">{t('كود الطاولة')}</span>
+                  <span className="text-sm lg:text-base font-bold text-[#d9c7a4]">{t('كود الجلسة')}</span>
                   <output
                     dir="ltr"
                     data-testid="room-code"
@@ -344,7 +344,7 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
       </main>
 
       {open === 'rules' && (
-        <LobbyDialog title={t('إعدادات الطاولة')} testId="room-rules-dialog" maxWidth="max-w-md short:max-w-xl" onClose={() => setOpen(null)}>
+        <LobbyDialog title={t('إعدادات الجلسة')} testId="room-rules-dialog" maxWidth="max-w-md short:max-w-xl" onClose={() => setOpen(null)}>
           <div className="flex flex-col gap-4 short:gap-3">
             <RuleOptions rules={settings} onChange={onUpdateSettings} />
             <button type="button" onClick={() => setOpen(null)} className={`btn-go mt-1 mb-1 ${optionButton}`}>
@@ -357,7 +357,7 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
       {/* The seat may have changed while the window was open */}
       {picked && isHost && picked.seat !== mine && (picked.open || !picked.isBot) && (
         <LobbyDialog
-          title={picked.open ? t('مقعد فاضي') : t('تطلّع {0} من الطاولة؟', picked.name)}
+          title={picked.open ? t('مقعد فاضي') : t('تطلّع {0} من الجلسة؟', picked.name)}
           testId="room-seat-dialog"
           maxWidth="max-w-sm"
           onClose={() => setOpen(null)}
@@ -390,7 +390,7 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
               </>
             ) : (
               <>
-                <p className="text-base font-semibold leading-relaxed">{t('ما يقدر يرجع لهذي الطاولة بعدها.')}</p>
+                <p className="text-base font-semibold leading-relaxed">{t('ما يقدر يرجع لهذي الجلسة بعدها.')}</p>
                 <div className="grid grid-cols-2 gap-2.5">
                   <button type="button" onClick={() => setOpen(null)} className={`btn-sand ${optionButton}`}>
                     {t('رجوع')}

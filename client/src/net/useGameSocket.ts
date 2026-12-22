@@ -394,7 +394,7 @@ export function useGameSocket(session: string | null) {
     soundEngine.unlock();
     soundEngine.cancelAll();
     void emitWithAck<{ ok: boolean; code?: string }>('game:start', {}).then((res) => {
-      if (res.code === 'NOT_ALLOWED') showToast('كل اللاعبين على الطاولة لازم يكونون في الدوري، والدوري شغال');
+      if (res.code === 'NOT_ALLOWED') showToast('كل اللاعبين في الجلسة لازم يكونون في الدوري، والدوري شغال');
     });
   }, [emitWithAck, showToast]);
 

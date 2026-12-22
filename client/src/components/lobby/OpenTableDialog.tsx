@@ -30,7 +30,7 @@ export const OpenTableDialog: React.FC<OpenTableDialogProps> = ({
   const [busy, setBusy] = useState(false);
 
   return (
-    <LobbyDialog title={t('افتح طاولة')} testId="create-session-dialog" maxWidth="max-w-md short:max-w-xl" onClose={onClose}>
+    <LobbyDialog title={t('افتح جلسة')} testId="create-session-dialog" maxWidth="max-w-md short:max-w-xl" onClose={onClose}>
       <form
         data-testid="create-session-form"
         className="flex flex-col gap-4 short:gap-3"
@@ -72,7 +72,7 @@ export const OpenTableDialog: React.FC<OpenTableDialogProps> = ({
           disabled={!connected || busy}
           className="btn-go h-14 short:h-12 mb-1 rounded-xl font-bold text-lg shrink-0 cursor-pointer"
         >
-          {t('افتح الطاولة')}
+          {t('افتح الجلسة')}
         </button>
       </form>
     </LobbyDialog>

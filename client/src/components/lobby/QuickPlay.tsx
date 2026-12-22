@@ -76,7 +76,7 @@ export const NobodyDialog: React.FC<NobodyDialogProps> = ({
   const option = 'h-13 short:h-12 px-4 rounded-xl text-base font-bold flex items-center justify-center gap-2.5 cursor-pointer';
   return (
     <LobbyDialog
-      title={alone ? t('ما فيه أحد الحين') : t('ما اكتملت الطاولة')}
+      title={alone ? t('ما فيه أحد الحين') : t('ما اكتملت الجلسة')}
       testId="quick-nobody"
       maxWidth="max-w-sm short:max-w-lg"
       onClose={onKeepWaiting}
@@ -92,7 +92,7 @@ export const NobodyDialog: React.FC<NobodyDialogProps> = ({
         {table && (
           <button type="button" data-testid="quick-join-table" onClick={() => onJoinTable(table)} className={`btn-sand ${option}`}>
             <DoorOpen className="w-5 h-5 shrink-0" />
-            <span className="truncate">{t('ادخل طاولة {0}', table.hostName)}</span>
+            <span className="truncate">{t('ادخل جلسة {0}', table.hostName)}</span>
             <bdi dir="ltr" className="font-semibold">
               {table.playerCount}/4
             </bdi>
@@ -100,7 +100,7 @@ export const NobodyDialog: React.FC<NobodyDialogProps> = ({
         )}
         <button type="button" data-testid="quick-open-table" onClick={onOpenTable} className={`btn-sand ${option}`}>
           <Users className="w-5 h-5" />
-          {t('افتح طاولة لأصحابك')}
+          {t('افتح جلسة لأصحابك')}
         </button>
         <button type="button" data-testid="quick-bots" onClick={onBots} className={`btn-night ${option}`}>
           <Bot className="w-5 h-5" />

@@ -140,7 +140,7 @@ const LeaguePage: React.FC<LeaguesScreenProps & { id: string }> = ({ id, connect
 
               {tables.length > 0 && (
                 <div className="flex flex-col gap-1.5">
-                  <h3 className={LABEL}>{t('طاولات مفتوحة')}</h3>
+                  <h3 className={LABEL}>{t('جلسات مفتوحة')}</h3>
                   {tables.map((r) => (
                     <div key={r.roomId} className="online-row rounded-xl px-3.5 py-1.5 flex items-center gap-3">
                       <bdi className="flex-1 min-w-0 text-base font-bold truncate">{r.hostName}</bdi>
@@ -184,7 +184,7 @@ const LeaguePage: React.FC<LeaguesScreenProps & { id: string }> = ({ id, connect
                   className="btn-go h-16 short:h-12 rounded-2xl text-xl font-bold flex items-center justify-center gap-2.5 cursor-pointer"
                 >
                   <Play className="w-6 h-6 fill-current" />
-                  {t('افتح طاولة')}
+                  {t('افتح جلسة')}
                 </button>
               </div>
             )}
