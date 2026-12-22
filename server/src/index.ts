@@ -1,7 +1,10 @@
 import { createKammelhomServer } from './app.js';
 import { config } from './config.js';
+import { connectValkey } from './store/valkey.js';
 
-const server = createKammelhomServer();
+const server = createKammelhomServer({
+  shared: config.valkeyUrl ? connectValkey(config.valkeyUrl) : undefined,
+});
 
 server.httpServer.listen(config.port, '0.0.0.0', () => {
   console.log(`🃏 كملهم (Kammelhom) Server running on http://0.0.0.0:${config.port}`);

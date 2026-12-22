@@ -1,4 +1,4 @@
-export type TakeResult = { kind: 'taken'; table: string } | { kind: 'busy' } | { kind: 'missing' };
+export type TakeResult = { kind: 'taken'; table: string } | { kind: 'busy'; owner: string } | { kind: 'missing' };
 
 /**
  * Where live tables are kept so another server can continue them.
@@ -28,7 +28,7 @@ interface Entry {
 }
 
 /** How long a table without an owner waits for somebody to come back to it. */
-const KEEP_MS = 10 * 60_000;
+export const KEEP_MS = 10 * 60_000;
 
 /** For one server, and for tests where several servers share it. A restart loses it. */
 export class MemoryTableStore implements TableStore {
@@ -52,10 +52,11 @@ export class MemoryTableStore implements TableStore {
   async take(roomId: string, owner: string, leaseMs: number): Promise<TakeResult> {
     const entry = this.find(roomId);
     if (!entry) return { kind: 'missing' };
-    if (entry.owner !== owner && entry.leaseUntil > Date.now()) return { kind: 'busy' };
+    if (entry.owner !== owner && entry.leaseUntil > Date.now()) return { kind: 'busy', owner: entry.owner };
     if (entry.table === null) return { kind: 'missing' };
     entry.owner = owner;
     entry.leaseUntil = Date.now() + leaseMs;
+    entry.keepUntil = Date.now() + KEEP_MS;
     return { kind: 'taken', table: entry.table };
   }
 

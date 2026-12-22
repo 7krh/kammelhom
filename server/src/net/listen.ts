@@ -1,5 +1,5 @@
-import type { Socket } from 'socket.io';
 import { userOf } from '../auth/sessions.js';
+import type { Connection } from './connection.js';
 import { KeyedBuckets } from './rateLimit.js';
 
 export type Ack = (res: unknown) => void;
@@ -25,7 +25,12 @@ export const createLimits = () => ({
  * The only way game events are registered: every message is rate limited, parsed and run inside a
  * try/catch, so a broken or hostile client can neither flood a room nor crash the server.
  */
-export function createListener(socket: Socket, limits: ReturnType<typeof createLimits>): Listen {
+export function createListener(
+  socket: Connection,
+  limits: ReturnType<typeof createLimits>,
+  /** Passes the message to another server if the table runs there, and says whether it did. */
+  relay: (event: string, raw: unknown, ack: Ack | null) => boolean
+): Listen {
   const userId = userOf(socket).id;
   let rejected = 0;
 
@@ -42,6 +47,7 @@ export function createListener(socket: Socket, limits: ReturnType<typeof createL
         return;
       }
       try {
+        if (relay(event, raw, typeof last === 'function' ? ack : null)) return;
         const payload = parse(raw);
         if (payload === null) ack({ ok: false, error: 'طلب غير صالح' });
         else handler(payload, ack);

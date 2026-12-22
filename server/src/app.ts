@@ -8,7 +8,7 @@ import { Sessions } from './auth/sessions.js';
 import { config } from './config.js';
 import { RoomManager } from './rooms/RoomManager.js';
 import { createAuthRouter } from './routes/auth.js';
-import type { TableStore } from './store/tableStore.js';
+import type { SharedLink } from './store/valkey.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -24,7 +24,7 @@ export interface KammelhomServerInstance {
 export function createKammelhomServer(options?: {
   clientDistPath?: string;
   /** Shared by several servers, so one can continue another's tables. */
-  tableStore?: TableStore;
+  shared?: SharedLink;
 }): KammelhomServerInstance {
   const app = express();
   app.disable('x-powered-by');
@@ -88,7 +88,7 @@ export function createKammelhomServer(options?: {
     next();
   });
 
-  const roomManager = new RoomManager(io, undefined, options?.tableStore);
+  const roomManager = new RoomManager(io, undefined, options?.shared);
   io.on('connection', (socket) => {
     roomManager.attachSocket(socket);
   });

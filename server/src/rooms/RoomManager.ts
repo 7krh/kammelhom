@@ -1,5 +1,5 @@
 import { randomInt, randomUUID } from 'node:crypto';
-import type { Server, Socket } from 'socket.io';
+import type { Server } from 'socket.io';
 import {
   createClientView,
   createMatchState,
@@ -10,11 +10,15 @@ import {
 } from '@kammelhom/engine';
 import { userOf } from '../auth/sessions.js';
 import { config } from '../config.js';
+import { MemoryBus } from '../net/bus.js';
+import type { Connection } from '../net/connection.js';
 import { createLimits, createListener, type Ack } from '../net/listen.js';
 import type { JoinRequest } from '../net/parse.js';
 import { KeyedBuckets } from '../net/rateLimit.js';
 import { AccountStore, isValidVoiceActor, type VoiceActorId } from '../store/accountStore.js';
-import { MemoryTableStore, type TableStore } from '../store/tableStore.js';
+import { MemoryTableStore } from '../store/tableStore.js';
+import type { SharedLink } from '../store/valkey.js';
+import { Cluster, type ClusterHost, type JoinResult } from './cluster.js';
 import { registerGameHandlers } from './gameHandlers.js';
 import { registerLobbyHandlers } from './lobbyHandlers.js';
 import { countHumanPlayers, ensureDistinctBotVoices, makeBot, SEATS } from './seats.js';
@@ -25,44 +29,69 @@ import type { PublicRoomSummary, RoomContext } from './types.js';
 import { buildMeta, buildSpectatorView } from './views.js';
 
 const MAX_SOCKETS_PER_ACCOUNT = 5;
+/** Everything else a player sends goes to the server that runs their table. */
+const ANSWERED_HERE = new Set(['account:sync', 'account:update_prefs', 'rooms:list', 'room:join']);
+/** No answer after this long: the server that ran the table is probably gone. */
+const JOIN_ANSWER_MS = 1000;
 /** How long a table waits for its players to reconnect. */
 const EMPTY_ROOM_MS = 5 * 60 * 1000;
 
 /** Owns the open rooms: who sits where, joining, leaving and sending each player their own view. */
-export class RoomManager implements RoomOutput {
+export class RoomManager implements RoomOutput, ClusterHost {
+  /** Players connected to this server, and players of this server's tables connected elsewhere. */
+  readonly connections = new Map<string, Connection>();
   private rooms = new Map<string, RoomContext>();
   private socketToRoom = new Map<string, string>();
   private limits = createLimits();
   private passwordTries = new KeyedBuckets(5, 0.1);
   private roomListTimer: NodeJS.Timeout | null = null;
+  private announceRooms = false;
   private tables: SharedTables;
+  private cluster: Cluster;
   readonly turns = new RoomTurns(this);
 
   constructor(
     private io: Server,
     readonly accountStore: AccountStore = new AccountStore(),
-    tableStore: TableStore = new MemoryTableStore()
+    shared: SharedLink = { tables: new MemoryTableStore(), bus: new MemoryBus().connect() }
   ) {
-    this.tables = new SharedTables(tableStore, config.tableLeaseMs, (ctx) => this.letGo(ctx));
+    const serverId = randomUUID();
+    this.tables = new SharedTables(shared.tables, serverId, config.tableLeaseMs, (ctx) => this.letGo(ctx));
+    this.cluster = new Cluster(serverId, shared.bus, config.tableLeaseMs, this);
     setInterval(() => this.removeEmptyRooms(), 60 * 1000).unref();
   }
 
-  attachSocket(socket: Socket): void {
+  attachSocket(socket: Connection): void {
     const userId = userOf(socket).id;
-    const open = [...this.io.sockets.sockets.values()].filter((s) => userOf(s).id === userId);
-    if (open.length > MAX_SOCKETS_PER_ACCOUNT) {
-      socket.disconnect(true);
-      return;
-    }
-    const listen = createListener(socket, this.limits);
+    const open = [...this.connections.values()].filter((s) => userOf(s).id === userId);
+    if (open.length >= MAX_SOCKETS_PER_ACCOUNT) socket.disconnect(true);
+    else this.attach(socket);
+  }
+
+  attach(socket: Connection): void {
+    this.connections.set(socket.id, socket);
+    const listen = createListener(
+      socket,
+      this.limits,
+      (event, raw, ack) => !ANSWERED_HERE.has(event) && this.cluster.relay(socket, event, raw, ack)
+    );
     registerLobbyHandlers(listen, socket, this);
     registerGameHandlers(listen, socket, this);
-    socket.on('disconnect', () => this.leave(socket, false));
+    socket.on('disconnect', () => {
+      this.connections.delete(socket.id);
+      this.cluster.leaveRoute(socket, false);
+      this.leave(socket, false);
+    });
   }
 
   // --- Lookups ---
 
   getPublicRooms(): PublicRoomSummary[] {
+    const elsewhere = this.cluster.otherRooms().filter((r) => !this.rooms.has(r.roomId));
+    return [...this.localRooms(), ...elsewhere].sort((a, b) => b.createdAt - a.createdAt);
+  }
+
+  localRooms(): PublicRoomSummary[] {
     const list: PublicRoomSummary[] = [];
     for (const ctx of this.rooms.values()) {
       const humanCount = countHumanPlayers(ctx);
@@ -86,15 +115,22 @@ export class RoomManager implements RoomOutput {
         createdAt: ctx.createdAt,
       });
     }
-    return list.sort((a, b) => b.createdAt - a.createdAt);
+    return list;
+  }
+
+  /** Who sits where in the matches of this server. */
+  localSeats(): [userId: string, roomId: string][] {
+    return [...this.rooms.values()]
+      .filter((ctx) => ctx.state.phase !== 'match_over')
+      .flatMap((ctx) =>
+        SEATS.map((s) => ctx.state.players[s])
+          .filter((p) => !p.isBot)
+          .map((p): [string, string] => [p.id, ctx.state.roomId])
+      );
   }
 
   findActiveRoomForUser(userId: string): string | null {
-    for (const ctx of this.rooms.values()) {
-      if (ctx.state.phase === 'match_over') continue;
-      if (this.seatOfUser(ctx, userId) !== undefined) return ctx.state.roomId;
-    }
-    return null;
+    return this.localSeats().find(([id]) => id === userId)?.[1] ?? this.cluster.roomOf(userId);
   }
 
   getRoomForSocket(socketId: string): RoomContext | undefined {
@@ -122,21 +158,28 @@ export class RoomManager implements RoomOutput {
     return String(randomInt(100_000, 1_000_000));
   }
 
-  /** Brings a table here if its server is gone. False while another server still runs it. */
-  private async bringHere(roomId: string): Promise<boolean> {
+  /**
+   * Finds the table: here, in the store because its server is gone, or on the server that runs it.
+   * Returns the answer of that server, or 'here' to go on with the join on this one.
+   */
+  private async reach(socket: Connection, req: JoinRequest): Promise<'here' | JoinResult> {
+    const { roomId } = req;
     // A crashed server keeps its tables until its lease ends
-    const giveUpAt = Date.now() + config.tableLeaseMs + 1000;
+    const giveUpAt = Date.now() + config.tableLeaseMs + JOIN_ANSWER_MS;
     while (!this.rooms.has(roomId)) {
+      if (this.cluster.isGuest(socket.id)) return { ok: false, moved: true }; // the asking server looks again
       const found = await this.tables.take(roomId);
-      if (found === 'missing' || this.rooms.has(roomId)) return true;
-      if (found !== 'busy') {
+      if (found === 'missing' || this.rooms.has(roomId)) return 'here';
+      if (!('busy' in found)) {
         this.adopt(found);
-        return true;
+        return 'here';
       }
-      if (Date.now() > giveUpAt) return false;
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      const answer = await this.cluster.join(found.busy, socket, req, JOIN_ANSWER_MS);
+      if (answer && !answer.moved) return answer;
+      if (Date.now() > giveUpAt) return { ok: false, error: 'تعذر الوصول إلى الجلسة، حاول بعد قليل' };
+      await new Promise((resolve) => setTimeout(resolve, 200));
     }
-    return true;
+    return 'here';
   }
 
   private adopt(ctx: RoomContext): void {
@@ -157,7 +200,7 @@ export class RoomManager implements RoomOutput {
     this.rooms.delete(ctx.state.roomId);
     for (const socketId of [...ctx.seatBySocket.keys(), ...ctx.spectators.keys()]) {
       this.socketToRoom.delete(socketId);
-      this.io.sockets.sockets.get(socketId)?.disconnect(true);
+      this.connections.get(socketId)?.disconnect(true);
     }
     this.broadcastRoomList();
   }
@@ -165,34 +208,66 @@ export class RoomManager implements RoomOutput {
   async handOver(): Promise<void> {
     for (const ctx of this.rooms.values()) this.turns.clearAllTimers(ctx);
     await this.tables.handOver();
+    this.cluster.close();
   }
 
   // --- Joining and leaving ---
 
-  async findAndJoin(socket: Socket, req: JoinRequest, ack: Ack): Promise<void> {
+  findAgain(socket: Connection, req: JoinRequest): void {
+    void this.findAndJoin(socket, { ...req, rejoin: !req.spectate }, (res) => {
+      if (!(res as JoinResult).ok) socket.disconnect(true); // the page reconnects and sorts it out
+    });
+  }
+
+  leaveOtherTables(userId: string, roomId: string, socketId: string): void {
+    for (const ctx of this.rooms.values()) {
+      if (ctx.state.roomId === roomId) continue;
+      const seat = this.seatOfUser(ctx, userId);
+      if (seat === undefined) continue;
+      const socket = this.connections.get(socketId);
+      // The same connection moved on: it must not be sent back to the lobby
+      if (socket && ctx.socketBySeat[seat] === socketId) this.stepOut(socket, ctx);
+      this.vacate(ctx, seat, true);
+    }
+  }
+
+  async findAndJoin(socket: Connection, asked: JoinRequest, ack: Ack): Promise<void> {
     try {
-      const roomId = req.roomId || (await this.newRoomCode());
-      const here = await this.bringHere(roomId);
+      const prefs = this.accountStore.getAccount(userOf(socket).id)?.preferences;
+      const req: JoinRequest = {
+        ...asked,
+        roomId: asked.roomId || (await this.newRoomCode()),
+        voiceActor: isValidVoiceActor(asked.voiceActor) ? asked.voiceActor : prefs?.voiceActor,
+      };
+      const reached = await this.reach(socket, req);
       if (!socket.connected) return;
-      const ctx = this.rooms.get(roomId);
+      if (reached !== 'here') {
+        if (reached.ok) this.leave(socket, true);
+        ack(reached);
+        return;
+      }
+      const ctx = this.rooms.get(req.roomId);
       const seatIsGone = !ctx || this.seatOfUser(ctx, userOf(socket).id) === undefined;
-      if (here && req.rejoin && seatIsGone) ack({ ok: false, error: 'انتهت الجلسة أثناء انقطاع الاتصال' });
-      else if (here) this.join(socket, { ...req, roomId }, ack);
-      else ack({ ok: false, error: 'تعذر الوصول إلى الجلسة، حاول بعد قليل' });
+      if (req.rejoin && seatIsGone) {
+        ack({ ok: false, error: 'انتهت الجلسة أثناء انقطاع الاتصال' });
+        return;
+      }
+      this.join(socket, req, ack);
+      if (this.getRoomForSocket(socket.id)?.state.roomId === req.roomId) this.cluster.leaveRoute(socket, true);
     } catch (err) {
       console.error('[socket] room:join failed', err);
       ack({ ok: false, error: 'حدث خطأ غير متوقع' });
     }
   }
 
-  private join(socket: Socket, req: JoinRequest, ack: Ack): void {
+  private join(socket: Connection, req: JoinRequest, ack: Ack): void {
     const user = userOf(socket);
     const { roomId } = req;
     const name = user.name || req.playerName || 'لاعب';
     const prefs = this.accountStore.getAccount(user.id)?.preferences;
     const voiceActor: VoiceActorId = isValidVoiceActor(req.voiceActor)
       ? req.voiceActor
-      : (prefs?.voiceActor ?? 'Turki');
+      : 'Turki';
 
     const current = this.getRoomForSocket(socket.id);
     const mySeat = current?.seatBySocket.get(socket.id);
@@ -251,12 +326,7 @@ export class RoomManager implements RoomOutput {
       ack({ ok: false, error: 'لا توجد جلسة بهذا الكود' }); // it closed when they stood up to watch
       return;
     }
-    if (!req.spectate) {
-      for (const other of this.rooms.values()) {
-        const held = other === ctx ? undefined : this.seatOfUser(other, user.id);
-        if (held !== undefined) this.vacate(other, held, true);
-      }
-    }
+    if (!req.spectate) this.leaveOtherTables(user.id, roomId, socket.id);
 
     let seat = this.seatOfUser(ctx, user.id);
     if (seat === undefined && !req.spectate) {
@@ -269,7 +339,6 @@ export class RoomManager implements RoomOutput {
     ctx.emptySince = null;
 
     this.socketToRoom.set(socket.id, roomId);
-    void socket.join(roomId);
 
     if (seat === undefined || req.spectate) {
       ctx.spectators.set(socket.id, { id: randomUUID(), name, avatarUrl: user.avatarUrl });
@@ -295,6 +364,7 @@ export class RoomManager implements RoomOutput {
     this.dropSocket(ctx, ctx.socketBySeat[seat]);
     ctx.socketBySeat[seat] = socket.id;
     ctx.seatBySocket.set(socket.id, seat);
+    this.cluster.seated(user.id, roomId, socket.id);
 
     this.pushSystemChat(ctx, `انضم ${name} إلى الجلسة`);
     if (req.soloBots && ctx.state.phase === 'waiting') startMatch(ctx.state, ctx.shuffle.rng);
@@ -305,7 +375,7 @@ export class RoomManager implements RoomOutput {
     ack({ ok: true, roomId, seat });
   }
 
-  leave(socket: Socket, explicitLeave: boolean): void {
+  leave(socket: Connection, explicitLeave: boolean): void {
     const ctx = this.getRoomForSocket(socket.id);
     if (!ctx) return;
     const seat = this.stepOut(socket, ctx);
@@ -314,10 +384,9 @@ export class RoomManager implements RoomOutput {
   }
 
   /** Forgets a connection, and returns the seat it held. */
-  private stepOut(socket: Socket, ctx: RoomContext): Seat | undefined {
+  private stepOut(socket: Connection, ctx: RoomContext): Seat | undefined {
     const seat = ctx.seatBySocket.get(socket.id);
     this.socketToRoom.delete(socket.id);
-    void socket.leave(ctx.state.roomId);
     ctx.spectators.delete(socket.id);
     ctx.seatBySocket.delete(socket.id);
     if (seat !== undefined) delete ctx.socketBySeat[seat];
@@ -326,7 +395,7 @@ export class RoomManager implements RoomOutput {
 
   /** Sends a connection back to the lobby because its account now plays somewhere else. */
   private dropSocket(ctx: RoomContext, socketId: string | undefined): void {
-    const socket = socketId ? this.io.sockets.sockets.get(socketId) : undefined;
+    const socket = socketId ? this.connections.get(socketId) : undefined;
     if (!socket) return;
     this.stepOut(socket, ctx);
     socket.emit('room:replaced');
@@ -391,8 +460,15 @@ export class RoomManager implements RoomOutput {
 
   /** Everyone gets the list, so changes are collected and sent at most once a second. */
   broadcastRoomList(): void {
+    this.announceRooms = true;
+    this.otherRoomsChanged();
+  }
+
+  otherRoomsChanged(): void {
     this.roomListTimer ??= setTimeout(() => {
       this.roomListTimer = null;
+      if (this.announceRooms) this.cluster.announce();
+      this.announceRooms = false;
       this.io.emit('rooms:updated', this.getPublicRooms());
     }, 1000).unref();
   }
@@ -416,7 +492,7 @@ export class RoomManager implements RoomOutput {
     if (this.rooms.get(ctx.state.roomId) === ctx) this.tables.changed(ctx);
     const playerMeta = buildMeta(ctx, false);
     for (const [socketId, seat] of ctx.seatBySocket) {
-      const sock = this.io.sockets.sockets.get(socketId);
+      const sock = this.connections.get(socketId);
       if (withState) sock?.emit('game:state', createClientView(ctx.state, seat));
       sock?.emit('room:meta', playerMeta);
     }
@@ -424,7 +500,7 @@ export class RoomManager implements RoomOutput {
     const specView = withState ? buildSpectatorView(ctx.state) : null;
     const specMeta = buildMeta(ctx, true);
     for (const socketId of ctx.spectators.keys()) {
-      const sock = this.io.sockets.sockets.get(socketId);
+      const sock = this.connections.get(socketId);
       if (specView) sock?.emit('game:state', specView);
       sock?.emit('room:meta', specMeta);
     }

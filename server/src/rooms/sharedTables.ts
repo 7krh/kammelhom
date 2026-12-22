@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import type { TableStore } from '../store/tableStore.js';
 import { loadTable, saveTable } from './table.js';
 import type { RoomContext } from './types.js';
@@ -10,7 +9,6 @@ interface Tracked {
 
 /** Keeps the tables this server runs saved in the shared store, and renews its ownership of them. */
 export class SharedTables {
-  private owner = randomUUID();
   private tracked = new Map<string, Tracked>();
   /** Store calls for one room run in order, so an old save can never land after a newer step. */
   private queues = new Map<string, Promise<unknown>>();
@@ -19,6 +17,7 @@ export class SharedTables {
 
   constructor(
     private store: TableStore,
+    private owner: string,
     private leaseMs: number,
     private onLost: (ctx: RoomContext) => void
   ) {
@@ -90,9 +89,10 @@ export class SharedTables {
   }
 
   /** Takes over a table whose server is gone. */
-  async take(roomId: string): Promise<RoomContext | 'busy' | 'missing'> {
+  async take(roomId: string): Promise<RoomContext | { busy: string } | 'missing'> {
     const found = await this.inOrder(roomId, () => this.store.take(roomId, this.owner, this.leaseMs));
-    if (found.kind !== 'taken') return found.kind;
+    if (found.kind === 'missing') return 'missing';
+    if (found.kind === 'busy') return { busy: found.owner };
     const ctx = loadTable(found.table);
     if (ctx) return ctx;
     this.remove(roomId);

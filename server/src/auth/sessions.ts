@@ -1,5 +1,4 @@
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
-import type { Socket } from 'socket.io';
 
 /** Who a connection belongs to. Always decided by the server, never read from a game message. */
 export interface SessionUser {
@@ -11,7 +10,7 @@ export interface SessionUser {
 }
 
 /** The signed-in player behind a socket, set by the connection check in `app.ts`. */
-export const userOf = (socket: Socket): SessionUser => socket.data.user as SessionUser;
+export const userOf = (socket: { data: { user: SessionUser } }): SessionUser => socket.data.user;
 
 interface Payload extends SessionUser {
   exp: number;

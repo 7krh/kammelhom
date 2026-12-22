@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, v2]
   pull_request:
     branches: [main]
 
@@ -17,6 +17,12 @@ jobs:
   quality-and-tests:
     name: Hygiene, Typecheck & Unit/Integration Tests
     runs-on: ubuntu-latest
+    services:
+      valkey:
+        image: valkey/valkey:8
+        ports: ['6379:6379']
+    env:
+      VALKEY_URL: redis://127.0.0.1:6379
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -41,6 +47,9 @@ jobs:
 
       - name: Build production bundles
         run: npm run build
+
+      - name: Kill a server in the middle of a match
+        run: npm run test:kill
 
   docker-smoke:
     name: Docker Build & Container Health Smoke

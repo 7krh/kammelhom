@@ -35,12 +35,13 @@ Accounts, matchmaking and ranking are designed in [accounts-and-ranked.md](accou
 |---|---|
 | One container serves the client, the API and Socket.IO | Built |
 | Every table is saved after each change, with one owner at a time | Built (`SharedTables`, `TableStore`) |
-| Another server continues a table after a crash or a planned shutdown | Built and tested with two servers in one process, sharing a memory store |
+| Another server continues a table after a crash or a planned shutdown | Built (`e2e/kill-server.mjs` kills a real process mid-match: all four played on after 7.7 seconds on one PC) |
 | A server that wakes up late cannot overwrite a table that moved | Built and tested |
 | The page takes its seat back on whichever server it reaches | Built |
-| Valkey version of `TableStore` | Not built |
-| Four players of one table connected to different servers | **Not built.** Today the second server refuses the table while the first one runs it |
-| Lobby list, "one table per account" and rate limits across servers | Not built. Each server knows only its own |
+| Tables and messages between servers through Valkey | Built (`store/valkey.ts`). TLS, IAM login and the cluster mode of ElastiCache Serverless are **not built or tested** |
+| Four players of one table connected to different servers | Built (`rooms/cluster.ts`) |
+| One lobby list and one table per account across servers | Built. Two servers could briefly disagree if a message is lost |
+| Rate limits across servers | Not built. Each server counts its own, so the real limit grows with the number of servers |
 | Accounts | One JSON file. Fargate disks are temporary, so they must move to DynamoDB first |
 | `Sessions` accepts one signing secret | Rotating it signs everyone out, until database sessions replace it |
 | `VITE_DISCORD_CLIENT_ID` can be set at image build time | Leave it empty. The client falls back to `/api/config`, so one image serves dev and prod |
@@ -178,7 +179,7 @@ A saved table holds all four hands and the shuffle seed. Valkey accepts encrypte
 
 ## 7. Scaling
 
-### Players on different servers (not built)
+### Players on different servers
 
 The load balancer sends a player to any server, so four friends can land on four servers.
 
@@ -542,8 +543,8 @@ Each stage ends with something that can be shown working.
 
 | Stage | Build | Finished when |
 |---|---|---|
-| **1. Shared tables** | Save, take over, hand over | **Done** in one process with a memory store |
-| **2. Two real servers** | Valkey store, passing moves between servers, shared lobby and limits | On one PC, four players on two servers finish a match while one server is killed |
+| **1. Shared tables** | Save, take over, hand over | **Done** |
+| **2. Two real servers** | Valkey store, passing moves between servers, shared lobby | **Done** on one PC: four players on two servers, one server killed |
 | **3. Accounts** | DynamoDB store, sessions, sign-in (steps 1 to 5 of the accounts plan) | Restarting the game keeps accounts |
 | **0. Measure** | Latency tests from Saudi networks, any time before stage 4 | Region confirmed with real numbers |
 | **4. Dev online** | AWS accounts, budgets, network, load balancer, servers, Valkey, DynamoDB, CloudFront | A match can be played at the dev address, and a stranger is refused |

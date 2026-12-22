@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import type { Socket } from 'socket.io';
 import type { MatchSettings } from '@kammelhom/engine';
 import { userOf } from '../auth/sessions.js';
+import type { Connection } from '../net/connection.js';
 import type { Listen } from '../net/listen.js';
 import {
   nothing,
@@ -17,7 +17,7 @@ import type { RoomManager } from './RoomManager.js';
 import { ensureDistinctBotVoices, makeBot } from './seats.js';
 
 /** Account, rooms, seats, chat and reactions: everything outside the card game. */
-export function registerLobbyHandlers(on: Listen, socket: Socket, rooms: RoomManager): void {
+export function registerLobbyHandlers(on: Listen, socket: Connection, rooms: RoomManager): void {
   const user = userOf(socket);
 
   on('account:sync', parseProfile, ({ displayName }, ack) => {

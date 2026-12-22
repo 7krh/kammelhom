@@ -49,6 +49,7 @@ npm run dev      # http://localhost:5173
 |---|---|
 | `npm run ci` | Asset check, types, tests and build, the same as GitHub Actions |
 | `npm test` | Tests only |
+| `npm run test:kill` | Kill a server in the middle of a match (needs Valkey, see `.env.example`) |
 | `npm run voices` | Record your own voice calls (none are included) |
 | `npm run sounds` | Sound lab: hear every game moment |
 | `npm run verify:shuffle` | Check the deals of a finished match |

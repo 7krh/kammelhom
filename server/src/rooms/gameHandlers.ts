@@ -1,4 +1,3 @@
-import type { Socket } from 'socket.io';
 import {
   acceptPendingSawa,
   cancelQayd,
@@ -20,6 +19,7 @@ import {
   type Seat,
 } from '@kammelhom/engine';
 import { MatchShuffle } from '../fair/shuffle.js';
+import type { Connection } from '../net/connection.js';
 import type { Ack, Listen, Parser } from '../net/listen.js';
 import {
   nothing,
@@ -35,7 +35,7 @@ import type { RoomManager } from './RoomManager.js';
 import type { RoomContext } from './types.js';
 
 /** The card game. Only seated players reach these handlers, and the engine decides what is legal. */
-export function registerGameHandlers(on: Listen, socket: Socket, rooms: RoomManager): void {
+export function registerGameHandlers(on: Listen, socket: Connection, rooms: RoomManager): void {
   const { turns } = rooms;
 
   const seated = <T>(
