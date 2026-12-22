@@ -32,7 +32,7 @@ variable "budget_email" {
 
 variable "monthly_budget_usd" {
   type    = number
-  default = 20
+  default = 70
 }
 
 data "aws_caller_identity" "me" {}
@@ -75,7 +75,12 @@ resource "aws_ecr_lifecycle_policy" "game" {
   repository = aws_ecr_repository.game.name
   policy = jsonencode({ rules = [{
     rulePriority = 1
-    description  = "Keep the last 20 releases"
+    description  = "Keep the last 10 builds that went to prod, however busy dev is"
+    selection    = { tagStatus = "tagged", tagPrefixList = ["prod-"], countType = "imageCountMoreThan", countNumber = 10 }
+    action       = { type = "expire" }
+    }, {
+    rulePriority = 2
+    description  = "Keep the last 20 builds"
     selection    = { tagStatus = "any", countType = "imageCountMoreThan", countNumber = 20 }
     action       = { type = "expire" }
   }] })

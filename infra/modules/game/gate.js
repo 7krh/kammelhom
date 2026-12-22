@@ -11,7 +11,7 @@ function handler(event) {
       statusCode: 503,
       statusDescription: 'Asleep',
       headers: { 'content-type': { value: 'text/html; charset=utf-8' }, 'cache-control': { value: 'no-store' } },
-      body: '<!doctype html><meta name="viewport" content="width=device-width"><title>Kammelhom</title><body style="display:grid;place-items:center;min-height:90vh;font:20px sans-serif;background:#dcc9a3;color:#3a2f27"><p>The test site is asleep.</p>',
+      body: '<!doctype html><meta name="viewport" content="width=device-width"><title>Kammelhom</title><body style="display:grid;place-items:center;min-height:90vh;font:20px sans-serif;background:#dcc9a3;color:#3a2f27"><p>Kammelhom is asleep right now.</p>',
     };
   }
   if (fromDiscord) {

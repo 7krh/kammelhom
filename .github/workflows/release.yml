@@ -1,0 +1,100 @@
+# The real site. "release" puts the build that passed on dev in front of players, "close" stops the site
+# and nearly all of its cost. Accounts are kept. Run it with Actions > Release > Run workflow.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        type: choice
+        options: [release, close]
+
+concurrency:
+  group: prod # one at a time, never stopped halfway
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  change:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    outputs:
+      url: ${{ steps.apply.outputs.url }}
+    env:
+      TF_IN_AUTOMATION: 'true'
+      TF_VAR_region: ${{ vars.AWS_REGION }}
+      TF_VAR_awake: ${{ inputs.action == 'release' }}
+      TF_VAR_settings: ${{ vars.PROD_SETTINGS || '{}' }}
+      TF_VAR_mail_from: ${{ vars.PROD_MAIL_FROM }}
+      BACKEND: -backend-config=bucket=${{ vars.TF_STATE_BUCKET }} -backend-config=region=${{ vars.AWS_REGION }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Only a commit that passed on dev
+        if: inputs.action == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          passed=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --event push --status success --json databaseId --jq length)
+          [ "$passed" -gt 0 ] || { echo "::error::This commit has not passed on dev yet"; exit 1; }
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.15.3
+          terraform_wrapper: false
+
+      - name: Find the build
+        env:
+          ACTION: ${{ inputs.action }}
+        run: |
+          terraform -chdir=infra/envs/prod init -input=false $BACKEND
+          if [ "$ACTION" = close ]; then
+            echo "TF_VAR_image=$(terraform -chdir=infra/envs/prod output -raw image)" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          terraform -chdir=infra/envs/dev init -input=false $BACKEND
+          image=$(terraform -chdir=infra/envs/dev output -raw image)
+          digest=${image#*@}
+          tags=$(aws ecr describe-images --repository-name kammelhom --image-ids "imageDigest=$digest" --query 'imageDetails[0].imageTags' --output text)
+          case "$tags" in *"$GITHUB_SHA"*) ;; *) echo "::error::Dev runs another commit"; exit 1 ;; esac
+          # A tag of its own, so the clean-up of old dev builds leaves it alone
+          aws ecr batch-get-image --repository-name kammelhom --image-ids "imageDigest=$digest" --query 'images[0]' --output json > image.json
+          aws ecr put-image --repository-name kammelhom --image-tag "prod-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --image-digest "$digest" \
+            --image-manifest "$(jq -r .imageManifest image.json)" --image-manifest-media-type "$(jq -r .imageManifestMediaType image.json)" > /dev/null
+          echo "TF_VAR_image=$image" >> "$GITHUB_ENV"
+
+      - name: Update AWS
+        id: apply
+        working-directory: infra/envs/prod
+        run: |
+          terraform apply -input=false -auto-approve
+          echo "url=$(terraform output -raw url)" >> "$GITHUB_OUTPUT"
+          echo "Site: $(terraform output -raw url)" >> "$GITHUB_STEP_SUMMARY"
+
+  # Runs packages from npm, so it gets no access to AWS
+  check:
+    name: Play on the real site
+    needs: change
+    if: inputs.action == 'release'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node e2e/live-check.mjs
+        env:
+          BASE_URL: ${{ needs.change.outputs.url }}
