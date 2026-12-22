@@ -4,7 +4,7 @@ The code is under the license in [LICENSE](LICENSE). These parts come from other
 
 | What | Source | License |
 |---|---|---|
-| Card sounds | [Kenney – Casino Audio](https://kenney.nl/assets/casino-audio) | CC0 |
+| Card and button sounds | [Kenney – Casino Audio](https://kenney.nl/assets/casino-audio) | CC0 |
 | Interface sounds | [Kenney – Interface Sounds](https://kenney.nl/assets/interface-sounds) and Robin Lamb via [OpenGameArt](https://opengameart.org) | CC0 |
 | Darbuka and strings | [Versilian Community Sample Library](https://github.com/sgossner/VCSL) | CC0 |
 | J/Q/K figures | Byron Knoll, vector-playing-cards | Public domain |

@@ -52,6 +52,7 @@ export async function renderRecipe(recipe: Recipe, level = 0.2): Promise<Float32
     if (tone) {
       // Take the microphone thump and the harsh top out, leaving paper.
       for (const [type, hz] of [['highpass', tone[0]], ['highpass', tone[0]], ['lowpass', tone[1]]] as const) {
+        if (!hz) continue;
         const f = ctx.createBiquadFilter();
         f.type = type;
         f.frequency.value = hz;
@@ -71,7 +72,7 @@ export async function renderRecipe(recipe: Recipe, level = 0.2): Promise<Float32
     src.start(at, from, seconds);
   });
   const d = (await ctx.startRendering()).getChannelData(0);
-  if (recipe[0][5]) soften(d);
+  if (recipe[0][5]?.[0]) soften(d);
 
   // Loudness of the strongest 40 ms, which is what the ear judges a card hit by.
   const win = Math.round(RATE * 0.04);

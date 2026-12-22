@@ -52,6 +52,10 @@ export function createTakePicker(urls: readonly string[]): (rng?: () => number) 
   };
 }
 
+/** An effect that could not start within this time (still loading, or sound was paused) is dropped, not played late. */
+const MAX_LATE_SEC = 0.4;
+const FADE_SEC = 0.03;
+
 /** The recording as it is, only a touch louder or softer each time. */
 const humanise = (volume: number, rng: () => number = Math.random) => ({
   volume: volume * (0.9 + rng() * 0.1),
@@ -65,7 +69,7 @@ class SoundEngine {
   private ctx: AudioContext | null = null;
   private bufferCache = new Map<string, AudioBuffer>();
   private loadingPromises = new Map<string, Promise<AudioBuffer | null>>();
-  private activeNodes = new Set<AudioBufferSourceNode>();
+  private activeNodes = new Map<AudioBufferSourceNode, GainNode>();
   private scheduledTimers = new Set<number>();
   private sequenceGeneration = 0;
   private seatActors: Record<Seat, VoiceActorId> = assignMatchVoiceActors('init');
@@ -114,7 +118,7 @@ class SoundEngine {
   /** Plays a short sample voice clip in Account Settings so players can audition actors. */
   public previewVoice(actor: VoiceActorId): void {
     this.unlock();
-    this.scheduleFile(getVoiceClipUrl(actor, 'sun'), { volume: 0.92, channel: 'voice' });
+    this.scheduleFile(getVoiceClipUrl(actor, 'sun'), { volume: 0.92, channel: 'voice', maxLateSec: 3 });
   }
 
   public getSeatActor(seat: Seat): VoiceActorId {
@@ -132,9 +136,7 @@ class SoundEngine {
         this.ctx = new AudioCtx();
       }
     }
-    if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
-    }
+    void this.running();
     if (!this.unlocked) {
       this.unlocked = true;
       const coreSfx = [
@@ -147,10 +149,22 @@ class SoundEngine {
         SFX.cardPick,
         SFX.sawa,
       ];
-      for (const url of coreSfx) {
-        void this.loadBuffer(url);
-      }
+      // Then the rest, so a result is ready before the first round ends.
+      void Promise.all(coreSfx.map((url) => this.loadBuffer(url))).then(() => {
+        for (const url of Object.values(SFX)) void this.loadBuffer(url);
+      });
     }
+  }
+
+  /** Resumes a paused context (a phone call, a locked screen: iOS says `interrupted`). True once sound can play. */
+  private async running(): Promise<boolean> {
+    const ctx = this.ctx;
+    if (!ctx) return false;
+    if (ctx.state !== 'running') {
+      const giveUp = new Promise<void>((ok) => setTimeout(ok, MAX_LATE_SEC * 1000));
+      await Promise.race([ctx.resume().catch(() => {}), giveUp]);
+    }
+    return (ctx.state as AudioContextState) === 'running';
   }
 
   /** Sound lab: use this sound for `url` until the page reloads, or go back to the file. */
@@ -163,11 +177,7 @@ class SoundEngine {
   }
 
   private getReadyContext(): AudioContext | null {
-    if (this.muted || !this.unlocked || !this.ctx) return null;
-    if (this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
-    }
-    return this.ctx;
+    return this.muted || !this.unlocked ? null : this.ctx;
   }
 
   /** Clips the server doesn't have (voices are not part of the source), so they are asked for once. */
@@ -230,7 +240,7 @@ class SoundEngine {
 
     src.connect(gain);
     gain.connect(this.ctx.destination);
-    this.activeNodes.add(src);
+    this.activeNodes.set(src, gain);
     src.onended = () => {
       this.activeNodes.delete(src);
       try {
@@ -265,6 +275,7 @@ class SoundEngine {
       maxDurationSec?: number;
       channel?: 'sfx' | 'voice';
       rate?: number;
+      maxLateSec?: number;
     }
   ): void {
     const channel = options?.channel ?? 'sfx';
@@ -279,18 +290,22 @@ class SoundEngine {
     const targetTime = ctx.currentTime + delaySec;
 
     const cached = this.bufferCache.get(url);
-    const start = (buf: AudioBuffer) => {
-      this.startDecodedBuffer(buf, targetTime, volume, options?.maxDurationSec, options?.rate);
-      this.onPlay?.(url, Math.max(0, targetTime - ctx.currentTime), buf.duration);
+    const start = (buf: AudioBuffer, at: number) => {
+      this.startDecodedBuffer(buf, at, volume, options?.maxDurationSec, options?.rate);
+      this.onPlay?.(url, Math.max(0, at - ctx.currentTime), buf.duration);
     };
-    if (cached) {
-      start(cached);
+    if (cached && ctx.state === 'running') {
+      start(cached, targetTime);
       return;
     }
 
-    void this.loadBuffer(url).then((buf) => {
-      if (!buf || gen !== this.sequenceGeneration) return;
-      start(buf);
+    // Real time, because the context's own clock stands still while it is paused.
+    const asked = performance.now();
+    void Promise.all([this.loadBuffer(url), this.running()]).then(([buf, running]) => {
+      if (!buf || !running || gen !== this.sequenceGeneration) return;
+      const inSec = delaySec - (performance.now() - asked) / 1000;
+      if (-inSec > (options?.maxLateSec ?? MAX_LATE_SEC)) return;
+      start(buf, ctx.currentTime + inSec);
     });
   }
 
@@ -303,10 +318,15 @@ class SoundEngine {
     }
     this.scheduledTimers.clear();
 
-    for (const node of this.activeNodes) {
+    // A very short fade: cutting a sound dead is heard as a click.
+    const now = this.ctx?.currentTime ?? 0;
+    for (const [node, gain] of this.activeNodes) {
       try {
-        node.stop();
-        node.disconnect();
+        const volume = gain.gain.value;
+        gain.gain.cancelScheduledValues(now);
+        gain.gain.setValueAtTime(volume, now);
+        gain.gain.linearRampToValueAtTime(0, now + FADE_SEC);
+        node.stop(now + FADE_SEC);
       } catch {
         // ignore stopped nodes
       }
@@ -357,9 +377,9 @@ class SoundEngine {
     this.scheduleFile(SFX.cardPick, { volume: 0.35 });
   }
 
-  /** Generic UI click. */
+  /** Generic UI click, never exactly the same twice. */
   public playUiClick(): void {
-    this.scheduleFile(SFX.uiClick, { volume: 0.28 });
+    this.scheduleFile(SFX.uiClick, { ...humanise(0.28), rate: 0.96 + Math.random() * 0.08, maxLateSec: 0.1 });
   }
 
   /** Plays the seat's locked named actor clip (strictly after server acceptance). */
@@ -369,10 +389,11 @@ class SoundEngine {
     if (!ctx) return;
     const url = getVoiceClipUrl(this.seatActors[seat], clip);
     const gen = this.sequenceGeneration;
-    const wanted = ctx.currentTime + delaySec;
+    const asked = performance.now();
     this.voiceQueue = this.voiceQueue.then(async () => {
-      const buf = await this.loadBuffer(url);
-      if (!buf || gen !== this.sequenceGeneration || this.muted) return;
+      const [buf, running] = await Promise.all([this.loadBuffer(url), this.running()]);
+      if (!buf || !running || gen !== this.sequenceGeneration || this.muted) return;
+      const wanted = ctx.currentTime + delaySec - (performance.now() - asked) / 1000;
       const at = Math.max(ctx.currentTime, wanted, this.voiceBusyUntil + 0.05);
       if (at - wanted > 2.5) return; // too late to mean anything
       this.voiceBusyUntil = this.startDecodedBuffer(buf, at, 0.92);

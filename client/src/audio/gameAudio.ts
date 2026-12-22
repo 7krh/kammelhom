@@ -119,6 +119,7 @@ export function createGameAudio() {
     onState(v: ClientMatchView): void {
       soundEngine.syncSeatActors(v.roomId, v.players);
       const resultDelay = playNewCards(v) ? 0.6 : 0.4; // after the last cards are gathered
+      const joining = phase === null; // what happened before we came is not announced again
 
       for (const c of v.callouts) {
         if (seenCallouts.has(c.id)) continue;
@@ -127,7 +128,7 @@ export function createGameAudio() {
       }
 
       const nextBidding = v.round?.biddingPhase ?? null;
-      if (nextBidding === 'r2_fresh' && biddingPhase !== 'r2_fresh' && v.round) {
+      if (nextBidding === 'r2_fresh' && biddingPhase !== 'r2_fresh' && v.round && !joining) {
         soundEngine.playVoice(v.round.dealerSeat, 'thany');
       }
       biddingPhase = nextBidding;
@@ -135,7 +136,9 @@ export function createGameAudio() {
       if (phase !== v.phase) {
         const myTeam = teamOf(v.viewerSeat);
         const summary = v.round?.summary;
-        if (v.phase === 'round_over' && summary) {
+        if (joining) {
+          // Nothing: the result was heard already.
+        } else if (v.phase === 'round_over' && summary) {
           const weWon = summary.pointsUs > summary.pointsThem === (myTeam === 'us');
           if (summary.outcome === 'kaboot') soundEngine.playKaboot(weWon, resultDelay);
           else if (summary.outcome !== 'qayd_valid' && summary.outcome !== 'qayd_false') {

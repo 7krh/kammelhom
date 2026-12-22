@@ -5,6 +5,10 @@ import { soundEngine } from './sounds';
  * support it, a short tap of vibration. The visual sink itself is pure CSS (`:active`).
  */
 export function installPressFeedback(): void {
+  // Phones only allow sound from the end of a touch, and pause it after a call or a locked screen.
+  for (const type of ['pointerdown', 'pointerup', 'keydown']) {
+    window.addEventListener(type, () => soundEngine.unlock());
+  }
   window.addEventListener('pointerdown', (e) => {
     const btn = (e.target as Element | null)?.closest?.('button');
     if (!btn || btn.disabled) return;

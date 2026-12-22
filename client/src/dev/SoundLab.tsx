@@ -141,7 +141,7 @@ function SoundLab() {
     try {
       if (option < 0) slot.files.forEach((f) => soundEngine.setOverride(fileUrl(f), null));
       else {
-        const takes = await Promise.all(slot.options[option][1].map((r) => renderRecipe(r, slot.level)));
+        const takes = await Promise.all(slot.options[option][1].map((r) => renderRecipe(r, slot.options[option][2] ?? slot.level)));
         takes.forEach((t, i) => soundEngine.setOverride(fileUrl(slot.files[i]), t));
       }
       void play(active, true);
@@ -156,7 +156,7 @@ function SoundLab() {
       for (const slot of SOUND_SLOTS) {
         const option = picks[slot.id] ?? -1;
         if (option < 0) continue;
-        const takes = await Promise.all(slot.options[option][1].map((r) => renderRecipe(r, slot.level)));
+        const takes = await Promise.all(slot.options[option][1].map((r) => renderRecipe(r, slot.options[option][2] ?? slot.level)));
         for (let i = 0; i < takes.length; i++) {
           const res = await fetch(`/lab-audio/save/${slot.files[i]}`, { method: 'POST', body: toWav(takes[i]) });
           if (!res.ok) throw new Error(`Could not save ${slot.label}`);
