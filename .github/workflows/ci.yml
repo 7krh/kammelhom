@@ -176,6 +176,12 @@ jobs:
       - name: Setup Docker Buildx
         uses: docker/setup-buildx-action@v3
 
+      # The voice clips are not in the repository. To change them, upload a new voices.tar.gz to this bucket
+      - name: Add the voices
+        run: |
+          aws s3 cp "s3://${{ vars.TF_STATE_BUCKET }}/voices.tar.gz" "$RUNNER_TEMP/voices.tar.gz" --only-show-errors
+          tar -xzf "$RUNNER_TEMP/voices.tar.gz" -C client/public/assets/audio
+
       - name: Build and push the Arm image
         id: image
         uses: docker/build-push-action@v6
