@@ -25,7 +25,7 @@ Kammelhom is a four-player card game with a server that deals the cards and runs
 | Environments | Separate AWS accounts for dev and prod. Only developers can open dev | Decided |
 | Region | Europe (Stockholm), `eu-north-1` | Decided |
 
-**Estimated cost:** about **$56 a month** while testing and **$68** at launch, before tax and domain ([section 14](#14-cost)).
+**Estimated cost:** about **$52 a month** while testing and **$64** at launch, before tax and domain ([section 14](#14-cost)).
 
 Accounts, matchmaking and ranking are designed in [accounts-and-ranked.md](accounts-and-ranked.md). This document covers where they run.
 
