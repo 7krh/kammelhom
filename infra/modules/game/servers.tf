@@ -15,7 +15,7 @@ resource "aws_dynamodb_table" "game" {
     }
   }
   global_secondary_index {
-    name = "g1"
+    name = "groups"
     key_schema {
       attribute_name = "gpk"
       key_type       = "HASH"
