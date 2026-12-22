@@ -84,6 +84,10 @@ export const EN: Record<string, string> = {
   // --- Menu, quick play and open tables ---
   'العب': 'Play',
   'أونلاين': 'Online',
+  'بلوت سعودي مجاني، بدون إعلانات': 'Free Saudi Baloot, no ads',
+  'روابط': 'Links',
+  'أضفها لديسكورد': 'Add to Discord',
+  'الكود المصدري': 'Source code',
   'افتح جلسة': 'Open a table',
   'جلسات مفتوحة': 'Open tables',
   'ما فيه جلسات مفتوحة الحين': 'No open tables right now',

@@ -55,7 +55,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   const [code, setCode] = useState('');
 
   return (
-    <main className="flex-1 w-full max-w-6xl mx-auto p-3 sm:px-5 lg:px-8 lg:py-6 flex flex-col gap-3 sm:gap-4 sm:justify-center">
+    <main className="flex-1 w-full max-w-6xl mx-auto p-3 sm:px-5 lg:px-8 lg:py-5 flex flex-col gap-3 sm:gap-4 sm:justify-center">
       {activeRoomId && (
         <TableStrip
           text={

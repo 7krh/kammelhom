@@ -222,6 +222,8 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
 }
 
+.footer-surface { background: linear-gradient(180deg, var(--night-700), var(--night-900)); }
+
 .dock-surface {
   background: linear-gradient(180deg, var(--night-500), var(--night-800));
   border-top: 4px solid #e3ac36;

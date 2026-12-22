@@ -28,6 +28,7 @@ export function createSessionRouter(accounts: Accounts, sessions: Sessions): Rou
       discordOnly: config.discordOnly,
       site: config.developersOnly ? 'dev' : 'real',
       realSite: (config.developersOnly && config.realSite) || undefined,
+      sourceUrl: config.sourceUrl || undefined,
     } satisfies SiteConfig);
   });
 

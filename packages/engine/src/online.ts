@@ -36,6 +36,8 @@ export interface SiteConfig {
   site: 'real' | 'dev';
   /** On dev: where to go back to. */
   realSite?: string;
+  /** Where the code can be read, once it is public. */
+  sourceUrl?: string;
 }
 // GET    /auth/discord/start | /auth/google/start    ?link=1 adds it to the signed-in account; comes back to /?signin=ok|linked|USED_BY_OTHER|failed
 // POST   /auth/email/start   { email, lang }         { ok }

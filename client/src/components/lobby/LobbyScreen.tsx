@@ -4,7 +4,8 @@ import type { JoinAnswer, JoinParams, PublicRoomSummary, UserAccount, UserPrefer
 import { dir, t } from '../../i18n';
 import { HomePage } from './HomePage';
 import { LobbyHeader } from './LobbyHeader';
-import { LobbyDialog, SiteLinks, type TableRules } from './LobbyParts';
+import { LobbyFooter, type SiteApp } from './LobbyFooter';
+import { LobbyDialog, type TableRules } from './LobbyParts';
 import { canSit } from './OpenTables';
 import { OpenTableDialog } from './OpenTableDialog';
 import { PasswordDialog } from './PasswordDialog';
@@ -27,6 +28,8 @@ interface LobbyScreenProps {
   inDiscord: boolean;
   /** Set on the dev site: where the real game is. */
   dev?: { realGame?: string };
+  /** Set on the website only. */
+  siteApp?: SiteApp;
   /** The dev site sent this player here to sign in. */
   devSignIn: boolean;
   onDevSignInClosed: () => void;
@@ -59,6 +62,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   onReloadMe,
   inDiscord,
   dev,
+  siteApp,
   devSignIn,
   onDevSignInClosed,
   page,
@@ -183,8 +187,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             onJoinListed={joinListed}
             onReport={() => setReporting(true)}
           />
-          {/* Held sideways they are in the settings only: the menu fits the screen */}
-          {!inDiscord && <SiteLinks className="shrink-0 -mt-2 text-[#4a3a2c] short:hidden" />}
+          {siteApp && <LobbyFooter app={siteApp} />}
         </>
       ) : (
         <Suspense

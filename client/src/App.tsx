@@ -217,6 +217,7 @@ const Game: React.FC = () => {
           onReloadMe={reloadMe}
           inDiscord={identity.inDiscord}
           dev={identity.dev}
+          siteApp={identity.siteApp}
           devSignIn={devSignIn}
           onDevSignInClosed={() => setDevSignIn(false)}
           page={page}

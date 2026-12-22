@@ -33,7 +33,8 @@ hash, and is tied to a secret (`verifier`) that only the asking browser has. `ch
    Dev signs that Discord identity in to its own account, starts a session, and redirects to `/`.
    A failure shows a small page with a "try again" link, never an automatic redirect.
 
-**Inside Discord** (one public app, two URL mappings: `/dev` to the dev site, `/` to the real site, in this order)
+**Inside Discord** (one public app, two URL mappings: `/dev` to the dev site, `/` to the real site, in this order).
+Dev's `DISCORD_CLIENT_ID` is the public app's too: requests come from its address, and dev refuses any other.
 
 1. The real game shows developers a button. It makes a `verifier`, asks `POST /api/dev/pass {challenge}`, gets `{ok, code}`,
    and opens `/dev/` with the same query Discord gave (`frame_id`, `instance_id`…) and `#pass=<code>.<verifier>`.

@@ -12,6 +12,8 @@ export interface DiscordIdentity {
   instanceId?: string;
   /** Set on the dev site only. */
   dev?: { realGame?: string };
+  /** For the links below the menu. Set on the website only. */
+  siteApp?: { discordClientId?: string; sourceUrl?: string };
 }
 
 export function isRunningInsideDiscord(): boolean {
@@ -155,6 +157,7 @@ export async function initDiscordIdentity(): Promise<DiscordIdentity> {
       session: blocked ? null : '',
       username: guestName(),
       dev: config?.site === 'dev' ? { realGame: config.realSite } : undefined,
+      siteApp: { discordClientId: config?.discordClientId ?? undefined, sourceUrl: config?.sourceUrl },
     };
   }
 

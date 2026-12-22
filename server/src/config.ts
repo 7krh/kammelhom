@@ -82,6 +82,8 @@ export const config = {
   /** Problem reports become issues here (`owner/name`). Without a token they wait in the database. */
   githubRepo: setting('GITHUB_REPO'),
   githubToken: setting('GITHUB_ISSUES_TOKEN'),
+  /** Shows a link to the code below the menu. Set it only when the repository is public. */
+  sourceUrl: setting('SOURCE_URL'),
   /** Account ids, separated by commas. */
   adminUserIds: idsIn('ADMIN_USER_IDS'),
   /** For the dev site: only people with a pass from the real site get in. */

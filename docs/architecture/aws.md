@@ -264,8 +264,8 @@ Each site reads one JSON object from a repository variable. None of these values
 
 | Variable | Must contain for the shared sign-in |
 |---|---|
-| `DEV_SETTINGS` | `"REAL_SITE_URL": "https://<real site>"` |
-| `PROD_SETTINGS` | `"DEV_SITE_URL": "https://<dev site>"`, `"DEVELOPER_IDS": "<Discord user id>,<another>"`, `"DISCORD_CLIENT_ID"`, `"GOOGLE_CLIENT_ID"`, `"GITHUB_REPO"` |
+| `DEV_SETTINGS` | `"REAL_SITE_URL": "https://<real site>"`, `"DISCORD_CLIENT_ID"` of the public app, or dev refuses requests from inside Discord |
+| `PROD_SETTINGS` | `"DEV_SITE_URL": "https://<dev site>"`, `"DEVELOPER_IDS": "<Discord user id>,<another>"`, `"DISCORD_CLIENT_ID"`, `"GOOGLE_CLIENT_ID"`, `"GITHUB_REPO"`. When the code is public: `"SOURCE_URL"`, for the link below the menu |
 
 Dev needs no Discord or Google secret: those places on SSM keep the word `unset`, which turns the feature off. The Discord app maps `/dev` to the dev site first and `/` to the real site second.
 
