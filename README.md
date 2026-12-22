@@ -33,7 +33,7 @@ flowchart LR
 Some decisions worth reading: [per-player views](packages/engine/src/match.ts) (`createClientView`),
 [the provable shuffle](server/src/fair/shuffle.ts) and [message checks](server/src/net/listen.ts).
 
-Plans, not built yet: [hosting on AWS with releases that don't interrupt matches](docs/architecture/aws.md)
+Plans, not built yet: [hosting on AWS, where a match survives a crash or a release](docs/architecture/aws.md)
 and [accounts, matchmaking and ranked play](docs/architecture/accounts-and-ranked.md).
 
 ## Run it

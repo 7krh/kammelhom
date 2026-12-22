@@ -18,7 +18,7 @@ December 2026 and are linked. The privacy section is an engineering reading of t
 | Sign-in | Discord, plus a one-time code by email. Passkeys later. No passwords | Proposed |
 | Guests | May play casual games; must sign in for ranked | Proposed |
 | Sessions | Random tokens stored in the database, so they can be revoked | Proposed |
-| Database | PostgreSQL on Amazon RDS, behind an interface | Proposed |
+| Database | DynamoDB, behind an interface | Decided |
 | Ranked queue | Solo only | Decided |
 | Rating | Weng-Lin (Bradley-Terry form), tuned for a game with a lot of luck | Proposed |
 | Seasons | Three months, with a soft reset | Proposed |
@@ -27,8 +27,8 @@ December 2026 and are linked. The privacy section is an engineering reading of t
 
 Three facts shape the design:
 
-1. **One server process holds its live games.** The queue can live in the same memory. Only facts that
-   must outlive the process go to the database.
+1. **Any server can continue any game.** Live tables and the queue are in shared memory (Valkey). Only facts
+   that must outlive a match go to the database.
 2. **Baloot has a lot of luck.** Ratings must move slowly and the interface should not promise precision.
 3. **There may be few players at first.** The queue has to work with 12 people, not only with 1,000.
 
@@ -86,7 +86,7 @@ sequenceDiagram
   participant S as Server
   participant D as Discord
   participant M as Amazon SES
-  participant DB as PostgreSQL
+  participant DB as DynamoDB
 
   alt Discord on the website
     B->>S: GET /api/auth/discord/start
@@ -125,9 +125,9 @@ Rules:
 
 ### Guests and linking
 
-Every guest already has a random id. In the new design a guest is a `users` row with no sign-in method.
+Every guest already has a random id. In the new design a guest is a user item with no sign-in method.
 
-- **New identity:** add it to the guest's row. The id, settings and casual statistics stay.
+- **New identity:** add it to the guest's account. The id, settings and casual statistics stay.
 - **Identity already used by another account:** sign in to that account and drop the guest. Statistics
   are not merged, because merging invites double counting. The screen says so first.
 - Guests never have ranked data, so linking can never move a rating.
@@ -141,7 +141,7 @@ Every guest already has a random id. In the new design a guest is a `users` row 
 | Discord Activity | A separate cookie with [`SameSite=None; Partitioned`](https://docs.discord.com/developers/activities/development-guides/networking) |
 | Lifetime | Accounts: 14 days unused, 30 days at most. Guests: 30 days unused |
 | Refresh | No refresh token. The server extends an active session and replaces the token once a day; the old one works for 60 more seconds |
-| Revoke | Delete the row, then `io.in('user:<id>').disconnectSockets(true)` |
+| Revoke | Delete the session item, then `io.in('user:<id>').disconnectSockets(true)` |
 | Checks | At connection, then every 5 minutes for open sockets |
 
 This follows the [OWASP session guidance](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html):
@@ -191,7 +191,7 @@ Kingdom even when the processing happens abroad (Article 2), so it applies here.
 [draft changes on 6 October 2026](https://www.reedsmith.com/our-insights/blogs/viewpoints/102o5at/sdaia-consults-on-extensive-amendments-to-the-saudi-pdpl-implementing-regulation/).
 They include storing data in the Kingdom, registration for transfers, and stricter breach reports. No sign
 was found that they are final. AWS still lists its [Saudi region](https://aws.amazon.com/about-aws/global-infrastructure/regions_az/)
-as planned. Choosing PostgreSQL keeps a later move simple.
+as planned. The interfaces in section 5 keep a later move possible.
 
 **Needs a legal check before a public launch:** the age limit and guardian consent, the basis for moving
 data abroad, and Discord's current developer policy on stored data (its page could not be read for this plan).
@@ -200,47 +200,33 @@ data abroad, and Discord's current developer policy on stored data (its page cou
 
 1. The player confirms with a fresh sign-in. All sessions end and the account is locked.
 2. For 7 days the player can undo it.
-3. A job then removes identities, email, name, avatar, settings and sessions. The `users` row stays as an
+3. A job then removes identities, email, name, avatar, settings and sessions. The user item stays as an
    empty "deleted player", so the other three players' history and ratings still add up.
 4. Backups expire on their own schedule. A list of deleted ids, kept outside the database, is applied
    again after any restore.
 5. If a banned player deletes the account, a keyed hash of the sign-in id is kept for 1 year to stop an
    easy return. The privacy policy must say so.
 
-## 5. PostgreSQL or DynamoDB
+## 5. DynamoDB
 
-| | PostgreSQL (RDS) | DynamoDB |
-|---|---|---|
-| Recording a result: 1 match, 4 players, 4 ratings | One ordinary transaction | Possible with a transactional write |
-| Rules such as "one identity, one account" | Built in (`UNIQUE`, foreign keys) | Extra lookup items kept by our code |
-| Leaderboard | One index | An extra index; one busy key per season |
-| New questions during a review ("who queued together?") | Write a query | Needs a planned index or a full scan |
-| Running it locally and in CI | Official container | Emulator |
-| Smallest monthly cost | About $17 | Under $1 |
-| Upkeep | Version upgrades, connection limits | Almost none |
+**Decided: DynamoDB, on demand.** It costs under $1 a month at this size, against about $17 for each
+PostgreSQL machine, has no single machine to fail, and works from Lambda without a private network.
+[aws.md](aws.md#11-data-store) has the full comparison.
 
-Cost basis, from the [RDS](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonRDS/current/eu-central-1/index.csv) and [DynamoDB](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonDynamoDB/current/eu-central-1/index.csv) price
-files read in December 2026 for Frankfurt, the region proposed in [aws.md](aws.md):
+What it costs us, and the answer:
 
-- RDS `db.t4g.micro`, one zone: $0.019 × 730 hours = $13.87, plus 20 GB of storage at $0.137 = $2.74.
-  **Total about $16.61 a month** per environment, before tax and extra backups.
-- DynamoDB: 10,000 ranked matches a month at about 20 write units each is 200,000 units. At
-  $0.7625 per million that is **about $0.15**.
+| We give up | Answer |
+|---|---|
+| Built-in rules such as "one identity, one account" | The identity is its own item, written only if it does not exist |
+| Questions nobody planned ("who queued together?") | Pair history is stored from the first day. For anything else, export to S3 and ask Athena |
+| Joins | A match keeps its four players and results in one item |
 
-**Recommendation: PostgreSQL.** DynamoDB is cheaper and would work. But this data is small and related,
-the reviews need questions we cannot predict, and constraints protect a solo developer from their own bugs.
-If the fixed cost becomes the problem, DynamoDB is the fallback.
-
-[aws.md](aws.md) makes the same choice, uses the same database for its room directory, and covers the
-network, backups and total cost.
-
-Start in one zone with automatic backups. AWS ships transaction logs
-[every five minutes](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PIT.html), so losing the
-database could lose about that much.
+Cost check: a ranked match changes about 20 items in one transaction, about 40 write units. At
+$0.7625 per million units, 10,000 matches a month cost **about $0.31**.
 
 ### The interface
 
-The server depends on small interfaces, not on SQL. Three are enough:
+The server depends on small interfaces, not on DynamoDB:
 
 ```ts
 interface AccountStore {
@@ -266,174 +252,127 @@ interface RankedStore {
 }
 ```
 
-Each has a memory version for unit tests and a PostgreSQL version. The same tests run against both.
+Each has a memory version for unit tests and a DynamoDB version. The same tests run against both.
 
 ## 6. Data model
 
-```mermaid
-erDiagram
-  users ||--o{ identities : "signs in with"
-  users ||--o{ sessions : has
-  users ||--o| preferences : has
-  users ||--o{ season_ratings : earns
-  seasons ||--o{ season_ratings : contains
-  seasons ||--o{ matches : contains
-  matches ||--|{ match_players : "has four"
-  users ||--o{ match_players : plays
-  matches ||--o| match_logs : "recorded in"
-  users ||--o{ queue_events : makes
-  users ||--o{ review_cases : "is subject of"
-  review_cases ||--o{ review_actions : "decided by"
+One table, `kammelhom`. Every item has a key in two parts: `PK` groups items that are read together, `SK`
+tells them apart.
 
-  users {
-    uuid id PK
-    text display_name
-    text status "active, locked, deleted"
-    timestamptz ranked_ban_until
-    timestamptz created_at
-  }
-  identities {
-    text provider PK
-    text subject PK
-    uuid user_id FK
-  }
-  sessions {
-    bytea token_hash PK
-    uuid user_id FK
-    timestamptz last_used_at
-    timestamptz expires_at
-  }
-  season_ratings {
-    int season_id PK
-    uuid user_id PK
-    float mu
-    float sigma
-    int games
-    int points
-  }
-  matches {
-    uuid id PK
-    int season_id FK
-    text status "active, finished, void"
-    uuid server_run_id
-    text seed_commitment
-    text seed "set at the end"
-    int rating_version
-  }
-  match_players {
-    uuid match_id PK
-    int seat PK
-    uuid user_id FK
-    text outcome
-    float mu_before
-    float sigma_before
-    float mu_after
-    float sigma_after
-  }
-```
+| Item | PK | SK | Holds |
+|---|---|---|---|
+| User | `USER#<id>` | `PROFILE` | Name, avatar, status, ranked ban, casual totals, created |
+| Settings | `USER#<id>` | `PREFS` | Current settings |
+| Identity | `IDENTITY#<provider>#<subject>` | `IDENTITY` | User id |
+| Session | `SESSION#<token hash>` | `SESSION` | User id, client, last used, expiry |
+| Login code | `LOGIN#<email hash>` | `CODE` | Code hash, browser hash, tries, expiry |
+| Season | `SEASON` | `<number>` | Dates, ranked hours, rules version |
+| Rating | `USER#<id>` | `RATING#<season>` | `mu`, `sigma`, games, points, version |
+| Match | `MATCH#<id>` | `MATCH` | Season, status, seed commitment and seed, four players with rating before and after |
+| My matches | `USER#<id>` | `PLAYED#<match id>` | Outcome and points, for the history page |
+| In a ranked match | `USER#<id>` | `ACTIVE` | Match id |
+| Pair | `PAIR#<lower id>#<higher id>` | `<season>` | Games as partners, as opponents, wins together, seconds between their queue joins |
+| Queue event | `USER#<id>` | `QUEUE#<time>` | Join, leave, decline, matched; queue size |
+| Match log | `MATCH#<id>` | `LOG` | Pointer to compressed moves in S3 |
+| Review case | `CASE#<id>` | `CASE` and `ACTION#<time>` | Section 11. Actions are only ever added |
 
-Smaller tables:
+Match ids are ordered by time, so history reads newest first.
 
-- `login_challenges`: email hash, code hash, browser hash, tries, expiry.
-- `preferences`: the current settings, one typed column each.
-- `match_logs`: compressed moves with thinking times, deleted after 90 days.
-- `queue_events`: join, leave, decline and matched, with time and queue size. Deleted after 90 days.
-- `review_cases`, `review_actions`: section 11. Actions are only ever added, never edited.
-- `active_players`: who is in a ranked match now.
-- `server_runs`: one row per server process, with a heartbeat.
+**Expiry.** Sessions, login codes and queue events carry a time after which DynamoDB deletes them. Deletion
+can come late, so the code also checks the time itself.
 
-`passkeys` is added only when passkeys are built.
+### Indexes
 
-### Keys and the queries they serve
+| Index | Key | Serves |
+|---|---|---|
+| `byUser` | User id | Sign out everywhere: every session and identity of one user |
+| `leaderboard` | Season, then points | Leaderboard pages. A rating joins it after 10 games |
+| `open` | Status, then time | Matches still active and open review cases. Finished items leave it |
 
-| Key or index | Serves |
+### Questions and how they are answered
+
+| Question | Answered by |
 |---|---|
-| `identities (provider, subject)` primary | Sign in; stops one Discord user owning two accounts |
-| `sessions (token_hash)` primary; `(user_id)` | Check a session; sign out everywhere |
-| `season_ratings (season_id, user_id)` primary | Queue entry, result update, profile |
-| `season_ratings (season_id, points DESC, user_id) WHERE games >= 10` | Leaderboard pages |
-| `match_players (match_id, seat)` primary, `UNIQUE (match_id, user_id)` | One row per seat; no player twice |
-| `active_players (user_id)` primary, deleted when the match ends | Nobody is in two ranked matches at once |
-| `match_players (user_id, match_id)` | Match history (ids are time-ordered UUIDs) |
-| `matches (server_run_id) WHERE status = 'active'` | Clean up after a crash |
-| `queue_events (user_id, at)` | Reviews |
+| Who is signing in? | Identity, then user: two reads |
+| Is this session valid? | One read |
+| Top 50 this season | `leaderboard` index |
+| My last matches | `USER#<id>`, `PLAYED#…` |
+| Do these two keep meeting? | One read of their pair item |
+| Which pairs meet too often? | A nightly Lambda reads the season's pairs and opens cases |
+| Something new | Export to S3, then Athena |
 
-Partner history is a join on `match_players`, not a table of its own. Add one only if a measurement shows
-the join is slow.
+If one season's leaderboard ever becomes too busy for one key, spread it over several keys and merge pages.
 
 ## 7. From queue to result
 
 ```mermaid
 sequenceDiagram
   participant P as 4 players
-  participant Q as Queue (memory)
-  participant R as Room
-  participant DB as PostgreSQL
+  participant G as Game server
+  participant V as Valkey
+  participant DB as DynamoDB
+  participant Q as SQS
+  participant L as Lambda
 
-  P->>Q: queue:join
-  Q->>DB: Load rating, check ban and cooldown
-  Q->>Q: Every 2 seconds, look for the best four
-  Q-->>P: queue:found (15 seconds to accept)
-  P->>Q: queue:accept
-  Q->>DB: INSERT match (active) and its 4 players
-  DB-->>Q: Saved
-  Q->>R: Create the ranked room
-  R-->>P: ranked:start and the seed's SHA-256
-  P->>R: Play
-  R->>R: Match over, seed and result fixed in memory
-  R->>DB: finishMatch in one transaction
-  alt Saved
-    DB-->>R: Result
-    R-->>P: ranked:result
-  else Database problem
-    R-->>P: ranked:result_pending
-    R->>DB: Try again with the same match id
-  end
+  P->>G: queue:join
+  G->>DB: Load rating, check ban and cooldown
+  G->>V: Add to the shared queue
+  Note over G,V: The matchmaker looks for the best four every 2 seconds
+  G-->>P: queue:found (15 seconds to accept)
+  P->>G: queue:accept
+  G->>DB: Create match (active) and four ACTIVE items, all or nothing
+  G->>V: Create the ranked table
+  G-->>P: ranked:start and the seed's SHA-256
+  P->>G: Play
+  G->>V: Save table after every change
+  G->>Q: Finished match, with its id
+  G-->>P: ranked:result_pending
+  Q->>L: Deliver, again if it fails
+  L->>DB: finishMatch in one transaction
+  G->>DB: Read the match until it is finished
+  G-->>P: ranked:result
 ```
 
 ### Recording a result exactly once
 
-`finishMatch` runs one transaction:
+SQS can deliver a message twice, so `finishMatch` must be safe to repeat:
 
-1. `SELECT ... FROM matches WHERE id = $1 FOR UPDATE`.
-2. If it is already `finished`, return the stored result and change nothing. If it is `void`, stop.
-3. Lock the four rating rows, always in `user_id` order so two transactions cannot deadlock.
-4. Calculate the new ratings from the locked values, not from values read when the match began.
-5. Save the ratings, the results in the four `match_players` rows and `status = 'finished'`. Remove the four
-   `active_players` rows. Commit.
+1. Read the match. If it is `finished`, stop: the work is done. If it is `void`, stop.
+2. Read the four ratings with their version numbers and calculate the new ones.
+3. Write everything in **one transaction**, which succeeds completely or not at all:
+   - the match becomes `finished`, **only if it is still `active`**
+   - each rating gets its new value, **only if its version has not changed**
+   - four history items and six pair items are updated, and four `ACTIVE` items are removed.
+4. If a condition fails, start again from step 1.
 
 What this survives:
 
 | Moment | Result |
 |---|---|
-| Called twice, or the reply is lost | Step 2 returns the first result |
-| Server dies before the commit | PostgreSQL undoes everything; the match is cleaned up below |
-| Server dies after the commit | The result is safe; players read it when they return |
-| Database is down at the end of a match | The room keeps the result and tries again, waiting longer each time up to 30 seconds |
+| The same message arrives twice | The second one finds a finished match and changes nothing |
+| Lambda dies halfway | Nothing was written. SQS delivers the message again |
+| DynamoDB is unreachable | SQS keeps the message, tries again, then moves it to a dead-letter queue and raises an alarm |
+| SQS is unreachable at the end of a match | The finished table stays in Valkey and its server keeps trying |
+| The server dies before sending | Another server takes the finished table and sends it |
 
-**Honest limit:** if the database is down *and* the server dies before a retry works, that result is lost
-and the match becomes void. No rating changes. Closing that gap needs a second durable store, which is not
-worth it for a card game.
+**Honest limit:** if Valkey loses the finished table *and* its server dies before SQS has it, the result is
+lost and the match becomes void. No rating changes.
 
 ### After a crash
 
-Live games are in memory, so a crash ends them. Each process writes a heartbeat to `server_runs` every
-15 seconds. A process voids active matches only when their run has had no heartbeat for 2 minutes. This
-matters during a deploy, when an old and a new process may overlap.
+Another server continues the match with the same cards ([aws.md](aws.md#6-how-a-table-moves-between-servers)).
+The server running a ranked table marks the match as alive every 2 minutes. A scheduled Lambda voids active
+matches with no sign of life for 15 minutes and removes their `ACTIVE` items.
 
-Voided matches change no rating, and players see why. [aws.md](aws.md) proposes releases that let old
-matches finish on the old version. During that time only the active version runs the ranked queue, and the
-database refuses a second active match for the same player. A match cut off by the 90-minute limit is void.
-
-Because deals come from a seed, a match could later be rebuilt from its seed and move log. That is a
-possible improvement, not part of this plan.
+Voided matches change no rating, and players see why. A second active match for the same player is refused
+by the `ACTIVE` item.
 
 ## 8. Matchmaking
 
 ### Rules
 
-One queue, one rule set: 152 points, 15-second turns, no spectators. Live state stays in memory. A user has
-one queue entry, whatever number of tabs is open.
+One queue, one rule set: 152 points, 15-second turns, no spectators. The queue is in Valkey, shared by all servers.
+A user has one queue entry, whatever number of tabs is open.
 
 To enter, a player needs a signed-in account, 3 finished casual matches, no ban or cooldown, and no
 unfinished match.
@@ -464,7 +403,7 @@ At most 105 options per anchor player is easy to run and to test.
 | Decline, or no answer in 15 seconds | Out of the queue; 1 minute cooldown, then 5 and 15 minutes for repeats that day |
 | Someone else declined | Back in the queue with the original waiting time |
 | Connection lost while waiting | Entry kept for 20 seconds |
-| Server restart | Clients join again automatically; the waiting time is lost |
+| Server restart | The queue is kept. Clients reconnect to another server with their waiting time |
 
 The match screen shows no names until everyone accepts, so nobody can decline to pick a partner.
 
@@ -708,7 +647,7 @@ normal behaviour. Neither rule has been simulated yet; that belongs to step 9 of
 3. The choices are: close, watch, warn, remove from ranked for a time, or ban from ranked.
 4. A ban needs a written reason and at least two different kinds of evidence. The player is told the reason
    and can appeal once. If a second trusted person is available, they decide the appeal.
-5. Every action is added to `review_actions` and cannot be edited.
+5. Every action is added to the case and cannot be edited.
 6. Ratings are not rewritten after a ban; the banned player leaves the leaderboard. Recalculating
    thousands of matches would be hard to explain and easy to get wrong.
 
@@ -766,9 +705,10 @@ sessions, download and delete.
 | Failure | What players see | What the system does |
 |---|---|---|
 | Database down before a match | "Ranked is paused" | No offers are made. Casual tables go on for people already connected |
-| Database fails after everyone accepts | Back in the queue | No match row, no room |
-| Database down at the end of a match | "Saving result" | Section 7 retries |
-| Server crash during a match | "Match cancelled, no rating change" | Match becomes void |
+| Database fails after everyone accepts | Back in the queue | No match item, no table |
+| Database down at the end of a match | "Saving result" | SQS keeps the result and tries again (section 7) |
+| Server crash during a match | A short "reconnecting", then the same cards | Another server takes the table |
+| Table lost completely | "Match cancelled, no rating change" | Match becomes void |
 | Discord sign-in down | The email option | Existing sessions still work |
 | Email down | "Use Discord or play as a guest" | Alarm; codes are never written to logs |
 | Player opens a second tab | The newest tab plays; the old one says so | One queue entry, one seat |
@@ -777,8 +717,7 @@ sessions, download and delete.
 | Bad rating settings released | Possible correction notice | Values before and after each match and `rating_version` allow a replay in order |
 | Database restored from backup | Some recent matches missing | Deletions are applied again; notice posted |
 
-**Growing past one process** would need a shared queue and players routed to the right server. Nothing here
-blocks that, but it is not needed until one process is measurably full.
+**Growing past one server** needs no change here: the queue, tables and sessions are shared from the start.
 
 ## 14. Tests and build order
 
@@ -788,12 +727,12 @@ blocks that, but it is not needed until one process is measurably full.
 |---|---|
 | Rating unit tests | The worked example; a win never lowers μ; swapping teams mirrors the result; same values as `openskill` |
 | Matchmaker unit tests | Range steps, fairness gate, repeated partners. The function gets the time and random source as input |
-| Store tests | Memory and PostgreSQL behave the same, including two sign-ins racing for one identity |
-| Result tests | Same result sent 50 times at once changes ratings once. The process is killed at each step |
+| Store tests | Memory and DynamoDB (DynamoDB Local) behave the same, including two sign-ins racing for one identity |
+| Result tests | Same message delivered 50 times at once changes ratings once. The function is killed at each step |
 | Session tests | Revoked, expired and rotated tokens; wrong `Origin`; code guessing |
 | Ranked room tests | A stranger cannot take a seat; a leaver gets the loss; the match ends if nobody presses anything |
 | Hidden card test (exists) | Extended to ranked rooms and substitute bots |
-| Deletion test | After deletion, no table holds the player's id, name or email |
+| Deletion test | After deletion, no item holds the player's identity, name or email |
 | End to end | Four browsers queue, accept, play a short match and see their result |
 
 **Simulation in the repository.** A command such as `npm run sim:ranked` uses the real matchmaker and rating
@@ -812,13 +751,13 @@ Each step can be released alone.
 | # | Step | Done when |
 |---|---|---|
 | 1 | Storage interfaces; keep the JSON file behind them | Nothing changes for players; tests pass |
-| 2 | PostgreSQL, migrations, import of current accounts | Store tests pass on both versions in CI |
+| 2 | DynamoDB table and store, import of current accounts | Store tests pass on both versions in CI |
 | 3 | Database sessions and cookies; "sign out everywhere" | A revoked session loses its socket |
 | 4 | Discord sign-in on the website; guest linking | A guest keeps settings after linking |
 | 5 | Email codes; privacy page; export and deletion | Deletion test passes |
 | 6 | Rating module and simulation | Worked example and simulation limits pass |
 | 7 | Ranked room rules from sections 2 and 10 | Leaver and stranger tests pass |
-| 8 | Queue, result recording, crash cleanup | Four browsers finish a match; the kill tests pass |
+| 8 | Shared queue, results through SQS and Lambda, crash clean-up | Four browsers finish a match; the kill tests pass |
 | 9 | Logs, flags and the review tool, with cheating pairs in the simulation | A made-up case can be opened, judged and appealed |
 | 10 | Ranks, leaderboard and Season 0 in set hours | Real predictions compared with real results |
 | 11 | Passkeys, only if players ask | |
@@ -827,20 +766,19 @@ Step 9 comes before the public leaderboard on purpose: a leaderboard is what giv
 
 ## 15. Decisions for the owner
 
-Already decided: solo queue only, flag pairs who keep meeting, human review before a ban, AWS only.
+Already decided: DynamoDB, solo queue only, flag pairs who keep meeting, human review before a ban, AWS only.
 
 | # | Question | Recommendation |
 |---|---|---|
 | 1 | Which sign-in methods? | Discord and email code. No passwords. Passkeys later |
-| 2 | Which database? | PostgreSQL, about $17 a month for each environment (the same choice as [aws.md](aws.md)) |
-| 3 | Which rules in ranked? | One mode only, so players are not split. Qayd mode, since it is the game's default. The bot-match figures used guided mode, so check match length in Qayd |
-| 4 | When is ranked open? | Set evening hours until about 50 people play at once |
-| 5 | Free chat in ranked? | No, preset reactions only until the match ends |
-| 6 | Partner of a leaver? | A loss does not count |
-| 7 | Rank names? | The six in section 10. Card names (ولد، شايب، إكة) are a more local option |
-| 8 | Season length? | Three months, after a test Season 0 |
-| 9 | Minimum age and legal check? | Get advice before a public launch; until then, invite testers only |
-| 10 | Who hears appeals? | Name one trusted second person before the first ban |
+| 2 | Which rules in ranked? | One mode only, so players are not split. Qayd mode, since it is the game's default. The bot-match figures used guided mode, so check match length in Qayd |
+| 3 | When is ranked open? | Set evening hours until about 50 people play at once |
+| 4 | Free chat in ranked? | No, preset reactions only until the match ends |
+| 5 | Partner of a leaver? | A loss does not count |
+| 6 | Rank names? | The six in section 10. Card names (ولد، شايب، إكة) are a more local option |
+| 7 | Season length? | Three months, after a test Season 0 |
+| 8 | Minimum age and legal check? | Get advice before a public launch; until then, invite testers only |
+| 9 | Who hears appeals? | Name one trusted second person before the first ban |
 
 ## Sources
 
@@ -853,9 +791,7 @@ Already decided: solo queue only, flag pairs who keep meeting, human review befo
   [Discord Activity networking](https://docs.discord.com/developers/activities/development-guides/networking)
 - AWS: [Cognito prices](https://aws.amazon.com/cognito/pricing/),
   [DynamoDB prices](https://aws.amazon.com/dynamodb/pricing/on-demand/),
-  [RDS price file, Frankfurt](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonRDS/current/eu-central-1/index.csv),
-  [DynamoDB price file, Frankfurt](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonDynamoDB/current/eu-central-1/index.csv),
-  [RDS recovery](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PIT.html)
+  [DynamoDB price file, Frankfurt](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonDynamoDB/current/eu-central-1/index.csv)
 - Rating: [Weng and Lin, 2011](https://www.csie.ntu.edu.tw/~cjlin/papers/online_ranking/online_journal.pdf),
   [openskill.js](https://github.com/philihp/openskill.js),
   [Glicko-2](http://www.glicko.net/glicko/glicko2.pdf),
