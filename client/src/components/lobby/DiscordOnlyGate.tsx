@@ -14,7 +14,7 @@ export const DiscordOnlyGate: React.FC = () => {
     >
       <div className="animate-modal-in w-full max-w-md flex flex-col items-center gap-6 text-center">
         <img
-          src="assets/kammelhom-logo.webp"
+          src="assets/kammelhom-logo.svg"
           alt={t('كمّلهم')}
           draggable={false}
           className="lobby-logo w-auto"

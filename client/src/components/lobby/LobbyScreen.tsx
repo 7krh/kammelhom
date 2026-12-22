@@ -454,7 +454,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           <section className="flex flex-col gap-3">
             <div className="flex-1 flex items-center justify-center">
               <img
-                src="assets/kammelhom-logo.webp"
+                src="assets/kammelhom-logo.svg"
                 alt={t('كمّلهم')}
                 draggable={false}
                 className="lobby-logo w-auto"
