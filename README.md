@@ -10,7 +10,7 @@ the whole game, so the source can be public without helping anyone cheat.
 - Full Baloot rules: Sun, Hokm, Ashkal, doubling up to Qahwa, projects, Sawa, Kaboot and Kasho
 - **Qayd mode:** illegal cards are allowed, and it is up to the other team to catch them
 - Bots, private tables, spectators, chat and reconnecting to your seat
-- Tables that work on phones and desktops
+- Arabic and English text (the voices are Arabic), on phones and desktops
 
 ## How it works
 
@@ -32,6 +32,9 @@ flowchart LR
 
 Some decisions worth reading: [per-player views](packages/engine/src/match.ts) (`createClientView`),
 [the provable shuffle](server/src/fair/shuffle.ts) and [message checks](server/src/net/listen.ts).
+
+Plans, not built yet: [hosting on AWS with releases that don't interrupt matches](docs/architecture/aws.md)
+and [accounts, matchmaking and ranked play](docs/architecture/accounts-and-ranked.md).
 
 ## Run it
 
