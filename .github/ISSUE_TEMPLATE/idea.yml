@@ -1,0 +1,10 @@
+name: Idea · اقتراح
+description: Something you would like to see · شيء تتمنى تشوفه
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What is your idea, and what would it make better? · وش فكرتك، ووش بتحسّن؟
+    validations:
+      required: true

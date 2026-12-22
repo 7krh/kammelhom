@@ -8,6 +8,7 @@ import {
   identityKey,
   importOldAccounts,
   profileKey,
+  seen,
   userPk,
   type Identity,
 } from '../src/store/accounts.js';
@@ -35,8 +36,16 @@ it('saves accounts and reads them back', async () => {
   expect(await accountsOf(new MemoryDb(file)).get('u1')).toMatchObject({
     displayName: 'سعد',
     stats: { played: 2, wins: 1, losses: 1 },
-    preferences: { sfxEnabled: false, voiceActor: 'Turki' },
+    preferences: { sfxEnabled: false, voiceActor: 'voice-1' },
   });
+});
+
+it('gives a player whose voice is no longer in the game the first one', async () => {
+  const accounts = accountsOf(new MemoryDb());
+  await accounts.createGuest('u1');
+  const saved = (await accounts.get('u1'))!;
+  const old = { ...saved, preferences: { ...saved.preferences, voiceActor: 'gone' as never, sfxEnabled: false } };
+  expect(seen(old).preferences).toMatchObject({ voiceActor: 'voice-1', sfxEnabled: false });
 });
 
 it('imports the old accounts file once and keeps it', async () => {

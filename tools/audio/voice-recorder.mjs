@@ -8,8 +8,8 @@ import path from 'node:path';
 const PORT = Number(process.env.VOICE_PORT || 4600);
 const OUT = path.resolve(process.env.VOICE_OUT || 'client/public/assets/audio/voices');
 const VOICES = {
-  Turki: 'تركي', Majeed: 'مجيد', Ahmad: 'أحمد', Faisal: 'فيصل',
-  Anod: 'العنود', Abeer: 'عبير', Sarah: 'سارة', Soad: 'سعاد',
+  'voice-1': 'صوت 1', 'voice-2': 'صوت 2', 'voice-3': 'صوت 3', 'voice-4': 'صوت 4',
+  'voice-5': 'صوت 5', 'voice-6': 'صوت 6', 'voice-7': 'صوت 7', 'voice-8': 'صوت 8',
 };
 const CLIPS = {
   pass: 'بس', wala: 'ولا', hokom: 'حكم', hokom2: 'حكم ثاني', sun: 'صن', ashkal: 'أشكل',

@@ -5,14 +5,14 @@ import type { Seat } from '@kammelhom/engine';
  * Clips are not in the repository; record your own with `npm run voices`.
  */
 export const BALOOT_VOICE_ACTORS = [
-  'Turki',
-  'Majeed',
-  'Ahmad',
-  'Faisal',
-  'Anod',
-  'Abeer',
-  'Sarah',
-  'Soad',
+  'voice-1',
+  'voice-2',
+  'voice-3',
+  'voice-4',
+  'voice-5',
+  'voice-6',
+  'voice-7',
+  'voice-8',
 ] as const;
 
 export type VoiceActorId = (typeof BALOOT_VOICE_ACTORS)[number];
@@ -60,7 +60,7 @@ function hashString(str: string): number {
 }
 
 /**
- * Deterministically assigns 4 distinct named Baloot actors (one per seat 0..3) at match start.
+ * Deterministically assigns 4 different voices (one per seat 0..3) at match start.
  * Each seat keeps its assigned actor for the ENTIRE match — never mixing actors per seat.
  */
 export function assignMatchVoiceActors(matchSeed: string): Record<Seat, VoiceActorId> {

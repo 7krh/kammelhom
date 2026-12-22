@@ -521,25 +521,6 @@ To stop paying by the hour, use "Dev site" with "sleep" and "Release" with "clos
 | Passing moves between servers adds delay or bugs | Stage 2 proves it on one PC before any AWS cost |
 | Discord's proxy changes headers, paths or addresses | Test every release in dev through a real Activity |
 | Valkey Serverless runs in cluster mode only | Keep everything about one table under one key |
-| Too much to build for one student | Stages 1 to 5 are already a complete, explainable project |
-
-### Explaining this in an interview
-
-**In 30 seconds:** "It is a real-time card game. Matches are long and live, so I keep each table in shared memory with one owner at a time. If a server crashes or is replaced, another one takes the table and players keep the same cards. It runs on Fargate, and results go to DynamoDB in one transaction."
-
-Say "designed" until a stage is built, and "built" only for finished stages.
-
-| Question | Short answer |
-|---|---|
-| Why not all serverless? | Players hold a connection for a long time and a clock is always running. Lambda is made for short work |
-| Why DynamoDB for ranked data? | One transaction covers a match and four ratings, it has no single machine to fail, and it costs under $1. I gave up free-form queries, so I store pair history and can export to Athena |
-| Why both Valkey and DynamoDB? | One is fast and temporary, the other is permanent |
-| How do you stop two servers running one table? | A lease, and a check on every save. A server that lost its lease cannot write |
-| Why Europe for Saudi players? | Bahrain and the UAE lost capacity in 2026, and the Saudi Region was not open. A turn-based game can accept about 100 ms |
-| Why public subnets? | It saves about $38 a month per NAT gateway. Only the load balancer, which is private, can reach the servers |
-| How do you know prod runs what you tested? | The same digest, and Release refuses anything else |
-
-**AWS SAA topics covered:** VPC and endpoints, load balancing, CloudFront, Route 53 and certificates, ECS scaling, ElastiCache, DynamoDB, SES, IAM roles and OIDC, backups, high availability and cost trade-offs.
 
 ## 17. Sources
 

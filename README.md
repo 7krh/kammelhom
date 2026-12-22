@@ -1,69 +1,73 @@
+<div align="center">
+
+<img src="docs/brand/logo.svg" alt="كمّلهم" width="190">
+
 # Kammelhom · كمّلهم
 
-Saudi Baloot for four players in real time, in the browser and as a Discord Activity. The server runs
-the whole game, so the source can be public without helping anyone cheat.
+**Saudi Baloot with your friends, in the browser or inside Discord. Free, with no ads.**
 
-[بالعربي](#بالعربي) · [Security](SECURITY.md) · [Credits](CREDITS.md)
+### [▶ Play now](https://d274n3q1xv17wr.cloudfront.net) · [Add to Discord](https://discord.com/oauth2/authorize?client_id=1582105128461410447)
 
-## Features
+[العربية](README.ar.md) · English
 
-- Full Baloot rules: Sun, Hokm, Ashkal, doubling up to Qahwa, projects, Sawa, Kaboot and Kasho
-- **Qayd mode:** illegal cards are allowed, and it is up to the other team to catch them
-- Bots, private tables, spectators, chat and reconnecting to your seat
-- Arabic and English text (the voices are Arabic), on phones and desktops
+<img src="docs/images/table-en.webp" alt="A Baloot match" width="820">
 
-## How it works
+</div>
 
-```mermaid
-flowchart LR
-  A[React client] -- "asks to play a card" --> B[Message checks and limits]
-  B --> C[Room manager]
-  C --> D[Baloot engine]
-  D --> E[One view per player]
-  E -- "only the cards you may see" --> A
-```
+## What you can do
 
-| Folder | What it does |
-|---|---|
-| `packages/engine` | Baloot rules and bots in plain TypeScript, with no network or UI |
-| `server` | Express + Socket.IO: sessions, rooms, turn clock, fair shuffling |
-| `client` | React + Vite + Tailwind: table, animations, sound |
-| `tools` | Scripts that make the art and sounds |
+- **Quick play** finds three other people and starts
+- **Open a table** for friends with a code or a link, and fill empty seats with bots
+- **Play the full game:** Sun, Hokm, Ashkal, projects, Sawa, Kaboot, and doubling up to Qahwa
+- **Catch cheaters with Qayd:** an illegal card can be played, and it is up to you to notice
+- **Come back** to your seat with the same cards if your connection drops
+- **Play ranked** or run a league with your friends
 
-Some decisions worth reading: [per-player views](packages/engine/src/match.ts) (`createClientView`),
-[the provable shuffle](server/src/fair/shuffle.ts) and [message checks](server/src/net/listen.ts).
+It is in Arabic and English, and works on phones and computers.
 
-How the bigger parts are designed: [hosting on AWS, where a match survives a crash or a release](docs/architecture/aws.md)
-and [accounts, matchmaking and ranked play](docs/architecture/accounts-and-ranked.md). Both are in use; each document says
-which of its parts are not built yet.
+<div align="center">
+<img src="docs/images/menu-en.webp" alt="The menu" height="330"> <img src="docs/images/phone.webp" alt="On a phone" height="330">
+</div>
 
-## Run it
+## Can it be fair if the code is public?
 
-You need Node.js 22.
+Yes. The server deals the cards and checks every move, and it sends you only the cards you are allowed to see. It locks in
+the shuffle before the match and reveals it afterwards, so anyone can [check the deals](SECURITY.md).
+
+## Run it yourself
+
+You need [Node.js 22](https://nodejs.org).
 
 ```bash
 npm install
-npm run dev      # http://localhost:5173
+npm run dev
 ```
 
-| Command | |
+Then open http://localhost:5173. You need no account, database or keys.
+
+## How it is built
+
+TypeScript everywhere: React for the game, Node.js and Socket.IO for the server, and the Baloot rules in a package of their
+own. It runs on AWS. Every table is saved after each move, so if a server crashes, another one carries on with the same match.
+
+| Folder | |
 |---|---|
-| `npm run ci` | Asset check, types, tests and build. GitHub Actions runs these and more |
-| `npm test` | Tests only |
-| `npm run test:kill` | Kill a server in the middle of a match (needs Valkey, see `.env.example`) |
-| `npm run voices` | Record your own voice calls (none are included) |
-| `npm run sounds` | Sound lab: hear every game moment |
-| `npm run verify:shuffle` | Check the deals of a finished match |
+| [`packages/engine`](packages/engine) | The rules and the bots |
+| [`server`](server) | Tables, accounts, matchmaking, shuffling |
+| [`client`](client) | What you see and hear |
+| [`infra`](infra) | The AWS setup, in Terraform |
 
-For Discord, copy `.env.example` to `.env`, add your application's ID and secret, enable Activities in
-the [Developer Portal](https://discord.com/developers/applications) and map `/` to your server.
+More detail: [hosting](docs/architecture/aws.md) · [accounts and ranked play](docs/architecture/accounts-and-ranked.md) ·
+[security](SECURITY.md)
 
-## بالعربي
+## Help out
 
-كمّلهم لعبة بلوت سعودية لأربعة لاعبين، تشتغل على المتصفح وداخل ديسكورد. فيها الصن والحكم والأشكل
-والدبل إلى القهوة، والمشاريع والسوا والكبوت والكاشو، ونظام القيد.
+Found a bug or have an idea? [Open an issue](https://github.com/7krh/kammelhom/issues/new/choose). To change the code, start
+with [CONTRIBUTING.md](CONTRIBUTING.md).
 
-السيرفر هو اللي يوزّع ويحكم، وما يرسل لك إلا الورق اللي يحق لك تشوفه، فالكود مفتوح بدون ما يساعد
-أحد على الغش. وبعد كل صكة تقدر تتأكد بنفسك إن التوزيع كان عادل.
+You can also [draw for the game or lend it your voice](docs/art-and-voices.md), with no code at all.
 
-للتشغيل: ثبّت Node.js 22 ثم `npm install` و `npm run dev`، وافتح `http://localhost:5173`.
+## License
+
+[AGPL-3.0](LICENSE): use it, change it and share it. If you run a changed version for other people, share your code too.
+Sounds, fonts and pictures made by others are listed in [CREDITS.md](CREDITS.md).

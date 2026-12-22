@@ -9,16 +9,7 @@ import { Avatar, Choice, LobbyDialog, SiteLinks } from './LobbyParts';
 
 const AccountPanel = lazy(() => import('../account/AccountPanel'));
 
-const VOICE_LABELS_AR: Record<VoiceActorId, string> = {
-  Turki: 'تركي',
-  Majeed: 'مجيد',
-  Ahmad: 'أحمد',
-  Faisal: 'فيصل',
-  Anod: 'العنود',
-  Abeer: 'عبير',
-  Sarah: 'سارة',
-  Soad: 'سعاد',
-};
+const voiceName = (voice: VoiceActorId) => t('صوت {0}', BALOOT_VOICE_ACTORS.indexOf(voice) + 1);
 
 interface AccountSettingsModalProps {
   /** Which half to show first. */
@@ -75,7 +66,7 @@ const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
   const displayName = me?.name || t(account?.displayName || fallbackName || 'لاعب');
   const avatarUrl = me?.avatarUrl || account?.avatarUrl || fallbackAvatarUrl;
   const prefs: UserPreferences = account?.preferences ?? {
-    voiceActor: 'Turki',
+    voiceActor: 'voice-1',
     sfxEnabled: true,
     voiceEnabled: true,
     defaultRuleMode: 'qayd',
@@ -157,13 +148,13 @@ const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
                         className="lobby-switch flex-1 h-11 ps-3 rounded-xl flex items-center gap-2 cursor-pointer"
                       >
                         {selected && <Check className="w-4 h-4" />}
-                        {t(VOICE_LABELS_AR[actor])}
+                        {voiceName(actor)}
                       </button>
                       <button
                         type="button"
                         onClick={() => soundEngine.previewVoice(actor)}
                         className="lobby-switch w-11 h-11 rounded-xl flex items-center justify-center cursor-pointer shrink-0"
-                        aria-label={t('استماع لصوت {0}', t(VOICE_LABELS_AR[actor]))}
+                        aria-label={`${t('اسمع')} ${voiceName(actor)}`}
                       >
                         <Volume2 className="w-4 h-4" />
                       </button>

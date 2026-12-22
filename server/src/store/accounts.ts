@@ -5,14 +5,14 @@ import type { Leagues } from '../leagues/leagues.js';
 import { inSeconds, update, type Db, type Item, type Key, type Page, type Write } from './db.js';
 
 export const VALID_VOICE_ACTORS = [
-  'Turki',
-  'Majeed',
-  'Ahmad',
-  'Faisal',
-  'Anod',
-  'Abeer',
-  'Sarah',
-  'Soad',
+  'voice-1',
+  'voice-2',
+  'voice-3',
+  'voice-4',
+  'voice-5',
+  'voice-6',
+  'voice-7',
+  'voice-8',
 ] as const;
 
 export type VoiceActorId = (typeof VALID_VOICE_ACTORS)[number];
@@ -76,7 +76,7 @@ export interface Profile extends Item, UserAccount {
 }
 
 const DEFAULT_PREFERENCES: UserPreferences = {
-  voiceActor: 'Turki',
+  voiceActor: 'voice-1',
   sfxEnabled: true,
   voiceEnabled: true,
   defaultRuleMode: 'qayd',
@@ -138,7 +138,11 @@ export function newProfile(userId: string, displayName = 'لاعب'): Profile {
 export function seen(profile: Profile): Profile {
   const now = Date.now();
   const ttl = profile.methods.length === 0 ? inSeconds(now + GUEST_KEPT_MS) : undefined;
-  return { ...profile, lastSeenAt: now, ttl };
+  // A voice that is no longer in the game
+  const preferences = isValidVoiceActor(profile.preferences.voiceActor)
+    ? profile.preferences
+    : { ...profile.preferences, voiceActor: DEFAULT_PREFERENCES.voiceActor };
+  return { ...profile, preferences, lastSeenAt: now, ttl };
 }
 
 /** Leaves out sign-in methods and everything else that is only for the server. */

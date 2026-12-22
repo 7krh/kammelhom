@@ -115,10 +115,10 @@ describe('@kammelhom/server HTTP & Socket.IO integration', () => {
       expect(syncRes.ok).toBe(true);
 
       const prefRes = await new Promise<{ ok: boolean; account: { preferences: { voiceActor: string } } }>((res) => {
-        host.emit('account:update_prefs', { voiceActor: 'Faisal', defaultTurnTimeoutSec: 0 }, res);
+        host.emit('account:update_prefs', { voiceActor: 'voice-4', defaultTurnTimeoutSec: 0 }, res);
       });
       expect(prefRes.ok).toBe(true);
-      expect(prefRes.account.preferences.voiceActor).toBe('Faisal');
+      expect(prefRes.account.preferences.voiceActor).toBe('voice-4');
 
       // 2. Host creates a locked private room with unlimited timer (0)
       const createRes = await new Promise<{ ok: boolean; roomId: string }>((res) => {

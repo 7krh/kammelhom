@@ -1,0 +1,23 @@
+name: Bug · مشكلة
+description: Something does not work · شيء ما يشتغل
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? · وش صار؟
+      description: What did you do, and what did you expect? · وش سويت، ووش كنت تتوقع؟
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where? · وين؟
+      options: [Website on a computer · الموقع من الكمبيوتر, Website on a phone · الموقع من الجوال, Inside Discord · داخل ديسكورد, My own copy · نسخة على جهازي]
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Screenshot, table code or time · صورة أو كود الجلسة أو الوقت
+      description: This page is public, so leave out private details · الصفحة عامة، لا تكتب معلومات خاصة

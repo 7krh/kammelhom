@@ -1,0 +1,27 @@
+name: Art, sound or voice · رسم أو صوت
+description: Share something you made for the game · شارك شيء سويته للعبة
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: "Sizes, colors and the words to record · المقاسات والألوان والكلمات: [guide](https://github.com/7krh/kammelhom/blob/main/docs/art-and-voices.md)"
+  - type: textarea
+    id: files
+    attributes:
+      label: What is it? Drag your files here · وش سويت؟ اسحب ملفاتك هنا
+      description: This page is public, and so are the files · الصفحة والملفات عامة للجميع
+    validations:
+      required: true
+  - type: input
+    id: credit
+    attributes:
+      label: The name to put in the credits, if any · الاسم اللي نكتبه في الشكر، إذا ودك
+  - type: checkboxes
+    id: mine
+    attributes:
+      label: Rights · الحقوق
+      options:
+        - label: I made this myself, or its license allows it and I linked to it. A voice is my own. · هذا من شغلي أو رخصته تسمح وحطيت رابطه، والصوت صوتي
+          required: true
+        - label: It may be published under the project's license · أوافق على نشره برخصة المشروع
+          required: true

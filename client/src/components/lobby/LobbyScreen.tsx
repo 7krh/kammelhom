@@ -107,7 +107,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
     onJoinRoom(
       {
         playerName: displayName,
-        voiceActor: account?.preferences.voiceActor ?? 'Turki',
+        voiceActor: account?.preferences.voiceActor ?? 'voice-1',
         discordInstanceId,
         ...params,
       },

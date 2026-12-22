@@ -145,17 +145,17 @@ function makeMockMatch(overrides?: {
   };
 }
 
-describe('1. Named Baloot voices', () => {
-  it('defines the exact 8 named Baloot actors and 27 clips per actor (216 total)', () => {
+describe('1. Voices', () => {
+  it('defines 8 voices with 27 clips each (216 total)', () => {
     expect([...BALOOT_VOICE_ACTORS]).toEqual([
-      'Turki',
-      'Majeed',
-      'Ahmad',
-      'Faisal',
-      'Anod',
-      'Abeer',
-      'Sarah',
-      'Soad',
+      'voice-1',
+      'voice-2',
+      'voice-3',
+      'voice-4',
+      'voice-5',
+      'voice-6',
+      'voice-7',
+      'voice-8',
     ]);
     expect(BALOOT_VOICE_CLIPS).toHaveLength(27);
     expect(BALOOT_VOICE_ACTORS.length * BALOOT_VOICE_CLIPS.length).toBe(216);
@@ -184,7 +184,7 @@ describe('1. Named Baloot voices', () => {
     expect(verifiedFiles).toBe(216);
   });
 
-  it('assigns 4 distinct named actors per match deterministically without mixing', () => {
+  it('assigns 4 different voices per match deterministically without mixing', () => {
     const a1 = assignMatchVoiceActors('ROOM-8842');
     const a2 = assignMatchVoiceActors('ROOM-8842');
     expect(a1).toEqual(a2);

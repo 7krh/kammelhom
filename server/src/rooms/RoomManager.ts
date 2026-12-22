@@ -373,7 +373,7 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
     const name = user.name || req.playerName || 'لاعب';
     const voiceActor: VoiceActorId = isValidVoiceActor(req.voiceActor)
       ? req.voiceActor
-      : 'Turki';
+      : 'voice-1';
 
     const current = this.getRoomForSocket(socket.id);
     const mySeat = current?.seatBySocket.get(socket.id);
