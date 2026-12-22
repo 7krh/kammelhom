@@ -1,4 +1,5 @@
-FROM node:22-alpine AS builder
+# Building runs on the machine's own processor, so an Arm image needs no slow emulation
+FROM --platform=$BUILDPLATFORM node:22-alpine AS builder
 WORKDIR /app
 
 # Install workspace dependencies with clean lockfile reproducibility
@@ -19,18 +20,19 @@ ENV VITE_DISCORD_CLIENT_ID=$VITE_DISCORD_CLIENT_ID
 
 RUN npm run build
 
+# Only JavaScript, so the packages are the same for every processor
+RUN npm ci --omit=dev
+
 FROM node:22-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3001
 
 COPY --from=builder /app/package.json ./package.json
-COPY --from=builder /app/package-lock.json ./package-lock.json
 COPY --from=builder /app/packages/engine/package.json ./packages/engine/package.json
 COPY --from=builder /app/server/package.json ./server/package.json
 COPY --from=builder /app/client/package.json ./client/package.json
-
-RUN npm ci --omit=dev
+COPY --from=builder /app/node_modules ./node_modules
 
 COPY --from=builder /app/packages/engine/dist ./packages/engine/dist
 COPY --from=builder /app/server/dist ./server/dist

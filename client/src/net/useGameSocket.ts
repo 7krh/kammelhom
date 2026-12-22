@@ -170,7 +170,7 @@ export function useGameSocket(session: string | null) {
 
     const socket = io({
       path: socketPath,
-      transports: ['websocket', 'polling'],
+      transports: ['websocket'], // with several servers, polling would need sticky sessions
       auth: { session },
     });
     socketRef.current = socket;

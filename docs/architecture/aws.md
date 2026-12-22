@@ -38,7 +38,8 @@ Accounts, matchmaking and ranking are designed in [accounts-and-ranked.md](accou
 | Another server continues a table after a crash or a planned shutdown | Built (`e2e/kill-server.mjs` kills a real process mid-match: all four played on after 7.7 seconds on one PC) |
 | A server that wakes up late cannot overwrite a table that moved | Built and tested |
 | The page takes its seat back on whichever server it reaches | Built |
-| Tables and messages between servers through Valkey | Built (`store/valkey.ts`). TLS, IAM login and the cluster mode of ElastiCache Serverless are **not built or tested** |
+| Tables and messages between servers through Valkey | Built (`store/valkey.ts`). Cluster mode is tested with Garnet; TLS is written but **not tested**; IAM login is not built |
+| Terraform for dev, and a pipeline that deploys on every push | Written (`infra/`, `.github/workflows/ci.yml`), **not yet run against AWS** |
 | Four players of one table connected to different servers | Built (`rooms/cluster.ts`) |
 | One lobby list and one table per account across servers | Built. Two servers could briefly disagree if a message is lost |
 | Rate limits across servers | Not built. Each server counts its own, so the real limit grows with the number of servers |
@@ -212,6 +213,18 @@ These are Terraform values. **How many players one server can hold is unknown un
 | CloudFront Free plan | 1 million requests and 100 GB a month | $15 plan |
 
 ## 8. Network and edge
+
+**First version of dev.** The code in `infra/` starts simpler than the full plan below:
+
+| Part | First version | Later |
+|---|---|---|
+| Load balancer | Private, reached through a CloudFront VPC origin. No public address and no domain needed | The same |
+| Who can open dev | A secret link, checked by a CloudFront function. `/assets/*` is open | Cognito login, once there is a domain |
+| Static files | From the container, cached by CloudFront | S3 |
+| AWS account | One | Dev and prod apart |
+| Accounts of players | In the container, **lost at every release** | DynamoDB |
+| Cost, always on | About $41 a month | Sleeps at night |
+
 
 ```mermaid
 flowchart TB

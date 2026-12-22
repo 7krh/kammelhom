@@ -42,6 +42,8 @@ export const config = {
   trustProxy: Number(process.env.TRUST_PROXY || 0),
   /** Shared by all game servers. Without it, this server works alone. */
   valkeyUrl: (process.env.VALKEY_URL || '').trim(),
+  /** ElastiCache Serverless speaks the cluster protocol. */
+  valkeyCluster: process.env.VALKEY_CLUSTER === 'true',
   /** Most tables one server runs. */
   maxTables: Number(process.env.MAX_TABLES || 500),
   /** After this long without a sign of life from its server, a table may be taken over by another. */

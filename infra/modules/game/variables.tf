@@ -1,0 +1,54 @@
+terraform {
+  required_version = ">= 1.11"
+  required_providers {
+    aws    = { source = "hashicorp/aws", version = "~> 6.75" }
+    random = { source = "hashicorp/random", version = "~> 3.7" }
+  }
+}
+
+variable "name" {
+  description = "Starts every name, for example kammelhom-dev"
+  type        = string
+}
+
+variable "image" {
+  description = "The game image, with its digest"
+  type        = string
+}
+
+variable "cidr" {
+  type    = string
+  default = "10.20.0.0/16"
+}
+
+variable "servers" {
+  description = "Fewest and most game servers, and the CPU use that adds one"
+  type        = object({ min = number, max = number, cpu_percent = number })
+}
+
+variable "server_size" {
+  type    = object({ cpu = number, memory = number })
+  default = { cpu = 256, memory = 512 }
+}
+
+variable "settings" {
+  description = "Settings of the game, see .env.example"
+  type        = map(string)
+  default     = {}
+}
+
+variable "developers_only" {
+  description = "Ask for a key before showing anything"
+  type        = bool
+}
+
+variable "valkey_limits" {
+  description = "Ceiling on what live tables can cost"
+  type        = object({ storage_gb = number, ecpu_per_second = number })
+  default     = { storage_gb = 1, ecpu_per_second = 5000 }
+}
+
+variable "log_days" {
+  type    = number
+  default = 7
+}

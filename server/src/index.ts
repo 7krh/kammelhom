@@ -3,7 +3,7 @@ import { config } from './config.js';
 import { connectValkey } from './store/valkey.js';
 
 const server = createKammelhomServer({
-  shared: config.valkeyUrl ? connectValkey(config.valkeyUrl) : undefined,
+  shared: config.valkeyUrl ? connectValkey(config.valkeyUrl, config.valkeyCluster) : undefined,
 });
 
 server.httpServer.listen(config.port, '0.0.0.0', () => {

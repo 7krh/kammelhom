@@ -160,7 +160,9 @@ export function sharedTablesSuite(name: string, newLinks: () => () => SharedLink
       const { a, b, players, sessions, room } = await startMatch(['a', 'b']);
       const listed = () => [a, b].map((s) => s.server.roomManager.getPublicRooms().map((r) => r.roomId));
       await vi.waitFor(() => listed().forEach((ids) => expect(ids).toContain(room)), { timeout: 3000 });
-      expect(await ask(players[1].socket, 'account:sync', { displayName: 'x' })).toMatchObject({ activeRoomId: room });
+      await vi.waitFor(async () => {
+        expect(await ask(players[1].socket, 'account:sync', { displayName: 'x' })).toMatchObject({ activeRoomId: room });
+      }, { timeout: 3000, interval: 200 });
 
       // The same connection moves to a table of its own server: it must not be sent to the lobby
       const replaced = vi.fn();

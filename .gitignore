@@ -13,6 +13,12 @@ coverage/
 # Voice clips: the game runs without them; record your own with `npm run voices`
 client/public/assets/audio/voices/
 
+# Terraform (the lock file is committed)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+
 # Test artifacts
 playwright-report/
 test-results/

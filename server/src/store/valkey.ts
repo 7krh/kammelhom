@@ -1,4 +1,4 @@
-import { Redis } from 'ioredis';
+import { Cluster, Redis } from 'ioredis';
 import type { Bus } from '../net/bus.js';
 import { KEEP_MS, type TableStore } from './tableStore.js';
 
@@ -54,9 +54,17 @@ const inbox = (serverId: string) => `kammelhom:server:${serverId}`;
 const key = (roomId: string) => `kammelhom:table:${roomId}`;
 
 /** Live tables and messages between servers, in Valkey (or anything that speaks its protocol). */
-export function connectValkey(url: string): SharedLink {
+export function connectValkey(url: string, cluster = false): SharedLink {
   const open = () => {
-    const client = new Redis(url, { maxRetriesPerRequest: 1, commandTimeout: 2000 });
+    const options = { maxRetriesPerRequest: 1, commandTimeout: 2000 };
+    const { hostname: host, port, protocol } = new URL(url);
+    const client = cluster
+      ? new Cluster([{ host, port: Number(port || 6379) }], {
+          // Keep the name instead of its address, because the certificate is for the name
+          dnsLookup: (address, done) => done(null, address),
+          redisOptions: { ...options, tls: protocol === 'rediss:' ? {} : undefined },
+        })
+      : new Redis(url, options);
     client.on('error', (err: Error) => console.error('[valkey]', err.message));
     return client;
   };
@@ -64,7 +72,7 @@ export function connectValkey(url: string): SharedLink {
   for (const [name, lua] of Object.entries(SCRIPTS)) client.defineCommand(name, { numberOfKeys: 1, lua });
   const run = client as unknown as Commands;
   // A connection that listens can do nothing else
-  let listener: Redis | null = null;
+  let listener: Redis | Cluster | null = null;
 
   const publish = (channel: string, message: object) => {
     client.publish(channel, JSON.stringify(message)).catch((err: Error) => {

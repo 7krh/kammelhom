@@ -117,3 +117,95 @@ jobs:
             sleep 1
           done
           node e2e/smoke.spec.mjs
+
+  infrastructure:
+    name: Terraform Format & Validate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.15.3
+
+      - name: Check format and validity
+        run: |
+          terraform fmt -check -recursive infra
+          for dir in infra/bootstrap infra/envs/dev; do
+            terraform -chdir=$dir init -backend=false -input=false
+            terraform -chdir=$dir validate
+          done
+
+  # Every push that passes the tests goes to the dev site, with any change to AWS itself.
+  # Skipped until infra/bootstrap was applied and its outputs are set as repository variables.
+  deploy-dev:
+    name: Deploy to Dev
+    if: github.event_name == 'push' && vars.AWS_DEPLOY_ROLE != ''
+    needs: [quality-and-tests, docker-smoke, browser-e2e, infrastructure]
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-dev # one at a time, never stopped halfway
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write # lets AWS check who is asking, instead of a stored key
+    env:
+      TF_IN_AUTOMATION: 'true'
+      TF_VAR_region: ${{ vars.AWS_REGION }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Sign in to AWS
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Sign in to the image store
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push the Arm image
+        id: image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/arm64
+          push: true
+          provenance: false
+          tags: ${{ vars.ECR_REPOSITORY }}:${{ github.sha }}-${{ github.run_attempt }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.15.3
+          terraform_wrapper: false
+
+      - name: Update AWS and release
+        working-directory: infra/envs/dev
+        env:
+          TF_VAR_image: ${{ vars.ECR_REPOSITORY }}@${{ steps.image.outputs.digest }}
+        run: |
+          terraform init -input=false -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}" -backend-config="region=${{ vars.AWS_REGION }}"
+          terraform apply -input=false -auto-approve
+          KEY=$(terraform output -raw developer_key)
+          echo "::add-mask::$KEY"
+          echo "DEVELOPER_KEY=$KEY" >> "$GITHUB_ENV"
+          echo "BASE_URL=$(terraform output -raw url)" >> "$GITHUB_ENV"
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Play on the dev site
+        run: |
+          npm ci
+          node e2e/live-check.mjs
+          echo "Dev site: $BASE_URL" >> "$GITHUB_STEP_SUMMARY"
