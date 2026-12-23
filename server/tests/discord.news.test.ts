@@ -72,7 +72,7 @@ it('has notes that Discord accepts, newest first', () => {
     expect(message.embeds[0].description.length).toBeLessThanOrEqual(4096);
     expect(message).toMatchObject({
       embeds: [{ image: { url: 'https://play.example/assets/discord/update.png' } }],
-      components: [{ components: [{ style: 5, url: 'https://play.example' }] }],
+      components: [{ components: [{ custom_id: 'play' }] }],
       allowed_mentions: { parse: [] },
     });
   }

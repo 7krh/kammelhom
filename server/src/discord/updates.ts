@@ -13,7 +13,7 @@ export interface UpdateNote {
 /** What players notice in each version, newest first. A new one is posted on Discord after its release. */
 export const UPDATES: UpdateNote[] = [
   {
-    id: '2026-12-24-ranks-and-settings',
+    id: '2026-12-24-big-update',
     ar: {
       title: 'وصل التحديث الكبير 🎉',
       points: [

@@ -1,5 +1,6 @@
 import { config } from '../config.js';
 import { update, type Db, type Item } from '../store/db.js';
+import { PLAY_BUTTON } from './play.js';
 import type { CallDiscord } from './rest.js';
 import { UPDATES, type UpdateNote } from './updates.js';
 
@@ -25,9 +26,7 @@ export function updateMessage({ ar, en }: UpdateNote): object {
         ...(site && { image: { url: `${site}/assets/discord/update.png` } }),
       },
     ],
-    ...(site && {
-      components: [{ type: 1, components: [{ type: 2, style: 5, label: 'العب الحين · Play now', url: site }] }],
-    }),
+    components: [{ type: 1, components: [PLAY_BUTTON] }],
     allowed_mentions: { parse: [] },
   };
 }

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { config } from '../config.js';
 import { inSeconds, update, type Db, type Item } from '../store/db.js';
 import { Gateway } from './gateway.js';
+import { LAUNCH_ACTIVITY, PLAY_BUTTON } from './play.js';
 import type { CallDiscord } from './rest.js';
 
 export const GREETER = {
@@ -200,7 +201,7 @@ export class Greeter {
     const site = config.publicUrl.startsWith('https:') ? config.publicUrl : '';
     const roles = await this.pingRoles().catch(() => []);
     const buttons = [
-      ...(site ? [{ type: 2, style: 5, label: 'العب الحين · Play now', url: site }] : []),
+      PLAY_BUTTON,
       ...PINGS.filter((p) => roles.some(p.isRole)).map((p) => ({
         type: 2,
         style: 2,
@@ -217,15 +218,15 @@ export class Greeter {
           color: 0xe3ac36,
           title: 'حيّاك في كمّلهم',
           description: [
-            'بلوت مجاني في المتصفح، مع أصحابك أو ضد الكمبيوتر.',
+            'بلوت مجاني هنا في ديسكورد، مع أصحابك أو ضد الكمبيوتر.',
             'اضغط «العب الحين» وابدأ أول جلسة.',
-            '-# Welcome to Kammelhom: free Baloot in your browser, with friends or the computer.',
+            '-# Welcome to Kammelhom: free Baloot right here in Discord, with friends or the computer.',
             '-# Press Play now to start your first game.',
           ].join('\n'),
           ...(site && { image: { url: `${site}/assets/discord/welcome.png` } }),
         },
       ],
-      ...(buttons.length > 0 && { components: [{ type: 1, components: buttons }] }),
+      components: [{ type: 1, components: buttons }],
     });
   }
 
@@ -237,6 +238,9 @@ export class Greeter {
   }
 
   private async onPress({ id, token, application_id, data, member }: Press): Promise<void> {
+    if (data?.custom_id === PLAY_BUTTON.custom_id) {
+      return this.call('POST', `/interactions/${id}/${token}/callback`, LAUNCH_ACTIVITY);
+    }
     const ping = PINGS.find((p) => p.customId === data?.custom_id);
     if (!ping || !member) return;
     // First only "thinking", because the answer must start within 3 seconds

@@ -44,10 +44,10 @@ const tell = (t: string, d: unknown, s = 5) =>
   discord.clients.forEach((ws) => ws.send(JSON.stringify({ op: 0, t, s, d })));
 const join = (userId: string, more = {}) =>
   tell('MESSAGE_CREATE', { id: `m${userId}`, type: 7, channel_id: '9', guild_id: SERVER, author: { id: userId }, ...more });
-const press = (roles: string[]) =>
+const press = (roles: string[], button = 'ping:play') =>
   tell('INTERACTION_CREATE', {
     id: 'i', token: 'secret', application_id: 'app', guild_id: SERVER,
-    data: { custom_id: 'ping:play' }, member: { user: { id: '1' }, roles },
+    data: { custom_id: button }, member: { user: { id: '1' }, roles },
   });
 const welcomes = () => calls.filter((c) => c.path === '/channels/9/messages').map((c) => c.body);
 const answers = () => calls.filter((c) => c.method === 'PATCH').map((c) => c.body.content);
@@ -107,7 +107,7 @@ it('welcomes a new member once, and nobody else', async () => {
   expect(message.allowed_mentions).toEqual({ users: ['1'], replied_user: false });
   expect(message.message_reference.message_id).toBe('m1');
   // Not the update button: its role allows too much here
-  expect(message.components[0].components.map((b: any) => b.url ?? b.custom_id)).toEqual(['https://game.test', 'ping:play']);
+  expect(message.components[0].components.map((b: any) => b.custom_id)).toEqual(['play', 'ping:play']);
 });
 
 it('goes silent when a crowd joins', async () => {
@@ -174,6 +174,15 @@ it('does not use up the new sessions of a day', async () => {
   start();
   await sleep(150);
   expect(hellos).toHaveLength(0);
+});
+
+it('opens the game inside Discord', async () => {
+  start();
+  await until(() => hellos.length === 1);
+  press([], 'play');
+  await until(() => calls.length > 0);
+  await sleep(20);
+  expect(calls).toMatchObject([{ method: 'POST', path: '/interactions/i/secret/callback', body: { type: 12 } }]);
 });
 
 it('gives the role, takes it back, and answers politely when it may not', async () => {
