@@ -83,8 +83,8 @@ describe('levels of the computer players', () => {
 
 describe('characters', () => {
   it('have their own names and a drawing each', () => {
-    expect(CHARACTERS).toHaveLength(100);
-    for (const key of ['id', 'name', 'nameEn'] as const) expect(new Set(CHARACTERS.map((c) => c[key])).size).toBe(100);
+    expect(CHARACTERS).toHaveLength(150);
+    for (const key of ['id', 'name', 'nameEn'] as const) expect(new Set(CHARACTERS.map((c) => c[key])).size).toBe(150);
     for (const c of CHARACTERS) expect(existsSync(new URL(`../../../client/public${faceOf(c)}`, import.meta.url))).toBe(true);
   });
 

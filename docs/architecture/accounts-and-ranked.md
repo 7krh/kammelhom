@@ -18,10 +18,10 @@ friendly matches, not counting ones they left.
 
 ## Computer players
 
-After 30 seconds in the queue, computer players take the empty seats. They are 100 characters with five levels, always shown with a
+After 30 seconds in the queue, computer players take the empty seats. They are 150 characters with five levels, always shown with a
 computer icon. They stand in the leaderboard and win and lose points like everyone, but their hidden skill is fixed: it was measured in
 thousands of matches between the levels (`npm run sim:bots`). Of 60 possible tables the queue takes a fair one. Nothing about them is
-stored except their points.
+stored except their points. The leaderboard shows the best 100 of people and computer players together.
 
 They also meet each other: every 8 minutes one server plays a whole match between four of them, with the same rules, and saves the new
 points. At the start of a season it is every 10 seconds, until each has played 5.

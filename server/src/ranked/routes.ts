@@ -9,6 +9,8 @@ import type { BoardLine } from './matches.js';
 import type { Ranked } from './ranked.js';
 
 const PAGE = 50;
+/** The leaderboard shows this many. Everyone else still sees their own place. */
+const LISTED = 100;
 
 /** Only the fields that are there and valid, or null if one is not. */
 function parseSeason(body: unknown): Partial<NewSeason> | null {
@@ -61,7 +63,7 @@ export function createRankedRouter(ranked: Ranked, accounts: Accounts): Router {
       // Equal points share a place
       const placeOf = (r: BoardLine) => all.findIndex((other) => other.points === r.points) + 1;
       const rows = await Promise.all(
-        all.slice(from, from + PAGE).map(async (r): Promise<BoardRow> => {
+        all.slice(from, Math.min(from + PAGE, LISTED)).map(async (r): Promise<BoardRow> => {
           const computer = computerOf(r.userId);
           const account = computer ? null : await accounts.get(r.userId);
           return {
@@ -77,7 +79,7 @@ export function createRankedRouter(ranked: Ranked, accounts: Accounts): Router {
           };
         })
       );
-      const next = from + PAGE < all.length ? String(from + PAGE) : undefined;
+      const next = from + PAGE < Math.min(all.length, LISTED) ? String(from + PAGE) : undefined;
       res.json({ ok: true, season, rows, next });
     })
   );

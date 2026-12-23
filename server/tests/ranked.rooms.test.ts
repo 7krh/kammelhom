@@ -307,6 +307,9 @@ describe('ranked pages', () => {
     }
     const board = await get<{ rows: unknown[] }>('/ranked/board?season=0', b);
     expect(board.rows.slice(0, 3)).toMatchObject([{ place: 1, points: 9210 }, { place: 1, points: 9210 }, { place: 3, name: 'name-of-boss', me: false }]);
+    const second = await get<{ rows: unknown[]; next?: string }>('/ranked/board?season=0&after=50', b);
+    expect([board.rows.length, second.rows.length, second.next]).toEqual([50, 50, undefined]);
+    expect(await get('/ranked/board?season=0&after=100', b)).toMatchObject({ rows: [] });
     expect(await get<RankedOverview>('/ranked', boss)).toMatchObject({ me: { place: 3 } });
     expect(await get<RankedOverview>('/ranked', await enter('new'))).toMatchObject({ me: { points: 0, rank: null, placementsLeft: 5, place: null, skills: { play: null } }, cannotPlay: null });
     expect(await get('/ranked/board?season=9')).toMatchObject({ code: 'NOT_FOUND' });

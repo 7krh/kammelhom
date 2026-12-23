@@ -4,10 +4,10 @@ import { CHARACTERS } from '../packages/engine/dist/characters.js';
 
 const WOMEN = new Set(
   (
-    'lulwa joud reem dana shoug umm-hala noura sara hind lama manal alanoud umm-rayan ' +
-    'umm-fahad umm-khalid haifa maha budoor aljohara hessa ' +
-    'lady-engineer lady-doctor umm-sultan umm-miteb lady-expert shihana ' +
-    'the-queen grandma-noura eagle-eyes'
+    'lulwa joud reem dana shoug ghala umm-hala noura sara hind lama amal manal wijdan alanoud umm-rayan ' +
+    'umm-yazan umm-fahad umm-khalid umm-saad umm-rashid haifa maha budoor aljohara moudi hessa ' +
+    'lady-engineer lady-doctor umm-sultan umm-miteb umm-ghazi the-she-wolf the-oryx lady-expert shihana ' +
+    'the-queen grandma-noura everyones-mum eagle-eyes'
   ).split(' ')
 );
 const OUT = new URL('../client/public/assets/faces/', import.meta.url);
