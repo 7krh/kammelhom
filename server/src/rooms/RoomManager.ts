@@ -61,8 +61,12 @@ import type { PublicRoomSummary, RoomContext } from './types.js';
 import { buildMeta, buildSpectatorView } from './views.js';
 
 const MAX_SOCKETS_PER_ACCOUNT = 5;
+/** Guest accounts cost nothing to make, so guests also share these per address. Generous: a phone company has few addresses. */
+const MAX_GUEST_SOCKETS = 150;
+const MAX_GUEST_TABLES = 60;
 /** Everything else a player sends goes to the server that runs their table. */
 const ANSWERED_HERE = new Set([
+  'alive',
   'account:sync',
   'account:update_prefs',
   'rooms:list',
@@ -87,12 +91,17 @@ interface TakenSeat {
   skill: Skill;
 }
 
+const guestAddress = (socket: Connection): string | undefined =>
+  userOf(socket).kind === 'guest' ? socket.data.address : undefined;
+
 /** Owns the open rooms: who sits where, joining, leaving and sending each player their own view. */
 export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestHost, QuickHost, QuickTableHost {
   /** Players connected to this server, and players of this server's tables connected elsewhere. */
   readonly connections = new Map<string, Connection>();
   readonly rooms = new Map<string, RoomContext>();
   private socketToRoom = new Map<string, string>();
+  /** The address of the guest who opened a table. */
+  private openedFrom = new WeakMap<RoomContext, string>();
   private limits = createLimits();
   private passwordTries = new KeyedBuckets(5, 0.1);
   private roomListTimer: NodeJS.Timeout | null = null;
@@ -135,7 +144,9 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
   attachSocket(socket: Connection): void {
     const userId = userOf(socket).id;
     const open = [...this.connections.values()].filter((s) => userOf(s).id === userId);
-    if (open.length >= MAX_SOCKETS_PER_ACCOUNT) socket.disconnect(true);
+    const from = guestAddress(socket);
+    const isCrowd = from && [...this.connections.values()].filter((s) => guestAddress(s) === from).length >= MAX_GUEST_SOCKETS;
+    if (open.length >= MAX_SOCKETS_PER_ACCOUNT || isCrowd) socket.disconnect(true);
     else this.attach(socket);
   }
 
@@ -454,6 +465,11 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
         ack({ ok: false, error: 'السيرفر ممتلئ حالياً، حاول بعد قليل' });
         return;
       }
+      const from = guestAddress(socket);
+      if (from && [...this.rooms.values()].filter((r) => this.openedFrom.get(r) === from).length >= MAX_GUEST_TABLES) {
+        ack({ ok: false, error: 'جلسات كثيرة من شبكتك، سجّل دخولك أو حاول بعد قليل' });
+        return;
+      }
       const players: Record<Seat, SeatPlayer> = { 0: makeOpenSeat(0), 1: makeOpenSeat(1), 2: makeOpenSeat(2), 3: makeOpenSeat(3) };
       if (playsBots) for (const s of SEATS) players[s] = makeCharacter(s, Object.values(players));
       const state = createMatchState(roomId, players, {
@@ -473,6 +489,7 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
         contest: league && { kind: 'league', leagueId: league.leagueId, name: league.name },
       });
       this.rooms.set(roomId, ctx);
+      if (from) this.openedFrom.set(ctx, from);
     } else if (ctx.password && seatOfUser(ctx, user.id) === undefined) {
       // A returning player keeps their seat without typing the password again.
       // Past the limit even the right password waits, or it could be found by trying them all.

@@ -32,7 +32,7 @@ variable "budget_email" {
 
 variable "monthly_budget_usd" {
   type    = number
-  default = 70
+  default = 45
 }
 
 variable "domain" {
@@ -267,6 +267,12 @@ resource "aws_budgets_budget" "month" {
   limit_amount = tostring(var.monthly_budget_usd)
   limit_unit   = "USD"
   time_unit    = "MONTHLY"
+
+  # What is used up, also while free credits still pay for it
+  cost_types {
+    include_credit = false
+    include_refund = false
+  }
 
   dynamic "notification" {
     for_each = { half = [50, "ACTUAL"], most = [80, "ACTUAL"], all = [100, "ACTUAL"], soon = [100, "FORECASTED"] }

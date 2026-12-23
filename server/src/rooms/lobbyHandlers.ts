@@ -26,11 +26,14 @@ import { ensureDistinctBotVoices, hostSeatOf, makeOpenSeat } from './seats.js';
 export function registerLobbyHandlers(on: Listen, socket: Connection, rooms: RoomManager): void {
   const user = userOf(socket);
 
+  /** The page asks when it heard nothing for a while: a lost connection can look open for long. */
+  on('alive', nothing, (_, ack) => ack({ ok: true }));
+
   on('account:sync', parseProfile, async ({ displayName }, ack) => {
     const profile = await rooms.accounts.sync(user.id, displayName);
     if (!profile) return ack({ ok: false, error: 'الحساب غير موجود' });
     ack({ ok: true, account: accountView(profile), activeRoomId: rooms.findActiveRoomForUser(user.id) });
-  });
+  }, 'account');
 
   on('account:update_prefs', parsePreferences, async (patch, ack) => {
     const updated = await rooms.accounts.updatePreferences(user.id, patch);
@@ -44,7 +47,7 @@ export function registerLobbyHandlers(on: Listen, socket: Connection, rooms: Roo
       rooms.broadcastAll(ctx);
     }
     ack({ ok: true, account: accountView(updated) });
-  });
+  }, 'account');
 
   on('rooms:list', parseRoomsWanted, (wanted, ack) => {
     ack(rooms.roomsFor(socket, wanted));

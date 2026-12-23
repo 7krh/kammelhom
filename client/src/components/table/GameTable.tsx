@@ -225,8 +225,8 @@ export const GameTable: React.FC<GameTableProps> = ({
   const inMatch = match.phase !== 'waiting' && match.phase !== 'match_over';
   const countsAsDefeat = isRanked || (meta.quick && !meta.isSpectator);
   // Nobody else holds the match: it ends when I go
-  const isAlone = !meta.isSpectator && Object.values(match.players).filter((p) => !p.isBot).length === 1;
-  const handleLeave = () => ((countsAsDefeat || isAlone) && inMatch ? setOpen('leave') : onLeave());
+  const isAlone = Object.values(match.players).filter((p) => !p.isBot).length === 1;
+  const handleLeave = () => (inMatch && !meta.isSpectator ? setOpen('leave') : onLeave());
   const showFromDrawer = (window: 'problem' | 'player') => {
     setShowChatDrawer(false);
     setOpen(window);
@@ -677,7 +677,7 @@ export const GameTable: React.FC<GameTableProps> = ({
         onClose={() => setShowChatDrawer(false)}
       />
 
-      {open === 'leave' && inMatch && <LeaveMatchDialog ranked={isRanked} defeat={countsAsDefeat} onLeave={onLeave} onStay={() => setOpen(null)} />}
+      {open === 'leave' && inMatch && <LeaveMatchDialog ranked={isRanked} defeat={countsAsDefeat} alone={isAlone} onLeave={onLeave} onStay={() => setOpen(null)} />}
       {open === 'player' && onReportPlayer && (
         <ReportPlayerDialog
           match={match}

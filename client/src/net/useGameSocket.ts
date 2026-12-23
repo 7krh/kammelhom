@@ -1,3 +1,4 @@
+import { keepAlive } from './keepAlive';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
 import {
@@ -236,8 +237,10 @@ export function useGameSocket(session: string | null, discordInstanceId?: string
       path: serverUrl('/socket.io'),
       transports: ['websocket'], // with several servers, polling would need sticky sessions
       auth: session ? { session } : {},
+      timeout: 6000, // an attempt that began while the network was gone never gets an answer
     });
     socketRef.current = socket;
+    const stopAsking = keepAlive(socket);
 
     socket.on('connect', () => {
       setConnected(true);
@@ -318,6 +321,7 @@ export function useGameSocket(session: string | null, discordInstanceId?: string
     });
 
     return () => {
+      stopAsking();
       soundEngine.cancelAll();
       dropHeld();
       socket.disconnect();

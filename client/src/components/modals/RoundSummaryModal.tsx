@@ -193,8 +193,12 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
   const totalThem = usIsOurTeam ? summary.totalThemAfter : summary.totalUsAfter;
   const weTookRound = ptsUs > ptsThem;
 
+  // A doubled round or a gahwa goes to one team whole, and that need not be the buyer's
+  const buyerLost =
+    summary.outcome === 'khosara' ||
+    ((summary.outcome === 'gahwa' || (summary.outcome === 'normal' && summary.doubleLevel !== 1)) && !summary.buyerSucceeded);
   const purchaseGood =
-    summary.outcome !== 'khosara' &&
+    !buyerLost &&
     summary.outcome !== 'qayd_valid' &&
     summary.outcome !== 'qayd_false';
 
@@ -238,7 +242,7 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
             <div className="mt-2 land:mt-0 text-[36px]">
               {t('نتيجة الشراء:')}{' '}
               <span className="verdict" data-good={summary.outcome === 'kaboot' ? weTookRound : purchaseGood} data-big={summary.outcome === 'kaboot' || undefined}>
-                {summary.outcome === 'khosara'
+                {buyerLost
                   ? t('خسرانة')
                   : summary.outcome === 'kaboot'
                     ? t('كبّوت!')

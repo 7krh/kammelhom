@@ -10,7 +10,7 @@
     "client"
   ],
   "scripts": {
-    "dev": "concurrently -n server,client -c cyan,green \"npm --workspace=server run dev\" \"npm --workspace=client run dev\"",
+    "dev": "npm --workspace=packages/engine run build && concurrently -n server,client -c cyan,green \"npm --workspace=server run dev\" \"npm --workspace=client run dev\"",
     "voices": "node tools/audio/voice-recorder.mjs",
     "sounds": "npm --workspace=client run dev -- --open /sound-lab.html",
     "verify:shuffle": "node scripts/verify-shuffle.mjs",

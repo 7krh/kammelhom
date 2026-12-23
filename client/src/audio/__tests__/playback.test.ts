@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('../../components/cards/cardAssets', () => ({ rugReady: Promise.resolve(), picturesReady: Promise.resolve() }));
+
 /** Just enough Web Audio to see what starts and when. */
 class FakeContext {
   static last: FakeContext;

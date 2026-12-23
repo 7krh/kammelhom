@@ -9,7 +9,7 @@ export type Listen = <T>(
   event: string,
   parse: Parser<T>,
   handler: (payload: T, ack: Ack) => void | Promise<void>,
-  bucket?: 'game' | 'talk' | 'join'
+  bucket?: 'game' | 'talk' | 'join' | 'account'
 ) => void;
 
 const MAX_REJECTED = 150;
@@ -19,6 +19,8 @@ export const createLimits = () => ({
   game: new KeyedBuckets(30, 10),
   talk: new KeyedBuckets(6, 1),
   join: new KeyedBuckets(10, 0.5),
+  /** Each of these is written to the database. */
+  account: new KeyedBuckets(20, 0.5),
 });
 
 /**

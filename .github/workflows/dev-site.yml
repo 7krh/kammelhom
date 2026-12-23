@@ -41,7 +41,8 @@ jobs:
             --start-time "$(date -u -d '2 hours ago' +%FT%TZ)" --end-time "$(date -u +%FT%TZ)" \
             --query 'sum(Datapoints[].Sum)' --output text)
           echo "Bytes in two hours: $bytes"
-          case "$bytes" in 0|0.0) echo "action=sleep" >> "$GITHUB_OUTPUT" ;; esac
+          # An idle balancer still counts about 4,000 of its own
+          if awk "BEGIN { exit !(${bytes/None/0} < 50000) }"; then echo "action=sleep" >> "$GITHUB_OUTPUT"; fi
 
   change:
     needs: decide

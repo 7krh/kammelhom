@@ -19,6 +19,7 @@ import type { Session, Sessions } from '../auth/sessions.js';
 import { config } from '../config.js';
 import type { Mailer } from '../mail/mailer.js';
 import { linkedMail } from '../mail/templates.js';
+import { addressOf } from '../net/address.js';
 import { limitByAddress } from '../net/rateLimit.js';
 import type { Accounts, Identity } from '../store/accounts.js';
 import type { Db } from '../store/db.js';
@@ -142,7 +143,7 @@ export function createAuthRouter({ db, accounts, sessions, live, mailer }: AuthP
     const email = parseEmail(req.body?.email);
     if (!email) return fail(res, 'INVALID');
     // Never says whether an account with this address exists
-    const retryAt = await codes.send(session.user.id, email, req.ip ?? '', req.body.lang === 'en' ? 'en' : 'ar');
+    const retryAt = await codes.send(session.user.id, email, addressOf(req), req.body.lang === 'en' ? 'en' : 'ar');
     if (retryAt) return fail(res, 'LIMIT', retryAt);
     res.json({ ok: true });
   }));
@@ -175,7 +176,7 @@ export function createAuthRouter({ db, accounts, sessions, live, mailer }: AuthP
 
   const askerOf = (req: Request, session: Session): Asker => ({
     sessionUserId: session.user.id,
-    address: req.ip ?? '',
+    address: addressOf(req),
     lang: req.body?.lang === 'en' ? 'en' : 'ar',
   });
 
@@ -200,7 +201,7 @@ export function createAuthRouter({ db, accounts, sessions, live, mailer }: AuthP
   router.post('/auth/password/login', limit, handle(async (req, res) => {
     if (!passwords) return fail(res, 'NOT_CONFIGURED');
     if (bearerOf(req)) return fail(res, 'NOT_ALLOWED');
-    const result = await passwords.login(req.body ?? {}, req.ip ?? '', readCookie(req.headers, KNOWN_COOKIE));
+    const result = await passwords.login(req.body ?? {}, addressOf(req), readCookie(req.headers, KNOWN_COOKIE));
     if (!result.ok) return fail(res, result.code, result.retryAt);
     await enter(res, result, sessionOf(req));
     res.json({ ok: true });
@@ -209,7 +210,7 @@ export function createAuthRouter({ db, accounts, sessions, live, mailer }: AuthP
   router.post('/auth/password/reset', limit, handle(async (req, res) => {
     if (!passwords) return fail(res, 'NOT_CONFIGURED');
     if (bearerOf(req)) return fail(res, 'NOT_ALLOWED');
-    const result = await passwords.reset(req.body ?? {}, req.ip ?? '');
+    const result = await passwords.reset(req.body ?? {}, addressOf(req));
     if (!result.ok) return fail(res, result.code, result.retryAt);
     await enter(res, result, sessionOf(req));
     res.setHeader('Cache-Control', 'no-store');

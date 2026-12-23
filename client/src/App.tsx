@@ -125,6 +125,7 @@ const Game: React.FC = () => {
   useEffect(() => {
     if (!game.connected) return;
     const rug = new Image();
+    rug.fetchPriority = 'high';
     rug.onload = rug.onerror = preloadCoreCardAssets;
     rug.src = rugUrl();
   }, [game.connected]);

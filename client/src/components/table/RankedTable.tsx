@@ -8,12 +8,13 @@ import { LABEL, Problem, Spinner, useAction } from '../lobby/OnlineParts';
 interface LeaveMatchDialogProps {
   ranked: boolean;
   defeat: boolean;
+  alone: boolean;
   onLeave: () => void;
   onStay: () => void;
 }
 
-/** Asked first when leaving counts as a defeat, or ends a match against the computer. */
-export const LeaveMatchDialog: React.FC<LeaveMatchDialogProps> = ({ ranked, defeat, onLeave, onStay }) => (
+/** Asked before leaving a match that is not over. */
+export const LeaveMatchDialog: React.FC<LeaveMatchDialogProps> = ({ ranked, defeat, alone, onLeave, onStay }) => (
   <LobbyDialog title={ranked ? t('تطلع من صكة تنافسية؟') : t('تطلع من الصكة؟')} testId="leave-match-dialog" maxWidth="max-w-sm" onClose={onStay}>
     <div className="flex flex-col gap-4 text-base font-semibold leading-relaxed">
       <p>
@@ -21,7 +22,9 @@ export const LeaveMatchDialog: React.FC<LeaveMatchDialogProps> = ({ ranked, defe
           ? t('بتنحسب عليك خسارة حتى لو فاز فريقك، وما تقدر ترجع للصكة.')
           : defeat
             ? t('بتنحسب عليك خسارة، والكمبيوتر يكمّل مكانك.')
-            : t('صكتك ضد الكمبيوتر بتنتهي، وما تقدر ترجع لها.')}
+            : alone
+              ? t('صكتك ضد الكمبيوتر بتنتهي، وما تقدر ترجع لها.')
+              : t('الكمبيوتر يكمّل مكانك، وتقدر ترجع بنفس الكود.')}
       </p>
       <button type="button" onClick={onStay} className="btn-go h-14 rounded-xl text-lg font-bold cursor-pointer">
         {t('أكمل اللعب')}

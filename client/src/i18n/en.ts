@@ -429,6 +429,8 @@ export const EN: Record<string, string> = {
   'فتحت اللعبة في نافذة ثانية': 'You opened the game in another window',
   'لا يوجد طلب سوا معلق': 'No Sawa is waiting',
   'السيرفر ممتلئ حالياً، حاول بعد قليل': 'The server is full. Try again soon.',
+  'جلسات كثيرة من شبكتك، سجّل دخولك أو حاول بعد قليل': 'Too many tables from your network. Sign in, or try again soon.',
+  'الكمبيوتر يكمّل مكانك، وتقدر ترجع بنفس الكود.': 'A bot takes your place. You can come back with the same code.',
   'كلمة المرور غير صحيحة': 'Wrong password',
   'هذه الجلسة ليست لك': "You can't join this table",
   'لديك مباراة مصنفة لم تنته بعد': 'You have an unfinished ranked match',

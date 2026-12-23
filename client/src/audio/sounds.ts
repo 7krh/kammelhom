@@ -1,3 +1,4 @@
+import { picturesReady, rugReady } from '../components/cards/cardAssets';
 import { emoteOf, type Emote, type Seat, type SeatPlayer } from '@kammelhom/engine';
 import { FLIGHT_MS, LANDING_AT } from '../animations/cardMotion';
 import {
@@ -327,8 +328,9 @@ class SoundEngine {
         SFX.cardPick,
         SFX.sawa,
       ];
-      // Then the rest, so a result is ready before the first round ends.
-      void Promise.all(coreSfx.map((url) => this.loadBuffer(url))).then(() => {
+      // Then the pictures, and then the rest, so a result is ready before the first round ends.
+      const core = rugReady.then(() => Promise.all(coreSfx.map((url) => this.loadBuffer(url))));
+      void Promise.all([core, picturesReady]).then(() => {
         for (const url of [...Object.values(SFX), ...Object.values(EMOTE_SOUND_URLS)]) void this.loadBuffer(url);
       });
     }

@@ -1,3 +1,4 @@
+import { addressOf } from '../net/address.js';
 import { Router } from 'express';
 import { fail, handle, playerOf } from '../auth/http.js';
 import { parseReport, type Reports } from '../reports/reports.js';
@@ -14,7 +15,7 @@ export function createReportRouter(db: Db, reports: Reports): Router {
     if (!report) return fail(res, 'INVALID');
     const player = playerOf(req);
     const retryAt =
-      (await overLimit(db, 'report-address', req.ip ?? '', 20, HOUR_MS)) ??
+      (await overLimit(db, 'report-address', addressOf(req), 20, HOUR_MS)) ??
       (player ? await overLimit(db, 'report', player.id, 6, HOUR_MS) : null);
     if (retryAt) return fail(res, 'LIMIT', retryAt);
     await reports.add(report);

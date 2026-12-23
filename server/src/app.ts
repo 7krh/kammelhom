@@ -13,6 +13,7 @@ import { config } from './config.js';
 import { Leagues } from './leagues/leagues.js';
 import { createLeagueRouter } from './leagues/routes.js';
 import { createMailer, type Mailer } from './mail/mailer.js';
+import { addressOf } from './net/address.js';
 import { MemoryBus } from './net/bus.js';
 import { createGitHub } from './reports/github.js';
 import { Reports } from './reports/reports.js';
@@ -160,7 +161,7 @@ export function createKammelhomServer(options?: {
       const token = auth.session ?? readCookie(headers, 'session');
       const session = await sessions.verify(token);
       if (!session || (door && !door.mayEnter(headers, session))) return next(new Error('unauthorized'));
-      Object.assign(socket.data, { user: session.user, startedAt: session.startedAt, endsAt: session.endsAt });
+      Object.assign(socket.data, { address: addressOf(socket.request), user: session.user, startedAt: session.startedAt, endsAt: session.endsAt });
       next();
     } catch (err) {
       console.error('[session] could not check a connection:', (err as Error).message);

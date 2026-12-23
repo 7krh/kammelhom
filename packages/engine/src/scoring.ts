@@ -239,13 +239,21 @@ export function computeRoundSummary(input: ComputeRoundScoreInput): RoundSummary
   }
 
   const projectItems: ProjectSummaryItem[] = [];
-  if (winningProjectsTeam) {
-    for (const p of winningProjects) {
+  // After a Qayd the winner is paid for everyone's projects. After a Kaboot the loser's are cancelled
+  const isQayd = outcome === 'qayd_valid' || outcome === 'qayd_false';
+  const paidTeam: Team | null = isQayd
+    ? qaydResult!.valid
+      ? qaydResult!.accuserTeam
+      : opponentTeam(qaydResult!.accuserTeam)
+    : winningProjectsTeam;
+  const isCancelled = outcome === 'kaboot' && (paidTeam === 'us' ? tricksWonUs : tricksWonThem) !== 8;
+  if (paidTeam && !isCancelled) {
+    for (const p of isQayd ? allDeclaredProjects : winningProjects) {
       projectItems.push({
         type: p.type,
         labelAr: PROJECT_LABELS_AR[p.type],
         abnat: p.abnat,
-        team: winningProjectsTeam,
+        team: paidTeam,
       });
     }
   }

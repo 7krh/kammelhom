@@ -62,6 +62,26 @@ describe('Baloot when the buyer is judged', () => {
   });
 });
 
+describe('the projects on the result sheet', () => {
+  const run = cards('7H 8H 9H');
+  const mine = { type: 'sira', seat: 0, cards: run, abnat: 20 } as unknown as Parameters<typeof computeRoundSummary>[0]['winningProjects'][number];
+  const listed = (more: Partial<Parameters<typeof computeRoundSummary>[0]>) =>
+    computeRoundSummary({
+      roundNumber: 1, mode: 'hokm', trumpSuit: 'spades', buyerSeat: 0, buyerTeam: 'us', doubleLevel: 1,
+      hokmOpenMode: 'open', abnatUs: 81, abnatThem: 81, tricksWonUs: 4, tricksWonThem: 4,
+      winningProjectsTeam: 'us', winningProjects: [mine], allDeclaredProjects: [mine], balootTeam: null,
+      scoreUsBefore: 0, scoreThemBefore: 0, targetScore: 152, ...more,
+    }).projectItems.map((p) => p.team);
+
+  it('go to whoever is paid for them', () => {
+    expect(listed({})).toEqual(['us']);
+    expect(listed({ tricksWonUs: 0, tricksWonThem: 8 })).toEqual([]);
+    expect(listed({ tricksWonUs: 8, tricksWonThem: 0 })).toEqual(['us']);
+    const qaydResult = { valid: true, accuserTeam: 'them' } as never;
+    expect(listed({ forcedOutcome: 'qayd_valid', qaydResult })).toEqual(['them']);
+  });
+});
+
 describe('Sawa', () => {
   it('accepts a hand whose small cards are good once the high ones pull the suit', () => {
     expect(sawa(deal('AH 7H', 'KH 7C', '8C 9C', 'QH 8D'))).toBe(true);

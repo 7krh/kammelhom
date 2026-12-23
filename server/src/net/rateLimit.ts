@@ -1,4 +1,5 @@
 import type { RequestHandler } from 'express';
+import { addressOf } from './address.js';
 
 /** Allows short bursts up to `capacity`, then `perSecond` on average. */
 export class TokenBucket {
@@ -43,7 +44,7 @@ export class KeyedBuckets {
 export function limitByAddress(capacity = 60, perSecond = 5): RequestHandler {
   const buckets = new KeyedBuckets(capacity, perSecond);
   return (req, res, next) => {
-    if (buckets.take(req.ip ?? 'unknown')) next();
+    if (buckets.take(addressOf(req))) next();
     else res.status(429).json({ ok: false, code: 'LIMIT' });
   };
 }

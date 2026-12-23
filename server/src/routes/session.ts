@@ -5,13 +5,16 @@ import { guestOfOldToken } from '../auth/oldTokens.js';
 import { discordIdentity } from '../auth/providers.js';
 import type { Sessions } from '../auth/sessions.js';
 import { config } from '../config.js';
-import { limitByAddress } from '../net/rateLimit.js';
+import { addressOf } from '../net/address.js';
+import { KeyedBuckets, limitByAddress } from '../net/rateLimit.js';
 import type { Accounts } from '../store/accounts.js';
 
 /** What the game asks before it knows who is playing. */
 export function createSessionRouter(accounts: Accounts, sessions: Sessions): Router {
   const router = Router();
   const limit = limitByAddress();
+  // Fewer than the tables of a server, even over the minutes an empty table waits. Discord players can share an address
+  const newGuests = new KeyedBuckets(120, 0.5);
 
   router.get('/health', (_req, res) => {
     res.json({
@@ -49,6 +52,7 @@ export function createSessionRouter(accounts: Accounts, sessions: Sessions): Rou
     }
     if (config.discordOnly) return fail(res, 'SIGN_IN_REQUIRED');
 
+    if (!newGuests.take(addressOf(req))) return void res.status(429).json({ ok: false, code: 'LIMIT' });
     const token = await sessions.start((await oldGuest(sent)) ?? (await accounts.createGuest()));
     if (isActivity) return void res.json({ ok: true, session: token });
     setSessionCookie(res, token);

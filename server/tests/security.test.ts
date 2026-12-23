@@ -2,6 +2,7 @@ import type { AddressInfo } from 'node:net';
 import type { ClientMatchView } from '@kammelhom/engine';
 import type { Socket } from 'socket.io-client';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { networkOf } from '../src/net/address.js';
 import { createKammelhomServer, type KammelhomServerInstance } from '../src/app.js';
 import { ask, createClient, newSession, sleep } from './helpers.js';
 
@@ -30,6 +31,14 @@ describe('a hostile client', () => {
   });
   afterEach(() => open.splice(0).forEach((s) => s.disconnect()));
   afterAll(() => server.close());
+
+  it('cannot look like many people with one IPv6 network', () => {
+    expect(networkOf('2001:db8:1:2::1')).toBe(networkOf('2001:0db8:1:2:ffff:1:2:3'));
+    expect(networkOf('2001:db8:1:2::1')).not.toBe(networkOf('2001:db8:1:3::1'));
+    expect(networkOf('::1')).toBe('0:0:0:0::/64');
+    expect(networkOf('::ffff:10.0.0.7')).toBe('10.0.0.7');
+    expect(networkOf('10.0.0.7')).toBe('10.0.0.7');
+  });
 
   it('cannot connect without a session signed by the server', async () => {
     const { socket } = connect('made.up');
@@ -228,3 +237,18 @@ describe('a hostile client', () => {
     expect(events.player).toEqual(['game:state', 'room:meta']);
   });
 });
+
+it('leaves tables for others when one address opens many as guests', async () => {
+  const server = createKammelhomServer();
+  await new Promise<void>((r) => server.httpServer.listen(0, '127.0.0.1', () => r()));
+  const url = `http://127.0.0.1:${(server.httpServer.address() as AddressInfo).port}`;
+  const sockets = Array.from({ length: 60 }, () => createClient(url));
+  const open = (s: Socket) => ask(s, 'room:join', { soloBots: true, settings: {} });
+  const answers = await Promise.all(sockets.map(open));
+  expect(answers.every((a) => a.ok)).toBe(true);
+  await sleep(300); // so many new guests at once have to wait a moment
+  sockets.push(createClient(url));
+  expect((await open(sockets[60])).ok).toBe(false);
+  sockets.forEach((s) => s.disconnect());
+  await server.close();
+}, 20_000);
