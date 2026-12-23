@@ -8,7 +8,7 @@ export function makeBot(seat: Seat, voiceActor?: VoiceActorId): SeatPlayer {
   return {
     seat,
     id: `bot-${seat}`,
-    name: `بوت ${seat + 1}`,
+    name: `كمبيوتر ${seat + 1}`,
     voiceActor: voiceActor ?? VALID_VOICE_ACTORS[seat % VALID_VOICE_ACTORS.length],
     isBot: true,
     connected: true,

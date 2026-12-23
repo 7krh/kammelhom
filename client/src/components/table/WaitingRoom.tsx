@@ -155,7 +155,7 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
     if (mine === null || seat === mine || meta.quick) return undefined;
     if (players[seat].open) return isHost ? t('تغيير') : t('اجلس هنا');
     if (!isHost || (isLeague && players[seat].isBot)) return undefined;
-    return players[seat].isBot ? t('شيل البوت') : t('إخراج');
+    return players[seat].isBot ? t('شيل الكمبيوتر') : t('إخراج');
   };
 
   const waitingText = meta.quick
@@ -318,7 +318,7 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
                     className="btn-sand flex-1 lg:flex-none h-13 short:h-12 px-2 rounded-xl text-sm lg:text-base font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Bot className="w-5 h-5 shrink-0" />
-                    {t('كمّل ببوتات')}
+                    {t('كمّل بالكمبيوتر')}
                   </button>
                 )}
                 <button
@@ -373,7 +373,7 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
                     className={`btn-sand ${optionButton}`}
                   >
                     <Bot className="w-5 h-5" />
-                    {t('حط بوت')}
+                    {t('حط كمبيوتر')}
                   </button>
                 )}
                 <button

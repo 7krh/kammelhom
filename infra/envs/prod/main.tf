@@ -45,6 +45,7 @@ module "game" {
   awake           = var.awake
   developers_only = false
   backups         = true
+  alerts          = true
   domain          = var.domain
   hosts           = ["", "www."]
   mail_from       = var.mail_from

@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
-import type { SignInMethod } from '@kammelhom/engine';
+import type { MatchKind, SignInMethod } from '@kammelhom/engine';
 import type { Leagues } from '../leagues/leagues.js';
+import { DayStats, dayName } from './stats.js';
 import { inSeconds, update, type Db, type Item, type Key, type Page, type Write } from './db.js';
 
 export const VALID_VOICE_ACTORS = [
@@ -73,6 +74,9 @@ export interface Profile extends Item, UserAccount {
   signedOutAt?: number;
   /** The player asked for deletion. Signing in before this time undoes it. */
   deleteAt?: number;
+  /** The last days this account was counted as a visitor and as a player. */
+  visitDay?: string;
+  playDay?: string;
 }
 
 const DEFAULT_PREFERENCES: UserPreferences = {
@@ -188,7 +192,11 @@ async function retry<T>(attempt: () => Promise<T | undefined>): Promise<T> {
 }
 
 export class Accounts {
-  constructor(private db: Db, private leagues: Pick<Leagues, 'hasAny' | 'forgetUser'>) {}
+  readonly days: DayStats;
+
+  constructor(private db: Db, private leagues: Pick<Leagues, 'hasAny' | 'forgetUser'>) {
+    this.days = new DayStats(db);
+  }
 
   /** `userId` only for guests from before accounts were in the database. */
   async createGuest(userId: string = randomUUID()): Promise<string> {
@@ -201,12 +209,35 @@ export class Accounts {
   }
 
   /** The player opened the game. A guest's name comes from the game until they pick one. */
-  sync(userId: string, guestName: string): Promise<Profile | null> {
-    return update<Profile>(this.db, profileKey(userId), (p) => {
+  async sync(userId: string, guestName: string): Promise<Profile | null> {
+    const today = dayName();
+    let isFirstToday = false;
+    let isNew = false;
+    const profile = await update<Profile>(this.db, profileKey(userId), (p) => {
       if (!p || p.deleteAt !== undefined) return null;
+      isFirstToday = p.visitDay !== today;
+      isNew = p.visitDay === undefined && dayName(p.createdAt) === today;
       const isNamed = p.nameChosen || p.methods.length > 0;
-      return seen(isNamed || !guestName ? p : { ...p, displayName: guestName });
+      return seen({ ...p, visitDay: today, ...(!isNamed && guestName && { displayName: guestName }) });
     });
+    if (profile && isFirstToday) void this.days.add({ visitors: 1, newPlayers: isNew ? 1 : 0 });
+    return profile;
+  }
+
+  /** Counts a match that began, and its people if it is their first today. */
+  async countStart(kind: MatchKind, userIds: string[]): Promise<void> {
+    const today = dayName();
+    const firsts = await Promise.all(
+      userIds.map(async (userId) => {
+        let isFirst = false;
+        await update<Profile>(this.db, profileKey(userId), (p) => {
+          isFirst = p !== null && p.playDay !== today;
+          return isFirst ? { ...p!, playDay: today } : null;
+        }).catch(() => (isFirst = false));
+        return isFirst;
+      })
+    );
+    await this.days.add({ started: kind, players: firsts.filter(Boolean).length });
   }
 
   rename(userId: string, displayName: string): Promise<Profile | null> {

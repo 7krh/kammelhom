@@ -123,6 +123,13 @@ resource "aws_ecs_cluster" "this" {
   name = var.name
 }
 
+# --- Tells a person when the site is down ---
+
+resource "aws_sns_topic" "alerts" {
+  count = var.alerts ? 1 : 0
+  name  = "${var.name}-alerts"
+}
+
 # --- The part that sleeps ---
 
 module "live" {
@@ -136,6 +143,7 @@ module "live" {
   secrets       = local.secrets
   cluster       = aws_ecs_cluster.this.id
   log_group     = aws_cloudwatch_log_group.servers.name
+  alerts_topics = aws_sns_topic.alerts[*].arn
   roles         = { start = aws_iam_role.start.arn, game = aws_iam_role.game.arn }
   settings = merge({
     TRUST_PROXY = "2" # CloudFront and the load balancer

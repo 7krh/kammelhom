@@ -6,6 +6,7 @@ import { openDevSite } from '../../online/devSite';
 import { explain } from '../../online/text';
 import { t } from '../../i18n';
 import { ConfirmDialog, LABEL, Problem, useAction } from '../lobby/OnlineParts';
+import { Numbers } from './Numbers';
 import { ChangePassword } from './Password';
 import { METHOD_NAMES, MethodMark, SignInMethods } from './SignIn';
 
@@ -169,6 +170,8 @@ const AccountPanel: React.FC<AccountPanelProps> = ({ me, inDiscord, onChanged })
           )}
         </section>
       )}
+
+      {me.canSeeNumbers && <Numbers />}
 
       {me.canOpenDev && (
         <section className="flex flex-col gap-2.5">

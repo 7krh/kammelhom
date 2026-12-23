@@ -43,6 +43,11 @@ variable "backups" {
   type        = bool
 }
 
+variable "alerts" {
+  description = "Send a message to the topic when no server is healthy. Who gets it is set on AWS, not here: this file is public"
+  type        = bool
+}
+
 variable "cidr" {
   type    = string
   default = "10.20.0.0/16"

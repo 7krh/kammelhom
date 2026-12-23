@@ -172,6 +172,26 @@ resource "aws_appautoscaling_policy" "cpu" {
   }
 }
 
+# --- No healthy server for three minutes: the site is down ---
+
+resource "aws_cloudwatch_metric_alarm" "down" {
+  count               = length(var.alerts_topics)
+  alarm_name          = "${var.name} is down"
+  alarm_description   = "Players cannot reach the game. Look at the newest lines of the log ${var.log_group}"
+  namespace           = "AWS/ApplicationELB"
+  metric_name         = "HealthyHostCount"
+  dimensions          = { LoadBalancer = aws_lb.this.arn_suffix, TargetGroup = aws_lb_target_group.servers.arn_suffix }
+  statistic           = "Maximum"
+  comparison_operator = "LessThanThreshold"
+  threshold           = 1
+  period              = 60
+  evaluation_periods  = 3
+  treat_missing_data  = "breaching"
+  alarm_actions       = var.alerts_topics
+  ok_actions          = var.alerts_topics
+  depends_on          = [aws_ecs_service.game]
+}
+
 output "origin" {
   value = { id = aws_cloudfront_vpc_origin.balancer.id, domain = aws_lb.this.dns_name }
 }

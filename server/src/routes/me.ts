@@ -1,15 +1,21 @@
 import { Router } from 'express';
 import type { Me, SignInMethod } from '@kammelhom/engine';
+import { config } from '../config.js';
 import { isDeveloper } from '../auth/developers.js';
 import { clearCookie, fail, handle, sessionOf } from '../auth/http.js';
 import type { LiveSessions } from '../auth/liveSessions.js';
 import type { Leagues } from '../leagues/leagues.js';
 import { cleanText } from '../net/parse.js';
 import { limitByAddress } from '../net/rateLimit.js';
-import type { Accounts } from '../store/accounts.js';
+import type { SessionUser } from '../auth/sessions.js';
+import type { Accounts, Profile } from '../store/accounts.js';
 
 /** Deleting the account needs a sign-in this recent, so a forgotten open browser is not enough. */
 const FRESH_MS = 15 * 60_000;
+
+/** Everyone on the dev site is a developer. */
+const maySeeNumbers = (user: SessionUser, profile: Profile): boolean =>
+  user.admin || config.developersOnly || isDeveloper(profile);
 
 /** The player's own account: look, rename, download, delete. */
 export function createMeRouter(
@@ -36,7 +42,15 @@ export function createMeRouter(
       stats: profile.stats,
       admin: user.admin,
       canOpenDev: isDeveloper(profile) || undefined,
+      canSeeNumbers: maySeeNumbers(user, profile) || undefined,
     } satisfies Me & { ok: true });
+  }));
+
+  router.get('/me/numbers', handle(async (req, res) => {
+    const user = sessionOf(req)?.user;
+    const profile = user && (await accounts.get(user.id));
+    if (!profile || !maySeeNumbers(user, profile)) return fail(res, 'NOT_ALLOWED');
+    res.json({ ok: true, days: await accounts.days.latest() });
   }));
 
   router.patch('/me', handle(async (req, res) => {

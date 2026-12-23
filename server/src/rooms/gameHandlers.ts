@@ -91,7 +91,7 @@ export function registerGameHandlers(on: Listen, socket: Connection, rooms: Room
       return ack({ ok: false, error: 'صاحب الجلسة وحده يبدأ الصكة' });
     }
     const someoneMissing = () => {
-      if (openSeats(ctx).length > 0) return 'فيه مقعد فاضي: انتظر لاعباً أو حط بوت مكانه';
+      if (openSeats(ctx).length > 0) return 'فيه مقعد فاضي: انتظر لاعباً أو حط كمبيوتر مكانه';
       const isAway = ctx.state.phase === 'waiting' && hasAway(ctx);
       return isAway ? 'فيه لاعب انقطع اتصاله: انتظره أو أخرجه من مقعده' : null;
     };
@@ -116,6 +116,7 @@ export function registerGameHandlers(on: Listen, socket: Connection, rooms: Room
     // Each match gets its own secret seed; the previous one has been revealed.
     if (ctx.state.phase === 'match_over') ctx.shuffle = new MatchShuffle();
     startMatch(ctx.state, ctx.shuffle.rng);
+    rooms.countStart(ctx);
     rooms.pushSystemChat(ctx, 'بدأت صكة جديدة — بالتوفيق للجميع');
     rooms.broadcastAll(ctx);
     rooms.broadcastRoomList();

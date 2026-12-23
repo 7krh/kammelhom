@@ -486,7 +486,10 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
 
     this.pushSystemChat(ctx, `انضم ${name} إلى الجلسة`);
     const allSit = SEATS.every((s) => ctx.socketBySeat[s]);
-    if (playsBots || (ctx.quick && ctx.state.phase === 'waiting' && allSit)) startMatch(ctx.state, ctx.shuffle.rng);
+    if (playsBots || (ctx.quick && ctx.state.phase === 'waiting' && allSit)) {
+      startMatch(ctx.state, ctx.shuffle.rng);
+      this.countStart(ctx);
+    }
 
     this.broadcastAll(ctx);
     this.broadcastRoomList();
@@ -648,11 +651,18 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
     this.broadcastResult(ctx);
   }
 
+  countStart(ctx: RoomContext): void {
+    const people = SEATS.map((s) => ctx.state.players[s]).filter((p) => !p.isBot);
+    const kind = ctx.contest?.kind ?? (ctx.quick ? 'quick' : people.length > 1 ? 'friends' : 'bots');
+    void this.accounts.countStart(kind, people.map((p) => p.id));
+  }
+
   recordStatsIfMatchOver(ctx: RoomContext): void {
     this.contests.recordIfOver(ctx);
-    if (isRanked(ctx)) return;
     if (ctx.statsRecorded || ctx.state.phase !== 'match_over' || !ctx.state.winnerTeam) return;
     ctx.statsRecorded = true;
+    void this.accounts.days.add({ finished: 1 });
+    if (isRanked(ctx)) return;
     // Short custom matches would be an easy way to farm wins
     if (ctx.state.settings.targetScore < 152) return;
     for (const s of SEATS) {

@@ -78,12 +78,13 @@ export const EN: Record<string, string> = {
   'وقت الدور': 'Turn time',
   'الخصوصية': 'Privacy',
   'المقاعد': 'Seats',
-  'ضد بوتات': 'Against bots',
+  'ضد الكمبيوتر': 'Against bots',
   'أدخل كلمة المرور': 'Enter the password',
 
   // --- Menu, quick play and open tables ---
   'العب': 'Play',
   'أونلاين': 'Online',
+  'كيف تلعب': 'How to play',
   'بلوت مجاني، بدون إعلانات': 'Free Baloot, no ads',
   'روابط': 'Links',
   'افتح جلسة': 'Open a table',
@@ -104,7 +105,7 @@ export const EN: Record<string, string> = {
   'أكمل الانتظار': 'Keep waiting',
   'ادخل جلسة {0}': "Join {0}'s table",
   'افتح جلسة لأصحابك': 'Open a table for friends',
-  'العب ضد بوتات': 'Play against bots',
+  'العب ضد الكمبيوتر': 'Play against bots',
   'مين يقدر يدخل؟': 'Who can join?',
   'تطلع للكل في القائمة': 'Listed for everyone',
   'بالكود بس': 'Only with the code',
@@ -123,13 +124,13 @@ export const EN: Record<string, string> = {
   'فاضي': 'Open',
   'مقعد فاضي': 'Open seat',
   'اجلس هنا': 'Sit here',
-  'حط بوت': 'Put a bot here',
-  'شيل البوت': 'Remove',
+  'حط كمبيوتر': 'Put a bot here',
+  'شيل الكمبيوتر': 'Remove',
   'إخراج': 'Remove',
   'تغيير': 'Change',
   'تطلّع {0} من الجلسة؟': 'Remove {0} from the table?',
   'ما يقدر يرجع لهذي الجلسة بعدها.': "They won't be able to come back to this table.",
-  'كمّل ببوتات': 'Fill with bots',
+  'كمّل بالكمبيوتر': 'Fill with bots',
   'الجلسة جاهزة': 'The table is ready',
   'باقي مقعد واحد فاضي': '1 seat is still open',
   'باقي مقعدين فاضيين': '2 seats are still open',
@@ -155,7 +156,7 @@ export const EN: Record<string, string> = {
   'المقاعد تتغير قبل بداية الصكة فقط': 'Seats can only be changed before the match starts',
   'هذا مقعدك أنت': "That's your own seat",
   'صاحب الجلسة وحده يبدأ الصكة': 'Only the host can start the match',
-  'فيه مقعد فاضي: انتظر لاعباً أو حط بوت مكانه': "There's an empty seat: wait for a player or put a bot there",
+  'فيه مقعد فاضي: انتظر لاعباً أو حط كمبيوتر مكانه': "There's an empty seat: wait for a player or put a bot there",
   'اللعب السريع يحتاج أربعة لاعبين': 'Quick play needs four players',
 
   // --- Account and settings ---
@@ -333,10 +334,10 @@ export const EN: Record<string, string> = {
   // --- Names for guests ---
 
   // --- Bots ---
-  'بوت 1': 'Bot 1',
-  'بوت 2': 'Bot 2',
-  'بوت 3': 'Bot 3',
-  'بوت 4': 'Bot 4',
+  'كمبيوتر 1': 'Bot 1',
+  'كمبيوتر 2': 'Bot 2',
+  'كمبيوتر 3': 'Bot 3',
+  'كمبيوتر 4': 'Bot 4',
   'النظام': 'System',
 
   // --- Messages from the server ---

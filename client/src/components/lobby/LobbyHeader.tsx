@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import type { Me } from '@kammelhom/engine';
-import { LogIn, MessageSquareWarning, Settings, Undo2, Volume2, VolumeX } from 'lucide-react';
+import { BookOpen, LogIn, MessageSquareWarning, Settings, Undo2, Volume2, VolumeX } from 'lucide-react';
 import { soundEngine } from '../../audio/sounds';
 import { setLang, t, useLang } from '../../i18n';
 import type { UserAccount } from '../../net/useGameSocket';
@@ -17,6 +17,7 @@ interface LobbyHeaderProps {
   onAccount: () => void;
   onSettings: () => void;
   onReport: () => void;
+  onHowTo: () => void;
 }
 
 const button = 'btn-sand h-11 min-w-11 rounded-xl flex items-center justify-center gap-1.5 text-sm font-bold whitespace-nowrap cursor-pointer';
@@ -32,6 +33,7 @@ export const LobbyHeader: React.FC<LobbyHeaderProps> = ({
   onAccount,
   onSettings,
   onReport,
+  onHowTo,
 }) => {
   const lang = useLang();
   const [muted, setMuted] = useState(soundEngine.muted);
@@ -107,6 +109,16 @@ export const LobbyHeader: React.FC<LobbyHeaderProps> = ({
               <span className="max-lg:hidden">{t('ادخل أو سوّ حساب')}</span>
             </button>
           )}
+          <button
+            type="button"
+            data-testid="lobby-howto"
+            aria-label={t('كيف تلعب')}
+            onClick={onHowTo}
+            className={`${button} lg:px-3 max-sm:hidden`}
+          >
+            <BookOpen className="w-5 h-5" />
+            <span className="hidden lg:inline">{t('كيف تلعب')}</span>
+          </button>
           <button type="button" data-testid="lobby-report" onClick={onReport} className={`${button} px-3 max-sm:hidden`}>
             <MessageSquareWarning className="w-5 h-5" />
             {t('بلاغ أو اقتراح')}

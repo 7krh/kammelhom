@@ -27,3 +27,7 @@ variable "network" {
 variable "roles" { type = object({ start = string, game = string }) }
 variable "cluster" { type = string }
 variable "log_group" { type = string }
+variable "alerts_topics" {
+  description = "Where to say that the site is down. Empty: no alerts"
+  type        = list(string)
+}

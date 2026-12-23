@@ -112,14 +112,21 @@ export function createKammelhomServer(options?: {
   const clientDistPath =
     options?.clientDistPath ?? path.resolve(__dirname, '../../client/dist');
 
-  if (fs.existsSync(clientDistPath)) {
+  const indexPath = path.join(clientDistPath, 'index.html');
+  if (fs.existsSync(indexPath)) {
+    // Link previews need the full address of their picture
+    const page = fs.readFileSync(indexPath, 'utf8').replaceAll('__SITE_URL__', config.publicUrl);
+    const sendPage: express.RequestHandler = (_req, res) => {
+      res.setHeader('Cache-Control', 'no-cache');
+      res.type('html').send(page);
+    };
+    app.get('/index.html', sendPage);
     app.use(
       express.static(clientDistPath, {
+        index: false,
         setHeaders: (res, filePath) => {
           const normalized = filePath.replace(/\\/g, '/');
-          if (normalized.endsWith('/index.html')) {
-            res.setHeader('Cache-Control', 'no-cache');
-          } else if (/\/assets\/[^/]+-[\w-]{8}\.(js|css)$/.test(normalized)) {
+          if (/\/assets\/[^/]+-[\w-]{8}\.(js|css)$/.test(normalized)) {
             // The name changes with the content
             res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
           } else {
@@ -134,8 +141,7 @@ export function createKammelhomServer(options?: {
         next();
         return;
       }
-      res.setHeader('Cache-Control', 'no-cache');
-      res.sendFile(path.join(clientDistPath, 'index.html'));
+      sendPage(req, res, next);
     });
   }
 

@@ -17,6 +17,7 @@ const LeaguesScreen = lazy(() => import('../leagues/LeaguesScreen'));
 const SignInDialog = lazy(() => import('../account/SignIn'));
 const ReportDialog = lazy(() => import('../report/ReportDialog'));
 const QueueBar = lazy(() => import('../ranked/QueueLayer').then((m) => ({ default: m.QueueBar })));
+const HowToPlay = lazy(() => import('../help/HowToPlay'));
 const NobodyDialog = lazy(() => import('./QuickPlay').then((m) => ({ default: m.NobodyDialog })));
 
 export type LobbyPage = 'home' | 'ranked' | 'leagues';
@@ -88,6 +89,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   const [settingsTab, setSettingsTab] = useState<'account' | 'settings' | null>(null);
   const [signingIn, setSigningIn] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [learning, setLearning] = useState(false);
   const [opening, setOpening] = useState<'menu' | 'friends' | null>(null);
   const [locked, setLocked] = useState<{ roomId: string; spectate: boolean } | null>(null);
   const [inviteProblem, setInviteProblem] = useState<string | null>(null);
@@ -145,7 +147,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
     void joinTable(invite, false, setInviteProblem);
   }, [ready, invite]);
 
-  const windowOpen = Boolean(settingsTab || signingIn || devSignIn || reporting || opening || locked || inviteProblem);
+  const windowOpen = Boolean(settingsTab || signingIn || devSignIn || reporting || learning || opening || locked || inviteProblem);
 
   return (
     <div
@@ -163,6 +165,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
         onAccount={() => setSettingsTab('account')}
         onSettings={() => setSettingsTab('settings')}
         onReport={() => setReporting(true)}
+        onHowTo={() => setLearning(true)}
       />
 
       <Suspense>
@@ -186,6 +189,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             onJoinCode={(code) => void joinTable(code)}
             onJoinListed={joinListed}
             onReport={() => setReporting(true)}
+            onHowTo={() => setLearning(true)}
           />
           {siteApp && <LobbyFooter app={siteApp} />}
         </>
@@ -252,6 +256,16 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               setSigningIn(false);
               onDevSignInClosed();
             }}
+          />
+        )}
+        {learning && (
+          <HowToPlay
+            canPlay={connected}
+            onTry={() => {
+              setLearning(false);
+              void playBots();
+            }}
+            onClose={() => setLearning(false)}
           />
         )}
         {reporting && <ReportDialog screen={`menu/${page}`} onClose={() => setReporting(false)} />}

@@ -27,6 +27,23 @@ export interface Me {
   admin: boolean;
   /** On the real site, for developers: they may open the dev site. */
   canOpenDev?: boolean;
+  /** Whoever runs the game may look at `GET /me/numbers`. */
+  canSeeNumbers?: boolean;
+}
+
+export type MatchKind = 'quick' | 'ranked' | 'league' | 'friends' | 'bots';
+
+/** One day of the whole game, in Riyadh time. */
+export interface DayNumbers {
+  day: string;
+  /** Accounts and guests who opened the game. */
+  visitors: number;
+  /** Those of them who were never here before. */
+  newPlayers: number;
+  /** Those who started a match. */
+  players: number;
+  started: Partial<Record<MatchKind, number>>;
+  finished: number;
 }
 
 /** `GET /config`: what the game asks before it knows who is playing. */

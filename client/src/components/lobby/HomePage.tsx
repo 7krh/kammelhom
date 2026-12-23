@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useState } from 'react';
 import type { QuickStatus } from '@kammelhom/engine';
-import { Bot, LoaderCircle, MessageSquareWarning, Play, Plus, Trophy, Users } from 'lucide-react';
+import { BookOpen, Bot, LoaderCircle, MessageSquareWarning, Play, Plus, Trophy, Users } from 'lucide-react';
 import type { PublicRoomSummary } from '../../net/useGameSocket';
 import { t } from '../../i18n';
 import type { LobbyPage } from './LobbyScreen';
@@ -24,6 +24,7 @@ interface HomePageProps {
   onJoinCode: (code: string) => void;
   onJoinListed: (room: PublicRoomSummary) => void;
   onReport: () => void;
+  onHowTo: () => void;
 }
 
 /** A table that is waiting for this player, above everything else. */
@@ -51,6 +52,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   onJoinCode,
   onJoinListed,
   onReport,
+  onHowTo,
 }) => {
   const [code, setCode] = useState('');
 
@@ -101,6 +103,15 @@ export const HomePage: React.FC<HomePageProps> = ({
 
       <div className="relative flex items-center justify-center sm:short:hidden">
         <img src="assets/kammelhom-logo.svg" alt={t('كمّلهم')} draggable={false} className="lobby-logo w-auto" />
+        <button
+          type="button"
+          data-testid="lobby-howto-phone"
+          onClick={onHowTo}
+          className="lobby-on-sand sm:hidden absolute top-0 start-0 min-h-11 py-1 px-1.5 rounded-xl flex flex-col items-center gap-0.5 text-xs font-bold cursor-pointer"
+        >
+          <BookOpen className="w-6 h-6" />
+          {t('كيف تلعب')}
+        </button>
         <button
           type="button"
           data-testid="lobby-report-phone"
@@ -161,7 +172,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 className={`${mode} btn-night`}
               >
                 <Bot className="w-5 h-5" />
-                {t('ضد بوتات')}
+                {t('ضد الكمبيوتر')}
               </button>
             </div>
 

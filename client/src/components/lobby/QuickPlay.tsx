@@ -104,7 +104,7 @@ export const NobodyDialog: React.FC<NobodyDialogProps> = ({
         </button>
         <button type="button" data-testid="quick-bots" onClick={onBots} className={`btn-night ${option}`}>
           <Bot className="w-5 h-5" />
-          {t('العب ضد بوتات')}
+          {t('العب ضد الكمبيوتر')}
         </button>
       </div>
     </LobbyDialog>

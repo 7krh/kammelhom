@@ -37,6 +37,7 @@ export interface ContestHost {
   adopt(ctx: RoomContext): void;
   vacate(ctx: RoomContext, seat: Seat, forGood: boolean): void;
   endWithoutWinner(ctx: RoomContext): void;
+  countStart(ctx: RoomContext): void;
   tellUser(userId: string, event: string, data: unknown): void;
 }
 
@@ -121,6 +122,7 @@ export class Contests {
     ctx.starters = humansBySeat(ctx);
     ctx.emptySince = Date.now();
     startMatch(state, ctx.shuffle.rng);
+    this.host.countStart(ctx);
     for (const s of SEATS) dropped(ctx, s);
     ctx.decision.humanEndsAt = Date.now() + CONTEST.firstTurnMs;
     this.host.addRoom(ctx);
