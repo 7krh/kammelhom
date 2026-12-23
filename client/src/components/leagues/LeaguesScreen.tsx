@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Clock, Copy, Crown, Play, Plus, Settings, Users } from 'lucide-react';
 import type { League, LeagueMatch, LeagueRow } from '@kammelhom/engine';
 import { api, useApi } from '../../online/api';
@@ -24,6 +24,7 @@ import { LeagueManage } from './LeagueManage';
 interface LeaguesScreenProps {
   connected: boolean;
   rooms: PublicRoomSummary[];
+  onWatchLeague: (leagueId: string) => void;
   onJoinTable: (where: Pick<JoinParams, 'leagueId' | 'roomId'>) => void;
   /** Absent when signing in is not possible. */
   onSignIn?: () => void;
@@ -45,11 +46,12 @@ const Pair: React.FC<{ names: [string, string] }> = ({ names }) => (
   </span>
 );
 
-const LeaguePage: React.FC<LeaguesScreenProps & { id: string }> = ({ id, connected, rooms, onJoinTable, onNotify, onBack }) => {
+const LeaguePage: React.FC<LeaguesScreenProps & { id: string }> = ({ id, connected, rooms, onWatchLeague, onJoinTable, onNotify, onBack }) => {
   const { data, error, reload } = useApi<{ league: League; rows: LeagueRow[]; matches: LeagueMatch[] }>(`/leagues/${id}`);
   const [managing, setManaging] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const league = data?.league;
+  useEffect(() => onWatchLeague(id), [id]);
   const tables = rooms.filter((r) => r.contest?.kind === 'league' && r.contest.leagueId === id);
 
   const copy = async () => {

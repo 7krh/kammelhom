@@ -50,7 +50,7 @@ const Game: React.FC = () => {
   const [identity, setIdentity] = useState<DiscordIdentity | null>(null);
   const lang = useLang();
   const [signInFailed, setSignInFailed] = useState(false);
-  const game = useGameSocket(identity?.session ?? null);
+  const game = useGameSocket(identity?.session ?? null, identity?.instanceId);
   const { me, reload: reloadMe } = useMe(Boolean(identity && !identity.discordOnlyBlocked));
   const [invite, setInvite] = useState(() => sessionStorage.getItem(INVITE));
   const [page, setPage] = useState<LobbyPage>('home');
@@ -233,6 +233,7 @@ const Game: React.FC = () => {
           discordName={identity.username}
           discordAvatarUrl={identity.avatarUrl}
           discordInstanceId={identity.instanceId}
+          onWatchLeague={game.watchLeague}
           activeRoomId={game.activeRoomId}
           rooms={game.rooms}
           invite={invite}

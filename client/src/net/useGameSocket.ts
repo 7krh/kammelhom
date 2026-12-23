@@ -164,8 +164,11 @@ export const EMPTY_META: RoomMeta = {
 };
 
 /** Connects once the player has a session (`null` while signing in, empty when a cookie has it). */
-export function useGameSocket(session: string | null) {
+export function useGameSocket(session: string | null, discordInstanceId?: string) {
   const socketRef = useRef<Socket | null>(null);
+  /** The list of tables is cut short, except for these. */
+  const wantedRef = useRef<{ discordInstanceId?: string; leagueId?: string }>({});
+  wantedRef.current.discordInstanceId = discordInstanceId;
   const [connected, setConnected] = useState(false);
   const [sessionExpired, setSessionExpired] = useState(false);
   const [account, setAccount] = useState<UserAccount | null>(null);
@@ -204,6 +207,12 @@ export function useGameSocket(session: string | null) {
     };
   }, []);
 
+  const refreshRooms = useCallback(() => {
+    socketRef.current?.emit('rooms:list', wantedRef.current, (list: PublicRoomSummary[]) => {
+      if (Array.isArray(list)) setRooms(list);
+    });
+  }, []);
+
   useEffect(() => {
     if (session === null) return;
     const socket = io({
@@ -219,7 +228,7 @@ export function useGameSocket(session: string | null) {
       setQueue(null);
       setQuick(null);
       setOffer(null);
-      socket.emit('rooms:list', (list: PublicRoomSummary[]) => setRooms(list));
+      refreshRooms();
     });
     socket.on('disconnect', (reason) => {
       setConnected(false);
@@ -273,7 +282,7 @@ export function useGameSocket(session: string | null) {
       setMatch(null);
       setMeta(EMPTY_META);
       if (why) setActiveRoomId(null);
-      socket.emit('rooms:list', (list: PublicRoomSummary[]) => setRooms(list)); // not sent during a game
+      refreshRooms(); // not sent during a game
       showToast(why?.error ?? 'فتحت اللعبة في نافذة ثانية');
     });
 
@@ -350,10 +359,10 @@ export function useGameSocket(session: string | null) {
     [emitWithAck]
   );
 
-  const refreshRooms = useCallback(() => {
-    socketRef.current?.emit('rooms:list', (list: PublicRoomSummary[]) => {
-      if (Array.isArray(list)) setRooms(list);
-    });
+  /** Also lists every table of this season, until another one is opened. */
+  const watchLeague = useCallback((leagueId: string) => {
+    wantedRef.current.leagueId = leagueId;
+    refreshRooms();
   }, []);
 
   /** Gives up the search for four real people. */
@@ -576,6 +585,7 @@ export function useGameSocket(session: string | null) {
     syncAccount,
     updatePreferences,
     refreshRooms,
+    watchLeague,
     joinRoom,
     updateSettings,
     setSeat,

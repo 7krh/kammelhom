@@ -188,7 +188,7 @@ describe('the room before a match', () => {
     const [host, friend, third] = await enterAll(3);
     const { roomId } = await open(host);
     await vi.waitFor(() => expect(host.view?.players[1]).toMatchObject({ open: true, isBot: true }));
-    expect(host.meta).toMatchObject({ hostSeat: 0, quick: false });
+    await vi.waitFor(() => expect(host.meta).toMatchObject({ hostSeat: 0, quick: false }));
     expect(await ask(friend.socket, 'room:join', { roomId })).toMatchObject({ seat: 1 });
     expect(await ask(host.socket, 'game:start')).toMatchObject({ ok: false, error: expect.any(String) });
     expect(await ask(friend.socket, 'room:set_seat', { seat: 2, to: 'bot' })).toMatchObject({ ok: false });
@@ -259,7 +259,7 @@ describe('the room before a match', () => {
 
     expect(await ask(friend.socket, 'room:join', { roomId, password: 'x' })).toMatchObject({ seat: 1 });
     await vi.waitFor(() => expect(friend.view!.players[0]).toMatchObject({ connected: false, isBot: false }));
-    expect(friend.meta!.hostSeat).toBe(0);
+    await vi.waitFor(() => expect(friend.meta!.hostSeat).toBe(0));
     expect(await ask(friend.socket, 'rooms:list')).toMatchObject([{ playerCount: 2, openSeats: 2 }]);
 
     const back = await enter(host.session);

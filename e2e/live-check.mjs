@@ -47,6 +47,8 @@ try {
     players.push(player);
     check((await connect(player, roomId, false)).seat === i, `player ${i + 1} sits at the table`);
   }
+  const { extensions } = players[0].socket.io.engine.transport.ws;
+  check(extensions.includes('permessage-deflate'), 'messages are compressed on the way');
   players[0].socket.emit('game:start');
   check(await until(() => players.every(handOf)), 'everyone has cards');
   const cards = players.map(handOf).join(' ').split(' ');

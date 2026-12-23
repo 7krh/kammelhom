@@ -30,6 +30,20 @@ export function cleanText(v: unknown, max: number): string {
 
 export const nothing: Parser<true> = () => true;
 
+/** Tables a player in the menu needs even when the list is cut short. Older clients send nothing. */
+export interface RoomsWanted {
+  discordInstanceId?: string;
+  leagueId?: string;
+}
+
+export const parseRoomsWanted: Parser<RoomsWanted> = (v) => {
+  if (!isObject(v)) return {};
+  return {
+    discordInstanceId: cleanText(v.discordInstanceId, 64) || undefined,
+    leagueId: cleanText(v.leagueId, 64) || undefined,
+  };
+};
+
 export const parseSeat: Parser<Seat> = (v) => (isSeat(v) ? v : null);
 
 export const parseCutIndex: Parser<number> = (v) =>

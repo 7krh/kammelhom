@@ -13,6 +13,7 @@ import {
   parsePreferences,
   parseProfile,
   parseQuickJoin,
+  parseRoomsWanted,
   parseSeat,
   parseSetSeat,
   parseSettings,
@@ -46,8 +47,8 @@ export function registerLobbyHandlers(on: Listen, socket: Connection, rooms: Roo
     ack({ ok: true, account: accountView(updated) });
   });
 
-  on('rooms:list', nothing, (_, ack) => {
-    ack(rooms.getPublicRooms());
+  on('rooms:list', parseRoomsWanted, (wanted, ack) => {
+    ack(rooms.roomsFor(socket, wanted));
   });
 
   on('room:join', parseJoin, (req, ack) => void rooms.findAndJoin(socket, req, ack), 'join');

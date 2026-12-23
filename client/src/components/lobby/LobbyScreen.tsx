@@ -50,6 +50,8 @@ interface LobbyScreenProps {
   discordInstanceId?: string;
   activeRoomId: string | null;
   rooms: PublicRoomSummary[];
+  /** The list is short; a season's page needs all of its tables. */
+  onWatchLeague: (leagueId: string) => void;
   /** A table from a link that was opened. */
   invite: string | null;
   onInviteUsed: () => void;
@@ -81,6 +83,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   discordInstanceId,
   activeRoomId,
   rooms,
+  onWatchLeague,
   invite,
   onInviteUsed,
   onUpdatePrefs,
@@ -217,6 +220,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               key={me?.id}
               connected={connected}
               rooms={rooms}
+              onWatchLeague={onWatchLeague}
               onJoinTable={(where) =>
                 void join(where).then((res) => {
                   if (!res.ok && res.error) onNotify(res.error);

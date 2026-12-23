@@ -67,6 +67,14 @@ export function createKammelhomServer(options?: {
   const io = new Server(httpServer, {
     path: '/socket.io',
     maxHttpBufferSize: 16 * 1024,
+    // Every move sends the whole table again, nearly unchanged. Compressing against the messages before it
+    // makes that many times smaller. The small windows keep the memory per player low.
+    perMessageDeflate: {
+      threshold: 256,
+      serverMaxWindowBits: 13,
+      clientNoContextTakeover: true,
+      zlibDeflateOptions: { level: 1, memLevel: 5 },
+    },
     pingInterval: 25000,
     pingTimeout: 20000,
     allowRequest: (req, done) => done(null, isAllowedOrigin(req.headers)),

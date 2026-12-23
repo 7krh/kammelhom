@@ -14,7 +14,7 @@ import type { Leagues } from '../leagues/leagues.js';
 import { MemoryBus } from '../net/bus.js';
 import type { Connection } from '../net/connection.js';
 import { createLimits, createListener, type Ack } from '../net/listen.js';
-import { parseJoin, type JoinRequest } from '../net/parse.js';
+import { parseJoin, type JoinRequest, type RoomsWanted } from '../net/parse.js';
 import { KeyedBuckets } from '../net/rateLimit.js';
 import type { QueueHost } from '../ranked/queue.js';
 import { Quick, type QuickHost } from '../ranked/quick.js';
@@ -74,6 +74,8 @@ const ANSWERED_HERE = new Set([
 const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 /** No answer after this long: the server that ran the table is probably gone. */
 const JOIN_ANSWER_MS = 1000;
+/** The list of open tables goes to everyone in the menu, so it stays short. */
+const LISTED_ROOMS = 30;
 /** How long a table waits for its players to reconnect. */
 const EMPTY_ROOM_MS = 5 * 60 * 1000;
 
@@ -88,6 +90,8 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
   private roomListTimer: NodeJS.Timeout | null = null;
   private announceRooms = false;
   private sentRooms = '';
+  /** What players in the menu asked for by name, and the last list only they got. */
+  private wanted = new WeakMap<Connection, RoomsWanted & { sent?: string }>();
   private metaDue = new Set<RoomContext>();
   private tables: SharedTables;
   private cluster: Cluster;
@@ -150,6 +154,34 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
     return [...this.localRooms(), ...elsewhere].sort((a, b) => b.createdAt - a.createdAt);
   }
 
+  /** The tables worth showing to anyone: free seats first, without a password before with one, then the newest. */
+  private shortList(all: PublicRoomSummary[]): PublicRoomSummary[] {
+    const rank = (r: PublicRoomSummary) => (r.phase !== 'waiting' || r.openSeats === 0 ? 2 : r.hasPassword ? 1 : 0);
+    return [...all].sort((a, b) => rank(a) - rank(b)).slice(0, LISTED_ROOMS);
+  }
+
+  /** The short list, and the tables of this player's voice channel and open season if they are not on it. */
+  private withWanted(short: PublicRoomSummary[], all: PublicRoomSummary[], wanted: RoomsWanted): PublicRoomSummary[] {
+    const { discordInstanceId, leagueId } = wanted;
+    if (all.length === short.length || (!discordInstanceId && !leagueId)) return short;
+    const listed = new Set(short);
+    const missing = all.filter(
+      (r) =>
+        !listed.has(r) &&
+        ((discordInstanceId && r.discordInstanceId === discordInstanceId) ||
+          (leagueId && r.contest?.kind === 'league' && r.contest.leagueId === leagueId))
+    );
+    return missing.length ? [...short, ...missing] : short;
+  }
+
+  roomsFor(socket: Connection, wanted: RoomsWanted): PublicRoomSummary[] {
+    const all = this.getPublicRooms();
+    const short = this.shortList(all);
+    const own = this.withWanted(short, all, wanted);
+    this.wanted.set(socket, { ...wanted, sent: own === short ? undefined : JSON.stringify(own) });
+    return own;
+  }
+
   localRooms(): PublicRoomSummary[] {
     const list: PublicRoomSummary[] = [];
     for (const ctx of this.rooms.values()) {
@@ -166,7 +198,8 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
         openSeats: openSeats(ctx).length,
         maxPlayers: 4,
         spectatorCount: ctx.spectators.size,
-        phase: ctx.state.phase,
+        // Whether a round is on or just over makes no difference here, and would send the list again
+        phase: ['waiting', 'match_over'].includes(ctx.state.phase) ? ctx.state.phase : 'playing',
         ruleMode: ctx.state.settings.ruleMode,
         turnTimeoutSec: ctx.state.settings.turnTimeoutSec,
         targetScore: ctx.state.settings.targetScore,
@@ -694,12 +727,23 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
       this.roomListTimer = null;
       if (this.announceRooms) this.cluster.announce();
       this.announceRooms = false;
-      const rooms = this.getPublicRooms();
-      const text = JSON.stringify(rooms);
+      const all = this.getPublicRooms();
+      const short = this.shortList(all);
+      const notShared = new Set([...this.socketToRoom.keys(), ...this.cluster.playingElsewhere()]);
+      for (const [id, socket] of this.connections) {
+        const wanted = this.wanted.get(socket);
+        if (!wanted || notShared.has(id)) continue;
+        const own = this.withWanted(short, all, wanted);
+        if (own === short && wanted.sent === undefined) continue;
+        notShared.add(id);
+        const text = JSON.stringify(own);
+        if (text !== wanted.sent) socket.emit('rooms:updated', own);
+        wanted.sent = own === short ? undefined : text;
+      }
+      const text = JSON.stringify(short);
       if (text === this.sentRooms) return;
       this.sentRooms = text;
-      const atTables = [...this.socketToRoom.keys(), ...this.cluster.playingElsewhere()];
-      this.io.except(atTables).emit('rooms:updated', rooms);
+      this.io.except([...notShared]).emit('rooms:updated', short);
     }, 1000).unref();
   }
 

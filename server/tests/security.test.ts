@@ -1,7 +1,7 @@
 import type { AddressInfo } from 'node:net';
 import type { ClientMatchView } from '@kammelhom/engine';
 import type { Socket } from 'socket.io-client';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createKammelhomServer, type KammelhomServerInstance } from '../src/app.js';
 import { ask, createClient, newSession, sleep } from './helpers.js';
 
@@ -186,6 +186,28 @@ describe('a hostile client', () => {
     expect(server.roomManager.localRooms().some((r) => r.roomId === '0000')).toBe(false);
     const { roomId } = await ask<{ roomId: string }>(host.socket, 'room:join', { playerName: 'x' });
     expect(await ask(friend.socket, 'room:join', { roomId, playerName: 'y' })).toMatchObject({ ok: true, seat: 1 });
+  });
+
+  it('gets a short table list with free seats first, and always the table of its voice channel', async () => {
+    const hosts = Array.from({ length: 33 }, () => connect());
+    const open = (i: number, more: object = {}) => ask<{ roomId: string }>(hosts[i].socket, 'room:join', { playerName: `p${i}`, ...more });
+    // The oldest table, behind a password: the first one to fall off the list
+    const { roomId } = await open(0, { discordInstanceId: 'voice-1', password: 'x' });
+    await Promise.all(hosts.slice(1).map((_, i) => open(i + 1)));
+    const [visitor, friend] = [connect(), connect()];
+    const listed: string[][] = [];
+    friend.socket.on('rooms:updated', (list: { roomId: string }[]) => listed.push(list.map((r) => r.roomId)));
+
+    const short = await ask<{ roomId: string; hasPassword: boolean }[]>(visitor.socket, 'rooms:list');
+    expect(short).toHaveLength(30);
+    expect(short.some((r) => r.hasPassword)).toBe(false);
+    const own = await ask<{ roomId: string }[]>(friend.socket, 'rooms:list', { discordInstanceId: 'voice-1' });
+    expect(own.map((r) => r.roomId)).toContain(roomId);
+    expect(own).toHaveLength(31);
+
+    hosts[0].socket.emit('room:leave');
+    await vi.waitFor(() => expect(listed.at(-1)).toHaveLength(30), { timeout: 3000 });
+    expect(listed.at(-1)).not.toContain(roomId);
   });
 
   it('gets the table list only in the lobby, and one meta per change at the table', async () => {
