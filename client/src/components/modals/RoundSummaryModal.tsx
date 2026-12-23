@@ -103,7 +103,7 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
             ].map(([label, total, won]) => (
               <div
                 key={String(label)}
-                className={`rounded-3xl p-6 font-bold ${won ? 'team-us' : 'bg-[#ead7b0]'}`}
+                className={`rounded-3xl border-4 border-[var(--line)] p-6 font-bold ${won ? 'team-us' : 'bg-[#ead7b0]'}`}
               >
                 <div className="text-[32px]">{label}</div>
                 <div className="text-[72px] leading-none mt-2">{total}</div>

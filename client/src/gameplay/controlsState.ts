@@ -370,8 +370,6 @@ export function computeTableControlsState(
       // if the viewer has not spoken yet in that round. Never pre-select Qablak/confirm/ladder
       const isAshkalSeat =
         (viewer === round.dealerSeat || viewer === prevSeat(round.dealerSeat)) &&
-        // `isAshkalAvailable` helper (used only by ShowPredetermineBid) also excludes
-        // an Ace floor card; live button states do not apply this floor-rank filter.
         round.floorCard?.rank !== 'A';
       if (
         round.biddingPhase === 'r1_fresh' &&

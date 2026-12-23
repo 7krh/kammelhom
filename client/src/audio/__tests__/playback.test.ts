@@ -63,6 +63,22 @@ describe('sound playback', () => {
     expect(ctx.starts).toHaveLength(2);
   });
 
+  it('answers a press and a lifted card at once, and stays silent when muted or switched off', async () => {
+    const { soundEngine, ctx } = await setup(10);
+    await vi.advanceTimersByTimeAsync(100);
+    soundEngine.playPress('main');
+    soundEngine.playCardSelect();
+    expect(ctx.starts).toEqual([0, 0]);
+
+    soundEngine.muted = true;
+    soundEngine.playPress('tap');
+    soundEngine.muted = false;
+    soundEngine.sfxEnabled = false;
+    soundEngine.playCardSelect();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(ctx.starts).toHaveLength(2);
+  });
+
   it('says a double project twice, one after the other', async () => {
     const { ctx } = await setup(10);
     const { triggerAcceptedVoiceForCallout } = await import('../gameAudio');

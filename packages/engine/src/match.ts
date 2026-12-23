@@ -226,7 +226,6 @@ export function startRound(
     placedProjectSeats: [],
     balootHolderSeat: null,
     balootDeclaredCount: 0,
-    trumpBroken: false,
     currentTrickIndex: 0,
     currentTrickLead: firstBidder,
     currentTrick: [],
@@ -298,13 +297,11 @@ export function performDeckCut(
  * Allowed only to the dealer or the player to the dealer's left (`prevSeat(dealer)`).
  *
  * Ashkal is offered to those seats in R1 fresh,
- * R2 fresh, answers to a Hokm call, and Qablak windows.
- * The live state tables do not check floor rank; only the predetermination helper
- * An Ace floor card also rules it out.
+ * R2 fresh, answers to a Hokm call, and Qablak windows. Never on an Ace floor card.
  */
 export function canBidAshkal(state: MatchState, seat: Seat): boolean {
   const round = state.round;
-  if (!round || !round.floorCard) return false;
+  if (!round || !round.floorCard || round.floorCard.rank === 'A') return false;
   if (
     round.biddingPhase !== 'r1_fresh' &&
     round.biddingPhase !== 'r2_fresh' &&
@@ -918,8 +915,8 @@ export function placeBid(
     if (action === 'qablak') {
       round.bids.push({ seat, round: pending.biddingRound, action: 'qablak' });
       addCallout(state, seat, 'قبلك!', 'bid');
-      // Same shape (Ashkal stays Ashkal: floor card goes to the new buyer's partner)
-      enterSunOrAshkalWithQablak(state, seat, pending.ashkalUsed, pending.declinedSeats);
+      // Always a plain Sun, also over an Ashkal: the new buyer keeps the floor card
+      enterSunOrAshkalWithQablak(state, seat, false, pending.declinedSeats);
       return { ok: true };
     }
 
@@ -1408,8 +1405,7 @@ export function playCard(
     round.currentTrick,
     round.mode,
     round.trumpSuit,
-    round.hokmOpenMode,
-    round.trumpBroken
+    round.hokmOpenMode
   );
 
   if (!legality.isLegal) {
@@ -1468,7 +1464,6 @@ export function playCard(
 
   // Baloot (K+Q of trump): called once only when both K and Q have been placed
   if (round.mode === 'hokm' && round.trumpSuit && card.suit === round.trumpSuit) {
-    round.trumpBroken = true;
     if (
       round.balootHolderSeat === seat &&
       (card.rank === 'K' || card.rank === 'Q')
@@ -1750,8 +1745,7 @@ export function createClientView(state: MatchState, viewerSeat: Seat): ClientMat
         r.currentTrick,
         r.mode,
         r.trumpSuit,
-        r.hokmOpenMode,
-        r.trumpBroken
+        r.hokmOpenMode
       );
       legalCardIds = legalCards.map((c) => c.id);
     }
@@ -1829,7 +1823,6 @@ export function createClientView(state: MatchState, viewerSeat: Seat): ClientMat
       projectsResolved: r.projectsResolved,
       winningProjectsTeam: r.winningProjectsTeam,
       placedProjectSeats: r.placedProjectSeats,
-      trumpBroken: r.trumpBroken,
       currentTrickIndex: r.currentTrickIndex,
       currentTrickLead: r.currentTrickLead,
       currentTrick: r.currentTrick,

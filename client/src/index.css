@@ -79,6 +79,23 @@
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
+/* Discord on a phone held upright lays its own bar (name and Leave) over the top of the page */
+@media (orientation: portrait) {
+  [data-discord-phone] {
+    --discord-bar: max(var(--discord-safe-area-inset-top, 0px), 48px);
+    background: var(--night-800);
+  }
+  /* Everything inside is placed against this box instead of the window, also what is `fixed` */
+  [data-discord-phone] #root {
+    position: fixed;
+    inset: var(--discord-bar) 0 0;
+    contain: layout;
+  }
+  [data-discord-phone] #root :is(.h-dvh, .h-screen) { height: calc(100dvh - var(--discord-bar)); }
+  [data-discord-phone] #root .min-h-screen { min-height: 100%; }
+  [data-discord-phone] #root dialog { height: 100dvh; padding-top: calc(var(--discord-bar) + 12px); }
+}
+
 @layer base {
   body {
     font-family: 'Cairo', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -108,72 +125,116 @@
   background:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' fill='none' stroke='%237a5526' stroke-opacity='.1' stroke-width='1.5'%3E%3Cpath d='M32 8 56 32 32 56 8 32zM32 22l10 10-10 10-10-10z'/%3E%3Cpath d='M0-6 6 0 0 6-6 0zM64-6l6 6-6 6-6-6zM0 58l6 6-6 6-6-6zM64 58l6 6-6 6-6-6z'/%3E%3C/svg%3E") center top,
     radial-gradient(ellipse at 50% 30%, #eadbc2 0%, #d5c19d 58%, #bc9f75 100%);
+  scrollbar-color: #8a6c42 #d5c19d;
+  overscroll-behavior: contain;
 }
 
-/* Lobby panels, with the rug's row of tents as trim */
+/* Lobby panels: one flat piece with a thick lower edge, like the buttons on it */
 .lobby-panel {
-  background: linear-gradient(180deg, var(--night-500), var(--night-700));
-  border: 2px solid #c9973a;
+  background: var(--night-700);
+  border: 2px solid var(--line);
   border-radius: 20px;
   overflow: hidden;
   color: #f8ebcf;
-  box-shadow: 0 16px 36px rgba(64, 42, 16, 0.38);
+  box-shadow: 0 4px 0 var(--line), 0 14px 26px rgba(64, 42, 16, 0.3);
 }
-.lobby-weave {
-  height: 14px;
-  flex-shrink: 0;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='14'%3E%3Cpath fill='%2317110d' d='M0 0h24v14H0z'/%3E%3Cpath fill='%23e3ac36' d='M0 13 12 1l12 12v1H0z'/%3E%3Cpath fill='%235a3f1c' d='M5 13l7-7 7 7z'/%3E%3Cpath fill='%23f8ebcf' d='M9 13l3-3 3 3z'/%3E%3C/svg%3E") center / 24px 14px repeat-x;
+/* The part of a panel or window that scrolls by itself */
+.lobby-scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--night-400) transparent;
 }
 .lobby-logo {
   height: 20dvh;
 }
 @media (max-height: 500px) { .lobby-logo { height: 60px; } }
-@media (min-width: 1024px) and (min-height: 700px) { .lobby-logo { height: clamp(200px, 32dvh, 300px); } }
+@media (min-width: 1024px) and (min-height: 700px) { .lobby-logo { height: clamp(150px, 23dvh, 280px); } }
+
+/* The three cards on the main button. They open a little under the finger. */
+.lobby-fan g {
+  transform-origin: 75px 150px;
+  transform: rotate(var(--turn));
+  transition: transform 240ms cubic-bezier(0.34, 1.6, 0.6, 1);
+}
+button:active .lobby-fan g { transform: rotate(calc(var(--turn) * 1.35)); }
+@media (hover: hover) { button:hover .lobby-fan g { transform: rotate(calc(var(--turn) * 1.35)); } }
+
 .lobby-choice {
-  background: var(--night-800);
-  border: 1.5px solid var(--night-400);
+  background: var(--night-500);
+  border: 1.5px solid var(--line);
   color: var(--night-ink);
-  transition: background-color 120ms ease, color 120ms ease;
 }
 .lobby-choice:is([aria-pressed='true'], [data-selected='true']) {
   background: #f8ebcf;
-  border-color: #e3ac36;
   color: var(--night-700);
 }
+/* Switches between the halves of a window or panel */
+.lobby-tabs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--night-900);
+}
+.lobby-tabs .lobby-choice { border-color: transparent; }
+.lobby-tabs .lobby-choice[aria-pressed='false'] { background: transparent; }
 .lobby-quiet { color: var(--night-ink); }
+:is(.lobby-choice, .lobby-quiet, .lobby-switch, .lobby-on-sand, .online-row, .room-seat) {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+:is(.lobby-choice, .lobby-quiet, .lobby-on-sand, button.online-row, button.room-seat) {
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 120ms ease, color 120ms ease;
+}
+:is(button.lobby-choice, .lobby-quiet, .lobby-on-sand, button.online-row):active:not(:disabled) {
+  transform: scale(0.97);
+  transition-duration: 60ms;
+}
+.lobby-quiet:active:not(:disabled) { background: var(--night-500); }
 @media (hover: hover) {
-  .lobby-choice[aria-pressed='false']:hover, .lobby-quiet:hover { background: var(--night-600); }
+  .lobby-choice[aria-pressed='false']:hover, .lobby-quiet:hover:not(:disabled) { background: var(--night-400); }
 }
 .lobby-field {
   background: var(--night-900);
-  border: 1.5px solid var(--night-400);
+  border: 1.5px solid var(--line);
   color: #f8ebcf;
 }
 .lobby-field::placeholder { color: #a8977d; }
-.lobby-field:focus { border-color: #e3ac36; outline: 2px solid #e3ac36; }
+.lobby-field:focus, .lobby-field:focus-within { outline: 2px solid #f8ebcf; }
 :is(.lobby-choice, .lobby-quiet, .lobby-switch):focus-visible {
   outline: 3px solid #fbbf24;
   outline-offset: 2px;
 }
 
+/* A page of the menu, or something new on it */
+@keyframes lobbyIn {
+  from { opacity: 0; transform: translateY(10px); }
+}
+.lobby-in { animation: lobbyIn 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+/* Only seen when loading takes long enough to notice */
+.lobby-wait { animation: fadeIn 200ms ease-out 250ms backwards; }
+
 /* Quiet buttons and links that stand on the sand itself */
-.lobby-on-sand { color: #4a3a2c; }
+.lobby-on-sand { color: #3b2d21; }
 .lobby-on-sand:focus-visible { outline: 3px solid var(--night-700); outline-offset: 2px; }
 
 /* A seat in the room before the match: a person, a bot, or nobody yet */
 .room-seat {
   position: relative;
   background: #f8ebcf;
-  border: 2px solid #b98f4e;
+  border: 2px solid var(--line);
   color: var(--night-700);
-  box-shadow: 0 6px 14px rgba(64, 42, 16, 0.3);
+  box-shadow: 0 4px 0 var(--line), 0 10px 16px rgba(64, 42, 16, 0.25);
 }
-.room-seat[data-kind='bot'] { background: var(--night-600); border-color: var(--night-900); color: var(--night-ink); }
-.room-seat[data-kind='bot'] .room-seat-icon { background: var(--night-800); }
-.room-seat[data-away] { background: #dcc9a4; box-shadow: none; }
-.room-seat[data-kind='open'] { background: #eadbc2; border: 2px dashed #7d5f36; color: #4a3a2c; box-shadow: none; }
+.room-seat[data-kind='bot'] { background: var(--night-600); color: var(--night-ink); }
+.room-seat[data-kind='bot'] .room-seat-icon { background: var(--night-900); }
+.room-seat[data-away] { background: #dcc9a4; }
+.room-seat[data-kind='open'] { background: #eadbc2; border: 2px dashed #6b5233; color: #3b2d21; box-shadow: none; }
 button.room-seat { cursor: pointer; }
-button.room-seat:active { transform: translateY(2px); }
+button.room-seat:active { transform: translateY(3px); transition-duration: 45ms; }
 button.room-seat:focus-visible { outline: 3px solid var(--night-700); outline-offset: 2px; }
 @media (hover: hover) { button.room-seat:hover { filter: brightness(1.05); } }
 
@@ -183,22 +244,27 @@ bdi { text-align: match-parent; text-align: -webkit-match-parent; }
 .lobby-field[type='date'], select.lobby-field { color-scheme: dark; }
 select.lobby-field {
   appearance: none;
-  background: var(--night-900) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Cpath d='M2 4.5l5 5 5-5z' fill='%23e3ac36'/%3E%3C/svg%3E") right 14px center no-repeat;
+  background: var(--night-900) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Cpath d='M2 4.5l5 5 5-5z' fill='%23f8ebcf'/%3E%3C/svg%3E") right 14px center no-repeat;
 }
 select.lobby-field:dir(rtl) { background-position-x: left 14px; }
 .online-row { background: var(--night-500); }
-.online-row[data-me='true'] { background: #57432a; box-shadow: inset 0 0 0 1.5px #c9973a; }
+/* The player's own line: filled cream, with every small text on it dark */
+.online-row[data-me='true'], .online-row[data-me='true'] :is(span, td) { color: var(--night-700); }
+.online-row[data-me='true'] { background: #f8ebcf; }
 @media (hover: hover) { button.online-row:hover { background: var(--night-400); } }
 .online-table { border-collapse: separate; border-spacing: 0 6px; table-layout: fixed; }
 .online-table td { height: 48px; }
 .online-table :is(td, th) { padding: 0 2px; }
 .online-table td:first-child { border-start-start-radius: 12px; border-end-start-radius: 12px; }
 .online-table td:last-child { border-start-end-radius: 12px; border-end-end-radius: 12px; }
-.online-table tr[data-me='true'] { box-shadow: none; }
 /* Google's own neutral button: its colours are part of its rules */
 .btn-google { background: #f2f2f2; color: #1f1f1f; }
 .btn-google:active { background: #e2e2e2; }
 .btn-google:focus-visible { outline: 3px solid #fbbf24; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  .lobby-in, .lobby-wait { animation: none; }
+  .lobby-fan g, :is(.lobby-choice, .lobby-quiet, .lobby-on-sand, button.online-row, button.room-seat) { transition-duration: 0.01ms; }
+}
 
 /* Black bisht with gold trim, and Sadu red as the accent: the colours of the carpet. */
 :root {
@@ -209,6 +275,8 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
   --night-800: #1f1813;
   --night-900: #17110d;
   --night-ink: #e9dcc3;
+  /* The one outline: buttons, panels, windows, seats */
+  --line: #140d08;
   --accent: #b5362d;
   --accent-light: #cf5145;
   --accent-mid: #a02c25;
@@ -217,20 +285,20 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
 
 /* Top bar & dock */
 .topbar-surface {
-  background: linear-gradient(180deg, var(--night-500), var(--night-700));
-  border-bottom: 4px solid #e3ac36;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  background: var(--night-600);
+  border-bottom: 3px solid var(--line);
+  box-shadow: 0 4px 0 rgba(45, 28, 10, 0.22);
 }
 
 .footer-surface { background: linear-gradient(180deg, var(--night-700), var(--night-900)); }
 
 .dock-surface {
-  background: linear-gradient(180deg, var(--night-500), var(--night-800));
-  border-top: 4px solid #e3ac36;
-  box-shadow: 0 -10px 28px rgba(0, 0, 0, 0.4);
-  transition: box-shadow 200ms ease;
+  background: var(--night-600);
+  border-top: 5px solid var(--line);
+  transition: box-shadow 160ms ease-out;
 }
-.dock-turn { box-shadow: 0 -2px 34px rgba(251, 191, 36, 0.75); }
+/* The player's turn: a gold strip along the top of the dock */
+.dock-turn { box-shadow: inset 0 9px 0 #eab43c, inset 0 13px 0 var(--line); }
 
 /* Held sideways the actions fill two rows: two and two, or two and three. An odd one out takes its row. */
 .land-actions { display: grid; grid-template-columns: repeat(6, 1fr); grid-auto-rows: 1fr; }
@@ -240,47 +308,51 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
 .land-actions > button:last-of-type:nth-of-type(2) { grid-column: span 6; }
 .land-actions > button:first-of-type:nth-last-of-type(5) ~ button:nth-of-type(n + 3) { grid-column: span 2; }
 
-/* Kammelhom buttons: flat Najdi palette with a woven Sadu edge. Pressing sinks the button onto its base. */
+/* Kammelhom buttons: one flat colour, a black outline and a black base. Pressing sinks the button onto its base. */
 :is(.btn-sand, .btn-night, .btn-gold, .btn-go) {
-  --weave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='12'%3E%3Cpath d='M0 12 6 3l6 9zM12 12l6-9 6 9z' fill='%23000' fill-opacity='.16'/%3E%3Cpath d='M9 3h6l-3 5z' fill='%23fff' fill-opacity='.28'/%3E%3C/svg%3E");
   --depth: 7px;
-  background: var(--weave) center bottom / 24px 12px repeat-x, var(--face);
-  border: 3px solid var(--edge);
+  background: var(--face);
+  border: 4px solid var(--edge);
   color: var(--ink);
-  box-shadow: 0 var(--depth) 0 var(--edge), 0 calc(var(--depth) + 5px) 12px rgba(0, 0, 0, 0.28);
-  transition: transform 80ms ease-out, box-shadow 80ms ease-out, filter 140ms ease;
+  box-shadow: 0 var(--depth) 0 var(--edge);
+  /* Letting go springs back; :active below makes going down almost instant */
+  transition: transform 240ms cubic-bezier(0.34, 1.7, 0.6, 1), box-shadow 240ms cubic-bezier(0.34, 1.7, 0.6, 1);
+  touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
-.btn-sand { --face: #f8ebcf; --edge: #b98f4e; --ink: var(--night-700); }
-.btn-night { --face: var(--night-600); --edge: var(--night-900); --ink: var(--night-ink); }
-:is(.btn-gold, .btn-go) { --face: #eab43c; --edge: #94681a; --ink: #2c1e04; }
+.btn-sand { --face: #f8ebcf; --edge: var(--line); --ink: var(--night-700); }
+.btn-night { --face: var(--night-600); --edge: var(--line); --ink: var(--night-ink); }
+:is(.btn-gold, .btn-go) { --face: #eab43c; --edge: var(--line); --ink: #2c1e04; }
 
 .btn-night .suit-chip { color: inherit; }
 
 /* Page-sized buttons outside the scaled table (lobby, settings, chat). */
 :is(.btn-sand, .btn-night, .btn-gold, .btn-go):not(.kammelhom-stage *) {
   --depth: 3px;
-  border-width: 1.5px;
-  background-size: 12px 6px, auto;
+  border-width: 2px;
 }
-.btn-round { border-radius: 9999px; background-image: none; background-color: var(--face); }
+.btn-round { border-radius: 9999px; }
 
 :is(.btn-sand, .btn-night, .btn-gold, .btn-go):active:not(:disabled) {
   transform: translateY(calc(var(--depth) - 1px));
-  box-shadow: 0 1px 0 var(--edge), 0 2px 4px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 1px 0 var(--edge);
+  transition-duration: 45ms;
+  transition-timing-function: ease-out;
 }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   :is(.btn-sand, .btn-night, .btn-gold, .btn-go):hover:not(:disabled) { filter: brightness(1.05); }
 }
 :is(.btn-sand, .btn-night, .btn-gold, .btn-go):focus-visible {
   outline: 3px solid #fbbf24;
   outline-offset: 3px;
 }
+/* Nothing to press: one plain dark face, whatever the button is otherwise */
 :is(.btn-sand, .btn-night, .btn-gold, .btn-go):disabled {
-  filter: saturate(0.6);
-  opacity: 0.55;
+  --face: var(--night-700);
+  --ink: #a39379;
   cursor: not-allowed;
 }
+:disabled > .suit-chip { opacity: 0.6; }
 
 /* Big result words (كبوت, ضد) */
 .shout {
@@ -301,17 +373,16 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
 .animate-btn-in { animation: btnIn 0.3s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
 
 /* Team colours: us gold, them dark brown */
-.team-us { background: linear-gradient(#f0c662, #c98f22); color: #2c1e04; }
-.team-them { background: linear-gradient(var(--night-400), var(--night-700)); color: var(--night-ink); }
+.team-us { background: #eab43c; color: #2c1e04; }
+.team-them { background: var(--night-500); color: var(--night-ink); }
 
 /* What a player just said */
 .say {
-  background: linear-gradient(#fff7e4, #f3dfb4);
-  border: 3px solid #e3ac36;
+  background: #fff4da;
+  border: 4px solid var(--line);
   color: var(--night-700);
-  box-shadow: 0 8px 18px rgba(45, 28, 10, 0.4);
 }
-.say-double { background: linear-gradient(var(--night-500), var(--night-700)); color: #ffd56b; }
+.say-double { background: var(--night-600); color: #ffd56b; }
 /* Points from what a seat says to its avatar */
 .say-tail {
   position: absolute;
@@ -319,27 +390,27 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
   width: 24px;
   height: 24px;
   rotate: 45deg;
-  background: linear-gradient(135deg, transparent 50%, #f3dfb4 50%);
-  border: solid #e3ac36;
-  border-width: 0 3px 3px 0;
+  background: linear-gradient(135deg, transparent 50%, #fff4da 50%);
+  border: solid var(--line);
+  border-width: 0 4px 4px 0;
 }
-.say-double + .say-tail { background: linear-gradient(135deg, transparent 50%, var(--night-700) 50%); }
+.say-double + .say-tail { background: linear-gradient(135deg, transparent 50%, var(--night-600) 50%); }
 
 /* Windows over the table, and the trays that open above the dock */
 .paper {
-  background: #f7ead1;
-  border: 4px solid #c8a972;
-  border-radius: 36px;
+  background: #f8ebcf;
+  border: 5px solid var(--line);
+  border-radius: 32px;
   color: var(--night-700);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 10px 0 rgba(20, 13, 8, 0.55);
   outline: none;
 }
 .tray {
-  background: linear-gradient(180deg, var(--night-500), var(--night-700));
-  border: 3px solid #e3ac36;
-  border-radius: 26px;
+  background: var(--night-600);
+  border: 5px solid var(--line);
+  border-radius: 32px;
   color: var(--night-ink);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 8px 0 rgba(20, 13, 8, 0.35);
 }
 
 /* Deck-cut slider: a thumb big enough for a finger */
@@ -353,30 +424,25 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
   width: 64px;
   height: 64px;
   border-radius: 50%;
-  border: 5px solid #f8eed8;
+  border: 5px solid var(--line);
   background: #eab43c;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
 }
 .cut-slider::-moz-range-thumb {
   width: 54px;
   height: 54px;
   border-radius: 50%;
-  border: 5px solid #f8eed8;
+  border: 5px solid var(--line);
   background: #eab43c;
 }
 
-/* Seat nameplate */
+/* Seat nameplate. It turns gold while that player is to play. */
 .seat-plate {
-  background: linear-gradient(#f8eed8, #e9d6b0);
-  box-shadow: inset 0 0 0 4px var(--night-600), inset 0 0 0 7px #e3ac36, 0 8px 14px rgba(45, 28, 10, 0.35);
+  background: #f8ebcf;
+  border: 4px solid var(--line);
+  color: var(--night-700);
+  transition: background-color 160ms ease-out;
 }
-
-/* Active Turn Warm Golden Halo */
-.turn-seat-glow {
-  box-shadow:
-    0 0 0 4px rgba(251, 191, 36, 0.85),
-    0 0 26px rgba(251, 191, 36, 0.55);
-}
+.seat-plate[data-turn='true'] { background: #eab43c; }
 
 /* --- Fluid Animations --- */
 
@@ -427,40 +493,9 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
   animation: popIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
-/* Subtle winning-card emphasis lift during trick reveal */
-@keyframes winnerPulse {
-  0%, 100% { scale: 1.03; }
-  50% { scale: 1.08; }
-}
-.animate-winner-pulse {
-  animation: winnerPulse 1.1s ease-in-out infinite;
-}
-
-/* `CatchButtons` `SlideAnimationHelper` slide-in (0.4s) */
-@keyframes catchSlideIn {
-  0% {
-    opacity: 0;
-    transform: translateY(64px) scale(0.97);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-.animate-catch-slide {
-  animation: catchSlideIn 0.4s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-}
-
 /* Docked Tray Slide-Up */
 @keyframes sawaSlideIn {
-  0% {
-    opacity: 0;
-    transform: translateY(48px) scale(0.97);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
+  from { opacity: 0; transform: translateY(40px) scale(0.98); }
 }
 .animate-sawa-slide {
   animation: sawaSlideIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) backwards;
@@ -518,11 +553,18 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
 
 .card-dragging {
   z-index: 60 !important;
-  filter: drop-shadow(0 26px 22px rgba(0, 0, 0, 0.4));
 }
+.hand-tilt { transition: transform 160ms ease-out, translate 160ms ease-out; }
+@media (hover: hover) {
+  [data-hand-slot]:hover .hand-tilt-hover { translate: 0 -18px; }
+}
+/* Will be played by itself, or picked as proof: an outline that shows on white cards and on the dark dock */
 .card-queued {
-  box-shadow: 0 0 0 4px #fbbf24, 0 0 28px rgba(251, 191, 36, 0.9);
+  box-shadow: 0 0 0 5px var(--line), 0 0 0 10px #fff3d6;
 }
+@keyframes outlineIn { from { opacity: 0; } }
+.queued-outline { z-index: 50; animation: outlineIn 0.12s ease-out 0.1s backwards; }
+.card-dragging + .queued-outline { visibility: hidden; }
 
 /* Cards thrown on the rug */
 .thrown-shadow {
@@ -546,10 +588,9 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
   100% { transform: translateX(-50%); }
 }
 .project-tag {
-  background: linear-gradient(#fff7e4, #f3dfb4);
-  border: 3px solid #e3ac36;
+  background: #fff4da;
+  border: 4px solid var(--line);
   color: var(--night-700);
-  box-shadow: 0 3px 8px rgba(45, 28, 10, 0.45);
   transform: translateX(-50%);
   transition: opacity 120ms;
   animation: tagStamp 0.26s ease-out backwards;
@@ -587,29 +628,27 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
   animation: spinSlow 9s linear infinite;
 }
 
-@keyframes wordBurst {
-  0% { opacity: 0; transform: scale(0.45); }
-  40% { opacity: 0.95; transform: scale(1.25); }
-  100% { opacity: 0; transform: scale(1.6); }
-}
-.animate-word-burst {
-  animation: wordBurst 0.52s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
+/* A window, tray or drawer on its way out (see modals/Leaving) */
+@keyframes fadeOut { to { opacity: 0; } }
+@keyframes sinkOut { to { opacity: 0; transform: translateY(24px) scale(0.98); } }
+@keyframes drawerSlideOut { to { transform: translateX(var(--from, 100%)); } }
+[data-leaving] { pointer-events: none; }
+[data-leaving] > * { animation: fadeOut 150ms ease-in forwards; }
+[data-leaving] :is(.tray, .paper) { animation: sinkOut 150ms ease-in forwards; }
+[data-leaving] .animate-drawer { animation: drawerSlideOut 150ms ease-in forwards; }
 
 /* Reduced-motion preference: drop decorative motion, keep the short card and button feedback */
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-in,
   .animate-modal-in,
   .animate-drawer,
-  .animate-winner-pulse,
-  .animate-catch-slide,
   .animate-sawa-slide,
   .animate-vs-enter-right,
   .animate-vs-enter-left,
   .animate-spin-slow,
   .animate-ping,
   .animate-pulse,
-  .animate-word-burst {
+  [data-leaving] * {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

@@ -7,7 +7,7 @@ import { LobbyDialog } from './LobbyParts';
 
 /** The page beside the menu's header: same two columns as the menu itself. */
 export const PAGE =
-  'flex-1 w-full max-w-6xl mx-auto p-3 sm:px-5 lg:p-8 flex flex-col gap-3 sm:grid sm:grid-cols-[minmax(270px,2fr)_3fr] sm:gap-5 lg:gap-8 sm:max-h-[780px] sm:my-auto';
+  'lobby-in flex-1 w-full max-w-6xl mx-auto p-3 sm:px-5 lg:p-8 flex flex-col gap-3 sm:grid sm:grid-cols-[minmax(270px,2fr)_3fr] sm:gap-5 lg:gap-8 sm:max-h-[780px] sm:my-auto';
 /** A column that scrolls inside itself when there are two. */
 export const COLUMN = 'lobby-panel flex flex-col sm:h-0 sm:min-h-full';
 export const LABEL = 'text-sm font-bold text-[#d9c7a4]';
@@ -17,7 +17,7 @@ export const PageTitle: React.FC<{ title: string; onBack: () => void; children?:
   onBack,
   children,
 }) => (
-  <div className="ps-1.5 pe-3 py-1.5 min-h-14 flex items-center gap-1 shrink-0 border-b border-[var(--night-400)]">
+  <div className="ps-1.5 pe-3 py-1.5 min-h-14 flex items-center gap-1 shrink-0 border-b-2 border-[var(--line)] bg-[var(--night-600)]">
     <button
       type="button"
       data-testid="page-back"
@@ -37,7 +37,7 @@ export const Spinner: React.FC = () => (
 );
 
 export const Loading: React.FC = () => (
-  <div role="status" className="flex-1 min-h-40 flex items-center justify-center gap-2 text-sm font-semibold text-[#d9c7a4]">
+  <div role="status" className="lobby-wait flex-1 min-h-40 flex items-center justify-center gap-2 text-sm font-semibold text-[#d9c7a4]">
     <Spinner />
     {t('جاري التحميل...')}
   </div>
@@ -46,9 +46,9 @@ export const Loading: React.FC = () => (
 export const Empty: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div className="flex-1 min-h-40 flex flex-col items-center justify-center gap-3 p-4 text-center text-sm lg:text-base font-semibold text-[#d9c7a4]">
     <svg viewBox="0 0 96 40" className="h-10" fill="none" aria-hidden="true" stroke="#7d684c" strokeWidth="2">
-      <path d="M48 4 64 20 48 36 32 20z" stroke="#c9973a" />
-      <path d="M48 13 55 20 48 27 41 20z" fill="#e3ac36" stroke="none" />
       <path strokeDasharray="4 4" d="M18 10 28 20 18 30 8 20zM78 10 88 20 78 30 68 20z" />
+      <path d="M48 4 64 20 48 36 32 20z" fill="#f8ebcf" stroke="none" />
+      <path d="M48 13 55 20 48 27 41 20z" fill="#e3ac36" stroke="none" />
     </svg>
     {children}
   </div>

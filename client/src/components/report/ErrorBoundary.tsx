@@ -30,7 +30,6 @@ export class ErrorBoundary extends React.Component<
         className="kammelhom-lobby-bg h-dvh w-screen overflow-y-auto flex p-4"
       >
         <div className="lobby-panel w-full max-w-sm m-auto">
-          <div className="lobby-weave" />
           <div className="p-5 pb-6 flex flex-col gap-3.5 text-center">
             <h1 className="text-xl font-bold">{t('صار خطأ في اللعبة')}</h1>
             <p className="mb-1 text-base font-semibold leading-relaxed">

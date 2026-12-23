@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Me, OnlineFailure, QueueStatus, QuickStatus } from '@kammelhom/engine';
 import type { JoinAnswer, JoinParams, PublicRoomSummary, UserAccount, UserPreferences } from '../../net/useGameSocket';
 import { dir, t } from '../../i18n';
@@ -150,10 +150,14 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
     void joinTable(invite, false, setInviteProblem);
   }, [ready, invite]);
 
+  const scroller = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => void scroller.current!.scrollTo(0, 0), [page]); // every page opens at its top
+
   const windowOpen = Boolean(settingsTab || signingIn || devSignIn || reporting || learning || opening || locked || inviteProblem);
 
   return (
     <div
+      ref={scroller}
       dir={dir()}
       data-testid="lobby-screen"
       className="kammelhom-lobby-bg h-dvh w-screen overflow-y-auto flex flex-col"
@@ -199,7 +203,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       ) : (
         <Suspense
           fallback={
-            <div role="status" className="m-auto text-base font-bold text-[#4a3a2c]">
+            <div role="status" className="lobby-wait m-auto text-base font-bold text-[#3b2d21]">
               {t('جاري التحميل...')}
             </div>
           }

@@ -3,9 +3,9 @@ import {
   Card,
   ClientMatchView,
   QaydClaim,
+  SUIT_SYMBOLS,
   Seat,
   TrickPlay,
-  VIOLATION_LABELS_AR,
   ViolationType,
   teamOf,
 } from '@kammelhom/engine';
@@ -15,10 +15,12 @@ import {
   computeCatchButtonsState,
 } from '../../gameplay/qaydState';
 import { soundEngine } from '../../audio/sounds';
+import { Check, X } from 'lucide-react';
 import { PlayingCard } from '../cards/PlayingCard';
 import { CircularTimer } from '../table/CircularTimer';
 import { dir, nameOf, t } from '../../i18n';
 import { LayoutMode } from '../../layout/stageAdapter';
+import { Leaving } from './Leaving';
 import { useDialog } from './useDialog';
 
 interface QaydCatchTrayProps {
@@ -31,7 +33,7 @@ interface QaydCatchTrayProps {
 /**
  * Layer 1 — `CatchButtons` Catching Panel:
  * - 3 Controls only: Wrong Sawa (`سوا خطأ`), Wrong Ekka (`إكة خاطئة`), Open Cards (`اكشف الورق`).
- * - Phone: vertical layout; Tablet/Desktop: horizontal layout; 0.4s slide animation.
+ * - Phone: vertical layout; Tablet/Desktop: horizontal layout.
  * - Zero offender picker, zero violation picker, zero slider input, zero proof selector, zero cancel/confirm.
  * - No sound on toggle/open (detailed board open sound plays when the inspection opens).
  */
@@ -52,7 +54,7 @@ export const QaydCatchTray: React.FC<QaydCatchTrayProps> = ({
       data-testid="qayd-catching-panel"
       data-orientation={isVertical ? 'vertical' : 'horizontal'}
       className={[
-        'tray animate-catch-slide w-full px-4 pt-3 pb-5 flex items-stretch justify-center gap-3 select-none',
+        'tray animate-sawa-slide w-full p-4 pb-6 flex items-stretch justify-center gap-3 select-none',
         isVertical ? 'flex-col gap-4!' : 'flex-row',
       ].join(' ')}
     >
@@ -64,8 +66,8 @@ export const QaydCatchTray: React.FC<QaydCatchTrayProps> = ({
           disabled={!buttons.openCardsEnabled}
           onClick={() => onCatchAction(buildCatchPayload('open_cards'))}
           className={[
-            'flex-1 rounded-2xl text-[34px] font-bold',
-            isVertical ? 'h-[96px] w-full flex-none!' : 'h-[96px]',
+            'flex-1 h-[114px] rounded-2xl text-[38px] font-bold',
+            isVertical ? 'w-full flex-none!' : '',
             buttons.openCardsEnabled
               ? 'btn-sand cursor-pointer'
               : 'btn-night',
@@ -83,8 +85,8 @@ export const QaydCatchTray: React.FC<QaydCatchTrayProps> = ({
           disabled={!buttons.wrongSawaEnabled}
           onClick={() => onCatchAction(buildCatchPayload('wrong_sawa'))}
           className={[
-            'flex-1 rounded-2xl text-[34px] font-bold',
-            isVertical ? 'h-[96px] w-full flex-none!' : 'h-[96px]',
+            'flex-1 h-[114px] rounded-2xl text-[38px] font-bold',
+            isVertical ? 'w-full flex-none!' : '',
             buttons.wrongSawaEnabled
               ? 'btn-sand cursor-pointer'
               : 'btn-night',
@@ -102,8 +104,8 @@ export const QaydCatchTray: React.FC<QaydCatchTrayProps> = ({
           disabled={!buttons.wrongEkkaEnabled}
           onClick={() => onCatchAction(buildCatchPayload('wrong_ekka'))}
           className={[
-            'flex-1 rounded-2xl text-[34px] font-bold',
-            isVertical ? 'h-[96px] w-full flex-none!' : 'h-[96px]',
+            'flex-1 h-[114px] rounded-2xl text-[38px] font-bold',
+            isVertical ? 'w-full flex-none!' : '',
             buttons.wrongEkkaEnabled
               ? 'btn-sand cursor-pointer'
               : 'btn-night',
@@ -144,25 +146,60 @@ const SeatCompassDots: React.FC<{ relPos: 'bottom' | 'right' | 'top' | 'left' }>
   </span>
 );
 
-const HOKM_QAYD_TYPES: { type: ViolationType; label: string }[] = [
-  { type: 'NO_FOLLOW_SUIT', label: 'قاطع' },
-  { type: 'CLOSED_HOKM_LEAD', label: 'ربع في الدبل' },
-  { type: 'NO_OVERTRUMP', label: 'ما كبر بحكم' },
-  { type: 'NO_TRUMP_CUT', label: 'ما دق بحكم' },
+const HOKM_QAYD_TYPES: { type: ViolationType; label: string; meaning: string }[] = [
+  { type: 'NO_FOLLOW_SUIT', label: 'قاطع', meaning: 'كان معه نفس النوع وما لعبه' },
+  { type: 'CLOSED_HOKM_LEAD', label: 'ربع في الدبل', meaning: 'بدأ بالحكم والدبل مقفول' },
+  { type: 'NO_OVERTRUMP', label: 'ما كبر بحكم', meaning: 'كان معه حكم أكبر وما لعبه' },
+  { type: 'NO_TRUMP_CUT', label: 'ما دق بحكم', meaning: 'ما عنده النوع، ومعه حكم وما لعبه' },
 ];
 
 const CARD_TILTS = [-4, -1.4, 1.4, 4];
 
-/** Gold mark on the two cards a Qayd is about: the wrong card and the card that proves it. */
-const PickedMark: React.FC<{ label: string }> = ({ label }) => (
+/** Marks the two cards a Qayd is about: the wrong card in red, the card that proves it in gold. */
+const PickedMark: React.FC<{ proof?: boolean }> = ({ proof = false }) => (
   <span
+    data-picked
     aria-hidden="true"
-    className="pointer-events-none absolute inset-0 z-50 flex items-end justify-center rounded-[10px] bg-[#eab43c]/30 pb-3"
+    className="pointer-events-none absolute -inset-1 z-50 flex items-end rounded-[12px] border-6 border-[var(--line)]"
   >
-    <span dir={dir()} className="team-us rounded-full px-3 text-[25px] font-bold leading-[36px] shadow">
-      {label}
+    <span
+      dir={dir()}
+      className={`w-full border-t-4 border-[var(--line)] text-center text-[27px] font-bold leading-[44px] ${proof ? 'team-us' : 'bg-[var(--accent)] text-white'}`}
+    >
+      {proof ? t('الدليل') : t('الغلط')}
     </span>
   </span>
+);
+
+/** One of the things to pick, in order. Pressing one already picked goes back to it. */
+const QaydStep: React.FC<{
+  n: number;
+  label: string;
+  value: React.ReactNode;
+  current: boolean;
+  onClick: () => void;
+}> = ({ n, label, value, current, onClick }) => (
+  <button
+    type="button"
+    disabled={!value}
+    aria-current={current ? 'step' : undefined}
+    onClick={onClick}
+    className={`h-[106px] min-w-0 rounded-2xl border-4 border-[var(--line)] px-2 font-bold ${
+      current ? 'team-us' : value ? 'bg-[#f8ebcf] text-[var(--night-700)] cursor-pointer' : 'bg-[var(--night-700)] text-[#a39379]'
+    }`}
+  >
+    <span className="block truncate text-[25px] leading-[36px]">
+      {n}. {label}
+    </span>
+    <span className="block truncate text-[31px] leading-[44px]">{value || (current ? '...' : '—')}</span>
+  </button>
+);
+
+const CardName: React.FC<{ card: Card }> = ({ card }) => (
+  <bdi dir="ltr" className={card.suit === 'hearts' || card.suit === 'diamonds' ? 'text-red-600' : ''}>
+    {card.rank}
+    {SUIT_SYMBOLS[card.suit]}
+  </bdi>
 );
 
 interface QaydInspectModalProps {
@@ -186,7 +223,7 @@ interface SelectedCheat {
  * - No highlighting — all cards look identical so the player must identify
  *   the offending card and proof card themselves
  */
-export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
+const QaydWindow: React.FC<QaydInspectModalProps> = ({
   match,
   layoutMode,
   onSubmitQayd,
@@ -197,21 +234,32 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
   const isReview = match.phase === 'qayd_review' && Boolean(round?.qaydSession);
   const isVerdict = match.phase === 'qayd_verdict' && Boolean(round?.qaydResult);
 
-  const [violationType, setViolationType] = useState<ViolationType>('NO_FOLLOW_SUIT');
+  // In Sun the only way to cheat is not following suit. In Hokm the player says which it was.
+  const firstType = round?.mode === 'hokm' ? null : 'NO_FOLLOW_SUIT';
+  const [violationType, setViolationType] = useState<ViolationType | null>(firstType);
   const [cheatCard, setCheatCard] = useState<SelectedCheat | null>(null);
   const [proofCardId, setProofCardId] = useState<string | null>(null);
   const dialog = useDialog(isReview || isVerdict, isVerdict ? onDismissVerdict : undefined);
 
   useEffect(() => {
-    setViolationType('NO_FOLLOW_SUIT');
+    setViolationType(firstType);
     setCheatCard(null);
     setProofCardId(null);
   }, [round?.qaydSession?.openedAt, match.phase]);
 
   // The marked card may be in a late trick, below the fold.
   useEffect(() => {
-    if (isVerdict) dialog.ref.current?.querySelector('.card-queued')?.scrollIntoView({ block: 'center' });
+    if (isVerdict) dialog.ref.current?.querySelector('[data-picked]')?.scrollIntoView({ block: 'center' });
   }, [isVerdict, dialog.ref]);
+
+  // Bring what the next step is about into view: the wrong card, then the hand that may hold the proof.
+  const offender = cheatCard && violationType && violationType !== 'CLOSED_HOKM_LEAD' ? cheatCard.seat : null;
+  useEffect(() => {
+    if (!cheatCard) return;
+    dialog.ref.current
+      ?.querySelector(offender === null ? '[data-picked]' : `[data-testid="qayd-hand-seat-${offender}"]`)
+      ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [cheatCard, offender, dialog.ref]);
 
   const tricksList = useMemo(() => {
     if (!round) return [];
@@ -259,7 +307,32 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
   const canSubmit =
     isAccuser &&
     cheatCard !== null &&
+    violationType !== null &&
     (!needsProofCard || proofCardId !== null);
+
+  const step = !cheatCard
+    ? 'card'
+    : !violationType
+      ? 'type'
+      : needsProofCard && !proofCardId
+        ? 'proof'
+        : 'ready';
+
+  const allCards = [...tricksList.flatMap((trick) => trick.plays.map((p) => p.card)), ...Object.values(round.revealedHands).flat()];
+  const pickedCard = allCards.find((c) => c.id === cheatCard?.cardId);
+  const pickedProof = allCards.find((c) => c.id === proofCardId);
+  const pickingProof = cheatCard !== null && violationType !== null && needsProofCard;
+
+  const instruction = () => {
+    if (step === 'card') return t('اضغط الورقة الغلط من ورق الخصم');
+    if (step === 'type') return t('وش المخالفة؟');
+    if (step === 'ready') return t('جاهز — اضغط «قيد» بالأسفل');
+    const name = nameOf(match.players[cheatCard!.seat]);
+    if (violationType === 'NO_OVERTRUMP') return t('اضغط حكم أكبر كان مع {0}', name);
+    if (violationType === 'NO_TRUMP_CUT') return t('اضغط ورقة حكم كانت مع {0}', name);
+    const led = tricksList.find((trick) => trick.index === cheatCard!.trickIndex)!.plays[0].card.suit;
+    return t('اضغط ورقة {0} كانت مع {1}', SUIT_SYMBOLS[led], name);
+  };
 
   const cheatCardId = isVerdict ? verdict?.offendingCardId : cheatCard?.cardId;
   const shownProofId = isVerdict ? verdict?.proofCardId : proofCardId;
@@ -283,13 +356,7 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
       return;
     }
 
-    // If the offending card is already selected and player clicks a later trick card by the same opponent -> pick as proof card
-    if (
-      cheatCard &&
-      needsProofCard &&
-      play.seat === cheatCard.seat &&
-      trickIndex > cheatCard.trickIndex
-    ) {
+    if (pickingProof) {
       setProofCardId((prev) => (prev === play.card.id ? null : play.card.id));
       return;
     }
@@ -300,15 +367,14 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
   };
 
   const handleCardInRevealedHandClick = (seat: Seat, card: Card) => {
-    if (!isAccuser || !cheatCard || !needsProofCard) return;
-    if (seat !== cheatCard.seat) return; // Proof card must belong to the accused opponent
+    if (!isAccuser || !pickingProof || seat !== cheatCard.seat) return; // Proof card must belong to the accused opponent
     // Card-pick click.
     soundEngine.playCatchCardClick();
     setProofCardId((prev) => (prev === card.id ? null : card.id));
   };
 
   const handleSubmit = () => {
-    if (!canSubmit || !cheatCard) return;
+    if (!canSubmit || !cheatCard || !violationType) return;
     onSubmitQayd({
       trickIndex: cheatCard.trickIndex,
       offenderSeat: cheatCard.seat,
@@ -338,96 +404,65 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
         dir={dir()}
         className={`tray animate-modal-in ${isPhone ? 'w-[940px]' : 'w-[1300px]'} max-h-[92%] land:max-h-full flex flex-col overflow-hidden select-none outline-none`}
       >
-        {/* TOP HEADER BAR */}
         {isVerdict && verdict ? (
-          /* Verdict Header */
-          <div className="shrink-0 px-6 py-4 land:py-2 bg-[var(--night-800)] border-b border-white/10 grid grid-cols-2 gap-4 items-center">
-            <div className="min-h-[74px] rounded-2xl bg-[var(--night-900)] px-4 flex items-center justify-center text-center text-[29px] leading-tight font-bold">
-              {verdict.violationType === 'WRONG_SAWA'
-                ? t('تقييد سوا')
-                : verdict.violationType
-                  ? t('نوع القيد : {0}', t(VIOLATION_LABELS_AR[verdict.violationType]))
-                  : t('نوع القيد :')}
+          <div
+            data-testid="qayd-verdict-banner"
+            className={`shrink-0 px-6 py-4 land:py-2 border-b-4 border-[var(--line)] text-center font-bold ${
+              verdict.valid ? 'team-us' : 'bg-[#e3d0a6] text-[var(--night-700)]'
+            }`}
+          >
+            <div className="flex items-center justify-center gap-3 text-[44px] leading-tight">
+              {verdict.valid ? <Check className="h-12 w-12" strokeWidth={3.5} /> : <X className="h-12 w-12" strokeWidth={3.5} />}
+              {verdict.valid ? t('قيد صحيح') : t('قيد خاطئ')}
             </div>
-            <div
-              data-testid="qayd-verdict-banner"
-              className={[
-                'min-h-[74px] rounded-2xl px-4 flex items-center justify-center text-center text-[31px] leading-tight font-bold',
-                verdict.valid
-                  ? 'team-us'
-                  : 'bg-[#ead7b0] text-[var(--night-700)]',
-              ].join(' ')}
-            >
-              {verdict.valid
-                ? verdict.violationType === 'WRONG_SAWA'
-                  ? t('قيد صحيح')
-                  : t('نتيجة القيد: صحيح')
-                : verdict.summaryAr.includes('لا يوجد غش')
-                  ? t('لا يوجد غش')
-                  : t('نتيجة القيد: خاطئ')}
-            </div>
+            <div className="mt-1 text-[30px] leading-snug">{t(verdict.summaryAr)}</div>
           </div>
         ) : (
-          /* Live Inspection Header */
-          <div className="shrink-0 px-6 py-4 land:py-2 bg-[var(--night-800)] border-b border-white/10 flex flex-col gap-3 land:gap-2">
-            <div className="grid grid-cols-[0.85fr_1.15fr] gap-4 items-center">
-              <div className="min-h-[72px] rounded-2xl bg-[var(--night-900)] px-3 flex items-center justify-center text-center text-[28px] leading-tight font-bold">
-                {isHokm ? t('نوع القيد') : t('نوع القيد : قاطع')}
-              </div>
-              <div
-                data-testid="qayd-status-pill"
-                className="min-h-[72px] rounded-2xl bg-[var(--night-900)] px-3 flex items-center justify-center text-[29px] leading-tight font-bold text-center"
-              >
-                {!isAccuser ? (
-                  <span>{t('جاري فحص الأوراق...')}</span>
-                ) : !cheatCard ? (
-                  <span className="text-[#ffd56b]">{t('اختر الورقة التي تم الغش بها')}</span>
-                ) : needsProofCard && !proofCardId ? (
-                  <span className="text-[#ffd56b]">
-                    {t('اختر الورقة الدليل لـ')} {nameOf(match.players[cheatCard.seat])}
-                  </span>
-                ) : (
-                  <span className="text-[#ffd56b]">{t('جاهز — اضغط «قيد» بالأسفل')}</span>
+          <div className="shrink-0 px-6 py-4 land:py-2 bg-[var(--night-800)] border-b-4 border-[var(--line)] flex flex-col gap-2 land:grid land:grid-cols-2 land:items-center land:gap-5">
+            {isAccuser && (
+              <div className={`grid gap-3 ${isHokm ? 'grid-cols-3' : 'grid-cols-2'}`}>
+                <QaydStep
+                  n={1}
+                  label={t('الورقة الغلط')}
+                  value={pickedCard && <CardName card={pickedCard} />}
+                  current={step === 'card'}
+                  onClick={() => {
+                    setCheatCard(null);
+                    setProofCardId(null);
+                  }}
+                />
+                {isHokm && (
+                  <QaydStep
+                    n={2}
+                    label={t('المخالفة')}
+                    value={violationType && t(HOKM_QAYD_TYPES.find((h) => h.type === violationType)!.label)}
+                    current={step === 'type'}
+                    onClick={() => {
+                      setViolationType(null);
+                      setProofCardId(null);
+                    }}
+                  />
                 )}
-              </div>
-            </div>
-
-            {/* Hokm 4 Official Qayd Type Tabs (`قاطع | ربع في الدبل | ما كبر بحكم | ما دق بحكم`) */}
-            {isHokm && (
-              <div
-                data-testid="qayd-type-tabs"
-                className={`grid ${isPhone ? 'grid-cols-2' : 'grid-cols-4'} gap-x-3 gap-y-3.5 pb-1.5`}
-              >
-                {HOKM_QAYD_TYPES.map((item) => {
-                  const active = violationType === item.type;
-                  return (
-                    <button
-                      key={item.type}
-                      type="button"
-                      disabled={!isAccuser}
-                      data-testid={`qayd-type-${item.type}`}
-                      onClick={() => {
-                        if (!isAccuser) return;
-                        setViolationType(item.type);
-                        setProofCardId(null);
-                      }}
-                      className={[
-                        'h-[68px] land:h-[84px] rounded-2xl text-[28px] font-bold whitespace-nowrap',
-                        active
-                          ? 'btn-gold cursor-pointer'
-                          : 'btn-sand cursor-pointer',
-                      ].join(' ')}
-                    >
-                      {t(item.label)}
-                    </button>
-                  );
-                })}
+                <QaydStep
+                  n={isHokm ? 3 : 2}
+                  label={t('الدليل')}
+                  value={needsProofCard ? pickedProof && <CardName card={pickedProof} /> : t('بدون')}
+                  current={step === 'proof'}
+                  onClick={() => setProofCardId(null)}
+                />
               </div>
             )}
+            <div
+              data-testid="qayd-status-pill"
+              role="status"
+              className="min-h-[56px] flex items-center justify-center text-center text-[34px] leading-tight font-bold text-[#ffd56b]"
+            >
+              {isAccuser ? instruction() : t('جاري فحص الأوراق...')}
+            </div>
           </div>
         )}
 
-        {/* Scrollable body: played tricks + 4-player revealed HANDS grid */}
+        {/* Scrollable body: played tricks, then the cards left in each hand */}
         <div
           data-testid="qayd-tricks-list"
           className="flex-1 min-h-0 overflow-y-auto px-6 py-4 land:py-2 flex flex-col gap-4 land:gap-3"
@@ -439,7 +474,7 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
               <div
                 key={trick.index}
                 data-testid={`qayd-trick-${trick.index}`}
-                className="rounded-2xl bg-[var(--night-900)] overflow-hidden"
+                className="rounded-2xl border-4 border-[var(--line)] bg-[var(--night-800)] overflow-hidden"
               >
                 <div className="bg-[var(--night-500)] px-5 py-1 text-[28px] font-bold">
                   {t('الأكلة')} {trick.index + 1}
@@ -453,14 +488,19 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
                     const isOpponentPlay = teamOf(play.seat) !== accuserTeam;
                     const isCheat = cheatCardId === play.card.id;
                     const isProof = shownProofId === play.card.id && !isCheat;
-                    const canClick = isAccuser && isOpponentPlay;
+                    const canClick =
+                      isAccuser &&
+                      isOpponentPlay &&
+                      (!pickingProof ||
+                        isCheat ||
+                        (play.seat === cheatCard.seat && trick.index > cheatCard.trickIndex));
                     const tilt = CARD_TILTS[idx % CARD_TILTS.length];
                     const playerName = nameOf(match.players[play.seat]);
 
                     return (
                       <div
                         key={`${trick.index}-${play.seat}-${play.card.id}`}
-                        className="flex flex-col items-center gap-1.5"
+                        className={`flex flex-col items-center gap-1.5 transition-opacity duration-150 ${isAccuser && pickingProof && !canClick ? 'opacity-40' : ''}`}
                       >
                         <div
                           style={{
@@ -480,19 +520,16 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
                                 : undefined
                             }
                             style={cardSize}
-                            className={`hover:!translate-y-0 ${isCheat || isProof ? 'card-queued' : ''}`}
+                            className="hover:!translate-y-0"
                           />
-                          {isCheat && <PickedMark label={t('الغش')} />}
-                          {isProof && <PickedMark label={t('الدليل')} />}
+                          {isCheat && <PickedMark />}
+                          {isProof && <PickedMark proof />}
                         </div>
                         <span
                           dir={dir()}
-                          className={[
-                            'px-3 rounded-full text-[26px] font-bold max-w-[176px] truncate',
-                            isCheat || isProof
-                              ? 'team-us'
-                              : 'bg-[var(--night-600)]',
-                          ].join(' ')}
+                          className={`px-2.5 rounded-full font-bold truncate ${isPhone ? 'max-w-[176px] text-[26px]' : 'max-w-[134px] px-1.5! text-[21px]'} ${
+                            isOpponentPlay ? 'bg-[#f8ebcf] text-[var(--night-700)]' : 'bg-[var(--night-600)]'
+                          }`}
                         >
                           {playerName}
                         </span>
@@ -514,22 +551,18 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
               {handGridSeats.map(({ seat, rel }) => {
                 const p = match.players[seat];
                 const cards = round.revealedHands[seat] ?? [];
-                const isOffenderHand =
-                  isAccuser &&
-                  cheatCard !== null &&
-                  needsProofCard &&
-                  seat === cheatCard.seat;
+                const isOffenderHand = isAccuser && pickingProof && seat === cheatCard.seat;
 
                 return (
                   <div
                     key={seat}
                     data-testid={`qayd-hand-seat-${seat}`}
                     className={[
-                      'rounded-2xl bg-[var(--night-900)] border-2 overflow-hidden',
-                      isOffenderHand ? 'border-[#eab43c]' : 'border-transparent',
+                      'rounded-2xl border-4 border-[var(--line)] bg-[var(--night-800)] overflow-hidden transition-opacity duration-150',
+                      isAccuser && pickingProof && !isOffenderHand ? 'opacity-40' : '',
                     ].join(' ')}
                   >
-                    <div className="bg-[var(--night-500)] px-4 py-1 flex items-center justify-between">
+                    <div className={`px-4 py-1 flex items-center justify-between ${isOffenderHand ? 'team-us' : 'bg-[var(--night-500)]'}`}>
                       <span className="text-[28px] font-bold truncate">
                         {nameOf(p)}
                       </span>
@@ -561,9 +594,9 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
                                     : undefined
                                 }
                                 style={isPhone ? { width: '126px', height: '187px' } : { width: '86px', height: '128px' }}
-                                className={`hover:!translate-y-0 ${isProof ? 'card-queued' : ''}`}
+                                className="hover:!translate-y-0"
                               />
-                              {isProof && <PickedMark label={t('الدليل')} />}
+                              {isProof && <PickedMark proof />}
                             </div>
                           );
                         })
@@ -576,8 +609,28 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
           </div>
         </div>
 
-        {/* Bottom FOOTER BAR */}
-        <div className="shrink-0 px-6 py-4 land:pt-2 land:pb-3 bg-[var(--night-800)] border-t border-white/10 flex items-center justify-between gap-4">
+        {/* What was wrong with the card: near the thumb, and only while it is being asked */}
+        {isAccuser && isHokm && step === 'type' && (
+          <div
+            data-testid="qayd-type-tabs"
+            className={`animate-sawa-slide shrink-0 border-t-4 border-[var(--line)] bg-[var(--night-600)] px-5 pt-5 pb-7 grid gap-x-4 gap-y-5 ${isPhone ? 'grid-cols-2' : 'grid-cols-4'}`}
+          >
+            {HOKM_QAYD_TYPES.map((item) => (
+              <button
+                key={item.type}
+                type="button"
+                data-testid={`qayd-type-${item.type}`}
+                onClick={() => setViolationType(item.type)}
+                className="btn-sand min-h-[136px] rounded-2xl px-3 py-2 font-bold cursor-pointer"
+              >
+                <span className="block text-[34px] leading-tight">{t(item.label)}</span>
+                <span className="mt-1 block text-[26px] leading-tight">{t(item.meaning)}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="shrink-0 px-6 pt-4 pb-6 land:pt-2 land:pb-4 bg-[var(--night-800)] border-t-4 border-[var(--line)] flex items-center justify-between gap-4">
           <div className="flex items-center gap-3.5 min-w-0">
             {isReview && session && (
               <div className="relative w-[72px] h-[72px] rounded-full bg-black/75 flex items-center justify-center shrink-0">
@@ -598,7 +651,7 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
               type="button"
               data-testid="qayd-close-btn"
               onClick={onDismissVerdict}
-              className="btn-gold px-14 py-3.5 land:h-[100px] rounded-2xl text-[34px] font-bold cursor-pointer"
+              className="btn-gold px-14 h-[114px] land:h-[96px] rounded-2xl text-[38px] font-bold cursor-pointer"
             >
               {t('إغلاق')}
             </button>
@@ -608,10 +661,11 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
                 type="button"
                 data-testid="qayd-no-cheat-btn"
                 onClick={onCancelQayd}
-                className="btn-sand px-6 py-3.5 land:h-[100px] rounded-2xl text-[30px] font-bold whitespace-nowrap cursor-pointer"
+                className="btn-sand px-6 h-[114px] land:h-[96px] rounded-2xl text-[32px] leading-tight font-bold whitespace-nowrap cursor-pointer"
                 title={t('إنهاء القيد بدون مخالفة')}
               >
                 {t('لا يوجد غش')}
+                <span className="block text-[25px]">{t('تنحسب عليك')}</span>
               </button>
               <button
                 type="button"
@@ -619,7 +673,7 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
                 disabled={!canSubmit}
                 onClick={handleSubmit}
                 className={[
-                  'px-11 py-3.5 land:h-[100px] rounded-2xl text-[34px] font-bold',
+                  'px-12 h-[114px] land:h-[96px] rounded-2xl text-[38px] font-bold',
                   canSubmit
                     ? 'btn-gold cursor-pointer'
                     : 'btn-night',
@@ -637,6 +691,13 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
       </div>
     </div>
   );
+};
+
+export const QaydInspectModal: React.FC<QaydInspectModalProps> = (props) => {
+  const { phase, round } = props.match;
+  const open =
+    (phase === 'qayd_review' && Boolean(round?.qaydSession)) || (phase === 'qayd_verdict' && Boolean(round?.qaydResult));
+  return <Leaving>{open && <QaydWindow {...props} />}</Leaving>;
 };
 
 export const QaydModal = QaydCatchTray;

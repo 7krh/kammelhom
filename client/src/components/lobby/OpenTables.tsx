@@ -2,23 +2,7 @@ import React from 'react';
 import { Clock, Eye, Lock, Plus } from 'lucide-react';
 import type { PublicRoomSummary } from '../../net/useGameSocket';
 import { t } from '../../i18n';
-import { Avatar } from './LobbyParts';
-
-/** A small rug with its four places empty. */
-const EmptyTable: React.FC = () => (
-  <svg viewBox="0 0 120 120" className="h-24 short:h-20 lg:h-40 shrink-0" aria-hidden="true" fill="none">
-    <g stroke="#7d684c" strokeWidth="2" strokeDasharray="4 4">
-      <circle cx="60" cy="12" r="10" />
-      <circle cx="60" cy="108" r="10" />
-      <circle cx="12" cy="60" r="10" />
-      <circle cx="108" cy="60" r="10" />
-    </g>
-    <rect x="30" y="30" width="60" height="60" rx="3" fill="#17110d" stroke="#c9973a" strokeWidth="2" />
-    <path d="M60 37 83 60 60 83 37 60z" stroke="#c9973a" strokeWidth="2" />
-    <path d="M60 47 73 60 60 73 47 60z" fill="#e3ac36" />
-    <path d="M60 54 66 60 60 66 54 60z" fill="#f8ebcf" />
-  </svg>
-);
+import { Avatar, Places, useGlide } from './LobbyParts';
 
 export const canSit = (room: PublicRoomSummary) => room.phase === 'waiting' && room.openSeats > 0;
 
@@ -31,7 +15,7 @@ const TableRow: React.FC<{ room: PublicRoomSummary; connected: boolean; onJoin: 
   return (
     <li
       data-testid={`session-card-${room.roomId}`}
-      className="shrink-0 rounded-xl bg-[var(--night-500)] px-2.5 lg:px-4 py-2 lg:py-3 flex items-center gap-2.5 lg:gap-4"
+      className="animate-fade-in shrink-0 rounded-xl bg-[var(--night-500)] px-2.5 lg:px-4 py-2 lg:py-3 flex items-center gap-2.5 lg:gap-4"
     >
       <Avatar name={room.hostName} url={room.hostAvatarUrl} />
       <div className="flex-1 min-w-0">
@@ -50,7 +34,7 @@ const TableRow: React.FC<{ room: PublicRoomSummary; connected: boolean; onJoin: 
             {[0, 1, 2, 3].map((i) => (
               <span
                 key={i}
-                className={`w-2.5 h-2.5 rotate-45 border border-[#e3ac36] ${i < room.playerCount ? 'bg-[#e3ac36]' : ''}`}
+                className={`w-2.5 h-2.5 rotate-45 rounded-[2px] ${i < room.playerCount ? 'bg-[#e3ac36]' : 'bg-[var(--night-900)]'}`}
               />
             ))}
           </span>
@@ -89,25 +73,25 @@ interface OpenTablesProps {
 
 /** Tables anyone can join come first, then the ones to watch. The server keeps the list fresh. */
 export const OpenTables: React.FC<OpenTablesProps> = ({ rooms, connected, onJoin, onOpen }) => {
+  const list = useGlide<HTMLUListElement>();
   const free = rooms.filter(canSit).length;
   const sorted = [...rooms].sort((a, b) => Number(canSit(b)) - Number(canSit(a)));
   return (
     <section className="lobby-panel sm:h-0 sm:min-h-full flex flex-col" aria-labelledby="open-tables">
-      <div className="lobby-weave" />
       <h2 id="open-tables" className="px-4 lg:px-5 min-h-12 lg:min-h-14 flex items-center text-base lg:text-lg font-bold shrink-0">
         {t('جلسات مفتوحة')}
-        {free > 0 && <span className="ms-2 text-[#f0c662]">{free}</span>}
+        {free > 0 && <span className="ms-2 min-w-6 h-6 px-1.5 rounded-full bg-[#f8ebcf] text-[var(--night-700)] text-sm flex items-center justify-center">{free}</span>}
       </h2>
-      <div data-testid="sessions-list" className="flex-1 min-h-0 overflow-y-auto border-t border-[var(--night-400)] bg-black/15 flex flex-col">
+      <div data-testid="sessions-list" className="flex-1 min-h-0 lobby-scroll border-t-2 border-[var(--line)] bg-black/15 flex flex-col">
         {rooms.length === 0 ? (
-          <div className="flex-1 flex flex-col items-center justify-center gap-3 p-4 pb-5 text-center text-sm lg:text-base font-semibold text-[#d9c7a4]">
-            <EmptyTable />
-            {connected ? t('ما فيه جلسات مفتوحة الحين') : t('جاري الاتصال...')}
+          <div className="flex-1 flex sm:flex-col items-center sm:justify-center gap-3 p-3 pb-3.5 sm:p-4 sm:pb-5 sm:text-center text-sm lg:text-base font-semibold leading-snug text-[#d9c7a4]">
+            <Places accepted={0} className="h-13 sm:h-20 lg:h-32" />
+            <span className="max-sm:flex-1">{connected ? t('ما فيه جلسات مفتوحة الحين') : t('جاري الاتصال...')}</span>
             {connected && (
               <button
                 type="button"
                 onClick={onOpen}
-                className="btn-sand h-11 px-5 rounded-xl text-sm lg:text-base font-bold flex items-center gap-1.5 cursor-pointer"
+                className="btn-sand h-11 px-3 sm:px-5 shrink-0 rounded-xl text-sm lg:text-base font-bold flex items-center gap-1.5 cursor-pointer"
               >
                 <Plus className="w-5 h-5" />
                 {t('افتح أول جلسة')}
@@ -115,7 +99,7 @@ export const OpenTables: React.FC<OpenTablesProps> = ({ rooms, connected, onJoin
             )}
           </div>
         ) : (
-          <ul className="p-2 lg:p-4 flex flex-col gap-2 lg:gap-2.5">
+          <ul ref={list} className="relative p-2 lg:p-4 flex flex-col gap-2 lg:gap-2.5">
             {sorted.map((room) => (
               <TableRow key={room.roomId} room={room} connected={connected} onJoin={onJoin} />
             ))}

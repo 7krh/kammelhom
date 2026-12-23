@@ -141,6 +141,9 @@ export interface JoinAnswer {
   error?: string;
 }
 
+/** A state waits at most this long for the `room:meta` that belongs to it. */
+const META_WAIT_MS = 400;
+
 const QUEUE_ENDED = {
   declined: 'طلعت من البحث',
   other_declined: 'أحد اللاعبين ما قبل، ورجعناك للبحث',
@@ -188,6 +191,20 @@ export function useGameSocket(session: string | null, discordInstanceId?: string
   /** Newest chat message seen. Undefined until the first list after joining. */
   const lastChatIdRef = useRef<string | null | undefined>(undefined);
   const mySeatRef = useRef<Seat>(0);
+  /** The newest state, until the `room:meta` sent right after it arrives. */
+  const heldRef = useRef<{ view: ClientMatchView; timer: number } | null>(null);
+
+  const dropHeld = () => {
+    if (heldRef.current) window.clearTimeout(heldRef.current.timer);
+    heldRef.current = null;
+  };
+  const showHeld = () => {
+    const view = heldRef.current?.view;
+    dropHeld();
+    if (!view) return;
+    setMatch(view);
+    setActiveRoomId(view.phase === 'match_over' ? null : view.roomId);
+  };
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -250,8 +267,10 @@ export function useGameSocket(session: string | null, discordInstanceId?: string
     socket.on('game:state', (view: ClientMatchView) => {
       audioRef.current.onState(view);
       mySeatRef.current = view.viewerSeat;
-      setMatch(view);
-      setActiveRoomId(view.phase === 'match_over' ? null : view.roomId);
+      // A finished trick has left the state and is only in the meta: shown apart, its cards would
+      // vanish for a moment and then fly in again.
+      dropHeld();
+      heldRef.current = { view, timer: window.setTimeout(showHeld, META_WAIT_MS) };
     });
 
     socket.on('queue:status', setQueue);
@@ -279,6 +298,7 @@ export function useGameSocket(session: string | null, discordInstanceId?: string
     // Taken out of the table, with the reason. Without one, the same account opened it in another tab
     socket.on('room:replaced', (why?: { error: string }) => {
       soundEngine.cancelAll();
+      dropHeld();
       setMatch(null);
       setMeta(EMPTY_META);
       if (why) setActiveRoomId(null);
@@ -292,11 +312,13 @@ export function useGameSocket(session: string | null, discordInstanceId?: string
       if (shouldPing(newest, lastChatIdRef.current, mySeat)) soundEngine.playChatPing();
       lastChatIdRef.current = newest?.id ?? null;
       audioRef.current.onMeta(incomingMeta);
+      showHeld();
       setMeta(incomingMeta);
     });
 
     return () => {
       soundEngine.cancelAll();
+      dropHeld();
       socket.disconnect();
     };
   }, [session, showToast]);
@@ -554,6 +576,7 @@ export function useGameSocket(session: string | null, discordInstanceId?: string
     soundEngine.cancelAll();
     socketRef.current?.emit('room:leave');
     refreshRooms(); // the list is not sent during a game
+    dropHeld();
     setMatch(null);
     setMeta(EMPTY_META);
     setActiveRoomId(null);

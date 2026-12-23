@@ -174,6 +174,8 @@ async function verifyViewport(browser, { name, width, height, expectedMode }) {
       // If it's viewer's turn to lead Trick 1, click rightmost playable hand card (topmost z-index in fan)
       const playableCard = page.locator('[data-testid="player-hand"] button:not([disabled])').last();
       if (await playableCard.isVisible().catch(() => false)) {
+        // The first tap raises the card, the second plays it
+        await playableCard.click({ timeout: 2000 }).catch(() => {});
         await playableCard.click({ timeout: 2000 }).catch(() => {});
       }
       await page.waitForTimeout(750);

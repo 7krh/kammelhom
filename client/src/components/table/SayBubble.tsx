@@ -11,17 +11,9 @@ export const SayBubble: React.FC<{ callout: Callout; className?: string }> = ({
   return (
     <div
       dir={dir()}
-      className={`relative rounded-2xl say px-6 py-1 font-bold ${callout.kind === 'double' ? 'say-double' : ''} ${className}`}
+      className={`rounded-[18px] say px-6 py-1 font-bold ${callout.kind === 'double' ? 'say-double' : ''} ${className}`}
     >
-      {callout.kind !== 'info' && (
-        <img
-          src="assets/fx/star-glow.webp"
-          alt=""
-          draggable={false}
-          className="pointer-events-none absolute -inset-4 w-[calc(100%+32px)] h-[calc(100%+32px)] max-w-none object-contain animate-word-burst"
-        />
-      )}
-      <span className="relative z-10">
+      <span>
         {words}
         <span className={suit === '♥' || suit === '♦' ? 'text-red-600' : ''}>{suit}</span>
       </span>

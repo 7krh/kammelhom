@@ -415,28 +415,29 @@ describe('@kammelhom/server HTTP & Socket.IO integration', () => {
       expect((await new Promise<{ ok: boolean }>((r) => s1.emit('game:bid', { action: 'pass' }, r))).ok).toBe(true);
       expect((await new Promise<{ ok: boolean }>((r) => s2.emit('game:bid', { action: 'hokm' }, r))).ok).toBe(true);
       await waitFor(() => latestBySeat[3]?.round?.biddingPhase === 'hokm_ask', 'hokm_ask seat 3');
-      expect(latestBySeat[3]!.round!.allowedBidding.actions).toEqual(['pass', 'sun', 'ashkal', 'double']);
+      const onAce = latestBySeat[3]!.round!.floorCard!.rank === 'A'; // then nobody may call Ashkal
+      expect(latestBySeat[3]!.round!.allowedBidding.actions).toEqual(['pass', 'sun', ...(onAce ? [] : ['ashkal']), 'double']);
       expect((await new Promise<{ ok: boolean }>((r) => s3.emit('game:bid', { action: 'wala' }, r))).ok).toBe(false);
       expect((await new Promise<{ ok: boolean }>((r) => s3.emit('game:bid', { action: 'pass' }, r))).ok).toBe(true);
 
       await waitFor(() => latestBySeat[0]?.round?.turnSeat === 0 && latestBySeat[0]?.round?.biddingPhase === 'hokm_ask', 'hokm_ask seat 0');
       // Partner cannot Double in HOKM_ASK, but dealer CAN call Ashkal
-      expect(latestBySeat[0]!.round!.allowedBidding.actions).toEqual(['pass', 'sun', 'ashkal']);
+      expect(latestBySeat[0]!.round!.allowedBidding.actions).toEqual(['pass', 'sun', ...(onAce ? [] : ['ashkal'])]);
       expect((await new Promise<{ ok: boolean }>((r) => s0.emit('game:bid', { action: 'double' }, r))).ok).toBe(false);
-      expect((await new Promise<{ ok: boolean }>((r) => s0.emit('game:bid', { action: 'ashkal' }, r))).ok).toBe(true);
+      expect((await new Promise<{ ok: boolean }>((r) => s0.emit('game:bid', { action: onAce ? 'sun' : 'ashkal' }, r))).ok).toBe(true);
 
       // Qablak asks Seat 1 first (top priority), then Seat 3 (dealer-left, also Ashkal); no Wala
       await waitFor(() => latestBySeat[1]?.round?.biddingPhase === 'qablak', 'qablak seat 1');
       expect(latestBySeat[1]!.round!.allowedBidding.actions).toEqual(['qablak', 'pass']);
       expect((await new Promise<{ ok: boolean }>((r) => s1.emit('game:bid', { action: 'pass' }, r))).ok).toBe(true);
       await waitFor(() => latestBySeat[3]?.round?.biddingPhase === 'qablak' && latestBySeat[3]?.round?.turnSeat === 3, 'qablak seat 3');
-      expect(latestBySeat[3]!.round!.allowedBidding.actions).toEqual(['qablak', 'pass', 'ashkal']);
+      expect(latestBySeat[3]!.round!.allowedBidding.actions).toEqual(['qablak', 'pass', ...(onAce ? [] : ['ashkal'])]);
       expect((await new Promise<{ ok: boolean }>((r) => s3.emit('game:bid', { action: 'wala' }, r))).ok).toBe(false);
       expect((await new Promise<{ ok: boolean }>((r) => s3.emit('game:bid', { action: 'pass' }, r))).ok).toBe(true);
 
       await waitFor(() => latestBySeat[0]?.phase === 'playing', 'playing after ashkal');
       expect(latestBySeat[0]!.round!.mode).toBe('sun');
-      expect(latestBySeat[0]!.round!.ashkalUsed).toBe(true);
+      expect(latestBySeat[0]!.round!.ashkalUsed).toBe(!onAce);
       expect(latestBySeat[0]!.round!.buyerSeat).toBe(0);
       expect(latestBySeat[0]!.round!.myHand).toHaveLength(8);
     } finally {
@@ -499,7 +500,7 @@ describe('@kammelhom/server HTTP & Socket.IO integration', () => {
       await waitFor(() => viewsA[3]?.round?.biddingPhase === 'hokm_ask', 'roomA r2 hokm_ask');
 
       // In R2 HOKM_ASK, decline is Pass (not Wala)
-      expect(viewsA[3]!.round!.allowedBidding.actions).toEqual(['pass', 'sun', 'ashkal', 'double']);
+      expect(viewsA[3]!.round!.allowedBidding.actions.filter((a) => a !== 'ashkal')).toEqual(['pass', 'sun', 'double']);
       expect((await new Promise<{ ok: boolean }>((r) => roomA[3].emit('game:bid', { action: 'wala' }, r))).ok).toBe(false);
 
       // Seat 3 rejects malformed game:double, then doubles closed
@@ -622,8 +623,8 @@ describe('@kammelhom/server HTTP & Socket.IO integration', () => {
       expect((await new Promise<{ ok: boolean }>((r) => roomC[3].emit('game:bid', { action: 'pass' }, r))).ok).toBe(true);
       await waitFor(() => viewsC[0]?.round?.turnSeat === 0 && viewsC[0]?.round?.biddingPhase === 'hokm_ask', 'roomC partner hokm_ask');
 
-      // Seat 0 (partner of Seat 2, dealer) sees pass + sun + ashkal (no double) and overrides with Sun
-      expect(viewsC[0]!.round!.allowedBidding.actions).toEqual(['pass', 'sun', 'ashkal']);
+      // Seat 0 (partner of Seat 2, dealer) sees pass + sun, and Ashkal unless on an Ace (no double) and overrides with Sun
+      expect(viewsC[0]!.round!.allowedBidding.actions.filter((a) => a !== 'ashkal')).toEqual(['pass', 'sun']);
       expect((await new Promise<{ ok: boolean }>((r) => roomC[0].emit('game:bid', { action: 'sun' }, r))).ok).toBe(true);
       await waitFor(() => viewsC[3]?.round?.biddingPhase === 'qablak', 'roomC qablak');
       expect((await new Promise<{ ok: boolean }>((r) => roomC[1].emit('game:bid', { action: 'pass' }, r))).ok).toBe(true);

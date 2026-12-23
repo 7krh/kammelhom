@@ -9,7 +9,7 @@ export const Avatar: React.FC<{ name: string; url?: string; className?: string }
   className = 'w-11 h-11 text-lg',
 }) => (
   <span
-    className={`rounded-full border-2 border-[#f8ebcf] bg-[linear-gradient(#f0c662,#c98f22)] text-[#2c1e04] font-bold overflow-hidden shrink-0 flex items-center justify-center ${className}`}
+    className={`rounded-full border-2 border-[var(--line)] bg-[#e3ac36] text-[#2c1e04] font-bold overflow-hidden shrink-0 flex items-center justify-center ${className}`}
   >
     {url ? <img src={url} alt="" className="w-full h-full object-cover" /> : name.slice(0, 1)}
   </span>
@@ -119,6 +119,31 @@ export const SiteLinks: React.FC<{ className: string }> = ({ className }) => (
   </nav>
 );
 
+/** The rug with its four places: one lights up for everyone who is in. */
+export const Places: React.FC<{ accepted: number; className: string }> = ({ accepted, className }) => (
+  <svg viewBox="0 0 120 120" className={`shrink-0 ${className}`} aria-hidden="true" fill="none" strokeWidth="2.5">
+    {[
+      [60, 108],
+      [108, 60],
+      [60, 12],
+      [12, 60],
+    ].map(([cx, cy], i) => (
+      <circle
+        key={i}
+        cx={cx}
+        cy={cy}
+        r="10"
+        fill={i < accepted ? '#e3ac36' : 'none'}
+        stroke={i < accepted ? '#f8ebcf' : '#a08a66'}
+        strokeDasharray={i < accepted ? undefined : '4 4'}
+      />
+    ))}
+    <rect x="30" y="30" width="60" height="60" rx="8" fill="#f8ebcf" stroke="#140d08" />
+    <path d="M60 38 82 60 60 82 38 60z" fill="#2a211a" />
+    <path d="M60 48 72 60 60 72 48 60z" fill="#e3ac36" />
+  </svg>
+);
+
 interface LobbyDialogProps {
   title: React.ReactNode;
   testId: string;
@@ -127,6 +152,58 @@ interface LobbyDialogProps {
   /** Without it the window waits for an answer: no close button, and Escape does nothing. */
   onClose?: () => void;
   children: React.ReactNode;
+}
+
+const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** The window is gone at once, and a picture of it fades out on top. Works for every way of closing it. */
+function fadeOut(dialog: HTMLDialogElement) {
+  if (calm() || !('popover' in dialog)) return;
+  const home = dialog.parentElement!;
+  const picture = dialog.cloneNode(true) as HTMLDialogElement;
+  const panel = picture.firstElementChild as HTMLElement;
+  // It leaves from where it is, also when it was still coming in
+  const { opacity } = getComputedStyle(dialog);
+  const { transform } = getComputedStyle(dialog.firstElementChild!);
+  const scrolled = dialog.querySelector('.lobby-scroll')?.scrollTop ?? 0;
+  // After React is done: in development it closes and opens every window once
+  queueMicrotask(() => {
+    if (dialog.isConnected) return;
+    picture.removeAttribute('open');
+    picture.popover = 'manual';
+    picture.inert = true;
+    picture.style.cssText = panel.style.cssText = 'animation: none; pointer-events: none';
+    for (const el of [picture, ...picture.querySelectorAll('[id], [data-testid]')]) {
+      el.removeAttribute('id');
+      el.removeAttribute('data-testid');
+    }
+    (home.isConnected ? home : document.getElementById('root')!).append(picture);
+    picture.showPopover();
+    picture.querySelector('.lobby-scroll')!.scrollTop = scrolled;
+    const how = { duration: 150, easing: 'ease-out', fill: 'forwards' } as const;
+    panel.animate([{ transform }, { transform: 'translateY(10px) scale(0.97)' }], how);
+    picture.animate([{ opacity }, { opacity: 0 }], how).finished.finally(() => picture.remove());
+  });
+}
+
+/** Rows that change place slide there instead of jumping. */
+export function useGlide<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const tops = useRef(new Map<Element, number>());
+  useLayoutEffect(() => {
+    const now = new Map<Element, number>();
+    for (const row of (ref.current?.children ?? []) as Iterable<HTMLElement>) {
+      const before = tops.current.get(row);
+      now.set(row, row.offsetTop);
+      if (before === undefined || before === row.offsetTop || calm()) continue;
+      row.animate([{ transform: `translateY(${before - row.offsetTop}px)` }, { transform: 'none' }], {
+        duration: 220,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+      });
+    }
+    tops.current = now;
+  });
+  return ref;
 }
 
 /** A native dialog, so the browser handles Escape, keeps Tab inside and returns the focus after. */
@@ -145,7 +222,10 @@ export const LobbyDialog: React.FC<LobbyDialogProps> = ({
     dialog.showModal();
     // `data-quiet`: a phone would open its keyboard over the window
     (dialog.querySelector<HTMLElement>('input:not([data-quiet]), textarea') ?? dialog).focus();
-    return () => dialog.close();
+    return () => {
+      fadeOut(dialog);
+      dialog.close();
+    };
   }, []);
 
   return (
@@ -167,13 +247,13 @@ export const LobbyDialog: React.FC<LobbyDialogProps> = ({
         onClose?.();
       }}
       onClick={(e) => e.target === e.currentTarget && onClose?.()}
-      className="animate-fade-in fixed inset-0 w-screen h-dvh max-w-none max-h-none bg-black/60 outline-none flex items-center justify-center p-3 sm:p-4"
+      className="animate-fade-in fixed inset-0 w-screen h-dvh max-w-none max-h-none bg-black/65 outline-none flex items-center justify-center p-3 sm:p-4"
     >
       <div
         data-testid={testId}
         className={`lobby-panel animate-modal-in w-full max-h-full flex flex-col ${maxWidth}`}
       >
-        <div className="flex items-center justify-between gap-3 ps-5 pe-2.5 py-2 min-h-15 shrink-0">
+        <div className="flex items-center justify-between gap-3 ps-5 pe-2.5 py-1.5 min-h-14 shrink-0 border-b-2 border-[var(--line)] bg-[var(--night-600)]">
           <h2 id={`${testId}-title`} className="text-lg font-bold flex items-center gap-2 min-w-0">
             {title}
           </h2>
@@ -188,8 +268,7 @@ export const LobbyDialog: React.FC<LobbyDialogProps> = ({
             </button>
           )}
         </div>
-        <div className="lobby-weave" />
-        <div className="overflow-y-auto min-h-0 p-4 sm:p-5">{children}</div>
+        <div className="lobby-scroll min-h-0 p-4 sm:p-5">{children}</div>
       </div>
     </dialog>
   );

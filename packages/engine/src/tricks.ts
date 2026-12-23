@@ -54,7 +54,7 @@ export function computeTrickAbnat(
  * - Cutting (`NO_TRUMP_CUT` / ما دق بحكم) when opponent is winning in Hokm
  * - Over-trumping (`NO_OVERTRUMP` / ما كبر بحكم) when trump is led or cutting an opponent's trump
  * - Free discard (التهريب) when partner is winning the trick or when unable to beat opponent's trump
- * - Closed Hokm (`CLOSED_HOKM_LEAD` / ربع في الدبل) restriction on leading trump before trump is broken
+ * - Closed Hokm (`CLOSED_HOKM_LEAD` / ربع في الدبل) no leading trump, all round, while holding any other card
  *
  * House rules differ on two points. Here a player who follows a plain suit in Hokm need not play higher,
  * and a player without the led suit may throw any card while their partner is winning.
@@ -65,8 +65,7 @@ export function getLegalCards(
   trickPlays: TrickPlay[],
   mode: GameMode,
   trumpSuit: Suit | null,
-  hokmOpenMode: HokmOpenMode,
-  trumpBroken: boolean
+  hokmOpenMode: HokmOpenMode
 ): {
   legalCards: Card[];
   expectedViolationIfBroken?: ViolationType;
@@ -78,13 +77,13 @@ export function getLegalCards(
 
   // Case 1: Leading the trick
   if (trickPlays.length === 0) {
-    if (mode === 'hokm' && trumpSuit && hokmOpenMode === 'closed' && !trumpBroken) {
+    if (mode === 'hokm' && trumpSuit && hokmOpenMode === 'closed') {
       const nonTrumps = hand.filter((c) => c.suit !== trumpSuit);
       if (nonTrumps.length > 0) {
         return {
           legalCards: nonTrumps,
           expectedViolationIfBroken: 'CLOSED_HOKM_LEAD',
-          reasonAr: 'لا يجوز بدء الأكلة بورقة حكم في اللعب المقفول قبل كسر الحكم',
+          reasonAr: 'لا يجوز بدء الأكلة بورقة حكم في اللعب المقفول ومعك ورق ثاني',
         };
       }
     }
@@ -174,8 +173,7 @@ export function evaluateCardPlay(
   trickPlays: TrickPlay[],
   mode: GameMode,
   trumpSuit: Suit | null,
-  hokmOpenMode: HokmOpenMode,
-  trumpBroken: boolean
+  hokmOpenMode: HokmOpenMode
 ): LegalityCheckResult {
   const { legalCards, expectedViolationIfBroken, reasonAr } = getLegalCards(
     hand,
@@ -183,8 +181,7 @@ export function evaluateCardPlay(
     trickPlays,
     mode,
     trumpSuit,
-    hokmOpenMode,
-    trumpBroken
+    hokmOpenMode
   );
 
   if (legalCards.some((c) => c.id === card.id)) {
@@ -194,6 +191,7 @@ export function evaluateCardPlay(
   // Distinguish between failing to follow suit vs failing to over-trump when trump is led
   let violationType = expectedViolationIfBroken ?? 'NO_FOLLOW_SUIT';
   let finalReason = reasonAr ?? 'مخالفة في لعب الورقة';
+  let requiredCards = legalCards;
 
   if (
     trickPlays.length > 0 &&
@@ -204,6 +202,8 @@ export function evaluateCardPlay(
   ) {
     violationType = 'NO_FOLLOW_SUIT';
     finalReason = 'لم يتبع لون الحكم رغم امتلاكه ورق حكم';
+    // Any trump proves it, not only one high enough to play
+    requiredCards = hand.filter((c) => c.suit === trumpSuit);
   } else if (
     violationType === 'NO_OVERTRUMP' &&
     mode === 'hokm' &&
@@ -219,7 +219,7 @@ export function evaluateCardPlay(
     isLegal: false,
     legalCards,
     violationType,
-    requiredCards: legalCards,
+    requiredCards,
     reasonAr: finalReason,
   };
 }

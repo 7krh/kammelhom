@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import type { League, NewLeague } from '@kammelhom/engine';
 import { api } from '../../online/api';
 import { count, day } from '../../online/text';
@@ -96,7 +97,7 @@ export const LeagueForm: React.FC<{ onCreated: (league: League) => void; onClose
             data-testid="league-more"
             className="lobby-switch min-h-11 flex items-center gap-2 rounded-lg text-base font-bold cursor-pointer list-none [&::-webkit-details-marker]:hidden"
           >
-            <span className="w-2.5 h-2.5 rotate-45 border-2 border-[#e3ac36] group-open:bg-[#e3ac36]" aria-hidden="true" />
+            <ChevronDown className="w-5 h-5 transition-transform group-open:rotate-180" aria-hidden="true" />
             {t('خيارات أكثر')}
           </summary>
           <div className="pt-3 flex flex-col gap-4">

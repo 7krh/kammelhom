@@ -31,7 +31,7 @@ const Placements: React.FC<{ me: RankedMe }> = ({ me }) => {
         {Array.from({ length: total }, (_, i) => (
           <span
             key={i}
-            className={`w-3.5 h-3.5 rotate-45 border-2 border-[#e3ac36] ${i < me.games ? 'bg-[#e3ac36]' : ''}`}
+            className={`w-3.5 h-3.5 rotate-45 rounded-[3px] ${i < me.games ? 'bg-[#e3ac36]' : 'bg-[var(--night-900)]'}`}
           />
         ))}
       </div>
@@ -185,7 +185,7 @@ const History: React.FC = () => {
             <li key={m.id} className="online-row rounded-xl px-3.5 py-2.5 flex items-center gap-3">
               <span
                 aria-hidden="true"
-                className={`w-3 h-3 rotate-45 border-2 border-[#e3ac36] shrink-0 ${m.outcome === 'win' ? 'bg-[#e3ac36]' : ''}`}
+                className={`w-3 h-3 rotate-45 rounded-[2px] shrink-0 ${m.outcome === 'win' ? 'bg-[#e3ac36]' : 'bg-[var(--night-900)]'}`}
               />
               <span className="flex-1 min-w-0 leading-tight">
                 <span className="block text-base font-bold">{t(OUTCOMES[m.outcome])}</span>
@@ -254,7 +254,6 @@ const RankedScreen: React.FC<RankedScreenProps> = ({
   return (
     <main className={PAGE} data-testid="ranked-screen">
       <section className={COLUMN}>
-        <div className="lobby-weave" />
         <PageTitle title={t('اللعب التنافسي')} onBack={onBack}>
           {admin && (
             <button
@@ -274,7 +273,7 @@ const RankedScreen: React.FC<RankedScreenProps> = ({
           <Empty>{t('ما فيه موسم شغال الحين')}</Empty>
         ) : (
           <>
-            <div className="flex-1 min-h-0 overflow-y-auto p-4 lg:p-5 short:p-3 flex flex-col gap-4 short:gap-2">
+            <div className="flex-1 min-h-0 lobby-scroll p-4 lg:p-5 short:p-3 flex flex-col gap-4 short:gap-2">
               <div
                 className={`text-center leading-snug short:flex-wrap short:justify-center short:gap-x-3 ${blocked ? 'short:hidden' : 'short:flex'}`}
               >
@@ -355,19 +354,20 @@ const RankedScreen: React.FC<RankedScreenProps> = ({
       </section>
 
       <section className={`${COLUMN} min-h-[420px] ${!data && error ? 'hidden' : ''}`}>
-        <div className="lobby-weave" />
-        <div className="p-3 lg:px-5 grid grid-cols-3 gap-1.5 shrink-0 border-b border-[var(--night-400)]">
-          <Choice data-testid="ranked-tab-board" selected={tab === 'board'} onClick={() => setTab('board')}>
-            {t('المتصدرين')}
-          </Choice>
-          <Choice data-testid="ranked-tab-history" selected={tab === 'history'} onClick={() => setTab('history')}>
-            {t('صكاتي')}
-          </Choice>
-          <Choice data-testid="ranked-tab-ranks" selected={tab === 'ranks'} onClick={() => setTab('ranks')}>
-            {t('الرتب')}
-          </Choice>
+        <div className="p-2.5 lg:px-4 shrink-0 border-b-2 border-[var(--line)] bg-[var(--night-600)]">
+          <div className="lobby-tabs">
+            <Choice data-testid="ranked-tab-board" selected={tab === 'board'} onClick={() => setTab('board')}>
+              {t('المتصدرين')}
+            </Choice>
+            <Choice data-testid="ranked-tab-history" selected={tab === 'history'} onClick={() => setTab('history')}>
+              {t('صكاتي')}
+            </Choice>
+            <Choice data-testid="ranked-tab-ranks" selected={tab === 'ranks'} onClick={() => setTab('ranks')}>
+              {t('الرتب')}
+            </Choice>
+          </div>
         </div>
-        <div className="flex-1 min-h-0 overflow-y-auto bg-black/15 p-2.5 lg:p-4 flex flex-col gap-2.5">
+        <div className="flex-1 min-h-0 lobby-scroll bg-black/20 p-2.5 lg:p-4 flex flex-col gap-2.5">
           {!data ? (
             <Loading />
           ) : tab === 'ranks' ? (

@@ -66,7 +66,6 @@ const LeaguePage: React.FC<LeaguesScreenProps & { id: string }> = ({ id, connect
   return (
     <main className={PAGE} data-testid="league-page">
       <section className={COLUMN}>
-        <div className="lobby-weave" />
         <PageTitle title={league?.name ?? t('الدوريات')} onBack={onBack}>
           {league?.mine && (
             <button
@@ -84,7 +83,7 @@ const LeaguePage: React.FC<LeaguesScreenProps & { id: string }> = ({ id, connect
           error ? <Failed error={error} onRetry={() => void reload()} /> : <Loading />
         ) : (
           <>
-            <div className="flex-1 min-h-0 overflow-y-auto p-4 lg:p-5 flex flex-col gap-4">
+            <div className="flex-1 min-h-0 lobby-scroll p-4 lg:p-5 flex flex-col gap-4">
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm font-semibold text-[#d9c7a4]">
                 <span className="flex items-center gap-1.5">
                   <Crown className="w-4 h-4" />
@@ -195,11 +194,10 @@ const LeaguePage: React.FC<LeaguesScreenProps & { id: string }> = ({ id, connect
       </section>
 
       <section className={`${COLUMN} min-h-[420px]`}>
-        <div className="lobby-weave" />
-        <h3 className="px-4 lg:px-5 min-h-14 flex items-center text-lg font-bold shrink-0 border-b border-[var(--night-400)]">
+        <h3 className="px-4 lg:px-5 min-h-14 flex items-center text-lg font-bold shrink-0 border-b-2 border-[var(--line)] bg-[var(--night-600)]">
           {t('الترتيب')}
         </h3>
-        <div className="flex-1 min-h-0 overflow-y-auto bg-black/15 p-2.5 lg:p-4 flex flex-col gap-4">
+        <div className="flex-1 min-h-0 lobby-scroll bg-black/20 p-2.5 lg:p-4 flex flex-col gap-4">
           {!data ? (
             !error && <Loading />
           ) : (
@@ -328,9 +326,8 @@ const LeaguesScreen: React.FC<LeaguesScreenProps> = (props) => {
   return (
     <main className={PAGE} data-testid="leagues-screen">
       <section className={COLUMN}>
-        <div className="lobby-weave" />
         <PageTitle title={t('الدوريات')} onBack={onBack} />
-        <div className="flex-1 min-h-0 overflow-y-auto p-4 lg:p-5 flex flex-col gap-5">
+        <div className="flex-1 min-h-0 lobby-scroll p-4 lg:p-5 flex flex-col gap-5">
           <p className="text-base font-semibold leading-relaxed">
             {t('سوّ دوري خاص لك ولأصحابك: موسم بمدته ونقاطه وترتيبه، وما يأثر على رتبتك.')}
           </p>
@@ -394,11 +391,10 @@ const LeaguesScreen: React.FC<LeaguesScreenProps> = (props) => {
       </section>
 
       <section className={`${COLUMN} min-h-[300px]`}>
-        <div className="lobby-weave" />
-        <h3 className="px-4 lg:px-5 min-h-14 flex items-center text-lg font-bold shrink-0 border-b border-[var(--night-400)]">
+        <h3 className="px-4 lg:px-5 min-h-14 flex items-center text-lg font-bold shrink-0 border-b-2 border-[var(--line)] bg-[var(--night-600)]">
           {t('دورياتي')}
         </h3>
-        <div className="flex-1 min-h-0 overflow-y-auto bg-black/15 p-2.5 lg:p-4 flex flex-col gap-2">
+        <div className="flex-1 min-h-0 lobby-scroll bg-black/20 p-2.5 lg:p-4 flex flex-col gap-2">
           {signedOut ? (
             <Empty>
               {t('سجّل دخولك عشان تسوي دوري أو تنضم لواحد')}
@@ -423,7 +419,7 @@ const LeaguesScreen: React.FC<LeaguesScreenProps> = (props) => {
               >
                 <span
                   aria-hidden="true"
-                  className={`w-3.5 h-3.5 rotate-45 border-2 border-[#e3ac36] shrink-0 ${l.status === 'active' ? 'bg-[#e3ac36]' : ''}`}
+                  className={`w-3.5 h-3.5 rotate-45 rounded-[3px] shrink-0 ${l.status === 'active' ? 'bg-[#e3ac36]' : 'bg-[var(--night-900)]'}`}
                 />
                 <span className="flex-1 min-w-0 leading-snug">
                   <bdi className="block text-base font-bold truncate">{l.name}</bdi>

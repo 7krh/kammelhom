@@ -18,9 +18,8 @@ export const LobbyFooter: React.FC<{ app: SiteApp }> = ({ app }) => {
   const out = { target: '_blank', rel: 'noopener', className: link };
   return (
     // Held sideways the menu fills the screen, and the settings have the privacy and terms pages
-    <footer data-testid="lobby-footer" className="footer-surface shrink-0 mt-auto text-[#f8ebcf] short:hidden">
-      <div className="lobby-weave" />
-      <div className="w-full max-w-6xl mx-auto px-3 sm:px-5 lg:px-8 py-3 flex flex-col lg:flex-row items-center justify-between gap-x-6 gap-y-1">
+    <footer data-testid="lobby-footer" className="shrink-0 mt-auto bg-[var(--night-700)] border-t-2 border-[var(--line)] text-[#f8ebcf] short:hidden">
+      <div className="w-full max-w-6xl mx-auto px-3 sm:px-5 lg:px-8 py-2.5 flex flex-col lg:flex-row items-center justify-between gap-x-6 gap-y-1">
         <p className="text-center lg:text-start leading-snug">
           <span className="text-lg font-bold">{t('كمّلهم')}</span>{' '}
           <span className="ms-1.5 text-sm font-semibold text-[#d9c7a4]">{t('بلوت مجاني، بدون إعلانات')}</span>

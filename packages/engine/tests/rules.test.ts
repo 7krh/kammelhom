@@ -36,7 +36,7 @@ const cards = (text: string): Card[] =>
 const deal = (...hands: [string, string, string, string]) =>
   ({ 0: cards(hands[0]), 1: cards(hands[1]), 2: cards(hands[2]), 3: cards(hands[3]) }) as Record<Seat, Card[]>;
 const sawa = (hands: Record<Seat, Card[]>, more: Partial<RoundState> = {}) =>
-  canClaimSawa({ hands, mode: 'sun', trumpSuit: null, hokmOpenMode: 'open', trumpBroken: false, ...more }, 0);
+  canClaimSawa({ hands, mode: 'sun', trumpSuit: null, hokmOpenMode: 'open', ...more }, 0);
 
 describe('Sun points', () => {
   it('rounds to the nearest 10 before doubling, and keeps an exact 5', () => {
@@ -71,7 +71,7 @@ describe('Sawa', () => {
     expect(sawa(deal('QC 7C', 'KS QS', 'QH 10C', '10H 9H'))).toBe(false);
   });
 
-  it('knows that trump cannot be led first in closed Hokm', () => {
+  it('knows that trump cannot be led in closed Hokm while another suit is held', () => {
     const hands = deal('JS AH', '7S 8D', '7C 8C', '9D 7D');
     const hokm = { mode: 'hokm', trumpSuit: 'spades' } as const;
     expect(sawa(hands, hokm)).toBe(true);
@@ -98,18 +98,18 @@ describe('Sawa', () => {
     /** The rule itself, written the plain way. */
     const bruteForce = (round: Parameters<typeof canClaimSawa>[0]): boolean => {
       const { mode, trumpSuit, hokmOpenMode } = round;
-      const wins = (hands: Record<Seat, Card[]>, lead: Seat, plays: TrickPlay[], broken: boolean): boolean => {
+      const wins = (hands: Record<Seat, Card[]>, lead: Seat, plays: TrickPlay[]): boolean => {
         if (plays.length === 4) {
           const { seat } = getCurrentTrickWinner(plays, mode!, trumpSuit)!;
-          return seat % 2 === 0 && (hands[seat].length === 0 || wins(hands, seat, [], broken));
+          return seat % 2 === 0 && (hands[seat].length === 0 || wins(hands, seat, []));
         }
         const s = ((lead + plays.length) % 4) as Seat;
-        const { legalCards } = getLegalCards(hands[s], s, plays, mode!, trumpSuit, hokmOpenMode, broken);
+        const { legalCards } = getLegalCards(hands[s], s, plays, mode!, trumpSuit, hokmOpenMode);
         const next = (card: Card) =>
-          wins({ ...hands, [s]: hands[s].filter((c) => c !== card) }, lead, [...plays, { seat: s, card }], broken || card.suit === trumpSuit);
+          wins({ ...hands, [s]: hands[s].filter((c) => c !== card) }, lead, [...plays, { seat: s, card }]);
         return s === 0 ? legalCards.some(next) : legalCards.every(next);
       };
-      return wins(round.hands, 0, [], round.trumpBroken);
+      return wins(round.hands, 0, []);
     };
 
     let seed = 7;
@@ -128,7 +128,6 @@ describe('Sawa', () => {
         hands,
         ...(i % 5 < 2 ? { mode: 'sun', trumpSuit: null } as const : { mode: 'hokm', trumpSuit: 'spades' } as const),
         hokmOpenMode: i % 5 === 4 ? 'closed' as const : 'open' as const,
-        trumpBroken: rng() < 0.3,
       };
       const expected = bruteForce(round);
       seen[`${expected}`]++;

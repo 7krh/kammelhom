@@ -2,9 +2,11 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import { installPressFeedback } from './audio/pressFeedback';
+import { markDiscordPhone } from './discord/sdk';
 import './index.css';
 
 installPressFeedback();
+markDiscordPhone();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

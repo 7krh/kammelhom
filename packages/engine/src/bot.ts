@@ -403,9 +403,7 @@ export function chooseBotAction(state: MatchState, seat: Seat): BotDecision {
 
     // 2e. QABLAK (`قبلك`) — asked when an opponent later in bid order called Sun
     if (bp === 'qablak') {
-      const pending = round.qablakPending;
-      const evalCards = pending?.ashkalUsed ? hand5 : handWithFloor;
-      const sunScore = evaluateSunHand(evalCards, seat);
+      const sunScore = evaluateSunHand(handWithFloor, seat);
       if (sunScore >= 31) {
         return { kind: 'bid', action: 'qablak' };
       }
@@ -553,8 +551,7 @@ export function chooseBotAction(state: MatchState, seat: Seat): BotDecision {
       round.currentTrick,
       round.mode,
       round.trumpSuit,
-      round.hokmOpenMode,
-      round.trumpBroken
+      round.hokmOpenMode
     );
     if (legalCards.length === 0) return { kind: 'none' };
 

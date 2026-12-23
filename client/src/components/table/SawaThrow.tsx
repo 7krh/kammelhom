@@ -1,9 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Card, ClientMatchView, Seat } from '@kammelhom/engine';
 import { SAWA_LOOK_MS, Vec } from '../../animations/cardMotion';
-import { useMotion } from '../../animations/useMotion';
 import { StageRegion } from '../../layout/stageAdapter';
-import { dir, t } from '../../i18n';
 import { PICK_UP_MS, RugPuff, THROW_HIT, THROW_MS, TablePosition, ThrownCard, handTop, scatter, seatPoint } from './ThrownCard';
 
 const CARD_GAP_MS = 55;
@@ -117,12 +115,6 @@ interface SawaThrowProps {
 export const SawaThrow: React.FC<SawaThrowProps> = ({ show, viewerSeat, region, getRelativePosition }) => {
   const callerCards = show.hands[show.caller] ?? [];
   const lastHit = (callerCards.length - 1) * CARD_GAP_MS + THROW_MS * THROW_HIT;
-  const [hit, setHit] = useState(false);
-  useEffect(() => {
-    const id = window.setTimeout(() => setHit(true), lastHit);
-    return () => window.clearTimeout(id);
-  }, []);
-  const wordRef = useMotion('sawaWord', hit);
   const home = seatPoint(region, getRelativePosition(show.caller));
 
   const layOut = (seat: Seat) => {
@@ -167,13 +159,6 @@ export const SawaThrow: React.FC<SawaThrowProps> = ({ show, viewerSeat, region, 
       {([0, 1, 2, 3] as Seat[]).map((seat) => (
         <React.Fragment key={seat}>{layOut(seat)}</React.Fragment>
       ))}
-      {hit && !show.gathering && (
-        <div className="absolute z-[60]" style={{ left: middle.x, top: middle.y }}>
-          <div className="absolute -translate-x-1/2 -translate-y-1/2">
-            <div ref={wordRef} dir={dir()} className="shout whitespace-nowrap text-[150px]">{t('سوا!')}</div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

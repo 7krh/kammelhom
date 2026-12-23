@@ -5,7 +5,10 @@ import { DEFAULT_CARD_BACK } from './cardAssets';
 import { PlayingCardFace } from './PlayingCardFace';
 import { t } from '../../i18n';
 
-export type CardGlowMode = 'none' | 'trump' | 'winner' | 'unique';
+/** The drawing is heavy and never changes, so a tap or a new game state does not draw it again. */
+const CardFace = React.memo(PlayingCardFace, (a, b) => a.card.id === b.card.id);
+
+export type CardGlowMode = 'none' | 'trump' | 'unique';
 
 export interface PlayingCardProps {
   card?: Card;
@@ -65,10 +68,9 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
   const resolvedGlow: CardGlowMode =
     glow !== 'none' ? glow : isTrump && !faceDown ? 'trump' : 'none';
 
-  const showAnimatedGlow = resolvedGlow === 'winner' || resolvedGlow === 'unique';
-  const glowSpeed = resolvedGlow === 'winner' ? 2 : 1;
-  const beamsRef = useMotion<HTMLImageElement>('cardRays', showAnimatedGlow, glowSpeed);
-  const backGlowRef = useMotion<HTMLImageElement>('cardGlow', showAnimatedGlow, glowSpeed);
+  const showAnimatedGlow = resolvedGlow === 'unique';
+  const beamsRef = useMotion<HTMLImageElement>('cardRays', showAnimatedGlow);
+  const backGlowRef = useMotion<HTMLImageElement>('cardGlow', showAnimatedGlow);
 
   // 3D only while turning over: a card at rest in a 3D layer is drawn soft.
   const [turning, setTurning] = useState(flipOnEnter && !faceDown);
@@ -88,13 +90,13 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
       disabled={!onClick}
       style={style}
       className={[
-        'relative inline-block select-none transition-all duration-150 bg-transparent border-0 p-0',
+        'relative inline-block select-none transition-[translate,scale,opacity] duration-150 bg-transparent border-0 p-0',
         flat ? '' : 'card-flip-scene',
         selectable
-          ? 'cursor-pointer hover:-translate-y-6 hover:z-40 active:scale-95'
+          ? 'cursor-pointer active:scale-95'
           : 'cursor-default',
         selected ? '-translate-y-7 z-40' : '',
-        dimmed ? 'opacity-55 brightness-75 hover:translate-y-0' : '',
+        dimmed ? 'opacity-55 hover:translate-y-0' : '',
         SIZE_CLASSES[size],
         className,
       ].join(' ')}
@@ -108,24 +110,16 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
             src="assets/fx/halo-shine.webp"
             alt=""
             draggable={false}
-            className="absolute w-[155%] h-[155%] max-w-none object-contain opacity-85 mix-blend-screen"
+            className="absolute w-[155%] h-[155%] max-w-none object-contain opacity-85"
           />
           <img
             ref={backGlowRef}
             src="assets/fx/card-glow.webp"
             alt=""
             draggable={false}
-            className="absolute w-[128%] h-[128%] max-w-none object-contain opacity-95 drop-shadow-[0_0_14px_rgba(250,204,21,0.95)]"
+            className="absolute w-[128%] h-[128%] max-w-none object-contain opacity-95"
           />
         </span>
-      )}
-
-      {/* Subtle gold halo for Trump cards without altering card face art */}
-      {resolvedGlow === 'trump' && (
-        <span
-          className="pointer-events-none absolute -inset-[2px] rounded-[inherit] ring-2 ring-amber-400/85 shadow-[0_0_12px_rgba(251,191,36,0.5)] z-0"
-          aria-hidden="true"
-        />
       )}
 
       {/* 3D Flip Card Body holding independent frontImage and backImage */}
@@ -139,7 +133,7 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
         ].join(' ')}
       >
         {/* Front Face (the drawn SVG by default, or explicit frontImage override) */}
-        <span className="card-face card-face-front rounded-[inherit] overflow-hidden bg-white shadow-[0_6px_16px_rgba(0,0,0,0.4)]">
+        <span className="card-face card-face-front rounded-[inherit] overflow-hidden bg-white shadow-[0_0_0_2px_var(--line),0_6px_16px_rgba(0,0,0,0.4)]">
           {resolvedFront ? (
             <img
               src={resolvedFront}
@@ -148,7 +142,7 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
               className="w-full h-full object-contain block"
             />
           ) : card ? (
-            <PlayingCardFace card={card} />
+            <CardFace card={card} />
           ) : (
             <img
               src={backImage}
@@ -157,6 +151,9 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
               className="w-full h-full object-cover block"
             />
           )}
+          {/* Trump cards are a warmer paper */}
+          {resolvedGlow === 'trump' && <span className="absolute inset-0 bg-amber-300/20" />}
+          {dimmed && <span className="absolute inset-0 bg-black/25" />}
         </span>
 
         {/* Back Face (Original Kammelhom Sadu/Cream/Gold/Dark Back) */}

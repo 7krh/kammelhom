@@ -4,8 +4,7 @@ import { Bot, DoorOpen, Hourglass, Users } from 'lucide-react';
 import type { PublicRoomSummary } from '../../net/useGameSocket';
 import { clock, useNow } from '../../online/text';
 import { t } from '../../i18n';
-import { Places } from '../ranked/QueueLayer';
-import { LobbyDialog } from './LobbyParts';
+import { LobbyDialog, Places } from './LobbyParts';
 
 /** What is true right now. Bots are never counted as people. */
 const found = (searching: number, late: boolean) => {
@@ -25,9 +24,9 @@ export const QuickWaiting: React.FC<{ status: QuickStatus; connected: boolean; o
   return (
     <div
       data-testid="quick-waiting"
-      className="animate-fade-in rounded-2xl bg-[var(--night-900)] border-2 border-[#c9973a] h-20 lg:h-24 px-2.5 lg:px-3.5 flex items-center gap-3"
+      className="animate-fade-in rounded-2xl bg-[var(--night-900)] border-2 border-[var(--line)] h-24 short:h-20 px-2.5 lg:px-3.5 flex items-center gap-3"
     >
-      <Places accepted={Math.min(status.searching, 4)} className="h-16 lg:h-20" />
+      <Places accepted={Math.min(status.searching, 4)} className="h-18 short:h-16" />
       <div className="flex-1 min-w-0">
         <div role="status" className="text-sm lg:text-base font-bold leading-snug">
           {connected ? found(status.searching, isLate(status, now)) : t('جاري الاتصال...')}
@@ -44,7 +43,7 @@ export const QuickWaiting: React.FC<{ status: QuickStatus; connected: boolean; o
         type="button"
         data-testid="quick-leave"
         onClick={onLeave}
-        className="btn-sand h-11 px-4 rounded-xl text-sm font-bold cursor-pointer"
+        className="btn-sand h-11 px-4 mb-0.5 rounded-xl text-sm font-bold cursor-pointer"
       >
         {t('إلغاء')}
       </button>

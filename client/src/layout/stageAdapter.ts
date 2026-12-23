@@ -129,6 +129,24 @@ export interface StageRegion {
   handCardH: number;
 }
 
+export const PILE_CARD_W = 76;
+export const PILE_CARD_H = 113;
+
+/** Where a player's won tricks lie, in stage px: at the edge of the rug, clear of the cards being played. */
+export function pilePoint(region: StageRegion, position: 'bottom' | 'right' | 'top' | 'left'): { x: number; y: number } {
+  const { playgroundCenterX: cx, playgroundCenterY: cy, rugWidth, rugHeight, playgroundScale } = region;
+  const landscape = region.mode === 'landscape';
+  if (position === 'left' || position === 'right') {
+    const out = rugWidth / 2 - 46;
+    return { x: position === 'left' ? cx - out : cx + out, y: cy + (landscape ? 40 : 175 * playgroundScale) };
+  }
+  // Held sideways the trick fills the height of the rug, so the top one stands beside it
+  if (position === 'top') return { x: cx - (landscape ? 150 : 0), y: cy - rugHeight / 2 + (landscape ? 150 : 30) };
+  const handTop = region.canvasH - (landscape ? 0 : region.dockHeight) - region.handCardH + region.handOverlap;
+  // Beside the viewer's played card, just above the hand
+  return { x: cx + 190 * Math.max(0.8, playgroundScale), y: Math.min(cy + rugHeight / 2 - 40, handTop - 64) };
+}
+
 export const SEAT_WIDTH = 196;
 export const SEAT_HEIGHT = 338;
 /** Held sideways the dock splits into two corners of this width, with the hand between them. */

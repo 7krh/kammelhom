@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { ChatMessage, SpectatorInfo } from '../../net/useGameSocket';
 import { dir, t } from '../../i18n';
+import { Leaving } from '../modals/Leaving';
 import { useDialog } from '../modals/useDialog';
 import { EmotesOnly } from './RankedTable';
 
@@ -127,22 +128,23 @@ export const TableTopbar: React.FC<TableTopbarProps> = ({
           data-testid="topbar-score-btn"
           onClick={onOpenScoreboard}
           title={t('النشرة')}
-          className="flex h-[150px] w-[340px] land:w-[1140px] flex-col land:flex-row overflow-hidden rounded-[24px] bg-gradient-to-b from-[#f8eed8] to-[#e9d6b0] text-[var(--night-700)] shadow-[0_5px_12px_rgba(0,0,0,0.35)] cursor-pointer"
+          className="flex h-[150px] w-[340px] land:w-[1140px] flex-col land:flex-row overflow-hidden rounded-[24px] border-4 border-[var(--line)] text-[var(--night-700)] cursor-pointer"
         >
-          <div className="flex flex-1 items-center justify-around px-2 land:gap-6">
+          <div className="flex min-h-0 flex-1 divide-x-4 divide-[var(--line)]">
             {[
-              [t('لنا'), myScore],
-              [t('لهم'), oppScore],
-            ].map(([label, score]) => (
-              <div key={label} className="w-[142px] land:flex land:w-auto land:items-center land:gap-4 text-center">
-                <div className="text-[26px] land:text-[56px] font-bold leading-[34px]">{label}</div>
-                <div className="rounded-full bg-[var(--night-600)] land:min-w-[130px] land:px-5 text-[38px] land:text-[66px] font-bold leading-[48px] land:leading-[96px] text-white">
-                  {score}
-                </div>
+              { label: t('لنا'), score: myScore, face: 'team-us' },
+              { label: t('لهم'), score: oppScore, face: 'bg-[#f8ebcf]' },
+            ].map(({ label, score, face }) => (
+              <div
+                key={label}
+                className={`flex flex-1 flex-col land:flex-row items-center justify-center land:gap-7 font-bold ${face}`}
+              >
+                <span className="text-[25px] land:text-[52px] leading-[28px]">{label}</span>
+                <span className="text-[50px] land:text-[84px] leading-[54px]">{score}</span>
               </div>
             ))}
           </div>
-          <div className="flex h-[50px] land:h-full w-full land:w-[490px] items-center justify-center gap-2.5 bg-[var(--night-600)] text-[29px] land:text-[56px] font-bold text-white">
+          <div className="flex h-[52px] land:h-full w-full land:w-[490px] shrink-0 items-center justify-center gap-2.5 border-t-4 land:border-t-0 land:border-s-4 border-[var(--line)] bg-[var(--night-800)] text-[29px] land:text-[56px] font-bold text-white">
             {contest && <Trophy aria-label={contestName(contest)} className="h-[1em] w-[1em] shrink-0 text-[#ffd56b]" />}
             {activeMode && round ? (
               <span data-testid="topbar-contract-pill" className="flex items-center gap-2 text-[#ffd56b]">
@@ -198,7 +200,7 @@ export const TableTopbar: React.FC<TableTopbarProps> = ({
           <TopbarButton label={t('دردشة')} testId="phone-chat-btn" onClick={onOpenDrawer}>
             <MessageSquare className="h-14 w-14" />
             {unreadChatCount > 0 && (
-              <span className="absolute -left-1 -top-1 flex h-[40px] min-w-[40px] items-center justify-center rounded-full team-us px-2 text-[27px] font-bold shadow">
+              <span className="absolute -left-1 -top-1 flex h-[46px] min-w-[46px] items-center justify-center rounded-full border-4 border-[var(--line)] team-us px-2 text-[27px] font-bold">
                 {unreadChatCount > 9 ? '9+' : unreadChatCount}
               </span>
             )}
@@ -256,8 +258,6 @@ export const PhoneChatSheet: React.FC<PhoneChatSheetProps> = ({
     }
   }, [open, chat.length]);
 
-  if (!open) return null;
-
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const clean = input.trim();
@@ -267,6 +267,7 @@ export const PhoneChatSheet: React.FC<PhoneChatSheetProps> = ({
   };
 
   return (
+    <Leaving>{open && (
     <div
       dir={dir()}
       data-testid="phone-chat-sheet"
@@ -277,7 +278,7 @@ export const PhoneChatSheet: React.FC<PhoneChatSheetProps> = ({
         {...dialog}
         aria-label={t('الدردشة')}
         onClick={(e) => e.stopPropagation()}
-        className="animate-drawer w-[86vw] max-w-sm h-full bg-[var(--night-700)] border-e-2 border-[#e3ac36] shadow-2xl flex flex-col text-[var(--night-ink)] outline-none"
+        className="animate-drawer w-[86vw] max-w-sm h-full bg-[var(--night-700)] border-e-3 border-[var(--line)] flex flex-col text-[var(--night-ink)] outline-none"
         style={{
           paddingTop: 'env(safe-area-inset-top, 0px)',
           paddingBottom: 'env(safe-area-inset-bottom, 0px)',
@@ -321,7 +322,7 @@ export const PhoneChatSheet: React.FC<PhoneChatSheetProps> = ({
           </div>
         </div>
 
-        <div className="px-2 flex border-b border-[var(--night-400)] text-sm font-bold">
+        <div className="px-2 flex border-b-2 border-[var(--line)] text-sm font-bold">
           <button
             type="button"
             data-testid="table-report"
@@ -374,7 +375,7 @@ export const PhoneChatSheet: React.FC<PhoneChatSheetProps> = ({
                 className={
                   m.isSystem
                     ? 'animate-fade-in text-sm text-center opacity-80 py-1 px-3'
-                    : 'animate-fade-in bg-[var(--night-500)] rounded-xl px-3.5 py-2 leading-relaxed break-words'
+                    : 'animate-fade-in bg-[var(--night-500)] border-2 border-[var(--line)] rounded-xl px-3.5 py-2 leading-relaxed break-words'
                 }
               >
                 {!m.isSystem && (
@@ -401,7 +402,7 @@ export const PhoneChatSheet: React.FC<PhoneChatSheetProps> = ({
               onChange={(e) => setInput(e.target.value)}
               placeholder={t('اكتب رسالتك...')}
               maxLength={140}
-              className="flex-1 min-w-0 h-11 rounded-xl bg-[var(--night-900)] border border-[var(--night-400)] focus:border-[#eab43c] outline-none px-3 text-base text-white placeholder:text-[#a8967a] select-text"
+              className="flex-1 min-w-0 h-11 rounded-xl bg-[var(--night-900)] border-2 border-[var(--line)] focus:border-[#eab43c] outline-none px-3 text-base text-white placeholder:text-[#a8967a] select-text"
             />
             <button
               type="submit"
@@ -416,5 +417,6 @@ export const PhoneChatSheet: React.FC<PhoneChatSheetProps> = ({
         )}
       </div>
     </div>
+    )}</Leaving>
   );
 };

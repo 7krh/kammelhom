@@ -59,13 +59,15 @@ const SeatCard: React.FC<{
   const name = player.open ? t('فاضي') : nameOf(player);
   const content = (
     <>
-      {kind === 'person' ? (
-        <Avatar name={name} url={player.avatarUrl} className="w-10 h-10 lg:w-14 lg:h-14 text-lg lg:text-2xl" />
-      ) : (
-        <span className="room-seat-icon w-10 h-10 lg:w-14 lg:h-14 rounded-full flex items-center justify-center">
-          {kind === 'open' ? <Plus className="w-6 h-6" /> : <Bot className="w-6 h-6 lg:w-8 lg:h-8" />}
-        </span>
-      )}
+      <span key={kind + name} className="animate-pop-in">
+        {kind === 'person' ? (
+          <Avatar name={name} url={player.avatarUrl} className="w-10 h-10 lg:w-14 lg:h-14 text-lg lg:text-2xl" />
+        ) : (
+          <span className="room-seat-icon w-10 h-10 lg:w-14 lg:h-14 rounded-full flex items-center justify-center">
+            {kind === 'open' ? <Plus className="w-6 h-6" /> : <Bot className="w-6 h-6 lg:w-8 lg:h-8" />}
+          </span>
+        )}
+      </span>
       <span className="max-w-full flex items-center gap-1 text-sm lg:text-base font-bold leading-tight">
         {isHost && <Crown role="img" aria-label={t('صاحب الجلسة')} className="w-4 h-4 shrink-0 text-[#8a5a08]" />}
         <bdi className="truncate">{name}</bdi>
@@ -215,13 +217,13 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
           <section
             dir="ltr" // the same sides as in the match
             aria-label={t('المقاعد')}
-            className="sm:row-span-2 relative flex-1 min-h-80 sm:min-h-0 sm:h-[min(600px,calc(100dvh-7.5rem))] short:sm:h-[calc(100dvh-5.25rem)] grid grid-cols-3 grid-rows-3 gap-2 place-items-center"
+            className="sm:row-span-2 relative flex-1 min-h-80 sm:min-h-0 sm:h-[min(600px,calc(100dvh-9rem))] short:sm:h-[calc(100dvh-5.25rem)] grid grid-cols-3 grid-rows-3 gap-2 place-items-center"
           >
             <img
               src="assets/table/sadu-flat.webp"
               alt=""
               draggable={false}
-              className="absolute left-1/2 top-1/2 -translate-1/2 h-[56%] max-w-[56%] rounded-md shadow-[0_8px_20px_rgba(45,28,10,0.35)]"
+              className="absolute left-1/2 top-1/2 -translate-1/2 h-[42%] max-w-[42%] rounded-lg border-2 border-[var(--line)] shadow-[0_8px_20px_rgba(45,28,10,0.35)]"
             />
             {seats.map((seat, place) => (
               <SeatCard
@@ -242,8 +244,7 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
 
           {!meta.quick && (
             <section className="lobby-panel shrink-0 sm:self-end">
-              <div className="lobby-weave" />
-              <div className="p-3 pb-4 lg:p-5 flex flex-col gap-3 lg:gap-4">
+              <div className="p-3 pb-2 lg:p-5 lg:pb-3 flex flex-col gap-3 lg:gap-4">
                 <div className="flex items-center sm:short:gap-2 gap-3 justify-between">
                   <span className="text-sm lg:text-base font-bold text-[#d9c7a4]">{t('كود الجلسة')}</span>
                   <output
@@ -276,10 +277,10 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
                     </button>
                   )}
                 </div>
-                <div className="border-t border-[var(--night-400)] pt-2 lg:pt-3 min-h-11 flex items-center justify-between gap-3 text-sm lg:text-base font-bold">
+                <div className="border-t-2 border-[var(--line)] pt-2 lg:pt-3 min-h-11 flex items-center justify-between gap-3 text-sm lg:text-base font-bold">
                   <span data-testid="room-rules">
                     {settings.ruleMode === 'qayd' ? t('حر') : t('محدود')}
-                    <span className="mx-2 text-[#c9973a]" aria-hidden="true">
+                    <span className="mx-2 text-[#d9c7a4]" aria-hidden="true">
                       ◆
                     </span>
                     {settings.turnTimeoutSec === 0 ? t('وقت مفتوح') : t('{0}ث للدور', settings.turnTimeoutSec)}
@@ -315,7 +316,7 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
                     data-testid="room-fill-bots"
                     disabled={!connected}
                     onClick={() => void fillWithBots()}
-                    className="btn-sand flex-1 lg:flex-none h-13 short:h-12 px-2 rounded-xl text-sm lg:text-base font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="btn-sand flex-1 lg:flex-none h-13 short:h-12 px-2 rounded-xl text-sm lg:text-base font-bold whitespace-nowrap flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Bot className="w-5 h-5 shrink-0" />
                     {t('كمّل بالكمبيوتر')}

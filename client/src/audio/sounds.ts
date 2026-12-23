@@ -14,6 +14,10 @@ const sfx = (name: string) => `assets/audio/${name}.wav`;
 export const SFX = {
   cardPick: sfx('card-pick'),
   uiClick: sfx('ui-click'),
+  uiMain: sfx('ui-main'),
+  uiSwitch: sfx('ui-switch'),
+  uiOpen: sfx('ui-open'),
+  uiClose: sfx('ui-close'),
   chatPing: sfx('chat-ping'),
   roundWin: sfx('round-win'),
   roundLose: sfx('round-lose'),
@@ -38,6 +42,17 @@ const takes = (name: string, count: number): readonly string[] =>
 export const CARD_PLAY_SOUND_URLS = takes('card', 5);
 export const DEAL_SOUND_URLS = takes('deal', 3);
 export const COLLECT_SOUND_URLS = takes('collect', 2);
+export const CARD_SELECT_SOUND_URLS = takes('card-select', 3);
+
+/** What a pressed button can sound like (chosen in pressFeedback.ts). One family, equally loud. */
+export type PressSound = 'tap' | 'main' | 'switch' | 'open' | 'close';
+const PRESS_SOUND_URLS: Record<PressSound, string> = {
+  tap: SFX.uiClick,
+  main: SFX.uiMain,
+  switch: SFX.uiSwitch,
+  open: SFX.uiOpen,
+  close: SFX.uiClose,
+};
 
 /** Random order like shuffled cards: a take only comes back after most of the others have played. */
 export function createTakePicker(urls: readonly string[]): (rng?: () => number) => string {
@@ -81,6 +96,7 @@ class SoundEngine {
   private pickCard = createTakePicker(CARD_PLAY_SOUND_URLS);
   private pickDeal = createTakePicker(DEAL_SOUND_URLS);
   private pickCollect = createTakePicker(COLLECT_SOUND_URLS);
+  private pickSelect = createTakePicker(CARD_SELECT_SOUND_URLS);
   /** Voices wait for each other: two people never talk at once. */
   private voiceQueue: Promise<void> = Promise.resolve();
   private voiceBusyUntil = 0;
@@ -125,6 +141,23 @@ class SoundEngine {
     return this.seatActors[seat];
   }
 
+  /** Files asked for before the first touch, when they cannot be decoded yet. */
+  private early = new Map<string, Promise<Response>>();
+
+  /** Downloads the button sounds with the page, so even the first press can be heard. */
+  public prefetch(): void {
+    for (const url of Object.values(PRESS_SOUND_URLS)) {
+      const file = fetch(url);
+      file.catch(() => this.early.delete(url));
+      this.early.set(url, file);
+    }
+  }
+
+  /** True once the phone lets sound play. */
+  public get ready(): boolean {
+    return this.ctx?.state === 'running';
+  }
+
   /** Must be invoked from a user pointer/key gesture before audio playback. */
   public unlock(): void {
     if (typeof window === 'undefined') return;
@@ -143,8 +176,9 @@ class SoundEngine {
         ...CARD_PLAY_SOUND_URLS,
         ...DEAL_SOUND_URLS,
         ...COLLECT_SOUND_URLS,
+        ...CARD_SELECT_SOUND_URLS,
         SFX.floorFlip,
-        SFX.uiClick,
+        ...Object.values(PRESS_SOUND_URLS),
         SFX.chatPing,
         SFX.cardPick,
         SFX.sawa,
@@ -193,7 +227,9 @@ class SoundEngine {
     const ctx = this.ctx;
     if (!ctx || this.missing.has(url)) return null;
 
-    const promise = fetch(url)
+    const early = this.early.get(url);
+    this.early.delete(url);
+    const promise = (early ?? fetch(url))
       .then((res) => {
         if (res.status === 404) this.missing.add(url);
         return res.ok ? res.arrayBuffer() : null;
@@ -377,9 +413,9 @@ class SoundEngine {
     this.scheduleFile(SFX.cardPick, { volume: 0.35 });
   }
 
-  /** Generic UI click, never exactly the same twice. */
-  public playUiClick(): void {
-    this.scheduleFile(SFX.uiClick, { ...humanise(0.28), rate: 0.96 + Math.random() * 0.08, maxLateSec: 0.1 });
+  /** A pressed button, never exactly the same twice. */
+  public playPress(sound: PressSound): void {
+    this.scheduleFile(PRESS_SOUND_URLS[sound], { ...humanise(0.32), rate: 0.97 + Math.random() * 0.06, maxLateSec: 0.15 });
   }
 
   /** Plays the seat's locked voice clip (after server acceptance). */
@@ -409,6 +445,11 @@ class SoundEngine {
   /** Sawa reveal. */
   public playSawa(): void {
     this.scheduleFile(SFX.sawa, { volume: 0.5 });
+  }
+
+  /** A card is lifted in the hand: quieter than one played on the table. */
+  public playCardSelect(): void {
+    this.scheduleFile(this.pickSelect(), { ...humanise(0.45), maxLateSec: 0.15 });
   }
 
   /** The Qayd inspection opened. */

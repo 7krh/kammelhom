@@ -20,7 +20,7 @@ interface LobbyHeaderProps {
   onHowTo: () => void;
 }
 
-const button = 'btn-sand h-11 min-w-11 rounded-xl flex items-center justify-center gap-1.5 text-sm font-bold whitespace-nowrap cursor-pointer';
+const button = 'btn-night h-11 min-w-11 rounded-xl flex items-center justify-center gap-1.5 text-sm font-bold whitespace-nowrap cursor-pointer';
 
 /** Who is playing, and everything that is not about starting a match. */
 export const LobbyHeader: React.FC<LobbyHeaderProps> = ({
@@ -47,12 +47,12 @@ export const LobbyHeader: React.FC<LobbyHeaderProps> = ({
 
   return (
     <header className="topbar-surface shrink-0 py-2 short:py-1.5">
-      <div className="w-full max-w-6xl mx-auto px-3 sm:px-5 lg:px-8 flex items-center justify-between gap-3">
+      <div className="w-full max-w-6xl mx-auto px-3 sm:px-5 lg:px-8 flex items-center justify-between gap-3 max-[375px]:gap-1">
         <button
           type="button"
           data-testid="lobby-me"
           onClick={onAccount}
-          className="lobby-quiet -ms-1 ps-1 pe-2 min-h-12 rounded-xl flex items-center gap-2.5 min-w-0 text-start cursor-pointer"
+          className="lobby-quiet -ms-1 ps-1 pe-2 min-h-12 rounded-xl flex items-center gap-2.5 max-[375px]:gap-1.5 max-[375px]:pe-0 min-w-0 text-start cursor-pointer"
         >
           <span className="sr-only">{t('حسابك')}</span>
           <Avatar name={name} url={avatarUrl} />
@@ -85,7 +85,7 @@ export const LobbyHeader: React.FC<LobbyHeaderProps> = ({
             <>
               <span
                 data-testid="dev-marker"
-                className="px-1.5 rounded-md border border-[#c9973a] text-xs font-bold leading-5 text-[#f0c662]"
+                className="px-1.5 rounded-md bg-[#f8ebcf] text-xs font-bold leading-5 text-[var(--night-700)]"
               >
                 dev
               </span>
@@ -102,7 +102,7 @@ export const LobbyHeader: React.FC<LobbyHeaderProps> = ({
               type="button"
               data-testid="lobby-signin"
               onClick={onSignIn}
-              className="btn-go h-11 px-3 rounded-xl flex items-center gap-1.5 text-sm font-bold whitespace-nowrap cursor-pointer"
+              className="btn-sand h-11 px-3 max-[375px]:px-2 rounded-xl flex items-center gap-1.5 text-sm font-bold whitespace-nowrap cursor-pointer"
             >
               <LogIn className="w-5 h-5 rtl:rotate-180 max-lg:hidden" />
               <span className="lg:hidden">{t('سوّ حساب')}</span>

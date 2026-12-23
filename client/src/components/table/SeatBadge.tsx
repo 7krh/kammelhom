@@ -72,7 +72,7 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
             return (
               <CardBack
                 key={i}
-                className="absolute shadow-[0_2px_5px_rgba(0,0,0,0.4)] transition-transform duration-300 ease-out"
+                className="absolute transition-transform duration-300 ease-out"
                 style={{
                   left: '-61px',
                   width: '122px',
@@ -86,13 +86,13 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
         </div>
       )}
 
-      {/* Circular Avatar with Warm Turn Halo & Live Countdown Ring */}
+      {/* Avatar, with the countdown over it during the player's turn */}
       <div className="absolute left-1/2 top-[112px] z-20 -translate-x-1/2">
         <div
           className={[
-            'relative w-[126px] h-[126px] rounded-full border-4 border-white overflow-hidden shadow-xl flex items-center justify-center transition-shadow duration-200',
+            'relative w-[126px] h-[126px] rounded-full border-4 border-[var(--line)] overflow-hidden flex items-center justify-center transition-transform duration-200',
             position === 'top' ? 'team-us' : 'team-them',
-            isTurn ? 'turn-seat-glow' : '',
+            isTurn ? 'scale-108' : '',
           ].join(' ')}
         >
           {player.avatarUrl ? (
@@ -117,15 +117,18 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
       </div>
 
       {/* Nameplate */}
-      <div className="seat-plate absolute bottom-0 left-0 z-10 h-[154px] w-full rounded-2xl px-2.5 pb-3 flex flex-col items-center justify-end">
+      <div
+        data-turn={isTurn}
+        className="seat-plate absolute bottom-0 left-0 z-10 h-[154px] w-full rounded-[22px] px-2 pb-2 flex flex-col items-center justify-end"
+      >
         <span
           role="img"
           aria-label={player.isBot ? t('كمبيوتر') : t('لاعب')}
-          className="mb-1 text-[var(--night-600)]"
+          className="opacity-70"
         >
-          {player.isBot ? <Bot size={32} strokeWidth={2.4} /> : <User size={32} strokeWidth={2.4} />}
+          {player.isBot ? <Bot size={28} strokeWidth={2.6} /> : <User size={28} strokeWidth={2.6} />}
         </span>
-        <div className="w-full bg-white/95 rounded-full px-1.5 py-0.5 text-[28px] font-bold text-[var(--night-700)] truncate text-center shadow-inner">
+        <div className="-mx-1 w-[calc(100%+8px)] text-[28px] leading-[44px] font-bold truncate text-center">
           {nameOf(player)}
         </div>
       </div>
@@ -134,14 +137,14 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
       <div
         className={`absolute z-0 flex flex-col ${
           position === 'top'
-            ? 'top-[226px] left-[calc(100%-8px)] w-[156px] gap-1 *:rounded-none *:rounded-r-[15px]'
-            : 'inset-x-4 top-[calc(100%-6px)]'
+            ? 'top-[222px] left-[calc(100%-6px)] w-[156px] gap-1.5 *:rounded-none *:rounded-r-[16px]'
+            : 'inset-x-3.5 top-[calc(100%-6px)] *:-mt-1 *:pt-1.5'
         }`}
       >
       {showContractPill && (
         <div
           data-testid="seat-contract-pill"
-          className="animate-tab-drop rounded-b-[15px] bg-[#fffaf0] px-2 pt-1 text-[28px] font-bold leading-[42px] text-[var(--night-700)] shadow-[0_4px_8px_rgba(0,0,0,0.3)] flex items-center justify-center gap-1.5"
+          className="relative z-[1] animate-tab-drop rounded-b-[16px] border-4 border-[var(--line)] bg-[#fff4da] px-2 text-[29px] font-bold leading-[42px] text-[var(--night-700)] flex items-center justify-center gap-1.5"
         >
           <span>
             {isTentativeHokm && !mode
@@ -171,7 +174,7 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
         </div>
       )}
       {isDealer && (
-        <div className="animate-tab-drop rounded-b-[15px] team-us px-2 pt-1 text-center text-[28px] font-bold leading-[42px] shadow-[0_4px_8px_rgba(0,0,0,0.3)]">
+        <div className="animate-tab-drop rounded-b-[16px] border-4 border-[var(--line)] bg-[var(--night-500)] px-2 text-center text-[29px] font-bold leading-[42px] text-[var(--night-ink)]">
           {t('الموزع')}
         </div>
       )}

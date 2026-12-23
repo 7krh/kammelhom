@@ -20,7 +20,6 @@ export const DiscordOnlyGate: React.FC = () => {
           className="lobby-logo w-auto"
         />
         <div className="lobby-panel">
-          <div className="lobby-weave" />
           <div className="p-6">
             <h1 className="text-2xl font-bold mb-2">{t('كمّلهم متاح داخل ديسكورد فقط')}</h1>
             <p className="text-base font-semibold text-[#d9c7a4] leading-relaxed">

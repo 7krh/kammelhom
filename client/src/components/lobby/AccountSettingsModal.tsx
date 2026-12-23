@@ -43,9 +43,9 @@ const Switch: React.FC<{
   >
     {label}
     <span
-      className={`w-12 h-7 p-[3px] rounded-full flex transition-colors ${on ? 'bg-[#e3ac36] justify-end' : 'bg-[var(--night-900)] justify-start'}`}
+      className={`w-13 h-8 p-[3px] rounded-full border-2 border-[var(--line)] transition-colors ${on ? 'bg-[#e3ac36]' : 'bg-[var(--night-900)]'}`}
     >
-      <span className={`w-[22px] h-[22px] rounded-full ${on ? 'bg-[#f8ebcf]' : 'bg-[#a8977d]'}`} />
+      <span className={`block w-[22px] h-[22px] rounded-full transition-[translate,background-color] duration-200 ease-out ${on ? 'bg-[#f8ebcf] translate-x-5 rtl:-translate-x-5' : 'bg-[#a8977d]'}`} />
     </span>
   </button>
 );
@@ -102,7 +102,7 @@ const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
           </dl>
         </div>
 
-        <div className="grid grid-cols-2 gap-1.5">
+        <div className="lobby-tabs">
           <Choice data-testid="settings-tab" selected={tab === 'settings'} onClick={() => setTab('settings')}>
             {t('الإعدادات')}
           </Choice>

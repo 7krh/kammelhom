@@ -126,6 +126,11 @@ function SoundLab() {
       if (!(await wait(380))) return;
       if (!reveal.isLastTrick) show(s, false);
     }
+    if (scenario.presses) {
+      if (!(await wait(500))) return;
+      for (const [at, sound] of scenario.presses) timers.current.push(window.setTimeout(sound, at * 1000));
+      if (!(await wait(scenario.presses[scenario.presses.length - 1][0] * 1000))) return;
+    }
     if (chat) {
       if (!(await wait(900))) return;
       soundEngine.playChatPing();

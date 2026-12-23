@@ -7,7 +7,7 @@ import { Choice, LobbyDialog } from '../lobby/LobbyParts';
 import { LABEL, Problem, Spinner, useAction } from '../lobby/OnlineParts';
 
 const HINT = 'text-sm font-semibold text-[#d9c7a4] leading-relaxed';
-const SUBMIT = 'btn-sand h-12 px-4 rounded-xl text-base font-bold flex items-center justify-center gap-2 cursor-pointer';
+const SUBMIT = 'btn-go h-12 px-4 rounded-xl text-base font-bold flex items-center justify-center gap-2 cursor-pointer';
 const TEXT_BUTTON = 'lobby-quiet self-start h-11 px-2 -mx-2 rounded-xl text-sm font-bold underline underline-offset-4 cursor-pointer';
 
 interface FieldProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'onChange'> {
@@ -171,7 +171,7 @@ export const PasswordSignIn: React.FC<{ link?: boolean; start?: Mode; onDone: ()
   return (
     <div className="flex flex-col gap-4">
       {!link && mode !== 'forgot' && (
-        <div role="group" aria-label={t('ادخل أو سوّ حساب')} className="grid grid-cols-2 gap-2">
+        <div role="group" aria-label={t('ادخل أو سوّ حساب')} className="lobby-tabs">
           <Choice selected={mode === 'new'} data-testid="password-new" onClick={() => open('new')}>
             {t('حساب جديد')}
           </Choice>

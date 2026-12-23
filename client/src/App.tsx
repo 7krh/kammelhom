@@ -193,21 +193,13 @@ const Game: React.FC = () => {
         <div
           dir={dir()}
           role="status"
-          className="fixed top-20 left-1/2 -translate-x-1/2 z-[60] animate-modal-in bg-[var(--night-700)] border-2 border-[#c9973a] text-[#f8ebcf] px-5 py-2 rounded-full text-sm font-bold shadow-2xl whitespace-nowrap"
+          className={`${NOTE} top-20 animate-modal-in text-sm whitespace-nowrap`}
         >
           {t(game.connected ? 'جاري التحميل...' : 'انقطع الاتصال، جاري الرجوع...')}
         </div>
       )}
 
-      {game.toast && (
-        <div
-          dir={dir()}
-          role="status"
-          className="fixed top-4 left-1/2 -translate-x-1/2 z-[60] animate-modal-in bg-[var(--night-700)] border-2 border-[#c9973a] text-[#f8ebcf] px-5 py-2 rounded-full text-xs sm:text-sm font-bold shadow-2xl"
-        >
-          {t(game.toast)}
-        </div>
-      )}
+      <Toast text={game.toast} />
 
       {!game.match || !GameTable ? (
         <LobbyScreen
@@ -317,6 +309,24 @@ const Game: React.FC = () => {
         </LobbyDialog>
       )}
     </>
+  );
+};
+
+const NOTE =
+  'fixed left-1/2 -translate-x-1/2 z-[60] bg-[#f8ebcf] border-2 border-[var(--line)] text-[var(--night-700)] px-5 py-2 rounded-2xl font-bold shadow-[0_3px_0_var(--line),0_12px_24px_rgba(0,0,0,0.35)]';
+
+/** Keeps its last text while it fades out. */
+const Toast: React.FC<{ text: string | null }> = ({ text }) => {
+  const last = useRef('');
+  if (text) last.current = text;
+  return (
+    <div
+      dir={dir()}
+      role="status"
+      className={`${NOTE} top-4 w-max max-w-[calc(100vw-1.5rem)] text-sm text-center pointer-events-none transition-[opacity,transform,visibility] duration-200 ease-out ${text ? '' : 'invisible opacity-0 [transform:translateY(-12px)]'}`}
+    >
+      {last.current && t(last.current)}
+    </div>
   );
 };
 

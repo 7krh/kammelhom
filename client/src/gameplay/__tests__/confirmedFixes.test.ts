@@ -108,7 +108,6 @@ function makeMockMatch(overrides?: {
       doubleTurnSeat: null,
       doublePassedSeats: [],
       awaitingOpenClosedChoice: false,
-      trumpBroken: false,
       myHand: [{ id: 'A-hearts', suit: 'hearts', rank: 'A' }],
       handCounts: { 0: 8, 1: 8, 2: 8, 3: 8 },
       legalCardIds: ['A-hearts'],

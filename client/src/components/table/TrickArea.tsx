@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
+  Card,
   ClientMatchView,
   Seat,
   TrickPlay,
@@ -9,7 +10,6 @@ import {
   DEAL_REST_MS,
   FIRST_DEAL_PACKETS_MS,
   FLIGHT_MS,
-  LANDING_AT,
   REST_DEAL_PACKETS_MS,
   Vec,
   centerOf,
@@ -22,8 +22,10 @@ import {
 import { soundEngine } from '../../audio/sounds';
 import {
   BID_CARD_SLOT,
+  PILE_CARD_W,
   PlayedCardSlots,
 } from '../../layout/stageAdapter';
+import { LIE } from './WonPiles';
 import { CardBack, PlayingCard } from '../cards/PlayingCard';
 import { dir, t } from '../../i18n';
 
@@ -36,6 +38,10 @@ interface TrickAreaProps {
   cardH: number;
   /** Seat centres relative to the table centre, in unscaled playground px. */
   seatOffsets: Record<'bottom' | 'right' | 'top' | 'left', Vec>;
+  /** Where each player's won tricks lie, in the same px. */
+  pileOffsets: Record<TablePosition, Vec>;
+  /** Tricks already on each pile. */
+  won: Record<Seat, number>;
   trickReveal: {
     plays: TrickPlay[];
     winnerSeat: Seat;
@@ -45,15 +51,21 @@ interface TrickAreaProps {
     tapDeadlineAt: number;
     tappedSeats: Seat[];
   } | null;
+  /** The viewer's card, shown before the server answers. */
+  sentCard: Card | null;
   onTakeTrick: () => void;
   getRelativePosition: (seat: Seat) => 'bottom' | 'right' | 'top' | 'left';
 }
 
 type TablePosition = 'bottom' | 'right' | 'top' | 'left';
 
-// The server holds the trick for 380 ms while sweeping: gather into one pile, then fly to the winner.
+// The server holds the trick for 380 ms while sweeping: gather into one, then fly to the winner's pile.
 const GATHER_MS = 150;
-const SWEEP_FLY_MS = 240;
+const FLY_AFTER_MS = 100;
+const SWEEP_FLY_MS = 250;
+
+/** The shorter way round. */
+const turn = (deg: number) => ((((deg + 180) % 360) + 360) % 360) - 180;
 
 /** Cards leaving the deck for the three opponents (the viewer's own cards fly into the hand). */
 const DealBurst: React.FC<{
@@ -93,8 +105,9 @@ const CardFlight: React.FC<{
   seatOffset: Vec;
   slot: { cssX: number; cssY: number; cssRotDeg: number };
   playgroundScale: number;
+  cardW: number;
   children: React.ReactNode;
-}> = ({ cardId, isOwn, seatOffset, slot, playgroundScale, children }) => {
+}> = ({ cardId, isOwn, seatOffset, slot, playgroundScale, cardW, children }) => {
   const ref = useRef<HTMLDivElement | null>(null);
 
   useLayoutEffect(() => {
@@ -102,30 +115,24 @@ const CardFlight: React.FC<{
     if (!el) return;
     let dx = seatOffset.x - slot.cssX;
     let dy = seatOffset.y - slot.cssY;
+    let startScale = isOwn ? 1.5 : 0.45;
+    let spin = isOwn ? -slot.cssRotDeg : slot.cssRotDeg > 0 ? -50 : 50;
     const origin = getCardOrigin(cardId);
     if (origin) {
       const scale = stageScaleOf(el) * playgroundScale;
       const here = centerOf(el);
-      dx = (origin.x - here.x) / scale;
-      dy = (origin.y - here.y) / scale;
+      dx = (origin.center.x - here.x) / scale;
+      dy = (origin.center.y - here.y) / scale;
+      startScale = origin.width / (cardW * scale);
+      spin = turn(origin.angle - slot.cssRotDeg);
     }
-    const startScale = isOwn ? 1.5 : 0.45;
-    const spin = isOwn ? -slot.cssRotDeg : slot.cssRotDeg > 0 ? -50 : 50;
+    // One curve from start to rest: quick off the hand, soft onto the table.
     const anim = el.animate(
       [
-        {
-          transform: `translate(${dx}px, ${dy}px) scale(${startScale}) rotate(${spin}deg)`,
-          easing: 'cubic-bezier(0.25, 0.6, 0.35, 1)',
-        },
-        {
-          transform: `translate(${dx * 0.1}px, ${dy * 0.1}px) scale(1.13) rotate(${spin * 0.12}deg)`,
-          offset: 0.7,
-          easing: 'cubic-bezier(0.5, 0, 0.9, 0.5)',
-        },
-        { transform: 'translate(0px, 0px) scale(0.965) rotate(0deg)', offset: LANDING_AT },
+        { transform: `translate(${dx}px, ${dy}px) scale(${startScale}) rotate(${spin}deg)` },
         { transform: 'translate(0px, 0px) scale(1) rotate(0deg)' },
       ],
-      { duration: isOwn ? FLIGHT_MS.own : FLIGHT_MS.other }
+      { duration: isOwn ? FLIGHT_MS.own : FLIGHT_MS.other, easing: 'cubic-bezier(0.3, 0.5, 0.25, 1)' }
     );
     return () => anim.cancel();
     // One flight per card: it runs when the card lands on the table and never again.
@@ -143,7 +150,10 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
   cardW,
   cardH,
   seatOffsets,
+  pileOffsets,
+  won,
   trickReveal,
+  sentCard,
   onTakeTrick,
   getRelativePosition,
 }) => {
@@ -288,7 +298,11 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
   }
 
   // Playing / Trick Reveal (tap-to-take normal tricks & 5s / all-tap last trick)
-  const displayedPlays = trickReveal ? trickReveal.plays : round.currentTrick;
+  const displayedPlays = trickReveal
+    ? trickReveal.plays
+    : sentCard
+      ? [...round.currentTrick, { seat: match.viewerSeat, card: sentCard }]
+      : round.currentTrick;
   const isSweeping = Boolean(trickReveal?.sweeping);
   const canTapTable =
     (Boolean(trickReveal) && !isSweeping) || match.phase === 'sawa_pending';
@@ -298,10 +312,13 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
   const iWonTrick = Boolean(
     trickReveal && trickReveal.winnerSeat === match.viewerSeat
   );
-  const sweepVec =
-    isSweeping && trickReveal
-      ? seatOffsets[getRelativePosition(trickReveal.winnerSeat)]
-      : { x: 0, y: 0 };
+  // The trick lands exactly as the pile will show its next card, so the swap cannot be seen.
+  let sweepTo = 'translate(0px, 0px) scale(1) rotate(0deg)';
+  if (isSweeping && trickReveal) {
+    const { x, y } = pileOffsets[getRelativePosition(trickReveal.winnerSeat)];
+    const lie = LIE[Math.min(won[trickReveal.winnerSeat], LIE.length - 1)];
+    sweepTo = `translate(${x + lie.x / playgroundScale}px, ${y + lie.y / playgroundScale}px) scale(${PILE_CARD_W / (cardW * playgroundScale)}) rotate(${lie.rot}deg)`;
+  }
 
   return (
     <div
@@ -352,17 +369,14 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
         </button>
       )}
 
-      {/* Trick pile: gathers, turns face down and flies to the winner's seat */}
+      {/* The trick: gathers, turns face down and flies to the winner's pile */}
       <div
         className="relative flex items-center justify-center"
         style={{
           transition: isSweeping
-            ? `transform ${SWEEP_FLY_MS}ms cubic-bezier(0.5, 0, 0.8, 0.6) ${GATHER_MS - 20}ms, opacity 90ms linear ${GATHER_MS + SWEEP_FLY_MS - 110}ms`
+            ? `transform ${SWEEP_FLY_MS}ms cubic-bezier(0.45, 0, 0.25, 1) ${FLY_AFTER_MS}ms`
             : 'none',
-          transform: isSweeping
-            ? `translate(${sweepVec.x}px, ${sweepVec.y}px) scale(0.42)`
-            : 'translate(0px, 0px) scale(1)',
-          opacity: isSweeping ? 0 : 1,
+          transform: sweepTo,
         }}
       >
         {displayedPlays.map((play, idx) => {
@@ -370,6 +384,8 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
           const slot = cardSlots[pos];
           const isWinnerCard = Boolean(trickReveal && trickReveal.winnerSeat === play.seat);
           const isOpponentPlay = pos !== 'bottom';
+          // Gathered with the winner's card on top
+          const under = isWinnerCard ? 0 : displayedPlays.length - idx;
 
           return (
             <div
@@ -380,7 +396,7 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
                 zIndex: 10 + idx + (isWinnerCard ? 20 : 0),
                 transition: isSweeping ? `transform ${GATHER_MS}ms ease-out` : 'none',
                 transform: isSweeping
-                  ? `translate(${idx * 3}px, ${idx * -3}px)`
+                  ? `translate(${under * 2}px, ${under * 2}px)`
                   : `translate(${slot.cssX}px, ${slot.cssY}px)`,
               }}
             >
@@ -390,21 +406,25 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
                 seatOffset={seatOffsets[pos]}
                 slot={slot}
                 playgroundScale={playgroundScale}
+                cardW={cardW}
               >
                 <div
-                  className={isWinnerCard && !isSweeping ? 'animate-winner-pulse' : ''}
                   style={{
-                    transition: `transform ${GATHER_MS}ms ease-out`,
-                    transform: `rotate(${isSweeping ? idx * 4 - 6 : slot.cssRotDeg}deg)`,
+                    // The winner rises once the last card has landed
+                    transition: isSweeping
+                      ? `transform ${GATHER_MS}ms ease-out`
+                      : `transform 240ms cubic-bezier(0.22, 1, 0.36, 1) ${FLIGHT_MS.other}ms`,
+                    transform: isSweeping
+                      ? `rotate(${under * 1.5}deg) scale(1)`
+                      : `rotate(${slot.cssRotDeg}deg) scale(${isWinnerCard ? 1.08 : 1})`,
                   }}
                 >
                   <PlayingCard
                     card={play.card}
                     isTrump={isTrump(play.card.suit)}
                     faceDown={isSweeping}
-                    flipOnEnter={isOpponentPlay && !isSweeping && !getCardOrigin(play.card.id)}
-                    glow={isWinnerCard && !isSweeping ? 'winner' : 'none'}
-                    className="shadow-[0_8px_18px_rgba(0,0,0,0.42)]"
+                    // A card played from the rug is face up already
+                    flipOnEnter={isOpponentPlay && !document.querySelector(`[data-thrown-card="${play.card.id}"]`)}
                     style={{ width: cardW, height: cardH }}
                   />
                 </div>

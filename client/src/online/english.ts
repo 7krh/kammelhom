@@ -260,7 +260,7 @@ addEnglish({
   'كل لاعب ياخذ 5 ورقات، وورقة تنكشف على الأرض. بالدور، كل واحد يشتري أو يقول بس. المشتري ياخذ ورقة الأرض، وبعدها الكل يكمل 8 ورقات.': 'Everyone gets 5 cards, and one card is turned face up. In turn, each player buys or passes. The buyer takes that card, then everyone is dealt up to 8.',
   'لون واحد يصير الحكم، ويغلب كل الألوان الثانية.': 'One suit becomes trump and beats every other suit.',
   'ما فيه حكم، ونقاطه أعلى.': 'There is no trump, and it is worth more points.',
-  'صن، بس ورقة الأرض تروح لخويك. للموزع واللي على يساره.': 'Sun, but your partner takes the face-up card. Only for the dealer and the player on their left.',
+  'صن، بس ورقة الأرض تروح لخويك. للموزع واللي على يساره، إلا إذا ورقة الأرض إكة.': 'Sun, but your partner takes the face-up card. Only for the dealer and the player on their left, and never when that card is an Ace.',
   'الخصم يضاعف نقاط الجولة إذا يشوف أن المشتري بيخسر.': 'The opponents double the round when they think the buyer will lose.',
   'قوة الأوراق': 'Card strength',
   'من الأقوى للأضعف، وتحت كل ورقة قيمتها.': 'Strongest first, with the value of each card below it.',

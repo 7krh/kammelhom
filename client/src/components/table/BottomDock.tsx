@@ -21,7 +21,15 @@ import {
   ProjectSelectionCounts,
   getTotalSelectedProjects,
 } from '../../gameplay/projectSelection';
-import { QueuedCard, decideQueuedCard } from '../../gameplay/preClick';
+import {
+  HandSelection,
+  NOTHING_SELECTED,
+  SecondTap,
+  decideQueuedCard,
+  keepPlayable,
+  tapCard,
+  throwCard,
+} from '../../gameplay/preClick';
 import { CatchDispatchPayload } from '../../gameplay/qaydState';
 import {
   dealStartMs,
@@ -30,6 +38,7 @@ import {
   restDealDelayMs,
 } from '../../animations/cardMotion';
 import { HandCard } from './HandCard';
+import { Leaving } from '../modals/Leaving';
 import { QaydCatchTray } from '../modals/QaydModal';
 import { CircularTimer } from './CircularTimer';
 import { ProjectDeclarationPanel } from './ProjectDeclarationPanel';
@@ -40,6 +49,8 @@ import { dir, t } from '../../i18n';
 interface BottomDockProps {
   match: ClientMatchView;
   layoutMode: LayoutMode;
+  /** Played already and lying on the table, but the server has not answered yet. */
+  sentCardId: string | null;
   dockWidth: number;
   handWidth: number;
   dockHeight: number;
@@ -92,6 +103,7 @@ const playButtonClass = (enabled: boolean, activeClass = 'btn-sand') =>
 export const BottomDock: React.FC<BottomDockProps> = ({
   match,
   layoutMode,
+  sentCardId,
   dockWidth,
   handWidth,
   dockHeight,
@@ -130,9 +142,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   const [sawaPanelOpen, setSawaPanelOpen] = useState(false);
   const [dontConfirmSawaAgain, setDontConfirmSawaAgain] = useState(false);
   const [plannedBid, setPlannedBid] = useState<PlannedBidSelection | null>(null);
-  const [queuedCard, setQueuedCard] = useState<QueuedCard | null>(null);
-  /** Live play already sent; blocks double sends and holds the card until the server answers. */
-  const [sentCardId, setSentCardId] = useState<string | null>(null);
+  const [picked, setPicked] = useState<HandSelection>(NOTHING_SELECTED);
   /** Order in which each hand card arrived this deal (drives the deal stagger). */
   const dealOrderRef = useRef<{ deal: string; order: Map<string, number> }>({
     deal: '',
@@ -166,6 +176,16 @@ export const BottomDock: React.FC<BottomDockProps> = ({
     sawaPanelOpen,
   });
 
+  const dimmedSet = new Set(controls.hand.dimmedCardIds);
+  const canTouchHand = controls.hand.canPlayCardNow || controls.hand.canPreSelectCard;
+  // Also lowers a card once it cannot be played or has left the hand
+  const selection = keepPlayable(
+    picked,
+    canTouchHand ? myHand.filter((c) => !dimmedSet.has(c.id)).map((c) => c.id) : []
+  );
+  if (selection !== picked) setPicked(selection);
+  const queuedCard = selection.queued;
+
   const totalSelectedProjects = getTotalSelectedProjects(selectedProjectCounts);
 
   // Reset round-scoped local UI state on new round / room
@@ -173,15 +193,8 @@ export const BottomDock: React.FC<BottomDockProps> = ({
     setProjectsPanelOpen(false);
     setSawaPanelOpen(false);
     setPlannedBid(null);
-    setQueuedCard(null);
-    setSentCardId(null);
+    setPicked(NOTHING_SELECTED);
   }, [round?.dealNumber, match.roomId]);
-
-  useEffect(() => {
-    if (!sentCardId) return;
-    const timer = window.setTimeout(() => setSentCardId(null), 1500);
-    return () => window.clearTimeout(timer);
-  }, [sentCardId]);
 
   // Close transient local trays whenever authoritative selector forbids them
   useEffect(() => {
@@ -202,6 +215,18 @@ export const BottomDock: React.FC<BottomDockProps> = ({
       setSawaPanelOpen(false);
     }
   }, [catchPanelOpen]);
+
+  // A tap anywhere else lowers a raised card; a queued one stays queued
+  useEffect(() => {
+    if (!selection.liftedId) return;
+    const onDown = (e: PointerEvent) => {
+      if (!(e.target as Element | null)?.closest?.('[data-hand-slot]')) {
+        setPicked((sel) => ({ ...sel, liftedId: null }));
+      }
+    };
+    window.addEventListener('pointerdown', onDown, true);
+    return () => window.removeEventListener('pointerdown', onDown, true);
+  }, [selection.liftedId]);
 
   // Escape closes whichever tray is open
   useEffect(() => {
@@ -253,14 +278,14 @@ export const BottomDock: React.FC<BottomDockProps> = ({
     const decision = isAfkReplaced ? 'cancel' : decideQueuedCard(match, controls.hand, queuedCard);
     if (decision === 'wait') return;
     if (decision !== 'play') {
-      setQueuedCard(null);
+      setPicked((sel) => ({ ...sel, queued: null }));
       if (decision === 'blocked') {
         actionsRef.current.onNotify(t('الورقة اللي اخترتها ما تمشي على هذا اللون، اختر غيرها'));
       }
       return;
     }
     const timer = window.setTimeout(() => {
-      setQueuedCard(null);
+      setPicked(NOTHING_SELECTED);
       sendCard(queuedCard.cardId);
     }, 90);
     return () => window.clearTimeout(timer);
@@ -279,10 +304,13 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   const myContractIsRed = myContractSuit === 'hearts' || myContractSuit === 'diamonds';
 
   // Distance between neighbouring cards: a wide fan that never passes the room it has.
-  const cardStep = Math.min(
-    handCardW * (myHand.length > 4 ? 0.57 : 0.7),
-    (handWidth - 56 - handCardW) / Math.max(1, myHand.length - 1)
-  );
+  const cardStep = (count: number) =>
+    Math.min(
+      handCardW * (count > 4 ? 0.57 : 0.7),
+      (handWidth - 56 - handCardW) / Math.max(1, count - 1)
+    );
+  // The fan closes as the card leaves, not when the server answers
+  const fan = myHand.filter((c) => c.id !== sentCardId);
 
   const isPhone = layoutMode === 'phone';
   /** The dock is two corners, me on the left and the actions on the right, with the hand between. */
@@ -300,6 +328,8 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   const avatarSize = isPhone ? 136 : 108;
   /** Trays open just above the avatar, which stands out of the dock. */
   const trayGap = isPhone ? 78 : isLandscape ? 14 : 24;
+  /** Trays open over the hand, not on it. */
+  const aboveHand = isLandscape ? trayGap : handCardH - handOverlap + 16;
   const surface = `dock-surface ${isMyTurn ? 'dock-turn' : ''}`;
   const rowHeight = isPhone ? 116 : 98;
   const bidFontSize = [0, 42, 42, 42, 35, 30][Math.min(5, bidButtons.length)] - (isPhone ? 0 : 4);
@@ -317,6 +347,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   const mySeatOrder = round ? (viewer - round.dealerSeat + 3) % 4 : 0;
   const dealDelayFor = (cardId: string) => {
     const n = dealOrderRef.current.order.get(cardId) ?? 0;
+    if (n >= 5 && cardId === floorCard?.id) return 0; // it lay open on the table already
     return n < 5 ? dealStartMs(round?.dealNumber ?? 0) + firstDealDelayMs(n, mySeatOrder) : restDealDelayMs(n - 5, mySeatOrder);
   };
 
@@ -347,32 +378,33 @@ export const BottomDock: React.FC<BottomDockProps> = ({
 
   const sendCard = (cardId: string) => {
     rememberCardOrigin(cardId);
-    setSentCardId(cardId);
     actionsRef.current.onPlayCard(cardId);
   };
 
-  const handleCardClick = (cardId: string) => {
+  /** Returns true if the card went to the table. */
+  const handleCard = (cardId: string, act: typeof tapCard): boolean => {
     if (isAfkReplaced || !round || match.phase !== 'playing' || round.awaitingLastTrickFinalize) {
-      return;
+      return false;
     }
-    if (sentCardId || controls.hand.dimmedCardIds.includes(cardId)) return;
-    if (controls.hand.canPlayCardNow) {
-      if (!controls.hand.playableCardIds.includes(cardId)) return;
-      setQueuedCard(null);
-      sendCard(cardId);
-      return;
-    }
-    if (controls.hand.canPreSelectCard) {
-      setQueuedCard((prev) =>
-        prev?.cardId === cardId
-          ? null
-          : {
-              cardId,
-              trickIndex: round.currentTrickIndex,
-              hadLeadCard: round.currentTrick.length > 0 && !trickRevealActive,
-            }
-      );
-    }
+    if (cardId === sentCardId || dimmedSet.has(cardId)) return false;
+    // While a card waits for the server's answer, whose turn it is is not known
+    const secondTap: SecondTap = sentCardId
+      ? 'none'
+      : controls.hand.playableCardIds.includes(cardId)
+        ? 'play'
+        : controls.hand.canPreSelectCard
+          ? 'queue'
+          : 'none';
+    const card = {
+      cardId,
+      trickIndex: round.currentTrickIndex,
+      hadLeadCard: round.currentTrick.length > 0 && !trickRevealActive,
+    };
+    const { next, play } = act(selection, card, secondTap);
+    setPicked(next);
+    if (play) sendCard(cardId);
+    else if (next !== selection) soundEngine.playCardSelect();
+    return play;
   };
 
   const handleSawaButtonClick = () => {
@@ -388,7 +420,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
     if (!sb.canSubmitNow) return;
     onCloseCatchPanel();
     setProjectsPanelOpen(false);
-    setQueuedCard(null);
+    setPicked(NOTHING_SELECTED);
 
     if (sawaConfirmation) {
       setSawaPanelOpen((v) => !v);
@@ -406,8 +438,6 @@ export const BottomDock: React.FC<BottomDockProps> = ({
     onClaimStandardSawa();
   };
 
-  const dimmedSet = new Set(controls.hand.dimmedCardIds);
-
   return (
     <div
       dir={dir()}
@@ -424,12 +454,9 @@ export const BottomDock: React.FC<BottomDockProps> = ({
         >
           {myHand.map((card, idx) => {
             const guidedBlocked = dimmedSet.has(card.id);
-            const canPlayNow = controls.hand.canPlayCardNow && !guidedBlocked;
-            const canClick = canPlayNow || (controls.hand.canPreSelectCard && !guidedBlocked);
-            const isQueued = queuedCard?.cardId === card.id;
-
-            const mid = (myHand.length - 1) / 2;
-            const offset = idx - mid;
+            const isSent = card.id === sentCardId;
+            const row = isSent ? myHand : fan;
+            const offset = row.indexOf(card) - (row.length - 1) / 2;
             const rot = offset * 1.6;
             const ty = offset * offset * (isPhone ? 4 : 2.6);
 
@@ -437,7 +464,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
               <HandCard
                 key={`${round?.dealNumber ?? 0}-${card.id}`}
                 card={card}
-                x={offset * cardStep}
+                x={offset * cardStep(row.length)}
                 y={ty}
                 rot={rot}
                 zIndex={idx + 1}
@@ -445,12 +472,18 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                 height={handCardH}
                 dealDelayMs={dealDelayFor(card.id)}
                 isTrump={round?.mode === 'hokm' && round.trumpSuit === card.suit}
-                canClick={canClick}
+                canClick={canTouchHand && !guidedBlocked}
                 dimmed={guidedBlocked}
-                queued={isQueued}
-                sent={sentCardId === card.id}
-                // Fires on the press, before the card is released.
-                onPlay={() => handleCardClick(card.id)}
+                state={
+                  queuedCard?.cardId === card.id
+                    ? 'queued'
+                    : selection.liftedId === card.id
+                      ? 'raised'
+                      : 'none'
+                }
+                sent={isSent}
+                onTap={() => handleCard(card.id, tapCard)}
+                onThrow={() => handleCard(card.id, throwCard)}
               />
             );
           })}
@@ -467,8 +500,8 @@ export const BottomDock: React.FC<BottomDockProps> = ({
         style={{ height: dockHeight }}
       >
         {/* Slim docked trays directly above userbox (Qayd 3-Button Panel / Trick-1 Projects / Sawa Confirm) */}
-        {controls.panels.catchPanelOpen && (
-          <div className="absolute bottom-full left-[2%] z-30 w-[96%] land:inset-x-0 land:mx-auto land:w-[980px]" style={{ marginBottom: trayGap }}>
+        <Leaving>{controls.panels.catchPanelOpen && (
+          <div className="absolute bottom-full left-[2%] z-30 w-[96%] land:inset-x-0 land:mx-auto land:w-[980px]" style={{ marginBottom: aboveHand }}>
             <QaydCatchTray
               match={match}
               open={controls.panels.catchPanelOpen}
@@ -476,24 +509,24 @@ export const BottomDock: React.FC<BottomDockProps> = ({
               onCatchAction={onCatchAction}
             />
           </div>
-        )}
+        )}</Leaving>
 
-        {controls.panels.projectsPanelOpen && round?.mode && (
-          <div className="absolute bottom-full left-[2%] z-30 w-[96%] land:inset-x-0 land:mx-auto land:w-[980px]" style={{ marginBottom: trayGap }}>
+        <Leaving>{controls.panels.projectsPanelOpen && round?.mode && (
+          <div className="absolute bottom-full left-[2%] z-30 w-[96%] land:inset-x-0 land:mx-auto land:w-[980px]" style={{ marginBottom: aboveHand }}>
             <ProjectDeclarationPanel
               mode={round.mode}
               selectedCounts={selectedProjectCounts}
               onSelectType={onSelectProjectType}
             />
           </div>
-        )}
+        )}</Leaving>
 
-        {controls.panels.sawaConfirmPanelOpen && (
+        <Leaving>{controls.panels.sawaConfirmPanelOpen && (
           <div
             dir={dir()}
             data-testid="sawa-confirm-panel"
-            style={{ marginBottom: trayGap }}
-            className="animate-sawa-slide absolute bottom-full left-[2%] z-30 w-[96%] land:inset-x-0 land:mx-auto land:w-[980px] tray px-5 py-4 flex flex-col gap-3 select-none"
+            style={{ marginBottom: aboveHand }}
+            className="animate-sawa-slide absolute bottom-full left-[2%] z-30 w-[96%] land:inset-x-0 land:mx-auto land:w-[980px] tray px-5 pt-4 pb-3 flex flex-col gap-3 select-none"
           >
             <p className="text-[30px] leading-snug font-bold text-center">
               {t('اضغط تأكيد السوا لإتمام السوا بالأوراق الحالية. بإمكانك التراجع بالضغط على إلغاء.')}
@@ -503,7 +536,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                 type="button"
                 data-testid="btn-sawa-confirm"
                 onClick={handleConfirmSawa}
-                className="btn-go flex-1 py-3.5 land:h-[100px] rounded-2xl text-[34px] font-bold cursor-pointer"
+                className="btn-go flex-1 h-[114px] rounded-2xl text-[34px] font-bold cursor-pointer"
               >
                 {t('تأكيد السوا')}
               </button>
@@ -511,28 +544,28 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                 type="button"
                 data-testid="btn-sawa-cancel"
                 onClick={() => setSawaPanelOpen(false)}
-                className="btn-sand px-10 py-3.5 land:h-[100px] rounded-2xl text-[34px] font-bold cursor-pointer"
+                className="btn-sand px-10 h-[114px] rounded-2xl text-[34px] font-bold cursor-pointer"
               >
                 {t('إلغاء')}
               </button>
             </div>
-            <label className="flex items-center justify-center gap-3 py-1 text-[28px] font-semibold cursor-pointer">
+            <label className="flex items-center justify-center gap-4 h-[84px] text-[30px] font-semibold cursor-pointer">
               <input
                 type="checkbox"
                 checked={dontConfirmSawaAgain}
                 onChange={(e) => setDontConfirmSawaAgain(e.target.checked)}
-                className="w-8 h-8 accent-amber-400"
+                className="w-11 h-11 accent-[#eab43c]"
               />
               <span>{t('لا تكرر هذا التأكيد')}</span>
             </label>
           </div>
-        )}
+        )}</Leaving>
 
         {/* Top Strip of Userbox */}
         <div
           className={
             isLandscape
-              ? `${surface} absolute bottom-0 left-0 flex flex-col items-center gap-2 rounded-tr-[34px] px-4 pb-5`
+              ? `${surface} absolute bottom-0 left-0 flex flex-col items-center gap-2 border-r-5 border-[var(--line)] rounded-tr-[34px] px-4 pb-5`
               : 'grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-2'
           }
           style={
@@ -543,22 +576,22 @@ export const BottomDock: React.FC<BottomDockProps> = ({
         >
           <div className="flex items-center gap-2.5 min-w-0 land:max-w-full">
             {isSpectator && (
-              <span className="shrink-0 rounded-lg bg-[#ead7b0] px-3 text-[27px] font-bold text-[var(--night-700)]">
+              <span className="shrink-0 rounded-xl border-4 border-[var(--line)] bg-[#e3d0a6] px-3 text-[27px] font-bold text-[var(--night-700)]">
                 {t('مشاهد')}
               </span>
             )}
             {isDealer && (
-              <span className="shrink-0 rounded-lg team-us px-3 text-[27px] font-bold land:absolute land:left-4 land:top-4">
+              <span className="shrink-0 rounded-xl border-4 border-[var(--line)] bg-[var(--night-400)] text-[var(--night-ink)] px-3 text-[27px] font-bold land:absolute land:left-4 land:top-4">
                 {t('الموزع')}
               </span>
             )}
-            <span className="text-[32px] font-bold text-white truncate">
+            <span data-turn={isMyTurn} className="seat-plate rounded-xl px-4 text-[31px] leading-[48px] font-bold truncate">
               {me.name}
             </span>
             {(iAmBuyer || iAmTentativeHokm) && round && (
               <span
                 data-testid="my-contract-pill"
-                className="bg-[#fffaf0] text-[var(--night-700)] rounded-lg px-3 text-[27px] font-bold flex items-center gap-1 shrink-0 land:absolute land:right-4 land:top-4"
+                className="border-4 border-[var(--line)] bg-[#fff4da] text-[var(--night-700)] rounded-xl px-3 text-[27px] font-bold flex items-center gap-1 shrink-0 land:absolute land:right-4 land:top-4"
               >
                 <span>
                   {iAmTentativeHokm
@@ -591,12 +624,12 @@ export const BottomDock: React.FC<BottomDockProps> = ({
             )}
           </div>
 
-          {/* Centered Player Avatar + Warm Active-Turn Glow + Countdown Ring */}
+          {/* The player's avatar, with the countdown over it during their turn */}
           <div className="relative shrink-0 z-30 land:-order-1" style={{ marginTop: isPhone ? -76 : -44 }}>
             <div
               className={[
-                'relative rounded-full border-4 border-white team-us overflow-hidden shadow-2xl flex items-center justify-center transition-shadow duration-200',
-                isMyTurn ? 'turn-seat-glow' : '',
+                'relative rounded-full border-5 border-[var(--line)] team-us overflow-hidden flex items-center justify-center transition-transform duration-200',
+                isMyTurn ? 'scale-108' : '',
               ].join(' ')}
               style={{ width: avatarSize, height: avatarSize }}
             >
@@ -609,7 +642,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                 <CircularTimer
                   deadlineAt={turnDeadlineAt}
                   totalSec={turnTotalSec}
-                  size={avatarSize - 8}
+                  size={avatarSize - 10}
                 />
               )}
             </div>
@@ -628,7 +661,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
               <button
                 type="button"
                 onClick={() => onSendEmote(HYPE_EMOTE)}
-                className="btn-sand relative after:absolute after:-inset-5 ms-auto w-[92px] h-[60px] land:w-full land:h-full rounded-xl flex items-center justify-center cursor-pointer shrink-0"
+                className="btn-sand relative after:absolute after:-inset-x-4 after:-top-8 after:-bottom-3 ms-auto w-[108px] h-[64px] land:w-full land:h-full rounded-xl flex items-center justify-center cursor-pointer shrink-0"
                 title={t('حماس')}
               >
                 <Flame className="w-9 h-9 land:w-11 land:h-11" />
@@ -641,7 +674,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
         <div
           className={
             isLandscape
-              ? `${surface} absolute bottom-0 right-0 flex items-center justify-center rounded-tl-[34px] px-3.5 pt-3 pb-5`
+              ? `${surface} absolute bottom-0 right-0 flex items-center justify-center border-l-5 border-[var(--line)] rounded-tl-[34px] px-3.5 pt-5 pb-5`
               : 'w-full flex items-center justify-center'
           }
           style={
@@ -751,7 +784,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
               className={`w-full h-full relative ${isLandscape ? 'land-actions gap-3.5' : 'flex items-stretch justify-between gap-4'}`}
               style={{ fontSize: isLandscape ? 32 : playFontSize }}
             >
-              {showEmotes && (
+              <Leaving>{showEmotes && (
                 <div style={{ marginBottom: isLandscape ? 28 : trayGap + (isPhone ? 76 : 74) }} className="tray animate-pop-in absolute bottom-full end-0 land:right-0 land:left-auto p-4 grid grid-cols-2 gap-x-3 gap-y-4 w-[600px] z-50">
                   {QUICK_EMOTES.map((em) => (
                     <button
@@ -761,13 +794,13 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                         onSendEmote(em);
                         setShowEmotes(false);
                       }}
-                      className="btn-sand px-3 py-3.5 rounded-xl text-[30px] font-bold whitespace-nowrap cursor-pointer"
+                      className="btn-sand px-3 h-[108px] land:h-[92px] rounded-2xl text-[32px] font-bold whitespace-nowrap cursor-pointer"
                     >
                       {t(em)}
                     </button>
                   ))}
                 </div>
-              )}
+              )}</Leaving>
 
               {/* >4 cards: shows the exact error and does not emit `game:sawa` */}
               <button

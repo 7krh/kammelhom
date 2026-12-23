@@ -306,7 +306,6 @@ export interface RoundState {
   balootHolderSeat: Seat | null;
   balootDeclaredCount: number; // 0, 1 (silent), 2 ("بلوت!" called once when both K & Q placed)
   // Tricks
-  trumpBroken: boolean;
   currentTrickIndex: number; // 0..7
   currentTrickLead: Seat;
   currentTrick: TrickPlay[];

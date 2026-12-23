@@ -19,6 +19,7 @@ import {
   startMatch,
   submitQaydClaim,
 } from '@kammelhom/engine';
+import { soundEngine, type PressSound } from '../audio/sounds';
 
 /** A recorded run of the real rules: every state in order, played back at the server's pace. */
 export type Snap = MatchState;
@@ -29,6 +30,8 @@ export interface Scenario {
   /** Sounds worth judging here. */
   slots: string[];
   record: () => { snaps: Snap[]; myTurnSec?: number; chat?: boolean };
+  /** Sounds of the player's own fingers, heard over the last state: [seconds, sound]. */
+  presses?: [at: number, play: () => void][];
 }
 
 const NAMES = ['أنت', 'كمبيوتر 2', 'كمبيوتر 3', 'كمبيوتر 4'];
@@ -145,6 +148,9 @@ function qayd(right: boolean) {
 const allPass = prefer('pass', 'wala');
 const CARDS = ['cards', 'collect'];
 const BIDDING = ['deal', 'floor-flip', 'ui-click'];
+const quiet = () => lastOf(1, find((s) => played(s) === 5));
+const press = (at: number, sound: PressSound): [number, () => void] => [at, () => soundEngine.playPress(sound)];
+const lift = (at: number): [number, () => void] => [at, () => soundEngine.playCardSelect()];
 
 export const SCENARIOS: Scenario[] = [
   { id: 'start', group: 'Bidding', label: 'Match starts, first deal', slots: ['deal', 'floor-flip'],
@@ -172,6 +178,9 @@ export const SCENARIOS: Scenario[] = [
     record: () => lastOf(6, find((s) => played(s) === 13)) },
   { id: 'tricks', group: 'Cards', label: 'Three tricks in a row', slots: CARDS,
     record: () => lastOf(13, find((s) => played(s) === 20)) },
+  { id: 'select', group: 'Cards', label: 'You look through your cards', slots: ['card-select'], record: quiet, presses: [0, 0.5, 1, 1.25, 1.5, 1.75].map(lift) },
+  { id: 'select-play', group: 'Cards', label: 'You lift a card and play it at once', slots: ['card-select', 'cards'], record: quiet,
+    presses: [0, 1.5, 3].flatMap((at) => [lift(at), [at + 0.15, () => soundEngine.playCardLanding(true)] as [number, () => void]]) },
   { id: 'turn', group: 'Cards', label: 'Your turn', slots: CARDS,
     record: () => ({ ...lastOf(2, find((s) => played(s) > 5 && s.phase === 'playing' && s.round!.turnSeat === 0 && s.round!.currentTrick.length > 0)), myTurnSec: 7 }) },
   { id: 'project', group: 'Cards', label: 'Someone calls a project', slots: CARDS, record: () => lastOf(3, find(said('project'))) },
@@ -199,6 +208,10 @@ export const SCENARIOS: Scenario[] = [
   { id: 'match-win', group: 'Results', label: 'You win the match', slots: ['match-win', 'round-win'], record: () => matchEnd(true) },
   { id: 'match-lose', group: 'Results', label: 'You lose the match', slots: ['match-lose', 'round-lose'], record: () => matchEnd(false) },
 
+  { id: 'buttons', group: 'Other', label: 'Buttons: tap, main, switch, open, close', slots: ['ui-click', 'ui-main', 'ui-switch', 'ui-open', 'ui-close'],
+    record: quiet, presses: (['tap', 'main', 'switch', 'open', 'close'] as const).map((k, i) => press(i * 0.7, k)) },
+  { id: 'buttons-fast', group: 'Other', label: 'Many quick presses', slots: ['ui-click', 'ui-switch'],
+    record: quiet, presses: Array.from({ length: 16 }, (_, i) => press(i * 0.18, i < 8 ? 'tap' : 'switch')) },
   { id: 'chat', group: 'Other', label: 'A chat message arrives', slots: ['chat-ping', 'ui-click'],
     record: () => ({ ...lastOf(1, find((s) => played(s) === 5)), chat: true }) },
 ];

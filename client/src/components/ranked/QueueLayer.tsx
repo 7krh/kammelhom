@@ -3,7 +3,7 @@ import type { QueueOffer, QueueStatus, RankedResult } from '@kammelhom/engine';
 import { soundEngine } from '../../audio/sounds';
 import { clock, count, useNow } from '../../online/text';
 import { t } from '../../i18n';
-import { LobbyDialog } from '../lobby/LobbyParts';
+import { LobbyDialog, Places } from '../lobby/LobbyParts';
 import { Spinner } from '../lobby/OnlineParts';
 import { RankedOutcome } from './RankedOutcome';
 
@@ -15,7 +15,7 @@ export const QueueBar: React.FC<{ status: QueueStatus; connected: boolean; onLea
 }) => {
   const now = useNow();
   return (
-    <div data-testid="queue-bar" className="shrink-0 bg-[var(--night-900)] border-b-2 border-[#c9973a] text-[#f8ebcf]">
+    <div data-testid="queue-bar" className="shrink-0 lobby-in bg-[var(--night-900)] border-b-2 border-[var(--line)] text-[#f8ebcf]">
       <div className="w-full max-w-6xl mx-auto px-3 sm:px-5 lg:px-8 py-2 flex items-center gap-3">
         <span className="text-[#e3ac36]">
           <Spinner />
@@ -42,32 +42,6 @@ export const QueueBar: React.FC<{ status: QueueStatus; connected: boolean; onLea
   );
 };
 
-/** The rug with its four places: one lights up for everyone who accepted. */
-export const Places: React.FC<{ accepted: number; className: string }> = ({ accepted, className }) => (
-  <svg viewBox="0 0 120 120" className={`shrink-0 ${className}`} aria-hidden="true" fill="none" strokeWidth="2">
-    {[
-      [60, 108],
-      [108, 60],
-      [60, 12],
-      [12, 60],
-    ].map(([cx, cy], i) => (
-      <circle
-        key={i}
-        cx={cx}
-        cy={cy}
-        r="10"
-        fill={i < accepted ? '#e3ac36' : 'none'}
-        stroke={i < accepted ? '#f8ebcf' : '#a08a66'}
-        strokeDasharray={i < accepted ? undefined : '4 4'}
-      />
-    ))}
-    <rect x="30" y="30" width="60" height="60" rx="3" fill="#17110d" stroke="#c9973a" />
-    <path d="M60 37 83 60 60 83 37 60z" stroke="#c9973a" />
-    <path d="M60 47 73 60 60 73 47 60z" fill="#e3ac36" />
-    <path d="M60 54 66 60 60 66 54 60z" fill="#f8ebcf" />
-  </svg>
-);
-
 /** A match was found: everyone has to say yes. */
 export const OfferDialog: React.FC<{ offer: QueueOffer; onAnswer: (accept: boolean) => void }> = ({ offer, onAnswer }) => {
   const [accepted, setAccepted] = useState(false);
@@ -88,8 +62,8 @@ export const OfferDialog: React.FC<{ offer: QueueOffer; onAnswer: (accept: boole
         </div>
         <div className="h-2.5 shrink-0 rounded-full bg-[var(--night-900)] overflow-hidden" aria-hidden="true">
           <div
-            className="h-full rounded-full bg-[#e3ac36] transition-[width] duration-1000 ease-linear motion-reduce:transition-none"
-            style={{ width: `${length.current ? (left / length.current) * 100 : 0}%` }}
+            className="h-full rounded-full bg-[#e3ac36] ltr:origin-left rtl:origin-right transition-transform duration-1000 ease-linear motion-reduce:transition-none"
+            style={{ transform: `scaleX(${length.current ? left / length.current : 0})` }}
           />
         </div>
         {accepted ? (

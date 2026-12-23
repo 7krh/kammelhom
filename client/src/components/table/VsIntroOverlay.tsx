@@ -47,7 +47,7 @@ export const VsIntroOverlay: React.FC<VsIntroOverlayProps> = ({
           className="-rotate-12 shrink-0"
           style={{ width: '58px', height: '86px' }}
         />
-        <div className={`w-[84px] h-[84px] rounded-full border-3 border-white overflow-hidden flex items-center justify-center shrink-0 shadow ${side === 'us' ? 'team-us' : 'team-them'}`}>
+        <div className={`w-[84px] h-[84px] rounded-full border-4 border-[var(--line)] overflow-hidden flex items-center justify-center shrink-0 ${side === 'us' ? 'team-us' : 'team-them'}`}>
           {p.avatarUrl ? (
             <img src={p.avatarUrl} alt={p.name} className="w-full h-full object-cover" />
           ) : (
@@ -86,7 +86,7 @@ export const VsIntroOverlay: React.FC<VsIntroOverlayProps> = ({
             src="assets/fx/halo-shine.webp"
             alt=""
             draggable={false}
-            className="absolute inset-0 w-full h-full object-contain animate-spin-slow opacity-90 mix-blend-screen"
+            className="absolute inset-0 w-full h-full object-contain animate-spin-slow opacity-90"
           />
           <span className="shout relative z-10 text-[130px]">{t('ضد')}</span>
         </div>

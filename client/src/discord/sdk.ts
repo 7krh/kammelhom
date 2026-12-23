@@ -21,6 +21,12 @@ export function isRunningInsideDiscord(): boolean {
   return params.has('frame_id') && params.has('instance_id');
 }
 
+/** Discord's own bar covers the top of the page on phones; index.css moves the game below it. */
+export function markDiscordPhone(): void {
+  const isPhone = new URLSearchParams(window.location.search).get('platform') === 'mobile';
+  document.documentElement.toggleAttribute('data-discord-phone', isPhone && isRunningInsideDiscord());
+}
+
 /** The dev game, opened from the real one inside Discord. */
 export const isDevInDiscord = () => isRunningInsideDiscord() && window.location.pathname.startsWith('/dev/');
 

@@ -67,8 +67,7 @@ describe('Kammelhom Baloot Engine — Cutting & Legal Moves (القطع والت
       trick,
       'hokm',
       'spades',
-      'open',
-      false
+      'open'
     );
     expect(res.isLegal).toBe(false);
     expect(res.violationType).toBe('NO_TRUMP_CUT');
@@ -87,8 +86,7 @@ describe('Kammelhom Baloot Engine — Cutting & Legal Moves (القطع والت
       trick,
       'hokm',
       'spades',
-      'open',
-      false
+      'open'
     );
     expect(res.isLegal).toBe(true);
   });
@@ -107,8 +105,7 @@ describe('Kammelhom Baloot Engine — Cutting & Legal Moves (القطع والت
       trick,
       'hokm',
       'spades',
-      'open',
-      true
+      'open'
     );
     expect(res.isLegal).toBe(false);
     expect(res.violationType).toBe('NO_OVERTRUMP');
@@ -127,13 +124,12 @@ describe('Kammelhom Baloot Engine — Cutting & Legal Moves (القطع والت
       trick,
       'hokm',
       'spades',
-      'open',
-      true
+      'open'
     );
     expect(res.isLegal).toBe(true);
   });
 
-  it('enforces closed Hokm lead restriction (الحكم المقفول) before trump is broken', () => {
+  it('enforces closed Hokm lead restriction (الحكم المقفول) all round, unless only trump is left', () => {
     const hand = [createCard('spades', 'J'), createCard('hearts', 'A')];
     const res = evaluateCardPlay(
       hand,
@@ -142,24 +138,26 @@ describe('Kammelhom Baloot Engine — Cutting & Legal Moves (القطع والت
       [],
       'hokm',
       'spades',
-      'closed',
-      false
+      'closed'
     );
     expect(res.isLegal).toBe(false);
     expect(res.violationType).toBe('CLOSED_HOKM_LEAD');
+    expect(
+      evaluateCardPlay([hand[0]], hand[0], 0, [], 'hokm', 'spades', 'closed').isLegal
+    ).toBe(true);
   });
 });
 
 describe('Ashkal floor-rank rule', () => {
-  it('allows Ashkal to the dealer and dealer-left regardless of floor rank (no invented A/10 restriction)', () => {
+  it('allows Ashkal to the dealer and dealer-left, never on an Ace', () => {
     for (const rank of ['A', '10', '7', 'K'] as const) {
       const state = createMatchState(`ashkal-floor-${rank}`, makePlayers(), {
         enableDeckCut: false,
       });
       startMatch(state, () => 0.42);
       state.round!.floorCard = createCard('spades', rank);
-      expect(canBidAshkal(state, 0)).toBe(true);
-      expect(canBidAshkal(state, 3)).toBe(true);
+      expect(canBidAshkal(state, 0)).toBe(rank !== 'A');
+      expect(canBidAshkal(state, 3)).toBe(rank !== 'A');
       expect(canBidAshkal(state, 1)).toBe(false);
       expect(canBidAshkal(state, 2)).toBe(false);
     }
@@ -404,6 +402,46 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
     expect(state.phase).toBe('round_over');
     expect(state.scoreThem).toBe(26); // Full Sun round awarded to accuser
     expect(state.scoreUs).toBe(0);
+  });
+
+  it('accepts a Qayd on a trump lead in a closed double, also after trump was played', () => {
+    const state = setupPlayingQaydState();
+    const round = state.round!;
+    Object.assign(round, { mode: 'hokm', trumpSuit: 'spades', hokmOpenMode: 'closed', doubleLevel: 2 });
+    round.hands = {
+      0: [createCard('hearts', '8'), createCard('clubs', '8')],
+      1: [createCard('hearts', 'A'), createCard('clubs', '9')],
+      2: [createCard('spades', '7'), createCard('spades', 'J'), createCard('clubs', '7')],
+      3: [createCard('hearts', '7'), createCard('clubs', '10')],
+    };
+    // Seat 2 has no hearts and cuts, then leads trump while still holding a club
+    for (const [seat, id] of [[1, 'A-hearts'], [2, '7-spades'], [3, '7-hearts'], [0, '8-hearts']] as const) {
+      expect(playCard(state, seat, id).ok).toBe(true);
+    }
+    expect(playCard(state, 2, 'J-spades').ok).toBe(true);
+    expect(openQayd(state, 1).ok).toBe(true);
+    const res = submitQaydClaim(state, 1, {
+      trickIndex: 1,
+      offenderSeat: 2,
+      violationType: 'CLOSED_HOKM_LEAD',
+      playedCardId: 'J-spades',
+    });
+    expect(res.result?.valid).toBe(true);
+  });
+
+  it('takes any trump as proof that a trump lead was not followed', () => {
+    const res = evaluateCardPlay(
+      [createCard('spades', 'J'), createCard('spades', '7'), createCard('hearts', '8')],
+      createCard('hearts', '8'),
+      2,
+      [{ seat: 1, card: createCard('spades', 'Q') }],
+      'hokm',
+      'spades',
+      'open'
+    );
+    expect(res.violationType).toBe('NO_FOLLOW_SUIT');
+    expect(res.legalCards.map((c) => c.id)).toEqual(['J-spades']);
+    expect(res.requiredCards!.map((c) => c.id)).toEqual(['J-spades', '7-spades']);
   });
 
   it('penalizes false Qayd accusation and prevents peeking via cancelQayd', () => {
@@ -868,10 +906,9 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
     expect(s4sun.round!.ashkalUsed).toBe(false);
     expect(s4sun.round!.hands[1].some((c) => c.id === floor4s.id)).toBe(true);
 
-    // Ashkal stolen by Qablak -> stays Ashkal, floor card goes to THIEF'S PARTNER
+    // Ashkal stolen by Qablak -> becomes a plain Sun, the thief keeps the floor card
     const s4ash = createMatchState('acc-4-ashkal', makePlayers(), { enableDeckCut: false });
     startMatch(s4ash, () => 0.42);
-    // Replace floor card with an Ace not already in hands (test no invented rank!=A restriction)
     const floor4a = s4ash.round!.floorCard!;
     expect(placeBid(s4ash, 1, 'pass').ok).toBe(true);
     expect(placeBid(s4ash, 2, 'pass').ok).toBe(true);
@@ -885,10 +922,9 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
     expect(s4ash.phase).toBe('playing');
     expect(s4ash.round!.mode).toBe('sun');
     expect(s4ash.round!.buyerSeat).toBe(2);
-    expect(s4ash.round!.ashkalUsed).toBe(true);
-    // Thief is seat 2 -> thief's partner is seat 0 -> floor card must be in seat 0's hand
-    expect(s4ash.round!.hands[0].some((c) => c.id === floor4a.id)).toBe(true);
-    expect(s4ash.round!.hands[2].some((c) => c.id === floor4a.id)).toBe(false);
+    expect(s4ash.round!.ashkalUsed).toBe(false);
+    expect(s4ash.round!.hands[2].some((c) => c.id === floor4a.id)).toBe(true);
+    expect(s4ash.round!.hands[0].some((c) => c.id === floor4a.id)).toBe(false);
 
     // --- Hokm2 unnamed at bid time; opponents double without knowing suit; deferred 3-suit naming (floor suit rejected) ---
     const s5 = createMatchState('acc-5-hokm2', makePlayers(), { enableDeckCut: false });

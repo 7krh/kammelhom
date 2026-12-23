@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'rea
 import {
   BidActionType,
   Callout,
+  Card,
   ClientMatchView,
   DoubleActionType,
   HokmOpenMode,
@@ -14,6 +15,7 @@ import {
   Seat,
   Suit,
 } from '@kammelhom/engine';
+import { hearOwnCard } from '../../audio/gameAudio';
 import { soundEngine } from '../../audio/sounds';
 import { computeTableControlsState } from '../../gameplay/controlsState';
 import {
@@ -24,9 +26,10 @@ import {
 } from '../../gameplay/projectSelection';
 import { CatchDispatchPayload } from '../../gameplay/qaydState';
 import { ReferenceStage } from '../../layout/ReferenceStage';
-import { SEAT_HEIGHT, getStageRegion } from '../../layout/stageAdapter';
+import { SEAT_HEIGHT, getStageRegion, pilePoint } from '../../layout/stageAdapter';
 import { RoomMeta, UserPreferences } from '../../net/useGameSocket';
 import { AfkModal } from '../modals/AfkModal';
+import { Leaving } from '../modals/Leaving';
 import { QaydInspectModal } from '../modals/QaydModal';
 import { RoundSummaryModal } from '../modals/RoundSummaryModal';
 import { ScoreboardModal } from '../modals/ScoreboardModal';
@@ -40,9 +43,13 @@ import { PhoneChatSheet, TableTopbar } from './SidePanel';
 import { TrickArea } from './TrickArea';
 import { VsIntroOverlay } from './VsIntroOverlay';
 import { WaitingRoom } from './WaitingRoom';
+import { WonPiles, tricksWon } from './WonPiles';
 import { t } from '../../i18n';
 
 const ReportDialog = lazy(() => import('../report/ReportDialog'));
+
+/** With no answer after this long, the card goes back to the hand. */
+const ANSWER_MS = 3000;
 
 interface GameTableProps {
   match: ClientMatchView;
@@ -65,7 +72,7 @@ interface GameTableProps {
       projectCounts?: Partial<Record<ProjectType, number>>;
       declareEkka?: boolean;
     }
-  ) => void;
+  ) => void | Promise<{ ok: boolean }>;
   onClaimSawa: () => void;
   onAcceptSawa: () => void;
   onTakeTrick: () => void;
@@ -131,6 +138,7 @@ export const GameTable: React.FC<GameTableProps> = ({
   const [selectedProjectCounts, setSelectedProjectCounts] = useState<ProjectSelectionCounts>(
     () => createEmptyProjectCounts()
   );
+  const [thrownCard, setThrownCard] = useState<Card | null>(null);
   const shownVsMatchRef = useRef<string>('');
 
   useEffect(() => {
@@ -184,6 +192,20 @@ export const GameTable: React.FC<GameTableProps> = ({
   const sawaShow = useSawaShow(match);
   /** Cards lying open on the rug are no longer in the hand. */
   const cardsHeld = (seat: Seat) => (sawaShow?.hands[seat] ? 0 : (round?.handCounts[seat] ?? 0));
+
+  // Still in the hand as far as the server has said
+  const sentCard =
+    match.phase === 'playing' && thrownCard && round?.myHand.some((c) => c.id === thrownCard.id) ? thrownCard : null;
+  useEffect(() => {
+    if (!thrownCard) return;
+    const id = window.setTimeout(() => setThrownCard(null), ANSWER_MS);
+    return () => window.clearTimeout(id);
+  }, [thrownCard]);
+
+  // Sawa takes the rest at once: they join the piles after its cards are gathered
+  const won = tricksWon(match, Boolean(meta.trickReveal));
+  const lastWonRef = useRef(won);
+  if (!sawaShow) lastWonRef.current = won;
 
   const latestCalloutBySeat = useMemo(() => {
     const map: Partial<Record<Seat, Callout>> = {};
@@ -287,7 +309,11 @@ export const GameTable: React.FC<GameTableProps> = ({
     const declareEkka = manualEkkaArmed && tableControls.playing.manualEkka.enabled;
     if (manualEkkaArmed) setManualEkkaArmed(false);
     setCatchPanelOpen(false);
-    onPlayCard(cardId, { projectCounts, declareEkka });
+    setThrownCard(round?.myHand.find((c) => c.id === cardId) ?? null);
+    hearOwnCard(cardId);
+    void Promise.resolve(onPlayCard(cardId, { projectCounts, declareEkka })).then((res) => {
+      if (res && !res.ok) setThrownCard(null);
+    });
   };
 
   const handleToggleCatchPanel = () => {
@@ -338,6 +364,11 @@ export const GameTable: React.FC<GameTableProps> = ({
               y: (y - region.playgroundCenterY) / region.playgroundScale,
             });
 
+            const pileOffset = (position: 'bottom' | 'top' | 'left' | 'right') => {
+              const { x, y } = pilePoint(region, position);
+              return seatOffset(x, y);
+            };
+
             return (
               <div
                 data-testid="game-reference-stage"
@@ -367,7 +398,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                   src="assets/table/sadu-flat.webp"
                   alt={t('بساط السدو')}
                   draggable={false}
-                  className="pointer-events-none absolute z-10 max-w-none select-none rounded-[6px] shadow-[0_10px_26px_rgba(45,28,10,0.4)]"
+                  className="pointer-events-none absolute z-10 max-w-none select-none rounded-[10px] shadow-[0_0_0_4px_var(--line),0_12px_0_rgba(45,28,10,0.25)]"
                   style={{
                     left: region.playgroundCenterX - region.rugWidth / 2,
                     top: region.playgroundCenterY - region.rugHeight / 2,
@@ -483,11 +514,21 @@ export const GameTable: React.FC<GameTableProps> = ({
                       left: seatOffset(region.leftSeatLeft, region.sideSeatY),
                       right: seatOffset(region.rightSeatLeft, region.sideSeatY),
                     }}
+                    pileOffsets={{
+                      bottom: pileOffset('bottom'),
+                      top: pileOffset('top'),
+                      left: pileOffset('left'),
+                      right: pileOffset('right'),
+                    }}
+                    won={lastWonRef.current}
                     trickReveal={meta.trickReveal}
+                    sentCard={sentCard}
                     onTakeTrick={onTakeTrick}
                     getRelativePosition={getRelativePosition}
                   />
                 </div>
+
+                <WonPiles won={lastWonRef.current} region={region} getRelativePosition={getRelativePosition} />
 
                 <ProjectThrows
                   match={match}
@@ -517,6 +558,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                   <BottomDock
                     match={match}
                     layoutMode={stage.mode}
+                    sentCardId={sentCard?.id ?? null}
                     dockWidth={region.bottomPanelWidth}
                     handWidth={region.handWidth}
                     dockHeight={region.dockHeight}
@@ -563,13 +605,17 @@ export const GameTable: React.FC<GameTableProps> = ({
 
                 {!sawaShow && <CelebrationOverlay match={match} />}
 
-                {showScoreboard && (
-                  <ScoreboardModal match={match} onClose={() => setShowScoreboard(false)} />
-                )}
+                <Leaving>
+                  {showScoreboard && (
+                    <ScoreboardModal match={match} onClose={() => setShowScoreboard(false)} />
+                  )}
+                </Leaving>
 
-                {myAfkUntil && myAfkUntil > Date.now() && (
-                  <AfkModal afkUntil={myAfkUntil} onReturn={onReturnFromAfk} />
-                )}
+                <Leaving>
+                  {myAfkUntil && myAfkUntil > Date.now() && (
+                    <AfkModal afkUntil={myAfkUntil} onReturn={onReturnFromAfk} />
+                  )}
+                </Leaving>
 
                 {/* `اكشف الورق` Qayd 2-Card Inspection & Verdict Modal */}
                 <QaydInspectModal
@@ -580,16 +626,18 @@ export const GameTable: React.FC<GameTableProps> = ({
                   onDismissVerdict={onDismissQaydVerdict}
                 />
 
-                {!sawaShow && (match.phase === 'round_over' || match.phase === 'match_over') && (
-                  <RoundSummaryModal
-                    match={match}
-                    contest={meta.contest}
-                    rankedResult={rankedResult}
-                    onNextRound={onNextRound}
-                    onRematch={onStartGame}
-                    onLeave={onLeave}
-                  />
-                )}
+                <Leaving>
+                  {!sawaShow && (match.phase === 'round_over' || match.phase === 'match_over') && (
+                    <RoundSummaryModal
+                      match={match}
+                      contest={meta.contest}
+                      rankedResult={rankedResult}
+                      onNextRound={onNextRound}
+                      onRematch={onStartGame}
+                      onLeave={onLeave}
+                    />
+                  )}
+                </Leaving>
               </div>
             );
           }}

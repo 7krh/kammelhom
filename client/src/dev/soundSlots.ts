@@ -20,8 +20,9 @@ export interface SoundSlot {
 const c = (n: string, t = 0, r = 1, g = 1): Layer => ['casino/' + n, t, r, g];
 const u = (n: string, t = 0, r = 1, g = 1): Layer => ['ui/' + n, t, r, g];
 const n = (f: string, t = 0, r = 1, g = 1): Layer => ['real/' + f, t, r, g];
-/** Soft wooden knock for buttons. */
-const wood = (r: number, after = 70): Layer => ['real/click_3', 0, r, 1, [6, after], [200, 5000]];
+/** Button sounds: a soft drop, and a tap on the table. */
+const drop = (r: number, t = 0, g = 1) => u('drop_002', t, r, g);
+const table = (r: number, t = 0, g = 1): Layer => ['casino/die-throw-1', t, r, g, [1, 50]];
 const files = (name: string, n: number) => Array.from({ length: n }, (_, i) => `${name}${i + 1}`);
 const run = (n: string, rates: number[], step: number, from = 0, g = 1) => rates.map((r, i) => u(n, from + i * step, r, g));
 const notes = (rates: number[], step: number, from = 0) => rates.map((r, i) => n('alarm', from + i * step, r));
@@ -76,6 +77,12 @@ export const SOUND_SLOTS: SoundSlot[] = [
     ['Raw', RAW_CARDS.map((x) => [c('card-' + x)])],
     ...RAW_CARDS.map((x, i): [string, Recipe[]] => [`Only take ${i + 1}`, RAW_CARDS.map(() => [c('card-' + x)])]),
   ] },
+  { id: 'card-select', label: 'Card lifted in the hand (3 takes)', files: files('card-select', 3), level: 0.1, options: [
+    ['Raw slides', ['slide-1', 'slide-2', 'slide-3'].map((x) => [c('card-' + x)])],
+    ['Brighter slides', ['slide-5', 'slide-6', 'slide-5'].map((x) => [c('card-' + x)])],
+    ['Placed', ['place-1', 'slide-8', 'place-1'].map((x) => [c('card-' + x)])],
+    ...['slide-1', 'slide-2', 'slide-3'].map((x, i): [string, Recipe[]] => [`Only take ${i + 1}`, [0, 1, 2].map(() => [c('card-' + x)])]),
+  ] },
   { id: 'deal', label: 'Dealing (3 takes)', files: files('deal', 3), level: 0.1, options: [
     ['Raw', ['slide-2', 'slide-3', 'slide-6'].map((x) => [c('card-' + x)])],
     ['Same as playing', RAW_CARDS.slice(0, 3).map((x) => [c('card-' + x)])],
@@ -90,12 +97,29 @@ export const SOUND_SLOTS: SoundSlot[] = [
     ['Before', [c('card-fan-1')], 0.2],
     ['Fan and place', [c('card-fan-1'), c('card-place-1', 0.45), c('card-place-3', 0.58)]], ['Big fan', [c('card-fan-2')]], ['Fan and chime', [c('card-fan-1'), u('confirmation_002', 0.4, 1, 0.6)]],
   ]),
-  one('ui-click', 'Button click', [
-    ['Table tap', [['casino/die-throw-1', 0, 1.3, 1, [1, 50]]], 0.12],
-    ['Before', [wood(1.2)], 0.2],
+  // One soft drop at different speeds. The loudness of each is set so they are equal on a phone speaker.
+  one('ui-click', 'Button: normal tap', [
+    ['Soft drop', [drop(1)], 0.1],
+    ['Before', [table(1.3)], 0.12],
+    ['Wood', [knock(0, 1.2)], 0.1],
+    ['Short tick', [u('select_002')], 0.09],
     ['Quiet tap', [hit('place-2', 35)]],
     ['click', [n('click_2')]], ['soft click', [n('click_3')]],
     ['Soft', [u('select_001')]], ['Click', [u('click_002')]], ['Switch', [u('switch_002')]], ['Drop', [u('drop_002')]], ['Card tap', [c('card-place-2', 0, 1.5)]],
+  ]),
+  one('ui-main', 'Button: main action', [
+    ['Deep drop', [drop(0.75)], 0.087], ['Table', [table(1)], 0.12], ['Wood', [knock(0, 0.95)], 0.09], ['Same as a tap', [drop(1)], 0.1],
+  ]),
+  one('ui-switch', 'Button: switch or choice', [
+    ['High drop', [drop(1.3)], 0.107], ['Table', [table(1.6)], 0.12], ['Wood', [knock(0, 1.6)], 0.1], ['Same as a tap', [drop(1)], 0.1],
+  ]),
+  one('ui-open', 'Button: opens a window', [
+    ['Two drops up', [drop(0.85, 0, 0.7), drop(1.15, 0.06)], 0.083], ['Table', [table(1.1, 0, 0.7), table(1.5, 0.06)], 0.1],
+    ['Wood', [knock(0, 1.05, 0.7), knock(0.07, 1.4)], 0.08], ['Same as a tap', [drop(1)], 0.1],
+  ]),
+  one('ui-close', 'Button: closes or goes back', [
+    ['Two drops down', [drop(1.15, 0, 0.7), drop(0.8, 0.06)], 0.073], ['Table', [table(1.5, 0, 0.7), table(1.1, 0.06)], 0.1],
+    ['Wood', [knock(0, 1.4, 0.7), knock(0.07, 1)], 0.075], ['Same as a tap', [drop(1)], 0.1],
   ]),
   one('chat-ping', 'New message', [
     ['Two soft strings', [...qanun(7, 0, 0.6, 0.2), ...qanun(12, 0.09, 1, 0.35)], 0.1],

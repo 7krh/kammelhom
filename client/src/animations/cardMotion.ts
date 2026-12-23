@@ -8,7 +8,14 @@
 export type Vec = { x: number; y: number };
 
 const ORIGIN_TTL_MS = 2500;
-const origins = new Map<string, { at: number; center: Vec }>();
+/** How a card lies on the screen: where, how wide (screen px) and how far turned (degrees). */
+export interface CardPose {
+  center: Vec;
+  width: number;
+  angle: number;
+}
+
+const origins = new Map<string, { at: number; pose: CardPose }>();
 
 export const CARD_ID_ATTR = 'data-hand-card';
 
@@ -24,25 +31,41 @@ export function stageScaleOf(el: Element): number {
   return stage.getBoundingClientRect().width / stage.offsetWidth || 1;
 }
 
-/** Remembers where a hand card is right now, so its table copy can start from there. */
+/** Read from the live styles, so it is right in the middle of a transition or a drag too. */
+function poseOf(el: HTMLElement): CardPose {
+  const stage = el.closest('[data-testid="game-reference-stage"]');
+  let m = new DOMMatrix();
+  for (let e: HTMLElement | null = el; e && e !== stage; e = e.parentElement) {
+    const { transform, rotate } = getComputedStyle(e);
+    m = new DOMMatrix().rotate(parseFloat(rotate) || 0).multiply(new DOMMatrix(transform)).multiply(m);
+  }
+  return {
+    center: centerOf(el),
+    width: el.offsetWidth * Math.hypot(m.a, m.b) * stageScaleOf(el),
+    angle: (Math.atan2(m.b, m.a) * 180) / Math.PI,
+  };
+}
+
+/** Remembers how a hand card lies right now, so its table copy can start from there. */
 export function rememberCardOrigin(cardId: string): void {
-  const el = document.querySelector(`[${CARD_ID_ATTR}="${cardId}"]`);
-  if (el) origins.set(cardId, { at: Date.now(), center: centerOf(el) });
+  const el = document.querySelector<HTMLElement>(`[${CARD_ID_ATTR}="${cardId}"]`);
+  if (el) origins.set(cardId, { at: Date.now(), pose: poseOf(el) });
 }
 
 /** The same for a card another player had lying on the rug. */
-export function rememberTableCard(cardId: string, el: Element): void {
-  origins.set(cardId, { at: Date.now(), center: centerOf(el) });
+export function rememberTableCard(cardId: string, place: Element): void {
+  const el = place.querySelector<HTMLElement>('.card-dealt');
+  if (el) origins.set(cardId, { at: Date.now(), pose: poseOf(el) });
 }
 
-export function getCardOrigin(cardId: string): Vec | null {
+export function getCardOrigin(cardId: string): CardPose | null {
   const hit = origins.get(cardId);
   if (!hit) return null;
   if (Date.now() - hit.at > ORIGIN_TTL_MS) {
     origins.delete(cardId);
     return null;
   }
-  return hit.center;
+  return hit.pose;
 }
 
 /** The VS screen covers the table this long. */

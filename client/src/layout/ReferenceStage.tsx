@@ -33,10 +33,11 @@ export const ReferenceStage: React.FC<ReferenceStageProps> = ({
     if (!el) return;
 
     const update = () => {
-      const rect = el.getBoundingClientRect();
-      if (rect.width > 0 && rect.height > 0) {
-        setStage(computeStageMetrics(rect.width, rect.height));
-      }
+      // Without the padding: the phone's own bars take that part of the window
+      const pad = getComputedStyle(el);
+      const width = el.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight);
+      const height = el.clientHeight - parseFloat(pad.paddingTop) - parseFloat(pad.paddingBottom);
+      if (width > 0 && height > 0) setStage(computeStageMetrics(width, height));
     };
 
     update();

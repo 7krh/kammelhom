@@ -64,7 +64,7 @@ const ReportDialog: React.FC<ReportDialogProps> = ({ screen, error: crash, onClo
           }}
         >
           {!crash && (
-            <div className="grid grid-cols-2 gap-2">
+            <div className="lobby-tabs">
               <Choice selected={kind === 'bug'} onClick={() => setKind('bug')}>
                 {t('مشكلة')}
               </Choice>

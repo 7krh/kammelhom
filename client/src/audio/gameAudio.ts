@@ -81,6 +81,14 @@ export function triggerAcceptedVoiceForCallout(c: Callout, view: ClientMatchView
   }
 }
 
+let heardEarly: string | null = null;
+
+/** The viewer's own card lies on the table before the server answers, so it is heard then too. */
+export function hearOwnCard(cardId: string): void {
+  heardEarly = cardId;
+  soundEngine.playCardLanding(true);
+}
+
 interface AudioMeta {
   trickReveal: { sweeping: boolean } | null;
 }
@@ -105,7 +113,10 @@ export function createGameAudio() {
     // First sight of a round sets the baseline: never replay old cards.
     const added = round.key === key ? plays.slice(round.total) : [];
     round = { key, total: plays.length };
-    if (added.length === 1) soundEngine.playCardLanding(added[0].seat === v.viewerSeat);
+    if (added.length === 1 && added[0].card.id !== heardEarly) {
+      soundEngine.playCardLanding(added[0].seat === v.viewerSeat);
+    }
+    if (added.some((p) => p.card.id === heardEarly)) heardEarly = null;
     if (added.length <= 1) return 0.4;
     // Sawa took the rest in one go. In Limited mode its cards are thrown only now, and gathered after a look
     const look = phase === 'playing' ? SAWA_LOOK_MS / 1000 : 0;

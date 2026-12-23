@@ -23,7 +23,7 @@ const nthHighest = (set: number, n: number): number => {
  * card, and seats count from the caller: 0 caller, 1 and 3 opponents, 2 partner.
  */
 export function canClaimSawa(
-  round: Pick<RoundState, 'hands' | 'mode' | 'trumpSuit' | 'hokmOpenMode' | 'trumpBroken'>,
+  round: Pick<RoundState, 'hands' | 'mode' | 'trumpSuit' | 'hokmOpenMode'>,
   seat: Seat
 ): boolean {
   if (!round.mode || round.hands[seat].length === 0) return false;
@@ -39,9 +39,9 @@ export function canClaimSawa(
   const settled = new Map<string, boolean>();
 
   /** Same rules as `getLegalCards`. */
-  const legal = (s: number, leadSuit: number, best: number, bestSeat: number, broken: boolean): number => {
+  const legal = (s: number, leadSuit: number, best: number, bestSeat: number): number => {
     const hand = hands[s];
-    if (leadSuit < 0) return (closed && !broken && hand & ~trumps) || hand;
+    if (leadSuit < 0) return (closed && hand & ~trumps) || hand;
     const follow = hand & suitCards(leadSuit);
     const higher = hand & suitCards(best >> 3) & ~upTo(best);
     if (follow) return (leadSuit === trump && higher) || follow;
@@ -53,8 +53,8 @@ export function canClaimSawa(
    * The caller is on lead: true when running every suit from the top wins, false when an opponent can
    * always keep a card that beats it, undefined when it has to be played out.
    */
-  const atSight = (broken: boolean): boolean | undefined => {
-    const canPullTrumps = !closed || broken || !(hands[0] & ~trumps);
+  const atSight = (): boolean | undefined => {
+    const canPullTrumps = !closed || !(hands[0] & ~trumps);
     let runs = true;
     let beaten = false;
     let partnerDucks = !(hands[2] & trumps); // the partner is never made to take a trick
@@ -94,8 +94,8 @@ export function canClaimSawa(
    * In a plain suit it only matters where the opponents' cards lie between the team's, not which opponent's
    * is higher; and a plain suit the team has run out of is never led again.
    */
-  const position = (lead: number, broken: boolean): string => {
-    let key = lead + (broken ? 'b' : '');
+  const position = (lead: number): string => {
+    let key = String(lead);
     const team = hands[0] | hands[2];
     for (let suit = 0; suit < 4; suit++) {
       let owners = 1;
@@ -117,14 +117,14 @@ export function canClaimSawa(
     return key;
   };
 
-  const winsAll = (lead: number, broken: boolean): boolean => {
+  const winsAll = (lead: number): boolean => {
     if (!hands[0]) return true;
-    const known = lead === 0 ? atSight(broken) : undefined;
+    const known = lead === 0 ? atSight() : undefined;
     if (known !== undefined) return known;
-    const key = position(lead, broken);
+    const key = position(lead);
     let result = settled.get(key);
     if (result === undefined) {
-      result = winsTrick(lead, 0, 0, 0, -1, -1, lead, broken);
+      result = winsTrick(lead, 0, 0, 0, -1, -1, lead);
       settled.set(key, result);
     }
     return result;
@@ -133,12 +133,12 @@ export function canClaimSawa(
   /** `table`: the cards of this trick; `ours`: those of the team; `best` and `bestSeat`: the one winning it. */
   const winsTrick = (
     lead: number, played: number, table: number, ours: number,
-    leadSuit: number, best: number, bestSeat: number, broken: boolean
+    leadSuit: number, best: number, bestSeat: number
   ): boolean => {
-    if (played === 4) return bestSeat % 2 === 0 && winsAll(bestSeat, broken);
+    if (played === 4) return bestSeat % 2 === 0 && winsAll(bestSeat);
     const s = (lead + played) % 4;
     const hand = hands[s];
-    const options = legal(s, leadSuit, best, bestSeat, broken);
+    const options = legal(s, leadSuit, best, bestSeat);
 
     // Neighbours with no card between them that matters (see `position`) are worth the same: keep the lowest
     const elsewhere = table | ((hands[0] | hands[1] | hands[2] | hands[3]) & ~hand);
@@ -180,7 +180,7 @@ export function canClaimSawa(
         hands[s] = hand & ~(1 << card);
         const wins = winsTrick(
           lead, played + 1, table | (1 << card), s % 2 ? ours : ours | (1 << card), leadSuit < 0 ? card >> 3 : leadSuit,
-          beats ? card : best, beats ? s : bestSeat, broken || card >> 3 === trump
+          beats ? card : best, beats ? s : bestSeat
         );
         hands[s] = hand;
         if (wins === (s === 0)) return wins;
@@ -188,5 +188,5 @@ export function canClaimSawa(
     }
     return s !== 0;
   };
-  return winsAll(0, round.trumpBroken);
+  return winsAll(0);
 }

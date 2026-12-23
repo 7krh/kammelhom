@@ -43,7 +43,7 @@ export const ProjectDeclarationPanel: React.FC<ProjectDeclarationPanelProps> = (
     <div
       dir="ltr"
       data-testid="projects-panel"
-      className="animate-sawa-slide tray w-full px-4 pt-3 pb-4 flex items-center justify-center gap-3 select-none"
+      className="animate-sawa-slide tray w-full p-4 pb-6 flex items-center justify-center gap-3 select-none"
     >
       {orderedTypes.map((type) => {
         const selectedCount = selectedCounts[type];
@@ -60,7 +60,7 @@ export const ProjectDeclarationPanel: React.FC<ProjectDeclarationPanelProps> = (
             data-selected-count={selectedCount}
             onClick={() => onSelectType(type)}
             className={[
-              'flex-1 h-[84px] land:h-[100px] rounded-2xl px-4 flex items-center justify-between gap-2',
+              'flex-1 h-[114px] rounded-2xl px-4 flex items-center justify-between gap-2',
               atGlobalCapElsewhere
                 ? 'btn-night'
                 : isSelected
@@ -71,16 +71,16 @@ export const ProjectDeclarationPanel: React.FC<ProjectDeclarationPanelProps> = (
             <span
               data-testid={`project-counter-${type}`}
               className={[
-                'min-w-[48px] h-[52px] px-2 rounded-xl flex items-center justify-center text-[30px] font-bold',
+                'min-w-[48px] h-[52px] px-2 rounded-full flex items-center justify-center text-[32px] font-bold',
                 isSelected
                   ? 'bg-[var(--night-700)] text-[#ffd56b]'
-                  : 'bg-white text-[var(--night-700)]',
+                  : 'bg-[#e3d0a6] text-[var(--night-700)]',
               ].join(' ')}
             >
               {selectedCount}
             </span>
 
-            <span className="flex-1 text-center text-[32px] font-bold leading-none">
+            <span className="flex-1 text-center text-[38px] font-bold leading-none">
               {t(TRAY_LABELS[type])}
             </span>
           </button>

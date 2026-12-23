@@ -51,7 +51,7 @@ export const CelebrationOverlay: React.FC<CelebrationOverlayProps> = ({
               src="assets/fx/win-burst.webp"
               alt=""
               draggable={false}
-              className="absolute inset-0 w-full h-full object-contain mix-blend-screen"
+              className="absolute inset-0 w-full h-full object-contain"
             />
             <img
               src="assets/fx/star-glow.webp"
