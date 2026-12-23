@@ -1,5 +1,5 @@
 import React from 'react';
-import { ClientMatchView, Seat } from '@kammelhom/engine';
+import { ClientMatchView, Seat, partnerOf } from '@kammelhom/engine';
 import { StageRegion, pilePoint } from '../../layout/stageAdapter';
 import { CardBack } from '../cards/PlayingCard';
 
@@ -10,11 +10,11 @@ export function lieOf(n: number): { x: number; y: number; rot: number } {
   return { x: ((n * 5) % 7) - 3, y: ((n * 3) % 7) - 3, rot: TURNS[n % TURNS.length] };
 }
 
-/** Tricks taken by each seat. One still lying on the table is not on a pile yet. */
+/** Tricks lying with each seat: the winner's partner keeps them. One still lying on the table is not on a pile yet. */
 export function tricksWon(match: ClientMatchView, trickOnTable: boolean): Record<Seat, number> {
   const won: Record<Seat, number> = { 0: 0, 1: 0, 2: 0, 3: 0 };
   const tricks = match.round?.completedTricks ?? [];
-  for (const trick of trickOnTable ? tricks.slice(0, -1) : tricks) won[trick.winnerSeat]++;
+  for (const trick of trickOnTable ? tricks.slice(0, -1) : tricks) won[partnerOf(trick.winnerSeat)]++;
   return won;
 }
 
@@ -24,7 +24,7 @@ interface WonPilesProps {
   getRelativePosition: (seat: Seat) => 'bottom' | 'right' | 'top' | 'left';
 }
 
-/** The tricks each player has taken, face down in front of them: one card per trick. */
+/** The tricks each player keeps, face down in front of them: one card per trick. */
 export const WonPiles: React.FC<WonPilesProps> = ({ won, region, getRelativePosition }) => (
   <>
     {([0, 1, 2, 3] as Seat[]).map((seat) => {

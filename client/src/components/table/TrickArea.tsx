@@ -4,6 +4,7 @@ import {
   ClientMatchView,
   Seat,
   TrickPlay,
+  partnerOf,
 } from '@kammelhom/engine';
 import {
   DEAL_FIRST_MS,
@@ -55,7 +56,7 @@ interface TrickAreaProps {
 
 type TablePosition = 'bottom' | 'right' | 'top' | 'left';
 
-// The server holds the trick for 460 ms while sweeping: gather into one, then fly to the winner's pile.
+// The server holds the trick for 460 ms while sweeping: gather into one, then fly to the pile.
 const GATHER_MS = 150;
 const FLY_AFTER_MS = 100;
 const SWEEP_FLY_MS = 250;
@@ -310,9 +311,9 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
   // The trick lands exactly as the pile will show its next card, so the swap cannot be seen.
   let sweepTo = 'translate(0px, 0px) rotate(0deg) scale(1)';
   if (isSweeping && trickReveal) {
-    const winner = getRelativePosition(trickReveal.winnerSeat);
-    const { x, y } = pileOffsets[winner];
-    const lie = lieOf(won[trickReveal.winnerSeat]);
+    const keeper = partnerOf(trickReveal.winnerSeat);
+    const { x, y } = pileOffsets[getRelativePosition(keeper)];
+    const lie = lieOf(won[keeper]);
     sweepTo = `translate(${x + lie.x / playgroundScale}px, ${y + lie.y / playgroundScale}px) rotate(${lie.rot}deg) scale(${pileCardW / (cardW * playgroundScale)})`;
   }
 
@@ -366,7 +367,7 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
         </button>
       )}
 
-      {/* The trick: gathers, turns face down and flies to the winner's pile */}
+      {/* The trick: gathers, turns face down and flies to the pile of the winner's partner */}
       <div
         className="relative flex items-center justify-center"
         style={{

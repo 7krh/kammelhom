@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Card, ClientMatchView, Seat } from '@kammelhom/engine';
+import { Card, ClientMatchView, Seat, partnerOf } from '@kammelhom/engine';
 import { SAWA_LOOK_MS, Vec } from '../../animations/cardMotion';
 import { StageRegion, fanPoint } from '../../layout/stageAdapter';
 import { PICK_UP_MS, THROW_HIT, THROW_MS, TablePosition, ThrownCard, seatPoint } from './ThrownCard';
@@ -10,7 +10,7 @@ export interface SawaShow {
   key: string;
   caller: Seat;
   hands: Partial<Record<Seat, Card[]>>;
-  /** The caller gathers the cards; the scores come right after. */
+  /** The cards go to the caller's partner; the scores come right after. */
   gathering: boolean;
 }
 
@@ -73,7 +73,7 @@ interface SawaThrowProps {
 export const SawaThrow: React.FC<SawaThrowProps> = ({ show, viewerSeat, region, getRelativePosition }) => {
   const callerCards = show.hands[show.caller] ?? [];
   const lastHit = (callerCards.length - 1) * CARD_GAP_MS + THROW_MS * THROW_HIT;
-  const home = seatPoint(region, getRelativePosition(show.caller));
+  const home = seatPoint(region, getRelativePosition(partnerOf(show.caller)));
 
   const layOut = (seat: Seat) => {
     const isCaller = seat === show.caller;

@@ -4,10 +4,10 @@ import { computeStageMetrics, getStageRegion, handTop, pilePoint } from '../../.
 import { tricksWon } from '../WonPiles';
 
 describe('piles of won tricks', () => {
-  it('counts a trick for its winner once it has left the table', () => {
+  it('gives a trick to the partner of its winner once it has left the table', () => {
     const match = { round: { completedTricks: [2, 2, 1].map((winnerSeat) => ({ winnerSeat })) } } as unknown as ClientMatchView;
-    expect(tricksWon(match, false)).toEqual({ 0: 0, 1: 1, 2: 2, 3: 0 });
-    expect(tricksWon(match, true)).toEqual({ 0: 0, 1: 0, 2: 2, 3: 0 });
+    expect(tricksWon(match, false)).toEqual({ 0: 2, 1: 0, 2: 0, 3: 1 });
+    expect(tricksWon(match, true)).toEqual({ 0: 2, 1: 0, 2: 0, 3: 0 });
   });
 
   it.each([[393, 745], [390, 844], [1280, 720], [844, 390]])('lie beside their player and off the hand (%i×%i)', (w, h) => {
