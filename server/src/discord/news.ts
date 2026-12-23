@@ -18,8 +18,7 @@ export function updateMessage({ ar, en }: UpdateNote): object {
         color: 0xe3ac36,
         title: rtl(ar.title),
         description: [
-          ...ar.points.map((p) => rtl(`• ${p}`)),
-          '',
+          ...ar.points.flatMap((p) => [rtl(p), '']),
           `-# **${en.title}**`,
           ...en.points.map((p) => `-# • ${p}`),
         ].join('\n'),

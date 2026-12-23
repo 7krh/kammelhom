@@ -51,7 +51,7 @@ Discord, Google and email sign-in are off until you add your own keys. Copy `.en
 ## Tell players about it
 
 If players will notice your change, add it to the first note in `server/src/discord/updates.ts`. If that note is already
-released, put a new one above it, with a new `id`, a title and 3 to 6 short points in Arabic and English. After the release
+released, put a new one above it, with a new `id`, a title and 3 to 6 short points in Arabic (each starts with an emoji) and English. After the release
 the game posts it once in the updates channel on Discord. Editing a note that was posted changes nothing there.
 
 ## After you send it
