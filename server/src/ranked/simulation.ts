@@ -1,5 +1,6 @@
 import { findTables, type Four, type Waiting } from './matchmaker.js';
-import { afterMatch, newRating, rate, winChance, type Rating, type Skill } from './rating.js';
+import { afterMatch, newRating, type Rating } from './points.js';
+import { rate, winChance, type Skill } from './rating.js';
 
 /**
  * Plays ranked with made-up people, but with the real matchmaker and rating. It answers what cannot be
@@ -55,11 +56,14 @@ function play([a1, b1, a2, b2]: Person[], random: () => number): void {
   // Results 0 and 1 are partners, and so are 2 and 3
   const protectedOne = left && !left[2] ? results[leaver ^ 1] : undefined;
   if (left?.[2]) left[1] = rate(left[0], results[leaver ^ 1][0], leaver < 2 ? [b1, b2] : [a1, a2], false);
-  for (const result of results) {
-    if (result === protectedOne) continue;
+  const chance = winChance([a1, a2], [b1, b2]);
+  const margin = 20 + 100 * random();
+  results.forEach((result, i) => {
+    if (result === protectedOne) return;
     const [person, skill, won] = result;
-    Object.assign(person, afterMatch(person, skill, won && result !== left));
-  }
+    const news = { won: won && result !== left, left: result === left, expected: i < 2 ? chance : 1 - chance, margin };
+    Object.assign(person, afterMatch(person, skill, news, 1).after);
+  });
   for (const [x, y] of [[a1, a2], [b1, b2]]) {
     x.partners = [y.userId, ...x.partners].slice(0, 3);
     y.partners = [x.userId, ...y.partners].slice(0, 3);
@@ -84,7 +88,7 @@ export function simulateQueue(active: number, hours: number, seed: number): Queu
   const GIVE_UP_MS = 5 * 60_000;
   const everyone = people(active, random);
   // They have played before, so ratings are roughly right
-  for (const p of everyone) Object.assign(p, { mu: p.skill + 60 * bell(random), sigma: 120, placementsLeft: 0 });
+  for (const p of everyone) Object.assign(p, { mu: p.skill + 60 * bell(random), sigma: 120 });
   const freeAt = new Map(everyone.map((p) => [p, random() * 25 * 60_000]));
   const byId = new Map(everyone.map((p) => [p.userId, p]));
   let waiting: Waiting[] = [];
@@ -136,6 +140,8 @@ export interface RatingReport {
   games: number;
   /** How well the rating order matches true skill: 1 is perfect. */
   order: number;
+  /** The same for the points everyone sees. */
+  pointsOrder: number;
   /** How far the average rating moved from where everyone starts. */
   drift: number;
 }
@@ -171,6 +177,7 @@ export function simulateRatings(count: number, games: number, reportAt: number[]
     reports.push({
       games: game,
       order: sameOrder(everyone.map((p) => p.mu), everyone.map((p) => p.skill)),
+      pointsOrder: sameOrder(everyone.map((p) => p.points), everyone.map((p) => p.skill)),
       drift: average(everyone.map((p) => p.mu)) - newRating().mu,
     });
   }

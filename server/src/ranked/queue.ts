@@ -1,6 +1,7 @@
 import { userOf } from '../auth/sessions.js';
 import type { Connection } from '../net/connection.js';
 import type { QueueStore } from '../store/queueStore.js';
+import { isComputer } from './computers.js';
 import type { Matches } from './matches.js';
 import {
   advance,
@@ -120,7 +121,7 @@ export class Queue extends SharedQueue<QueueState> {
       if (!season) return void (await this.change((q) => failed(q, id, [], Date.now())));
       const match = await this.matches.start(id, offer.players, offer.searching, season);
       if (!match) {
-        const active = await Promise.all(offer.players.map((p) => this.matches.activeMatch(p.userId)));
+        const active = await Promise.all(offer.players.map((p) => (isComputer(p.userId) ? null : this.matches.activeMatch(p.userId))));
         const blocked = offer.players.map((p) => p.userId).filter((_, i) => active[i]);
         // Nobody is: two writes only met at the same moment, and the next look tries again
         if (blocked.length > 0) await this.change((q) => failed(q, id, blocked, Date.now()));

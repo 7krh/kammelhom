@@ -271,9 +271,8 @@ function couldHold(round: RoundState, n: Numbering): number[] {
 
 const others = (seat: Seat): Seat[] => ([0, 1, 2, 3] as Seat[]).filter((s) => s !== seat);
 
-/** The legal card that does best over `worlds` likely deals. */
-export function bestCard(round: RoundState, seat: Seat, legalCards: Card[], worlds: number, rng: Rng): Card {
-  if (legalCards.length === 1) return legalCards[0];
+/** How each legal card does over `worlds` likely deals, added up. */
+function tryCards(round: RoundState, seat: Seat, legalCards: Card[], worlds: number, rng: Rng): { card: Card; sum: number }[] {
   const n = numbering(round.mode!, round.trumpSuit);
   const plays = [...round.completedTricks.flatMap((t) => t.plays), ...round.currentTrick];
   const seen = setOf([...plays.map((p) => p.card), ...round.hands[seat]], n);
@@ -336,7 +335,25 @@ export function bestCard(round: RoundState, seat: Seat, legalCards: Card[], worl
       o.sum += side * playOut(copy, contract, n, seat, [...abnat], [...tricks], [...table, { seat, card: o.number }]);
     }
   }
-  return options.reduce((a, b) => (b.sum > a.sum ? b : a)).card;
+  return options;
+}
+
+/** The legal card that does best over `worlds` likely deals. */
+export function bestCard(round: RoundState, seat: Seat, legalCards: Card[], worlds: number, rng: Rng): Card {
+  if (legalCards.length === 1) return legalCards[0];
+  return tryCards(round, seat, legalCards, worlds, rng).reduce((a, b) => (b.sum > a.sum ? b : a)).card;
+}
+
+/**
+ * How many points a card gives away against the best one, judged from what the player could see. Null when
+ * there was no choice, or the card was not a legal one.
+ */
+export function pointsLost(round: RoundState, seat: Seat, legalCards: Card[], cardId: string, rng: Rng = Math.random): number | null {
+  if (legalCards.length < 2 || !legalCards.some((c) => c.id === cardId)) return null;
+  const worlds = 60;
+  const tried = tryCards(round, seat, legalCards, worlds, rng);
+  const best = Math.max(...tried.map((o) => o.sum));
+  return Math.min(12, (best - tried.find((o) => o.card.id === cardId)!.sum) / worlds);
 }
 
 /** What buying brings the buyer's team on average, in points, seen from `seat` holding five cards. */

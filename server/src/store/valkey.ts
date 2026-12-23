@@ -111,7 +111,7 @@ export function connectValkey(url: string, cluster = false): SharedLink {
       release: async (roomId, owner) => void (await run.tableRelease(key(roomId), owner)),
       remove: async (roomId, owner) => void (await run.tableRemove(key(roomId), owner)),
     },
-    queue: queueAt('kammelhom:queue'),
+    queue: queueAt('kammelhom:queue2'),
     quick: queueAt('kammelhom:quick'),
     bus: {
       listen: (serverId, receive) => {

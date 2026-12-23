@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { CHARACTERS, rankAt, stepAt } from '@kammelhom/engine';
 import { opensAt, parseHours } from '../src/ranked/hours.js';
 import { findTables, rangeAfter, type Waiting } from '../src/ranked/matchmaker.js';
 import { advance, answer, emptyQueue, join, leave, QUEUE, started, viewFor, type QueueState } from '../src/ranked/queueState.js';
-import { afterMatch, newRating, pointsOf, rankFor, rate, softReset, winChance, type Skill } from '../src/ranked/rating.js';
+import { computerRating, isComputer } from '../src/ranked/computers.js';
+import { afterMatch, newRating, noTally, pointsAt, pointsFor, softReset, type MatchNews, type Rating } from '../src/ranked/points.js';
+import { rate, winChance, type Skill } from '../src/ranked/rating.js';
 import { Seasons } from '../src/ranked/seasons.js';
 import { seededRandom, simulateQueue, simulateRatings } from '../src/ranked/simulation.js';
 import { MemoryDb } from '../src/store/memoryDb.js';
@@ -36,26 +39,87 @@ describe('rating', () => {
       expect(winChance([me, partner], [x, y]) + winChance([x, y], [me, partner])).toBeCloseTo(1, 12);
     }
   });
+});
 
-  it('shows a rank after ten placements, and drops it only 25 points below its line', () => {
-    let r = newRating();
-    expect(pointsOf(r)).toBe(1000);
-    for (let i = 0; i < 9; i++) r = afterMatch(r, r, true);
-    expect(r).toMatchObject({ placementsLeft: 1, rank: null, games: 9, wins: 9 });
-    expect(afterMatch(r, r, false)).toMatchObject({ placementsLeft: 0, rank: 'gold', games: 10, wins: 9 });
+describe('points', () => {
+  const settled = (over: Partial<Rating> = {}): Rating => ({ ...newRating(), mu: 1000, sigma: 100, points: Math.round(pointsFor(1000)), games: 50, ...over });
+  const play = (before: Rating, over: Partial<MatchNews> = {}, skill: Skill = before) => {
+    const { after, parts } = afterMatch(before, { mu: skill.mu, sigma: skill.sigma }, { won: true, left: false, expected: 0.5, margin: 60, ...over }, 5);
+    expect(parts.reduce((sum, p) => sum + p.points, 0)).toBe(after.points - before.points);
+    return { after, change: after.points - before.points, parts: Object.fromEntries(parts.map((p) => [p.kind, p.points])) };
+  };
 
-    expect(rankFor(1199, 'gold')).toBe('gold');
-    expect(rankFor(1200, 'gold')).toBe('platinum');
-    expect(rankFor(1175, 'platinum')).toBe('platinum');
-    expect(rankFor(1174, 'platinum')).toBe('gold');
-    expect(rankFor(-50, 'bronze')).toBe('bronze');
-    expect(rankFor(3000, null)).toBe('kammelhom');
+  it('has eight ranks of three steps, and places in the last one', () => {
+    expect([0, 299, 300, 1200, 2099, 2100, 5000].map(rankAt)).toEqual(['bronze', 'bronze', 'silver', 'emerald', 'elite', 'kammelhom', 'kammelhom']);
+    expect([0, 100, 299, 300, 2100].map(stepAt)).toEqual([3, 2, 1, 3, null]);
   });
 
-  it('resets softly between seasons', () => {
-    const last = { ...newRating(), mu: 1400, sigma: 75, games: 80, wins: 50, placementsLeft: 0, rank: 'diamond' as const };
-    expect(softReset(last)).toEqual({ mu: 1300, sigma: 125, games: 0, wins: 0, placementsLeft: 5, rank: null });
-    expect(softReset({ ...last, placementsLeft: 8 }).placementsLeft).toBe(8);
+  it('gives more for beating stronger players, and for a big win', () => {
+    const usual = play(settled()).change;
+    expect(play(settled(), { expected: 0.35 }).change).toBeGreaterThan(usual + 4);
+    expect(play(settled(), { expected: 0.65 }).change).toBeLessThan(usual - 4);
+    expect(play(settled(), { margin: 140 }).change).toBeGreaterThan(play(settled(), { margin: 2 }).change);
+    expect(play(settled(), { won: false, expected: 0.35 }).change).toBeGreaterThan(play(settled(), { won: false }).change);
+  });
+
+  it('counts how the cards were played a little, whoever won', () => {
+    const tally = (lost: number, cards = 40) => ({ ...noTally(), play: [lost * cards, cards] as [number, number] });
+    for (const won of [true, false]) {
+      expect(play(settled(), { won, tally: tally(0.05) }).parts.quality).toBeGreaterThanOrEqual(2);
+      expect(play(settled(), { won, tally: tally(3) }).parts.quality).toBe(-3);
+      expect(play(settled(), { won, tally: tally(3, 10) }).parts.quality).toBeUndefined();
+    }
+  });
+
+  it('climbs faster at first, from below the own skill, and on a streak', () => {
+    const low = settled({ points: 300 });
+    expect(play(low).change).toBeGreaterThan(play(settled()).change + 10);
+    expect(play({ ...low, games: 0 }).parts.start).toBeGreaterThan(10);
+    expect(play(settled({ points: 700, streak: 2 })).parts.streak).toBeGreaterThan(0);
+    expect(play(settled({ points: 1400, streak: 5 })).parts.streak).toBeUndefined();
+  });
+
+  it('protects a rank from one loss only, and makes leaving expensive', () => {
+    const edge = settled({ points: 905 });
+    const once = play(edge, { won: false });
+    expect(once.after).toMatchObject({ points: 900, shield: false, streak: -1 });
+    expect(play(once.after, { won: false }).after.points).toBeLessThan(900);
+    expect(play({ ...once.after, points: 925 }).after.shield).toBe(true);
+    expect(play(edge, { won: false, left: true, margin: null, expected: 0.2 }).change).toBeLessThanOrEqual(-35);
+    expect(play(settled({ mu: 700, points: 0 }), { won: false }).after.points).toBe(0);
+  });
+
+  it('never rewards a loss or punishes a win', () => {
+    const random = seededRandom(8);
+    for (let i = 0; i < 3000; i++) {
+      const before = settled({
+        mu: 300 + 1500 * random(), points: Math.round(2600 * random()), games: Math.floor(20 * random()), streak: Math.floor(12 * random()) - 6,
+        shield: random() < 0.5,
+      });
+      const news = { expected: random(), margin: 200 * random(), left: random() < 0.2 };
+      expect(play(before, { ...news, left: false }).change).toBeGreaterThan(0);
+      expect(play(before, { ...news, won: false }).change).toBeLessThanOrEqual(0);
+    }
+  });
+
+  it('lets the top rank fade after a week, but nothing below it', () => {
+    const DAY = 86_400_000;
+    const at = (points: number, days: number) => pointsAt({ points, lastAt: DAY }, DAY + days * DAY);
+    expect([at(2300, 7), at(2300, 9), at(2300, 60), at(1900, 60)]).toEqual([2300, 2260, 2100, 1900]);
+  });
+
+  it('keeps most of the points for the next season', () => {
+    const last = settled({ mu: 1400, sigma: 75, points: 2000, wins: 30 });
+    expect(softReset(last)).toEqual({ ...newRating(), mu: 1300, sigma: 125, points: 1200 });
+  });
+
+  it('starts computer players near the points of their level', () => {
+    const points = CHARACTERS.map((c) => ({ level: c.level, points: computerRating(`bot:${c.id}`).points }));
+    const usual = [1, 2, 3, 4, 5].map((level) => {
+      const list = points.filter((p) => p.level === level).map((p) => p.points);
+      return list.reduce((a, b) => a + b, 0) / list.length;
+    });
+    [180, 600, 1000, 1650, 2175].forEach((want, i) => expect(Math.abs(usual[i] - want)).toBeLessThan(50));
   });
 });
 
@@ -187,14 +251,33 @@ describe('queue', () => {
 
   it('has one entry per account, and drops it 20 seconds after the connection', () => {
     const q = emptyQueue();
-    join(q, { ...waiting('a', 1000, 30), seenAt: T0 });
+    join(q, { ...waiting('a', 1000, 5), seenAt: T0 });
     join(q, { ...waiting('a', 1000, 0), seenAt: T0 + 1000 });
     join(q, { ...waiting('b', 1000, 0), seenAt: T0 });
-    expect(q.waiting).toMatchObject([{ since: T0 - 30_000, seenAt: T0 + 1000 }, {}]);
+    expect(q.waiting).toMatchObject([{ since: T0 - 5_000, seenAt: T0 + 1000 }, {}]);
     advance(q, T0 + 19_000, new Set(['a']), true);
     expect(q.waiting).toHaveLength(2);
     advance(q, T0 + 20_000, new Set(['a']), true);
     expect(q.waiting.map((p) => p.userId)).toEqual(['a']);
+  });
+
+  it('fills a table with computer players after half a minute, and they always accept', () => {
+    const q = emptyQueue();
+    join(q, { ...waiting('a', 1000, 0), seenAt: T0 });
+    advance(q, T0 + QUEUE.fillMs - 1, new Set(['a']), true);
+    expect(q.offers).toEqual([]);
+    join(q, { ...waiting('b', 1050, -20), seenAt: T0 + 20_000 });
+    advance(q, T0 + QUEUE.fillMs, new Set(['a', 'b']), true);
+    const [{ id, players, accepted }] = q.offers;
+    expect(players.filter((p) => !isComputer(p.userId)).map((p) => p.userId).sort()).toEqual(['a', 'b']);
+    expect(new Set(players.map((p) => p.userId)).size).toBe(4);
+    expect(accepted).toHaveLength(2);
+    expect(viewFor(q, 'a')).toMatchObject({ status: { searching: 2 }, offer: { accepted: 2 } });
+    const chance = winChance([players[0], players[2]], [players[1], players[3]]);
+    expect(Math.abs(chance - 0.5)).toBeLessThan(0.1);
+    answer(q, id, 'a', false, T0 + QUEUE.fillMs + 1);
+    expect(q.waiting.map((p) => p.userId)).toEqual(['b']);
+    expect(q.notices.map((n) => n.userId).sort()).toEqual(['a', 'b']);
   });
 
   it('sends everyone home when ranked closes', () => {
@@ -250,6 +333,7 @@ describe('simulation', () => {
     expect(queue.favourite).toBeLessThan(0.58);
     const [after100] = simulateRatings(2000, 100, [100], 1);
     expect(after100.order).toBeGreaterThan(0.8);
+    expect(after100.pointsOrder).toBeGreaterThan(0.8);
     expect(Math.abs(after100.drift)).toBeLessThan(50);
   });
 });

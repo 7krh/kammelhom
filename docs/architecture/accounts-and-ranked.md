@@ -14,7 +14,14 @@ The dev site has no sign-in of its own: see [one-sign-in.md](one-sign-in.md).
 ## Entering ranked
 
 Ranked is solo: one queue, 152 points, 15-second turns, no spectators and no free chat. A player needs an account and 3 finished
-friendly matches. Bots never fill a ranked table.
+friendly matches, not counting ones they left.
+
+## Computer players
+
+After 30 seconds in the queue, computer players take the empty seats. They are 150 characters with five levels, always shown with a
+computer icon. They stand in the leaderboard and win and lose points like everyone, but their hidden skill is fixed: it was measured in
+thousands of matches between the levels (`npm run sim:bots`). Of 60 possible tables the queue takes a fair one. Nothing about them is
+stored except their points.
 
 ## Matchmaking
 
@@ -39,7 +46,7 @@ Names stay hidden until everyone accepts, so nobody can decline to pick a partne
 Baloot has a lot of luck, so ratings move slowly. The system is Weng-Lin (Bradley-Terry). It keeps an uncertainty for each
 player, which makes placement matches and new seasons simple.
 
-Each player has a skill estimate `μ` (starts at 1000) and an uncertainty `σ` (starts at 250). Two constants:
+The skill is hidden, and decides who meets whom. Each player has a skill estimate `μ` (starts at 1000) and an uncertainty `σ` (starts at 250). Two constants:
 `β = 450`, the amount of luck in one match, and `τ = 2.5`, a little uncertainty added before every match.
 
 For each player first set `σ² = σ² + τ²`. Then, for teams A and B:
@@ -54,19 +61,38 @@ For each player i in team A (y = 1 if A won, otherwise 0):
         where σteam = sqrt(σA1² + σA2²)
 ```
 
-Team B is the same with `1 − pA`. Only winning or losing counts. Using the score would reward piling on
-points and is easier to abuse.
-
-**Shown points** = `round(μ − σ + 250)`. A new player shows 1000. The hidden values are used for matching.
+Team B is the same with `1 − pA`. Only winning or losing counts here.
 
 `npm run sim:ranked` tries the matchmaking and the rating with 5,000 simulated players.
 
+## Points
+
+Everyone sees points, and after each match what moved them (`server/src/ranked/points.ts`):
+
+| Part | Points |
+|---|---|
+| Result | +25 for a win, −20 for a loss |
+| Opponents | `45 × (0.5 − win chance)`: more for beating stronger teams, less lost against them |
+| Score | Up to ±15% of the surprise, for a big or a close result |
+| Level | Towards the points that belong to the hidden skill: 10, or up to 40 from far below |
+| Streak | From the third win in a row, up to 8, and only while the points are below the skill |
+| Card play | At most ±3 |
+| First matches | The first 10 of a season count up to double |
+| Protection | Losses cost half in Bronze and three quarters in Silver, and the first loss at the bottom of a rank does not cost the rank |
+
+A win always brings at least 8 points. A loss costs at least 5, before the protection.
+
+**Card play.** For each card a person plays, 60 likely deals are played to the end with every legal card, using only what that player
+could see. The difference to the best card is what the card gave away. The average is compared with what is usual for that skill. The
+judge thinks like the computer players and a good person may think differently, so it counts little and never changes the hidden skill.
+
 ## Ranks and seasons
 
-Ranks appear after 10 placement matches: Bronze, Silver (850), Gold (1000), Platinum (1200), Diamond (1350) and Kammelhom (1550).
-A player drops a rank only when 25 points below its line.
+Bronze, Silver, Gold, Platinum, Emerald, Diamond and Elite have three steps of 100 points each. Kammelhom starts at 2100 and shows a
+place instead. Someone there who does not play for a week loses 20 points a day, down to 2100.
 
-A season lasts three months. The next one starts closer to the middle: `μ = 1000 + 0.75 × (μ − 1000)`.
+A season lasts three months. The next one starts with 60% of the points, and the skill closer to the middle:
+`μ = 1000 + 0.75 × (μ − 1000)`.
 
 ## Leaving
 
@@ -74,7 +100,7 @@ A season lasts three months. The next one starts closer to the middle: `μ = 100
 |---|---|
 | Connection drops | The seat is kept, and a bot plays turns that run out |
 | Away for 120 seconds in a row, or 240 in total | Counts as leaving |
-| Who left | Always gets a loss, and a break from ranked that grows each time |
+| Who left | Always gets a loss that costs 15 points more, and a break from ranked that grows each time |
 | Their partner | A win counts, a loss does not |
 
 ## Results count once

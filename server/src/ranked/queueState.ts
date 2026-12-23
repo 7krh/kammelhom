@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import type { QueueOffer, QueueStatus } from '@kammelhom/engine';
+import { RANKED_FILL_MS, type QueueOffer, type QueueStatus } from '@kammelhom/engine';
+import { fillTable, isComputer } from './computers.js';
 import { newMatchId } from './matches.js';
 import { findTables, type Four, type Waiting } from './matchmaker.js';
 
@@ -43,6 +44,8 @@ export const QUEUE = {
   /** How long a player without a connection keeps their place. */
   graceMs: 20_000,
   matchEveryMs: 2000,
+  /** Then computer players take the empty seats. */
+  fillMs: RANKED_FILL_MS,
   /** An accepted match that no server could start by then goes back to the queue. */
   startWithinMs: 20_000,
   noticeMs: 20_000,
@@ -71,6 +74,7 @@ export function join(q: QueueState, entry: Entry): void {
 function cancel(q: QueueState, offer: Offer, out: string[], now: number): void {
   q.offers = q.offers.filter((o) => o !== offer);
   for (const player of offer.players) {
+    if (isComputer(player.userId)) continue;
     const isOut = out.includes(player.userId);
     if (!isOut) q.waiting.push({ ...player, seenAt: now });
     notify(q, player.userId, now, {
@@ -119,9 +123,9 @@ export function started(q: QueueState, offerId: string, roomId: string, now: num
   // Another server may have started it at the same moment
   if (!offer) return q.notices.some((n) => n.event === 'ranked:start' && n.data.matchId === offerId);
   q.offers = q.offers.filter((o) => o !== offer);
-  offer.players.forEach(({ userId }, seat) =>
-    notify(q, userId, now, { event: 'ranked:start', data: { matchId: offerId, roomId, seat } })
-  );
+  offer.players.forEach(({ userId }, seat) => {
+    if (!isComputer(userId)) notify(q, userId, now, { event: 'ranked:start', data: { matchId: offerId, roomId, seat } });
+  });
   return true;
 }
 
@@ -165,19 +169,29 @@ export function advance(
       notify(q, userId, now, { event: 'queue:ended', data: { reason: 'closed', backInQueue: false } });
     }
     q.waiting = [];
-  } else if (q.waiting.length >= 4 && now >= q.matchAt) {
+  } else if (now >= q.matchAt) {
+    const isLate = (p: Entry) => now - p.since >= QUEUE.fillMs;
+    if (q.waiting.length < 4 && !q.waiting.some(isLate)) return silent;
     q.matchAt = now + QUEUE.matchEveryMs;
     const searching = searchingIn(q);
-    for (const four of findTables(q.waiting, now, random) as (Four & Offer['players'])[]) {
-      q.offers.push({ id: newMatchId(now), players: four, accepted: [], expiresAt: now + QUEUE.acceptMs, searching });
+    const offer = (four: Four) => {
+      // Computer players always accept
+      const accepted = four.map((p) => p.userId).filter(isComputer);
+      const players = four.map((p): Entry => ({ seenAt: now, ...p })) as Offer['players'];
+      q.offers.push({ id: newMatchId(now), players, accepted, expiresAt: now + QUEUE.acceptMs, searching });
       q.waiting = q.waiting.filter((p) => !four.includes(p));
+    };
+    findTables(q.waiting, now, random).forEach(offer);
+    for (let late; (late = q.waiting.filter(isLate).sort((a, b) => a.since - b.since)[0]); ) {
+      const taken = new Set([...late.partners, ...q.offers.flatMap((o) => o.players.map((p) => p.userId))]);
+      offer(fillTable(late, q.waiting, now, taken, random));
     }
   }
   return silent;
 }
 
 const searchingIn = (q: QueueState) =>
-  q.waiting.length + q.offers.reduce((n, o) => n + (isAccepted(o) ? 0 : o.players.length), 0);
+  q.waiting.length + q.offers.reduce((n, o) => n + (isAccepted(o) ? 0 : o.players.filter((p) => !isComputer(p.userId)).length), 0);
 
 /** What one player is told. Nobody learns who the others are before everyone has accepted. */
 export function viewFor(q: QueueState, userId: string): { status: QueueStatus | null; offer: QueueOffer | null } {

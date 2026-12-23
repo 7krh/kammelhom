@@ -1,6 +1,7 @@
 import type { Contest, MatchState, Seat, TrickPlay } from '@kammelhom/engine';
 import type { MatchShuffle } from '../fair/shuffle.js';
 import type { TokenBucket } from '../net/rateLimit.js';
+import type { Tally } from '../ranked/points.js';
 import type { Skill } from '../ranked/rating.js';
 import type { Away } from './contestRules.js';
 
@@ -92,6 +93,8 @@ export interface RoomContext {
   contestRecorded: boolean;
   /** Who played when the match started. Set for contests only. */
   starters: Partial<Record<Seat, string>>;
+  /** Ranked only: how the cards of each person were. */
+  judged: Partial<Record<Seat, Pick<Tally, 'play' | 'help'>>>;
   /** Used in ranked matches, and before friendly ones. */
   away: Partial<Record<Seat, Away>>;
   /** Seats people left during this match: they may only come back to the same hand. */

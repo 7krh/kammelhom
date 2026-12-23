@@ -1,11 +1,13 @@
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  chooseBotAction, createClientView, createMatchState, playCard, placeBid, startMatch, type League, type LeagueRow, type RankedOverview, type Seat,
+  chooseBotAction, createClientView, createMatchState, playCard, placeBid, startMatch, type BoardRow, type League, type LeagueRow, type RankedOverview, type Seat,
 } from '@kammelhom/engine';
 import { createKammelhomServer, type KammelhomServerInstance } from '../src/app.js';
 import { config } from '../src/config.js';
 import type { MatchItem } from '../src/ranked/matches.js';
+import { noTally } from '../src/ranked/points.js';
+import { QUEUE } from '../src/ranked/queueState.js';
 import { CONTEST } from '../src/rooms/contestRules.js';
 import { makeBot } from '../src/rooms/seats.js';
 import { buildBotView } from '../src/rooms/views.js';
@@ -15,6 +17,7 @@ import { connectAs, finishNow, newMember, playRanked, sit, type Contestant } fro
 
 const SEATS: Seat[] = [0, 1, 2, 3];
 const usual = { ...CONTEST };
+const { fillMs } = QUEUE;
 let db: MemoryDb;
 let server: KammelhomServerInstance;
 let url: string;
@@ -29,6 +32,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   Object.assign(CONTEST, usual);
+  QUEUE.fillMs = fillMs;
   sockets.forEach((c) => c.socket.disconnect());
   await server.close();
 });
@@ -135,12 +139,12 @@ describe('a ranked table', () => {
 
     finishNow(server.roomManager, ctx, 170, 60);
     await vi.waitFor(() => expect(outcomes(players)).toEqual(['win', 'loss', 'win', 'loss']));
-    expect(p.results[0]).toMatchObject({ pointsBefore: 1000, placementsLeft: 9, rankAfter: null });
+    expect(p.results[0]).toMatchObject({ pointsBefore: 0, rankBefore: 'bronze', parts: expect.arrayContaining([{ kind: 'result', points: expect.any(Number) }]) });
     expect(await ask(p.socket, 'chat:send', 'لعب حلو')).toMatchObject({ ok: true });
     p.socket.emit('game:start'); // no rematch
     await sleep(100);
     expect(ctx.state.phase).toBe('match_over');
-    expect(await get('/ranked/history', p)).toMatchObject({ matches: [{ outcome: 'win', pointsBefore: 1000 }] });
+    expect(await get('/ranked/history', p)).toMatchObject({ matches: [{ outcome: 'win', pointsBefore: 0 }] });
     // Friendly totals stay friendly
     expect((await server.roomManager.accounts.get(p.id))!.stats.played).toBe(3);
   });
@@ -219,6 +223,48 @@ describe('a ranked table', () => {
   });
 });
 
+describe('computer players in ranked', () => {
+  it('fill the table of someone who is alone, play for points and are marked', { timeout: 60_000 }, async () => {
+    QUEUE.fillMs = 200;
+    const a = await enter('a');
+    await ask(a.socket, 'queue:join', {});
+    await vi.waitFor(() => expect(a.offer).toMatchObject({ accepted: 3 }), { timeout: 5000 });
+    await ask(a.socket, 'queue:answer', { offerId: a.offer!.offerId, accept: true });
+    await vi.waitFor(() => expect(a.start).toBeTruthy(), { timeout: 5000 });
+    await sit(a);
+    const ctx = roomOf(a);
+    const me = a.start!.seat;
+    const computers = SEATS.filter((s) => s !== me);
+    for (const s of computers) expect(a.view!.players[s]).toMatchObject({ isBot: true, level: expect.any(Number) });
+    expect(ctx.starters).toEqual({ [me]: 'a' });
+    expect(await ask(a.socket, 'player:report', { seat: computers[0], reason: 'bot' })).toMatchObject({ code: 'NOT_FOUND' });
+
+    // My own cards are judged when I play them
+    await vi.waitFor(async () => {
+      const { round, phase } = a.view!;
+      if (phase !== 'playing' && round?.turnSeat === me) {
+        const d = chooseBotAction(buildBotView(ctx.state, me), me);
+        if (d.kind === 'bid') await ask(a.socket, 'game:bid', { action: d.action, suit: d.suit });
+        else if (d.kind === 'double') await ask(a.socket, 'game:double', { action: d.action, openMode: d.openMode });
+      }
+      if (phase === 'playing' && round?.turnSeat === me && !a.meta!.trickReveal) {
+        const d = chooseBotAction(buildBotView(ctx.state, me), me);
+        if (d.kind === 'play') await ask(a.socket, 'game:play_card', { cardId: d.cardId });
+        if (d.kind === 'declare_projects') await ask(a.socket, 'game:play_card', { cardId: round.myHand[0].id });
+      }
+      expect(ctx.judged[me]).toBeTruthy();
+    }, { timeout: 50_000, interval: 60 });
+
+    Object.assign(ctx.judged, { [me]: { play: [1, 30], help: [0, 5] } });
+    finishNow(server.roomManager, ctx, me % 2 ? 60 : 170, me % 2 ? 170 : 60);
+    await vi.waitFor(() => expect(outcomes([a])).toEqual(['win']));
+    expect(a.results[0]).toMatchObject({ quality: 99, parts: expect.arrayContaining([{ kind: 'quality', points: 3 }]) });
+    const { rows } = await get<{ rows: BoardRow[] }>('/ranked/board?season=0', a);
+    expect(rows[0]).toMatchObject({ level: 5, rank: 'kammelhom', avatarUrl: expect.stringMatching(/faces/) });
+    expect(await get('/ranked/history', a)).toMatchObject({ matches: [{ quality: 99 }] });
+  });
+});
+
 describe('what a substitute may see', () => {
   it('is never more than its own seat, and leads to the same moves', () => {
     let moves = 0;
@@ -253,16 +299,16 @@ describe('ranked pages', () => {
     const [boss, a, b] = [await enter('boss'), await enter('a'), await enter('b')];
     const guest = await get<RankedOverview>('/ranked');
     expect(guest).toMatchObject({ season: { id: 0, test: true }, me: null, cannotPlay: { code: 'SIGN_IN_REQUIRED' }, opensAt: null });
-    expect(guest.lines).toHaveLength(6);
+    expect(guest.lines).toHaveLength(8);
 
-    for (const [c, points] of [[a, 1210], [b, 1210], [boss, 990]] as const) {
-      await db.write({ put: { pk: `USER#${c.id}`, sk: 'RATING#0000', gpk: 'BOARD#0', gsk: String(1_000_000 + points).padStart(8, '0'),
-        ...{ userId: c.id, seasonId: 0, mu: points, sigma: 250, points, games: 12, wins: 6, placementsLeft: 0, rank: 'gold' } } });
+    for (const [c, points] of [[a, 9210], [b, 9210], [boss, 9000]] as const) {
+      await db.write({ put: { pk: `USER#${c.id}`, sk: 'RATING#0000', gpk: 'LADDER#0', gsk: String(1_000_000 + points).padStart(8, '0'),
+        ...{ userId: c.id, seasonId: 0, mu: 1000, sigma: 250, points, games: 12, wins: 6, streak: 0, shield: true, lastAt: Date.now(), tally: noTally(), best: 0, ratingVersion: 2 } } });
     }
     const board = await get<{ rows: unknown[] }>('/ranked/board?season=0', b);
-    expect(board.rows).toMatchObject([{ place: 1, points: 1210 }, { place: 1, points: 1210 }, { place: 3, name: 'name-of-boss', me: false }]);
+    expect(board.rows.slice(0, 3)).toMatchObject([{ place: 1, points: 9210 }, { place: 1, points: 9210 }, { place: 3, name: 'name-of-boss', me: false }]);
     expect(await get<RankedOverview>('/ranked', boss)).toMatchObject({ me: { place: 3 } });
-    expect(await get<RankedOverview>('/ranked', await enter('new'))).toMatchObject({ me: { points: 1000, placementsLeft: 10, rank: null, place: null }, cannotPlay: null });
+    expect(await get<RankedOverview>('/ranked', await enter('new'))).toMatchObject({ me: { points: 0, rank: 'bronze', place: null, skills: { play: null } }, cannotPlay: null });
     expect(await get('/ranked/board?season=9')).toMatchObject({ code: 'NOT_FOUND' });
     expect(await get('/ranked/history')).toMatchObject({ code: 'SIGN_IN_REQUIRED' });
 

@@ -1,5 +1,7 @@
+import { CHARACTERS } from '@kammelhom/engine';
 import { describe, expect, it } from 'vitest';
 import { newMatchId, Matches, type MatchEnd, type MatchItem } from '../src/ranked/matches.js';
+import { computerRating } from '../src/ranked/computers.js';
 import type { Four } from '../src/ranked/matchmaker.js';
 import { Seasons } from '../src/ranked/seasons.js';
 import type { Item, Write } from '../src/store/db.js';
@@ -131,30 +133,47 @@ describe('recording a ranked result', () => {
     expect(old.games).toBe(1);
     const { rating, item } = await matches.rating('a', 1);
     expect(item).toBeNull();
-    expect(rating).toMatchObject({ games: 0, placementsLeft: 9, mu: 1000 + 0.75 * (old.mu - 1000) });
-    expect((await matches.rating('new', 1)).rating.placementsLeft).toBe(10);
+    expect(rating).toMatchObject({ games: 0, points: Math.round(0.6 * old.points), mu: 1000 + 0.75 * (old.mu - 1000) });
+    expect((await matches.rating('new', 1)).rating.points).toBe(0);
+  });
+});
+
+describe('computer players', () => {
+  const [weak, strong] = ['bot:' + CHARACTERS[0].id, 'bot:' + CHARACTERS.at(-1)!.id];
+
+  it('win and lose points like everyone, but keep their skill and leave no traces of people', async () => {
+    const { db, matches, start, rating } = setup();
+    const end1 = await matches.finish((await start(['a', weak, strong, 'b'])).matchId, end());
+    expect(end1!.players.map((p) => p.change!.outcome)).toEqual(['win', 'loss', 'win', 'loss']);
+    const before = computerRating(strong);
+    expect(await rating(strong)).toMatchObject({ games: 1, wins: 1, mu: before.mu });
+    expect((await matches.rating(strong, 0)).rating.points).toBeGreaterThan(before.points);
+    expect((await matches.history(strong)).items).toEqual([]);
+    expect(await db.get({ pk: `USER#${strong}`, sk: 'RANKED' })).toBeNull();
+    expect(await db.get({ pk: 'PAIR#a#b', sk: '0' })).toMatchObject({ opponents: 1 });
+    expect((await matches.standing('a')).partners).toEqual([strong]);
+  });
+
+  it('can be in two matches at once', async () => {
+    const { matches, start, rating } = setup();
+    const [one, two] = [await start(['a', weak, strong, 'b']), await start(['c', weak, strong, 'd'])];
+    expect(two.match).not.toBeNull();
+    await Promise.all([one, two].map((m) => matches.finish(m.matchId, end())));
+    expect(await rating(strong)).toMatchObject({ games: 2 });
   });
 });
 
 describe('leaderboard', () => {
-  it('orders low, high, negative and equal points, and lists nobody before the placements end', async () => {
-    const { db, matches } = setup();
-    const put = (userId: string, points: number, games: number) =>
-      db.write({
-        put: {
-          pk: `USER#${userId}`, sk: 'RATING#0000', userId, seasonId: 0, mu: points + 50, sigma: 300, games, wins: 0,
-          placementsLeft: Math.max(0, 10 - games), rank: games < 10 ? null : 'gold',
-        } as Item,
-      });
-    // One more match each writes the item the real way
-    const players: [string, number, number][] = [['neg', -400, 20], ['low', 950, 20], ['high', 1450, 20], ['fresh', 2000, 3]];
-    for (const p of players) await put(...p);
-    const four = players.map(([userId]) => ({ userId, mu: 0, sigma: 100, partners: [], since: 0 })) as unknown as Four;
-    const matchId = newMatchId();
-    await matches.start(matchId, four, 4, (await matches.seasons.current())!);
-    await matches.finish(matchId, end());
-    const board = await matches.board(0);
-    expect(board.map((r) => r.userId)).toEqual(['high', 'low', 'neg']);
-    expect(board[2].points).toBeLessThan(0);
+  it('lists people and computer players together, best first', async () => {
+    const { db, matches, start } = setup();
+    // One of them has a rating from before the points had their own rules
+    await db.write({ put: { pk: 'USER#a', sk: 'RATING#0000', userId: 'a', seasonId: 0, mu: 1500, sigma: 90, games: 40, wins: 25, points: 1660, rank: 'kammelhom' } as Item });
+    await matches.finish((await start()).matchId, end());
+    const season = (await matches.seasons.current())!;
+    const board = await matches.board(season);
+    expect(board).toHaveLength(CHARACTERS.length + 4);
+    expect(board.map((r) => r.points)).toEqual([...board.map((r) => r.points)].sort((x, y) => y - x));
+    expect(board.find((r) => r.userId === 'a')).toMatchObject({ games: 41, wins: 26 });
+    expect(board.find((r) => r.userId === 'a')!.points).toBeGreaterThan(1400);
   });
 });

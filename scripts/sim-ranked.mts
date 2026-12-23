@@ -25,6 +25,7 @@ console.table(
   simulateRatings(5000, 100, [10, 30, 100], seed).map((r) => ({
     games: r.games,
     'order matches skill': r.order.toFixed(3),
+    'points match skill': r.pointsOrder.toFixed(3),
     drift: r.drift.toFixed(1),
   }))
 );

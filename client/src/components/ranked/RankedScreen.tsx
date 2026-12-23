@@ -1,9 +1,10 @@
 import React, { Suspense, lazy, useState } from 'react';
-import { Search, Wrench } from 'lucide-react';
-import type { BoardRow, OnlineFailure, PlayedMatch, RankedMe, RankedOverview, Season } from '@kammelhom/engine';
+import { Bot, Search, Wrench } from 'lucide-react';
+import { stepAt } from '@kammelhom/engine';
+import type { BoardRow, OnlineFailure, PlayedMatch, RankedMe, RankedOverview, RankedSkills, Season } from '@kammelhom/engine';
 import { useApi, usePages } from '../../online/api';
-import { RANK_NAMES, count, dayAndTime, explain, playerName, span, useNow } from '../../online/text';
-import { t } from '../../i18n';
+import { RANK_NAMES, count, dayAndTime, explain, playerName, rankName, span, useNow } from '../../online/text';
+import { levelName, nameOf, t } from '../../i18n';
 import { Avatar, Choice } from '../lobby/LobbyParts';
 import { COLUMN, Empty, Failed, Loading, PAGE, PageTitle, Spinner } from '../lobby/OnlineParts';
 import { RankBadge } from './RankBadge';
@@ -21,44 +22,23 @@ interface RankedScreenProps {
   onBack: () => void;
 }
 
-/** Placement matches: one diamond each. */
-const Placements: React.FC<{ me: RankedMe }> = ({ me }) => {
-  const total = me.games + me.placementsLeft;
-  return (
-    <div className="flex flex-col items-center gap-2.5" data-testid="ranked-placements">
-      <div className="text-xl lg:text-2xl font-bold">{t('{0} من {1}', me.games, total)}</div>
-      <div className="flex flex-wrap justify-center gap-2 short:gap-1.5" aria-hidden="true">
-        {Array.from({ length: total }, (_, i) => (
-          <span
-            key={i}
-            className={`w-3.5 h-3.5 rotate-45 rounded-[3px] ${i < me.games ? 'bg-[#e3ac36]' : 'bg-[var(--night-900)]'}`}
-          />
-        ))}
-      </div>
-      <p className="mt-1 text-sm font-semibold text-[#d9c7a4]">{t('صكات تحديد الرتبة')}</p>
-    </div>
-  );
-};
-
-/** My rank and how far the next one is. */
-const Standing: React.FC<{ me: RankedMe; lines: RankedOverview['lines'] }> = ({ me, lines }) => {
-  const at = lines.findIndex((l) => l.rank === me.rank);
-  const next = lines[at + 1];
-  const from = lines[at]?.from ?? 0;
-  const done = next ? Math.min(1, Math.max(0, (me.points - from) / (next.from - from))) : 1;
+/** My rank and how far the next step is. */
+const Standing: React.FC<{ me: RankedMe }> = ({ me }) => {
+  const isTop = stepAt(me.points) === null;
+  const next = (Math.floor(me.points / 100) + 1) * 100;
   return (
     <div className="w-full short:w-auto short:flex-1 flex flex-col items-center gap-1">
       <div className="text-2xl font-bold leading-tight" data-testid="ranked-rank">
-        {me.rank && t(RANK_NAMES[me.rank])}
+        {rankName(me.points)} {isTop && me.place && <bdi className="text-[#f0c662]">#{me.place}</bdi>}
       </div>
       <div className="text-base font-bold text-[#f0c662]">{count(me.points, 'point')}</div>
-      {next && next.from > me.points && (
+      {!isTop && (
         <div className="w-full max-w-64 mt-1.5">
           <div className="h-2.5 rounded-full bg-[var(--night-900)] overflow-hidden">
-            <div className="h-full rounded-full bg-[#e3ac36]" style={{ width: `${done * 100}%` }} />
+            <div className="h-full rounded-full bg-[#e3ac36]" style={{ width: `${me.points % 100}%` }} />
           </div>
           <p className="mt-1.5 text-center text-sm font-semibold text-[#d9c7a4]">
-            {t('باقي {0} على {1}', count(next.from - me.points, 'point'), t(RANK_NAMES[next.rank]))}
+            {t('باقي {0} على {1}', count(next - me.points, 'point'), rankName(next))}
           </p>
         </div>
       )}
@@ -105,12 +85,12 @@ const More: React.FC<{ next?: string | number | null; loading: boolean; onMore: 
 const BoardRows: React.FC<{ season: number }> = ({ season }) => {
   const board = usePages<{ rows: BoardRow[]; next?: string | number }, BoardRow>(`/ranked/board?season=${season}`, boardRows);
   if (!board.rows) return board.error ? <Failed error={board.error} onRetry={() => void board.load()} /> : <Loading />;
-  if (board.rows.length === 0) return <Empty>{t('ما أحد كمّل صكات تحديد الرتبة في هذا الموسم')}</Empty>;
+  if (board.rows.length === 0) return <Empty>{t('ما أحد لعب في هذا الموسم')}</Empty>;
   return (
     <>
       <ol className="flex flex-col gap-1.5">
-        {board.rows.map((r) => (
-          <li key={r.place} data-me={r.me} className="online-row rounded-xl ps-1 pe-3 py-1.5 flex items-center gap-2.5">
+        {board.rows.map((r, i) => (
+          <li key={i} data-me={r.me} className="online-row rounded-xl ps-1 pe-3 py-1.5 flex items-center gap-2.5">
             <span
               className={`w-9 text-center font-bold ${r.place <= 3 ? 'text-[#f0c662] text-lg' : 'text-[#d9c7a4]'}`}
             >
@@ -118,12 +98,21 @@ const BoardRows: React.FC<{ season: number }> = ({ season }) => {
             </span>
             <Avatar name={playerName(r.name)} url={r.avatarUrl} className="w-9 h-9 text-base" />
             <span className="flex-1 min-w-0 leading-tight">
-              <bdi className="block text-sm lg:text-base font-bold truncate">{playerName(r.name)}</bdi>
-              <span className="text-xs font-semibold text-[#d9c7a4]">{t('فاز {0} من {1}', r.wins, r.games)}</span>
+              <span className="flex items-center gap-1.5 text-sm lg:text-base font-bold">
+                {r.level && (
+                  <span role="img" aria-label={t('كمبيوتر')} title={levelName(r.level)} className="shrink-0 text-[#d9c7a4]">
+                    <Bot className="w-4 h-4" strokeWidth={2.6} />
+                  </span>
+                )}
+                <bdi className="truncate">{r.level ? nameOf({ name: r.name, isBot: true }) : playerName(r.name)}</bdi>
+              </span>
+              <span className="text-xs font-semibold text-[#d9c7a4]">
+                {r.games > 0 ? t('فاز {0} من {1}', r.wins, r.games) : t('ما لعب للحين')}
+              </span>
             </span>
             <span className="text-base font-bold tabular-nums">{r.points}</span>
             <RankBadge rank={r.rank} />
-            {r.rank && <span className="sr-only">{t(RANK_NAMES[r.rank])}</span>}
+            <span className="sr-only">{t(RANK_NAMES[r.rank])}</span>
           </li>
         ))}
       </ol>
@@ -189,7 +178,10 @@ const History: React.FC = () => {
               />
               <span className="flex-1 min-w-0 leading-tight">
                 <span className="block text-base font-bold">{t(OUTCOMES[m.outcome])}</span>
-                <span className="text-xs font-semibold text-[#d9c7a4]">{dayAndTime(m.endedAt)}</span>
+                <span className="text-xs font-semibold text-[#d9c7a4]">
+                  {dayAndTime(m.endedAt)}
+                  {m.quality !== undefined && ` · ${t('جودة لعبك {0}%', m.quality)}`}
+                </span>
               </span>
               <bdi dir="ltr" className={`text-lg font-bold ${change > 0 ? 'text-[#f0c662]' : ''}`}>
                 {change > 0 ? `+${change}` : change < 0 ? `−${-change}` : '0'}
@@ -204,6 +196,37 @@ const History: React.FC = () => {
     </>
   );
 };
+
+/** What I am good at, in this season. */
+const Skills: React.FC<{ skills: RankedSkills }> = ({ skills }) => (
+  <div className="p-1.5 flex flex-col gap-2.5" data-testid="ranked-skills">
+    {(
+      [
+        [t('اللعب'), skills.play],
+        [t('مساعدة خويك'), skills.help],
+        [t('الشراء'), skills.buy],
+        [t('القيد'), skills.qayd],
+      ] as const
+    ).map(([label, value]) => (
+      <div key={label} className="online-row rounded-xl px-3.5 py-3">
+        <div className="flex justify-between text-base font-bold">
+          <span>{label}</span>
+          {value === null ? (
+            <span className="text-sm font-semibold text-[#d9c7a4]">{t('العب أكثر')}</span>
+          ) : (
+            <span className="tabular-nums text-[#f0c662]">{value}%</span>
+          )}
+        </div>
+        <div className="mt-2 h-2.5 rounded-full bg-[var(--night-900)] overflow-hidden" aria-hidden="true">
+          <div className="h-full rounded-full bg-[#e3ac36]" style={{ width: `${value ?? 0}%` }} />
+        </div>
+      </div>
+    ))}
+    {skills.best !== null && (
+      <p className="mt-1 text-center text-base font-bold">{t('أفضل صكة لك: {0}%', skills.best)}</p>
+    )}
+  </div>
+);
 
 /** Every rank and where it starts, best first. */
 const Ranks: React.FC<{ lines: RankedOverview['lines']; mine: RankedMe | null }> = ({ lines, mine }) => (
@@ -232,7 +255,7 @@ const RankedScreen: React.FC<RankedScreenProps> = ({
   onBack,
 }) => {
   const { data, error, reload } = useApi<RankedOverview>('/ranked');
-  const [tab, setTab] = useState<'board' | 'history' | 'ranks'>('board');
+  const [tab, setTab] = useState<'board' | 'history' | 'skills' | 'ranks'>('board');
   const [refused, setRefused] = useState<OnlineFailure | null>(null);
   const [joining, setJoining] = useState(false);
   const [showAdmin, setShowAdmin] = useState(false);
@@ -297,11 +320,9 @@ const RankedScreen: React.FC<RankedScreenProps> = ({
               <div className="flex-1 shrink-0 flex flex-col short:flex-row items-center short:items-start justify-center gap-3">
                 <RankBadge rank={data.me?.rank ?? null} className="w-28 h-28 lg:w-36 lg:h-36 short:w-16 short:h-16" />
                 {!data.me ? (
-                  <p className="text-base font-semibold text-center">{t('العب صكات تحديد الرتبة وتطلع لك رتبتك')}</p>
-                ) : data.me.placementsLeft > 0 ? (
-                  <Placements me={data.me} />
+                  <p className="text-base font-semibold text-center">{t('العب واجمع نقاط، وارتفع من رتبة لرتبة')}</p>
                 ) : (
-                  <Standing me={data.me} lines={data.lines} />
+                  <Standing me={data.me} />
                 )}
               </div>
               {data.me && data.me.games > 0 && <Numbers me={data.me} />}
@@ -362,6 +383,9 @@ const RankedScreen: React.FC<RankedScreenProps> = ({
             <Choice data-testid="ranked-tab-history" selected={tab === 'history'} onClick={() => setTab('history')}>
               {t('صكاتي')}
             </Choice>
+            <Choice data-testid="ranked-tab-skills" selected={tab === 'skills'} onClick={() => setTab('skills')}>
+              {t('مستواي')}
+            </Choice>
             <Choice data-testid="ranked-tab-ranks" selected={tab === 'ranks'} onClick={() => setTab('ranks')}>
               {t('الرتب')}
             </Choice>
@@ -372,7 +396,9 @@ const RankedScreen: React.FC<RankedScreenProps> = ({
             <Loading />
           ) : tab === 'ranks' ? (
             <Ranks lines={data.lines} mine={data.me} />
-          ) : tab === 'history' ? (
+          ) : tab === 'skills' && data.me ? (
+            <Skills skills={data.me.skills} />
+          ) : tab === 'history' || tab === 'skills' ? (
             data.cannotPlay?.code === 'SIGN_IN_REQUIRED' ? (
               <Empty>{t('سجّل دخولك عشان تشوف صكاتك')}</Empty>
             ) : (

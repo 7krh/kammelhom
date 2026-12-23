@@ -65,7 +65,7 @@ export const ReportPlayerDialog: React.FC<{
   const [seat, setSeat] = useState<Seat | null>(null);
   const [reason, setReason] = useState<PlayerReportReason | null>(null);
   const { busy, error, run } = useAction();
-  const others = [1, 2, 3].map((n) => ((match.viewerSeat + n) % 4) as Seat);
+  const others = [1, 2, 3].map((n) => ((match.viewerSeat + n) % 4) as Seat).filter((s) => !match.players[s].level);
 
   return (
     <LobbyDialog title={t('بلاغ عن لاعب')} testId="report-player-dialog" maxWidth="max-w-sm" onClose={onClose}>

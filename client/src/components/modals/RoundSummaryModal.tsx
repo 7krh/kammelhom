@@ -86,7 +86,7 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
           {...dialog}
           aria-labelledby="match-over-title"
           dir={dir()}
-          className="paper animate-pop-in relative p-10 w-[860px] text-center"
+          className={`paper animate-pop-in relative px-10 ${isRanked ? 'py-7' : 'py-10'} w-[860px] text-center`}
         >
           {!isRanked && <Trophy className="w-28 h-28 text-[#c98f22] mx-auto mb-4" />}
           <h2 id="match-over-title" className="text-[48px] font-bold">
@@ -96,14 +96,14 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
                 ? t('مبروك! فزنا بالصكة 🎉')
                 : t('انتهت الصكة — فاز الخصم')}
           </h2>
-          <div className="grid grid-cols-2 gap-6 my-8">
+          <div className={`grid grid-cols-2 gap-6 ${isRanked ? 'my-5' : 'my-8'}`}>
             {[
               [t('لنا'), myTotal, weWon],
               [t('لهم'), oppTotal, match.winnerTeam !== null && !weWon],
             ].map(([label, total, won]) => (
               <div
                 key={String(label)}
-                className={`rounded-3xl border-4 border-[var(--line)] p-6 font-bold ${won ? 'team-us' : 'bg-[#ead7b0]'}`}
+                className={`rounded-3xl border-4 border-[var(--line)] ${isRanked ? 'py-2' : 'p-6'} font-bold ${won ? 'team-us' : 'bg-[#ead7b0]'}`}
               >
                 <div className="text-[32px]">{label}</div>
                 <div className="text-[72px] leading-none mt-2">{total}</div>
@@ -111,7 +111,7 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
             ))}
           </div>
           {isRanked ? (
-            <div className="mb-9 min-h-40 flex items-center justify-center" role="status">
+            <div className="mb-5 min-h-40 flex items-center justify-center" role="status">
               {rankedResult ? (
                 <RankedOutcome result={rankedResult} large />
               ) : (
@@ -131,7 +131,7 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
             type="button"
             data-testid="match-over-leave"
             onClick={onLeave}
-            className="btn-sand w-full mt-5 py-4 rounded-3xl font-bold text-[32px] cursor-pointer"
+            className="btn-sand w-full mt-5 py-3 rounded-3xl font-bold text-[32px] cursor-pointer"
           >
             {t('خروج')}
           </button>

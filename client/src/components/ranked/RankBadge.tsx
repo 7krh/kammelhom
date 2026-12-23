@@ -5,7 +5,7 @@ const INK = '#17110d';
 const GOLD = '#e3ac36';
 const CREAM = '#f8ebcf';
 
-/** One shape per rank, all cut from the rug: tent, tile, star, cross, stepped diamond, crown. */
+/** One shape per rank, all cut from the rug: tent, tile, star, cross, cut stone, stepped diamond, sun, crown. */
 const SHAPES: Record<RankId, React.ReactNode> = {
   bronze: (
     <>
@@ -41,6 +41,15 @@ const SHAPES: Record<RankId, React.ReactNode> = {
       <path d="M32 6 36 10 32 14 28 10zM32 50 36 54 32 58 28 54zM10 28 14 32 10 36 6 32zM54 28 58 32 54 36 50 32z" fill={INK} stroke="none" />
     </>
   ),
+  emerald: (
+    <>
+      <path d="M20 3h24l17 17v24L44 61H20L3 44V20z" fill="#4f9474"/>
+      <path d="M24 12h16l12 12v16L40 52H24L12 40V24z" fill={INK} stroke="none"/>
+      <path d="M27 18h10l9 9v10l-9 9H27l-9-9V27z" fill="#a9d3bd" stroke="none"/>
+      <path d="M32 22 42 32 32 42 22 32z" fill={INK} stroke="none"/>
+      <path d="M32 27 37 32 32 37 27 32z" fill={GOLD} stroke="none"/>
+    </>
+  ),
   diamond: (
     <>
       <path d="M25 3h14v8h8v7h7v7h7v14h-7v7h-7v7h-8v8H25v-8h-8v-7h-7v-7H3V25h7v-7h7v-7h8z" fill={CREAM} />
@@ -48,6 +57,14 @@ const SHAPES: Record<RankId, React.ReactNode> = {
       <path d="M32 15 49 32 32 49 15 32z" fill={GOLD} stroke="none" />
       <path d="M32 22 42 32 32 42 22 32z" fill={CREAM} stroke="none" />
       <path d="M32 27 37 32 32 37 27 32z" fill={INK} stroke="none" />
+    </>
+  ),
+  elite: (
+    <>
+      <path d="M32 1 39 14 53 11 50 25 63 32 50 39 53 53 39 50 32 63 25 50 11 53 14 39 1 32 14 25 11 11 25 14z" fill={GOLD}/>
+      <path d="M32 12 52 32 32 52 12 32z" fill={INK} stroke="none"/>
+      <path d="M32 17 47 32 32 47 17 32z" fill={CREAM} stroke="none"/>
+      <path d="M22 38V27l5 4 5-8 5 8 5-4v11z" fill={INK} stroke="none"/>
     </>
   ),
   kammelhom: (

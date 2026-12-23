@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { RankId } from '@kammelhom/engine';
+import { rankAt, stepAt, type RankId } from '@kammelhom/engine';
 import { dir, t } from '../i18n';
 import type { Failure } from './api';
 import './english';
@@ -9,9 +9,17 @@ export const RANK_NAMES: Record<RankId, string> = {
   silver: 'فضي',
   gold: 'ذهبي',
   platinum: 'بلاتيني',
+  emerald: 'زمردي',
   diamond: 'ألماسي',
+  elite: 'نخبة',
   kammelhom: 'كمّلهم',
 };
+
+/** "ذهبي 2". The last rank has no steps. */
+export function rankName(points: number): string {
+  const step = stepAt(points);
+  return t(RANK_NAMES[rankAt(points)]) + (step ? ` ${step}` : '');
+}
 
 const UNITS = {
   day: ['يوم واحد', 'يومين', '{0} أيام', '{0} يوم'],

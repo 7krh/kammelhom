@@ -1,4 +1,4 @@
-import { faceOf, pickCharacter, type BotLevel, type Seat, type SeatPlayer } from '@kammelhom/engine';
+import { faceOf, pickCharacter, type BotLevel, type Character, type Seat, type SeatPlayer } from '@kammelhom/engine';
 import { VALID_VOICE_ACTORS, type VoiceActorId } from '../store/accounts.js';
 import type { RoomContext } from './types.js';
 
@@ -23,15 +23,16 @@ export function makeCharacter(seat: Seat, table: readonly SeatPlayer[], near?: B
   const usual = levels.length ? levels.reduce((a, b) => a + b, 0) / levels.length : oneOf([1, 2, 2, 3, 3, 3, 4]);
   // Leaning to the middle, so a table is mixed and not all legends
   const level = (near ?? Math.round(usual + (3 - usual) / 4)) + oneOf([-1, 0, 0, 1]);
-  const character = pickCharacter(Math.min(5, Math.max(1, level)) as BotLevel, others.map((p) => p.name));
-  return {
-    ...makeBot(seat),
-    name: character.name,
-    avatarUrl: faceOf(character),
-    level: character.level,
-    style: character.style,
-  };
+  return seatCharacter(seat, pickCharacter(Math.min(5, Math.max(1, level)) as BotLevel, others.map((p) => p.name)));
 }
+
+export const seatCharacter = (seat: Seat, character: Character): SeatPlayer => ({
+  ...makeBot(seat),
+  name: character.name,
+  avatarUrl: faceOf(character),
+  level: character.level,
+  style: character.style,
+});
 
 export const makeOpenSeat = (seat: Seat): SeatPlayer => ({ ...makeBot(seat), open: true });
 

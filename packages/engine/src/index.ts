@@ -7,6 +7,7 @@ export * from './sawa.js';
 export * from './qayd.js';
 export * from './match.js';
 export * from './bot.js';
+export { pointsLost } from './botSearch.js';
 export * from './characters.js';
 export * from './emotes.js';
 export * from './online.js';

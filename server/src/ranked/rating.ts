@@ -1,7 +1,7 @@
-import type { BotLevel, RankId } from '@kammelhom/engine';
+import type { BotLevel } from '@kammelhom/engine';
 
 /**
- * Weng-Lin rating (Bradley-Terry, full pairs). The formulas and why these numbers were chosen:
+ * The hidden skill: Weng-Lin rating (Bradley-Terry, full pairs). The formulas and why these numbers were chosen:
  * docs/architecture/accounts-and-ranked.md.
  */
 export interface Skill {
@@ -12,7 +12,7 @@ export interface Skill {
 }
 
 /** Raise it when a number below changes, so old matches can be told from new ones. */
-export const RATING_VERSION = 1;
+export const RATING_VERSION = 2;
 const START = { mu: 1000, sigma: 250 };
 /** Luck in one match. */
 const BETA = 450;
@@ -50,59 +50,10 @@ export function rate(me: Skill, partner: Skill, opponents: [Skill, Skill], won: 
   };
 }
 
-// --- What players see ---
+export const newSkill = (): Skill => ({ ...START });
 
-export interface Rating extends Skill {
-  games: number;
-  wins: number;
-  placementsLeft: number;
-  /** Null until the placement matches are done. */
-  rank: RankId | null;
-}
-
-const PLACEMENTS = 10;
-const PLACEMENTS_AFTER_RESET = 5;
-
-export const RANK_LINES: { rank: RankId; from: number }[] = [
-  { rank: 'bronze', from: 0 },
-  { rank: 'silver', from: 850 },
-  { rank: 'gold', from: 1000 },
-  { rank: 'platinum', from: 1200 },
-  { rank: 'diamond', from: 1350 },
-  { rank: 'kammelhom', from: 1550 },
-];
-/** A rank is lost only this far below its line, so one loss does not flip the badge. */
-const DROP_MARGIN = 25;
-
-export const newRating = (): Rating => ({ ...START, games: 0, wins: 0, placementsLeft: PLACEMENTS, rank: null });
-
-export const pointsOf = (p: Skill): number => Math.round(p.mu - p.sigma + START.sigma);
-
-export function rankFor(points: number, before: RankId | null): RankId {
-  const held = RANK_LINES.findIndex((l) => l.rank === before);
-  for (let i = RANK_LINES.length - 1; i > 0; i--) {
-    if (points >= RANK_LINES[i].from - (i <= held ? DROP_MARGIN : 0)) return RANK_LINES[i].rank;
-  }
-  return 'bronze';
-}
-
-export function afterMatch(before: Rating, skill: Skill, won: boolean): Rating {
-  const placementsLeft = Math.max(0, before.placementsLeft - 1);
-  return {
-    ...skill,
-    games: before.games + 1,
-    wins: before.wins + (won ? 1 : 0),
-    placementsLeft,
-    rank: placementsLeft > 0 ? null : rankFor(pointsOf(skill), before.rank),
-  };
-}
-
-/** The start of a season for someone who played an earlier one. */
-export function softReset(last: Rating): Rating {
-  return {
-    ...newRating(),
-    mu: START.mu + 0.75 * (last.mu - START.mu),
-    sigma: Math.min(START.sigma, Math.sqrt(last.sigma ** 2 + 100 ** 2)),
-    placementsLeft: Math.max(PLACEMENTS_AFTER_RESET, last.placementsLeft),
-  };
-}
+/** The start of a season for someone who played an earlier one: closer to the middle, and less sure. */
+export const softSkill = (last: Skill): Skill => ({
+  mu: START.mu + 0.75 * (last.mu - START.mu),
+  sigma: Math.min(START.sigma, Math.sqrt(last.sigma ** 2 + 100 ** 2)),
+});

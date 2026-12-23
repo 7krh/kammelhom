@@ -1,8 +1,10 @@
 import { randomBytes } from 'node:crypto';
 import {
   partnerOf,
+  rankAt,
   teamOf,
   type PlayedMatch,
+  type PointPart,
   type PlayerReportReason,
   type RankedResult,
   type RankId,
@@ -12,9 +14,11 @@ import {
 } from '@kammelhom/engine';
 import { userPk } from '../store/accounts.js';
 import { inSeconds, update, type Db, type Item, type Key, type Page, type Write } from '../store/db.js';
+import { COMPUTER_IDS, computerRating, isComputer } from './computers.js';
 import { riyadhDay } from './hours.js';
 import type { Four } from './matchmaker.js';
-import { afterMatch, newRating, pointsOf, rate, RATING_VERSION, softReset, type Rating } from './rating.js';
+import { afterMatch, newRating, pointsAt, pointsFor, qualityOf, softReset, type Rating, type Tally } from './points.js';
+import { rate, RATING_VERSION, winChance } from './rating.js';
 import type { Seasons } from './seasons.js';
 
 export type Outcome = PlayedMatch['outcome'];
@@ -22,17 +26,22 @@ export type Outcome = PlayedMatch['outcome'];
 export interface RatingItem extends Item, Rating {
   userId: string;
   seasonId: number;
-  points: number;
+  /** Missing on items from before the points had their own rules. */
+  ratingVersion?: number;
 }
+
+/** A line of the leaderboard. */
+export type BoardLine = Pick<RatingItem, 'userId' | 'points' | 'games' | 'wins'>;
 
 /** What one player had before the match and has after it. */
 interface Change {
   outcome: Outcome;
   pointsBefore: number;
   pointsAfter: number;
-  rankBefore: RankId | null;
-  rankAfter: RankId | null;
-  placementsLeft: number;
+  rankBefore: RankId;
+  rankAfter: RankId;
+  parts: PointPart[];
+  quality?: number;
 }
 
 export interface MatchItem extends Item {
@@ -79,6 +88,8 @@ export interface MatchEnd {
   left: Seat[];
   score: [us: number, them: number];
   seed: string;
+  /** How the people played. */
+  tallies?: Partial<Record<Seat, Tally>>;
 }
 
 const MINUTE = 60_000;
@@ -98,7 +109,7 @@ const ratingKey = (userId: string, seasonId: number): Key => ({
   pk: userPk(userId),
   sk: `RATING#${String(seasonId).padStart(4, '0')}`,
 });
-const boardOf = (seasonId: number) => `BOARD#${seasonId}`;
+const boardOf = (seasonId: number) => `LADDER#${seasonId}`;
 /** Sort keys are text: same length and never negative, so 950 comes before 1000. */
 const sortable = (n: number) => String(n + 1_000_000).padStart(8, '0');
 const expecting = (item: Item | null): 'new' | number => item?.v ?? 'new';
@@ -119,7 +130,7 @@ export const newMatchId = (now = Date.now()): string =>
 
 /** Everything about ranked play that must last: ratings, matches, history, pairs and cooldowns. */
 export class Matches {
-  private boards = new Map<number, { readAt: number; rows: Promise<RatingItem[]> }>();
+  private boards = new Map<number, { readAt: number; rows: Promise<BoardLine[]> }>();
 
   constructor(
     private db: Db,
@@ -139,7 +150,8 @@ export class Matches {
   /** Someone who has not played this season starts from their last one. */
   async rating(userId: string, seasonId: number): Promise<{ rating: Rating; item: RatingItem | null }> {
     const item = await this.db.get<RatingItem>(ratingKey(userId, seasonId));
-    if (item) return { rating: item, item };
+    if (item) return { rating: current(item), item };
+    if (isComputer(userId)) return { rating: computerRating(userId), item: null };
     const [{ items }, seasons] = await Promise.all([
       this.db.query<RatingItem>(userPk(userId), { prefix: 'RATING#' }),
       this.seasons.list(),
@@ -148,7 +160,7 @@ export class Matches {
     const last = items
       .filter((r) => order.indexOf(r.seasonId) < order.indexOf(seasonId))
       .sort((a, b) => order.indexOf(b.seasonId) - order.indexOf(a.seasonId))[0];
-    return { rating: last ? softReset(last) : newRating(), item: null };
+    return { rating: last ? softReset(current(last)) : newRating(), item: null };
   }
 
   /** Turning down a match costs a short wait, longer each time that day. Returns when it ends. */
@@ -186,7 +198,7 @@ export class Matches {
     };
     const isNew = await this.db.write(
       { put: match, expect: 'new' },
-      ...four.map((p) => ({ put: { ...activeKey(p.userId), matchId } as Item, expect: 'new' as const }))
+      ...four.filter((p) => !isComputer(p.userId)).map((p) => ({ put: { ...activeKey(p.userId), matchId } as Item, expect: 'new' as const }))
     );
     return isNew ? match : this.get(matchId);
   }
@@ -230,31 +242,47 @@ export class Matches {
     const ids = match.players.map((p) => p.userId);
     const [ratings, standings] = await Promise.all([
       Promise.all(ids.map((id) => this.rating(id, seasonId))),
-      Promise.all(ids.map((id) => this.db.get<Standing>(standingKey(id)))),
+      Promise.all(ids.map((id) => (isComputer(id) ? null : this.db.get<Standing>(standingKey(id))))),
     ]);
     const writes: Write[] = [];
 
     const players = SEATS.map((seat) => {
       const userId = ids[seat];
       const partner = partnerOf(seat);
-      const { rating, item } = ratings[seat];
+      const { item } = ratings[seat];
+      const rating = { ...ratings[seat].rating, points: pointsAt(ratings[seat].rating, now) };
       const outcome = outcomeFor(seat, end);
-      let after = rating;
+      const tally = end.tallies?.[seat];
+      const quality = qualityOf(tally) ?? undefined;
+      let after: Rating = rating;
+      let parts: PointPart[] = [];
       if (outcome !== 'void') {
         const won = outcome === 'win';
         const rivals = SEATS.filter((s) => teamOf(s) !== teamOf(seat)).map((s) => ratings[s].rating);
-        const skill = rate(rating, ratings[partner].rating, [rivals[0], rivals[1]], won);
-        after = afterMatch(rating, skill, won);
+        const mate = ratings[partner].rating;
+        const steady = isComputer(userId);
+        // How good a computer player is does not change, only its points do
+        const skill = steady ? { mu: rating.mu, sigma: rating.sigma } : rate(rating, mate, [rivals[0], rivals[1]], won);
+        const news = {
+          won, steady, tally,
+          left: outcome === 'left',
+          expected: winChance([rating, mate], [rivals[0], rivals[1]]),
+          margin: end.winner ? Math.abs(end.score[0] - end.score[1]) : null,
+        };
+        ({ after, parts } = afterMatch(rating, skill, news, now));
         writes.push({ put: ratingItem(userId, seasonId, after), expect: expecting(item) });
       }
       const change: Change = {
         outcome,
-        pointsBefore: pointsOf(rating),
-        pointsAfter: pointsOf(after),
-        rankBefore: rating.rank,
-        rankAfter: after.rank,
-        placementsLeft: after.placementsLeft,
+        pointsBefore: rating.points,
+        pointsAfter: after.points,
+        rankBefore: rankAt(rating.points),
+        rankAfter: rankAt(after.points),
+        parts,
+        quality,
       };
+      const row = { ...match.players[seat], mu: rating.mu, sigma: rating.sigma, change };
+      if (isComputer(userId)) return row;
       const played: PlayedMatch = {
         id: matchId,
         endedAt: now,
@@ -262,6 +290,7 @@ export class Matches {
         pointsBefore: change.pointsBefore,
         pointsAfter: change.pointsAfter,
         seasonId,
+        quality,
       };
       writes.push(
         { put: { pk: userPk(userId), sk: `PLAYED#${matchId}`, ...played } as PlayedItem },
@@ -276,7 +305,7 @@ export class Matches {
         next = { ...next, leaves: [...leaves, now], cooldownUntil: Math.max(next.cooldownUntil, until) };
       }
       writes.push({ put: next, expect: expecting(standing) });
-      return { ...match.players[seat], mu: rating.mu, sigma: rating.sigma, change };
+      return row;
     });
 
     if (end.winner) writes.push(...(await this.pairs(match, end.winner)));
@@ -296,7 +325,7 @@ export class Matches {
   private pairs(match: MatchItem, winner: Team): Promise<Write[]> {
     const pairs = SEATS.flatMap((a) => SEATS.filter((b) => b > a).map((b): [Seat, Seat] => [a, b]));
     return Promise.all(
-      pairs.map(async ([a, b]) => {
+      pairs.filter((pair) => !pair.some((s) => isComputer(match.players[s].userId))).map(async ([a, b]) => {
         const [low, high] = [match.players[a].userId, match.players[b].userId].sort();
         const key: Key = { pk: `PAIR#${low}#${high}`, sk: String(match.seasonId) };
         const before = await this.db.get<PairItem>(key);
@@ -318,23 +347,23 @@ export class Matches {
 
   async history(userId: string, after?: string): Promise<Page<PlayedMatch>> {
     const page = await this.db.query<PlayedItem>(userPk(userId), { prefix: 'PLAYED#', reverse: true, limit: 20, after });
-    const matches = page.items.map(({ id, endedAt, outcome, pointsBefore, pointsAfter, seasonId }) => ({
-      id, endedAt, outcome, pointsBefore, pointsAfter, seasonId,
+    const matches = page.items.map(({ id, endedAt, outcome, pointsBefore, pointsAfter, seasonId, quality }) => ({
+      id, endedAt, outcome, pointsBefore, pointsAfter, seasonId, quality,
     }));
     return { items: matches, next: page.next };
   }
 
   /** The best players of a season, best first. Kept for a moment, because everyone asks for the same list. */
-  board(seasonId: number): Promise<RatingItem[]> {
+  board({ id: seasonId, endsAt }: Pick<Season, 'id' | 'endsAt'>): Promise<BoardLine[]> {
     const known = this.boards.get(seasonId);
     if (known && Date.now() - known.readAt < BOARD_FRESH_MS) return known.rows;
-    const rows = this.readBoard(seasonId);
+    const rows = this.readBoard(seasonId, Math.min(Date.now(), endsAt));
     this.boards.set(seasonId, { readAt: Date.now(), rows });
     rows.catch(() => this.boards.delete(seasonId));
     return rows;
   }
 
-  private async readBoard(seasonId: number): Promise<RatingItem[]> {
+  private async readBoard(seasonId: number, now: number): Promise<BoardLine[]> {
     const rows: RatingItem[] = [];
     let after: string | undefined;
     do {
@@ -342,7 +371,13 @@ export class Matches {
       rows.push(...page.items);
       after = page.next;
     } while (after && rows.length < BOARD_SIZE);
-    return rows.slice(0, BOARD_SIZE);
+    // A computer player who has not played yet this season stands where it starts
+    const known = new Set(rows.map((r) => r.userId));
+    const resting = COMPUTER_IDS.filter((id) => !known.has(id)).map((userId) => ({ userId, ...computerRating(userId) }));
+    return [...rows, ...resting]
+      .map((r) => ({ userId: r.userId, points: pointsAt(r, now), games: r.games, wins: r.wins }))
+      .sort((a, b) => b.points - a.points)
+      .slice(0, BOARD_SIZE);
   }
 
   /** For a person to read. One per reporter and player in a match; a report never punishes by itself. */
@@ -371,16 +406,26 @@ function outcomeFor(seat: Seat, end: MatchEnd): Outcome {
 }
 
 function ratingItem(userId: string, seasonId: number, rating: Rating): RatingItem {
-  const { mu, sigma, games, wins, placementsLeft, rank } = rating;
-  const points = pointsOf(rating);
+  const { mu, sigma, points, games, wins, streak, shield, lastAt, tally, best } = rating;
   return {
     ...ratingKey(userId, seasonId),
-    ...(rank && { gpk: boardOf(seasonId), gsk: sortable(points) }),
-    ...{ userId, seasonId, mu, sigma, games, wins, placementsLeft, rank, points },
+    ...{ gpk: boardOf(seasonId), gsk: sortable(points), ratingVersion: RATING_VERSION },
+    ...{ userId, seasonId, mu, sigma, points, games, wins, streak, shield, lastAt, tally, best },
   };
 }
 
+/** Ratings from before the points had their own rules keep the skill, and start on the way to its points. */
+const current = (item: RatingItem): Rating =>
+  item.ratingVersion === RATING_VERSION
+    ? item
+    : {
+        ...newRating(),
+        ...{ mu: item.mu, sigma: item.sigma, games: item.games, wins: item.wins },
+        points: Math.round(0.6 * pointsFor(item.mu)),
+      };
+
 export function resultFor(match: MatchItem, userId: string): RankedResult | null {
   const change = match.players.find((p) => p.userId === userId)?.change;
-  return change ? { matchId: match.matchId, ...change } : null;
+  if (!change) return null;
+  return { matchId: match.matchId, ...change, partnerLeft: change.outcome === 'void' && match.status === 'finished' };
 }

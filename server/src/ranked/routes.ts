@@ -1,10 +1,11 @@
 import { Router, type Request, type Response } from 'express';
-import type { BoardRow, NewSeason } from '@kammelhom/engine';
+import { faceOf, rankAt, type BoardRow, type NewSeason } from '@kammelhom/engine';
 import { fail, handle, playerOf } from '../auth/http.js';
 import { cleanText } from '../net/parse.js';
 import { limitByAddress } from '../net/rateLimit.js';
 import type { Accounts } from '../store/accounts.js';
-import type { RatingItem } from './matches.js';
+import { computerOf } from './computers.js';
+import type { BoardLine } from './matches.js';
 import type { Ranked } from './ranked.js';
 
 const PAGE = 50;
@@ -54,22 +55,24 @@ export function createRankedRouter(ranked: Ranked, accounts: Accounts): Router {
           ? await seasons.current()
           : (await seasons.list()).find((s) => s.id === wanted);
       if (!season) return fail(res, 'NOT_FOUND');
-      const all = await matches.board(season.id);
+      const all = await matches.board(season);
       const from = numberIn(req.query.after) ?? 0;
       const me = playerOf(req)?.id;
       // Equal points share a place
-      const placeOf = (r: RatingItem) => all.findIndex((other) => other.points === r.points) + 1;
+      const placeOf = (r: BoardLine) => all.findIndex((other) => other.points === r.points) + 1;
       const rows = await Promise.all(
         all.slice(from, from + PAGE).map(async (r): Promise<BoardRow> => {
-          const account = await accounts.get(r.userId);
+          const computer = computerOf(r.userId);
+          const account = computer ? null : await accounts.get(r.userId);
           return {
             place: placeOf(r),
-            name: account?.displayName ?? '',
-            avatarUrl: account?.avatarUrl,
+            name: computer?.name ?? account?.displayName ?? '',
+            avatarUrl: computer ? faceOf(computer) : account?.avatarUrl,
+            level: computer?.level,
             points: r.points,
             games: r.games,
             wins: r.wins,
-            rank: r.rank,
+            rank: rankAt(r.points),
             me: r.userId === me,
           };
         })

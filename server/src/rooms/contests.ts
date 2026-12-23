@@ -11,13 +11,15 @@ import {
 import { config } from '../config.js';
 import type { Leagues } from '../leagues/leagues.js';
 import type { JoinRequest } from '../net/parse.js';
+import { computerOf, isComputer } from '../ranked/computers.js';
 import { resultFor, type MatchEnd } from '../ranked/matches.js';
 import { rankedRoomId } from '../ranked/queue.js';
 import type { Ranked } from '../ranked/ranked.js';
 import type { Accounts } from '../store/accounts.js';
 import type { JoinResult } from './cluster.js';
 import { CONTEST, dropped, goneTooLong, isOutage, isPlaying, isRanked, owesResult, seatsToFree } from './contestRules.js';
-import { humansBySeat, SEATS, seatOfUser } from './seats.js';
+import { talliesOf } from './judge.js';
+import { ensureDistinctBotVoices, humansBySeat, seatCharacter, SEATS, seatOfUser } from './seats.js';
 import type { SharedTables } from './sharedTables.js';
 import { createTable } from './table.js';
 import type { RoomTurns } from './turns.js';
@@ -94,7 +96,7 @@ export class Contests {
     if (this.host.rooms.size >= config.maxTables) return false;
     const match = await this.ranked.matches.get(matchId);
     if (!match) return false;
-    const accounts = await Promise.all(match.players.map((p) => this.accounts.get(p.userId)));
+    const accounts = await Promise.all(match.players.map((p) => (isComputer(p.userId) ? null : this.accounts.get(p.userId))));
     if (!(await this.tables.reserve(roomId))) {
       // Another server made it. If that one is gone already, the table is continued here
       const found = await this.tables.take(roomId);
@@ -102,15 +104,20 @@ export class Contests {
       if (!this.host.rooms.has(roomId)) this.host.adopt(found);
       return true;
     }
-    const player = (seat: Seat): SeatPlayer => ({
-      seat,
-      id: match.players[seat].userId,
-      name: accounts[seat]?.displayName ?? 'لاعب',
-      avatarUrl: accounts[seat]?.avatarUrl,
-      voiceActor: accounts[seat]?.preferences.voiceActor,
-      isBot: false,
-      connected: false,
-    });
+    const player = (seat: Seat): SeatPlayer => {
+      const { userId: id } = match.players[seat];
+      const computer = computerOf(id);
+      if (computer) return seatCharacter(seat, computer);
+      return {
+        seat,
+        id,
+        name: accounts[seat]?.displayName ?? 'لاعب',
+        avatarUrl: accounts[seat]?.avatarUrl,
+        voiceActor: accounts[seat]?.preferences.voiceActor,
+        isBot: false,
+        connected: false,
+      };
+    };
     const state = createMatchState(roomId, { 0: player(0), 1: player(1), 2: player(2), 3: player(3) }, {
       ruleMode: config.rankedRules,
       turnTimeoutSec: 15,
@@ -120,6 +127,7 @@ export class Contests {
     const contest: Contest = { kind: 'ranked', matchId };
     const ctx = createTable({ state, hostName: '', isPrivate: true, password: null, contest });
     ctx.starters = humansBySeat(ctx);
+    ensureDistinctBotVoices(ctx);
     ctx.emptySince = Date.now();
     startMatch(state, ctx.shuffle.rng);
     this.host.countStart(ctx);
@@ -172,7 +180,7 @@ export class Contests {
     const { winnerTeam: winner, scoreUs, scoreThem } = state;
     if (contest?.kind === 'ranked') {
       const left = [...ctx.leftSeats.values()];
-      await this.finishRanked(contest.matchId, { winner, left, score: [scoreUs, scoreThem], seed: shuffle.seed });
+      await this.finishRanked(contest.matchId, { winner, left, score: [scoreUs, scoreThem], seed: shuffle.seed, tallies: talliesOf(ctx) });
     } else if (contest?.kind === 'league') {
       // It counts for the four who started, so nobody escapes a loss by leaving
       if (!winner || !SEATS.every((s) => starters[s])) return;
@@ -191,6 +199,7 @@ export class Contests {
   private async finishRanked(matchId: string, end: MatchEnd): Promise<void> {
     const match = await this.ranked.matches.finish(matchId, end);
     for (const { userId } of match?.players ?? []) {
+      if (isComputer(userId)) continue;
       const result = resultFor(match!, userId);
       if (result) this.host.tellUser(userId, 'ranked:result', result);
     }

@@ -1,4 +1,4 @@
-import type { OnlineFailure, RankedMe, RankedOverview, Season } from '@kammelhom/engine';
+import { RANK_LINES, rankAt, type OnlineFailure, type RankedMe, type RankedOverview, type Season } from '@kammelhom/engine';
 import { config } from '../config.js';
 import type { Accounts } from '../store/accounts.js';
 import type { Db } from '../store/db.js';
@@ -6,7 +6,7 @@ import type { QueueStore } from '../store/queueStore.js';
 import { opensAt, parseHours } from './hours.js';
 import { Matches } from './matches.js';
 import { Queue, type QueueHost } from './queue.js';
-import { pointsOf, RANK_LINES } from './rating.js';
+import { pointsAt, skillsOf } from './points.js';
 import { Seasons } from './seasons.js';
 
 /** Ranked play as the rest of the server sees it. */
@@ -101,7 +101,7 @@ export class Ranked {
     const season = await this.seasons.current();
     const [opening, me, cannotPlay] = await Promise.all([
       this.opening(),
-      userId && season ? this.me(userId, season.id) : null,
+      userId && season ? this.me(userId, season) : null,
       userId ? this.cannotPlay(userId) : ({ ok: false, code: 'SIGN_IN_REQUIRED' } as const),
     ]);
     return {
@@ -113,12 +113,12 @@ export class Ranked {
     };
   }
 
-  private async me(userId: string, seasonId: number): Promise<RankedMe> {
-    const [{ rating }, board] = await Promise.all([this.matches.rating(userId, seasonId), this.matches.board(seasonId)]);
-    const { games, wins, placementsLeft, rank } = rating;
+  private async me(userId: string, season: Season): Promise<RankedMe> {
+    const [{ rating }, board] = await Promise.all([this.matches.rating(userId, season.id), this.matches.board(season)]);
+    const { games, wins } = rating;
     const isListed = board.some((r) => r.userId === userId);
-    const points = pointsOf(rating);
-    const place = isListed && rank ? 1 + board.filter((r) => r.userId !== userId && r.points > points).length : null;
-    return { points, games, wins, placementsLeft, rank, place };
+    const points = pointsAt(rating, Date.now());
+    const place = isListed ? 1 + board.filter((r) => r.userId !== userId && r.points > points).length : null;
+    return { points, games, wins, rank: rankAt(points), place, skills: skillsOf(rating) };
   }
 }

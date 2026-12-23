@@ -31,6 +31,7 @@ import {
   parseQuickQayd,
 } from '../net/parse.js';
 import { cameBack, isRanked, owesResult } from './contestRules.js';
+import { judgeCard } from './judge.js';
 import type { RoomManager } from './RoomManager.js';
 import { countHumanPlayers, hasAway, hostSeatOf, humansBySeat, openSeats } from './seats.js';
 import type { RoomContext } from './types.js';
@@ -159,8 +160,10 @@ export function registerGameHandlers(on: Listen, socket: Connection, rooms: Room
     if (projects && round?.currentTrickIndex === 0 && round.declaredProjects[seat].length === 0) {
       declareProjects(ctx.state, seat, projects);
     }
+    const judged = judgeCard(ctx, seat, cardId);
     const res = playCard(ctx.state, seat, cardId, { declareEkka, deferLastTrickFinalize: true });
     ack(res);
+    if (res.ok) judged?.();
     if (res.ok) turns.afterCardPlayed(ctx, Boolean(res.trickCompleted), Boolean(res.isLastTrick));
   });
 

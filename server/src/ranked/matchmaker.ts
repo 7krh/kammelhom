@@ -21,6 +21,16 @@ export function rangeAfter(waitedMs: number): number {
 
 const metLately = (a: Waiting, b: Waiting) => a.partners.includes(b.userId) || b.partners.includes(a.userId);
 
+/** How good a table is, lowest is best. Partners sit opposite each other. */
+export function fitness([a1, b1, a2, b2]: Four): { cost: number; favourite: number } {
+  const chance = winChance([a1, a2], [b1, b2]);
+  const favourite = Math.max(chance, 1 - chance);
+  const ratings = [a1, b1, a2, b2].map((p) => p.mu);
+  const spread = Math.max(...ratings) - Math.min(...ratings);
+  const repeats = Number(metLately(a1, a2)) + Number(metLately(b1, b2));
+  return { cost: spread / 100 + 20 * (favourite - 0.5) + 4 * repeats, favourite };
+}
+
 /** The best table for `anchor`: partners sit opposite each other, at places 0 and 2, 1 and 3. */
 function bestTable(anchor: Waiting, others: Waiting[], now: number): Four | null {
   const gap = (p: Waiting) => Math.abs(p.mu - anchor.mu);
@@ -33,15 +43,9 @@ function bestTable(anchor: Waiting, others: Waiting[], now: number): Four | null
   let best: Four | null = null;
   let bestCost = Infinity;
   const consider = (table: Four) => {
-    const [a1, b1, a2, b2] = table;
-    const chance = winChance([a1, a2], [b1, b2]);
-    const favourite = Math.max(chance, 1 - chance);
+    const { cost, favourite } = fitness(table);
     const longestWait = Math.max(...table.map((p) => now - p.since));
     if (favourite > (seconds(longestWait) >= 90 ? 0.7 : 0.6)) return;
-    const ratings = table.map((p) => p.mu);
-    const spread = Math.max(...ratings) - Math.min(...ratings);
-    const repeats = Number(metLately(a1, a2)) + Number(metLately(b1, b2));
-    const cost = spread / 100 + 20 * (favourite - 0.5) + 4 * repeats;
     if (cost < bestCost) [best, bestCost] = [table, cost];
   };
   for (let i = 0; i < near.length; i++) {

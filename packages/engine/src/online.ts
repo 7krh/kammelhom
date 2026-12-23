@@ -1,4 +1,4 @@
-import type { MatchSettings } from './types.js';
+import type { BotLevel, MatchSettings } from './types.js';
 
 /** What the server and the game say to each other about accounts, ranked play and seasons. */
 
@@ -78,7 +78,16 @@ export interface ProblemReport {
 
 // --- Ranked ---
 
-export type RankId = 'bronze' | 'silver' | 'gold' | 'platinum' | 'diamond' | 'kammelhom';
+export type RankId = 'bronze' | 'silver' | 'gold' | 'platinum' | 'emerald' | 'diamond' | 'elite' | 'kammelhom';
+/** Every rank has three steps of 100 points, except the last, which has places instead. */
+export const RANK_LINES: { rank: RankId; from: number }[] = (
+  ['bronze', 'silver', 'gold', 'platinum', 'emerald', 'diamond', 'elite', 'kammelhom'] as const
+).map((rank, i) => ({ rank, from: i * 300 }));
+export const rankAt = (points: number): RankId =>
+  RANK_LINES[Math.min(RANK_LINES.length - 1, Math.max(0, Math.floor(points / 300)))].rank;
+/** 3, then 2, then 1. Null in the last rank. */
+export const stepAt = (points: number): number | null =>
+  rankAt(points) === 'kammelhom' ? null : 3 - Math.floor((Math.max(0, points) % 300) / 100);
 export interface Season { id: number; name: string; startsAt: number; endsAt: number; test: boolean }
 
 /** GET /ranked */
@@ -94,19 +103,28 @@ export interface RankedMe {
   points: number;
   games: number;
   wins: number;
-  placementsLeft: number;
-  rank: RankId | null;
+  rank: RankId;
   place: number | null;
+  skills: RankedSkills;
 }
-export interface BoardRow { place: number; name: string; avatarUrl?: string; points: number; games: number; wins: number; rank: RankId | null; me: boolean }
+/** In percent. Null while there is too little to judge. */
+export interface RankedSkills { play: number | null; help: number | null; buy: number | null; qayd: number | null; best: number | null }
+export interface BoardRow { place: number; name: string; avatarUrl?: string; points: number; games: number; wins: number; rank: RankId; me: boolean; level?: BotLevel }
 // GET /ranked/board?season=&after=   { season, rows: BoardRow[], next? }
 // GET /ranked/seasons                { seasons: Season[] }
 /** GET /ranked/history?after=  { matches: PlayedMatch[], next? } */
-export interface PlayedMatch { id: string; endedAt: number; outcome: 'win' | 'loss' | 'void' | 'left'; pointsBefore: number; pointsAfter: number; seasonId: number }
+export interface PlayedMatch { id: string; endedAt: number; outcome: 'win' | 'loss' | 'void' | 'left'; pointsBefore: number; pointsAfter: number; seasonId: number; quality?: number }
 
+/** After this long in the ranked queue computer players take the empty seats. */
+export const RANKED_FILL_MS = 30_000;
 export interface QueueStatus { waitingSince: number; searching: number }
 export interface QueueOffer { offerId: string; expiresAt: number; accepted: number }
-export interface RankedResult { matchId: string; outcome: PlayedMatch['outcome']; pointsBefore: number; pointsAfter: number; rankBefore: RankId | null; rankAfter: RankId | null; placementsLeft: number }
+export interface RankedResult { matchId: string; outcome: PlayedMatch['outcome']; pointsBefore: number; pointsAfter: number; rankBefore: RankId; rankAfter: RankId; parts?: PointPart[]; quality?: number; partnerLeft?: boolean }
+/** What moved the points. The parts add up to the change. */
+export interface PointPart {
+  kind: 'result' | 'rivals' | 'score' | 'quality' | 'streak' | 'level' | 'start' | 'guard' | 'left';
+  points: number;
+}
 
 // Client to server:  queue:join {}   queue:leave {}   queue:answer { offerId, accept }   player:report { seat, reason }
 export type PlayerReportReason = 'cheating' | 'bot' | 'left' | 'abuse';
