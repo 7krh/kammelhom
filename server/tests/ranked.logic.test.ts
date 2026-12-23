@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { CHARACTERS, rankAt, stepAt } from '@kammelhom/engine';
 import { opensAt, parseHours } from '../src/ranked/hours.js';
 import { findTables, rangeAfter, type Waiting } from '../src/ranked/matchmaker.js';
@@ -213,6 +213,8 @@ describe('matchmaker', () => {
 });
 
 describe('queue', () => {
+  const { fillMs } = QUEUE;
+  afterEach(() => void (QUEUE.fillMs = fillMs));
   const none = new Set<string>();
   const four = ['a', 'b', 'c', 'd'];
   const queued = (): QueueState => {
@@ -252,6 +254,7 @@ describe('queue', () => {
   });
 
   it('treats silence and leaving as declining', () => {
+    QUEUE.fillMs = Infinity;
     const { q, id } = offered();
     for (const p of ['a', 'b', 'c']) answer(q, id, p, true, T0 + 1);
     expect(advance(q, T0 + QUEUE.acceptMs - 1, none, true)).toEqual([]);
@@ -272,6 +275,7 @@ describe('queue', () => {
   });
 
   it('has one entry per account, and drops it 20 seconds after the connection', () => {
+    QUEUE.fillMs = Infinity;
     const q = emptyQueue();
     join(q, { ...waiting('a', 1000, 5), seenAt: T0 });
     join(q, { ...waiting('a', 1000, 0), seenAt: T0 + 1000 });
@@ -283,7 +287,7 @@ describe('queue', () => {
     expect(q.waiting.map((p) => p.userId)).toEqual(['a']);
   });
 
-  it('fills a table with computer players after half a minute, and they always accept', () => {
+  it('fills a table with computer players after 15 seconds, and they always accept', () => {
     const q = emptyQueue();
     join(q, { ...waiting('a', 1000, 0), seenAt: T0 });
     advance(q, T0 + QUEUE.fillMs - 1, new Set(['a']), true);
@@ -300,6 +304,15 @@ describe('queue', () => {
     answer(q, id, 'a', false, T0 + QUEUE.fillMs + 1);
     expect(q.waiting.map((p) => p.userId)).toEqual(['b']);
     expect(q.notices.map((n) => n.userId).sort()).toEqual(['a', 'b']);
+  });
+
+  it('fills the table of a less patient player sooner', () => {
+    const q = emptyQueue();
+    join(q, { ...waiting('a', 1000, 0), seenAt: T0, patience: 1 / 3 });
+    advance(q, T0 + 4_900, new Set(['a']), true);
+    expect(q.offers).toEqual([]);
+    advance(q, T0 + 5_100, new Set(['a']), true);
+    expect(q.offers).toHaveLength(1);
   });
 
   it('gives the seats to everyone who waits before computer players, whatever their strength', () => {
