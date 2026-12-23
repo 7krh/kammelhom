@@ -15,6 +15,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import type { RoomMeta } from '../../net/useGameSocket';
+import { Rug } from './Rug';
 import { dir, nameOf, t } from '../../i18n';
 import { Avatar, LobbyDialog, RuleOptions } from '../lobby/LobbyParts';
 import { Spinner } from '../lobby/OnlineParts';
@@ -219,12 +220,7 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
             aria-label={t('المقاعد')}
             className="sm:row-span-2 relative flex-1 min-h-80 sm:min-h-0 sm:h-[min(600px,calc(100dvh-9rem))] short:sm:h-[calc(100dvh-5.25rem)] grid grid-cols-3 grid-rows-3 gap-2 place-items-center"
           >
-            <img
-              src="assets/table/sadu-flat.webp"
-              alt=""
-              draggable={false}
-              className="absolute left-1/2 top-1/2 -translate-1/2 h-[42%] max-w-[42%] rounded-lg border-2 border-[var(--line)] shadow-[0_8px_20px_rgba(45,28,10,0.35)]"
-            />
+            <Rug border={18} className="absolute left-1/2 top-1/2 -translate-1/2 h-[38%] aspect-7/6 max-w-[33%]" />
             {seats.map((seat, place) => (
               <SeatCard
                 key={seat}

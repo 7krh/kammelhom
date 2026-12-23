@@ -31,7 +31,6 @@ interface ThrownCardProps {
   /** Where it comes to rest, in stage px. */
   x: number;
   y: number;
-  rot: number;
   width: number;
   from: Vec;
   fromScale?: number;
@@ -48,7 +47,6 @@ export const ThrownCard: React.FC<ThrownCardProps> = ({
   card,
   x,
   y,
-  rot,
   width,
   from,
   fromScale = 0.5,
@@ -126,14 +124,14 @@ export const ThrownCard: React.FC<ThrownCardProps> = ({
       style={{ transform: `translate(${x}px, ${y}px)`, zIndex }}
     >
       <div ref={shadowRef} className="absolute left-0 top-0">
-        <div className="thrown-shadow absolute" style={{ ...box, rotate: `${rot}deg` }} />
+        <div className="thrown-shadow absolute" style={box} />
       </div>
       <div ref={cardRef} className="absolute left-0 top-0">
         <div
           className="card-dealt absolute"
-          style={{ ...box, rotate: `${rot}deg`, '--deal-delay': `${delayMs + 60}ms` } as React.CSSProperties}
+          style={{ ...box, '--deal-delay': `${delayMs + 60}ms` } as React.CSSProperties}
         >
-          <PlayingCard card={card} flipOnEnter={turnsUp} faceDown={pickedUp && turnsUp} style={{ width, height }} />
+          <PlayingCard card={card} flipOnEnter={turnsUp} faceDown={pickedUp && turnsUp} style={{ width, height, borderRadius: 6 }} />
         </div>
       </div>
     </div>

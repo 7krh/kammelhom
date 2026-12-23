@@ -69,31 +69,29 @@ export function computeStageMetrics(width: number, height: number): StageDimensi
   };
 }
 
-/** Where each player's card lands around the table centre (unscaled playground px, y down, degrees clockwise). */
+/** Where each player's card lands around the table centre (unscaled playground px, y down). */
 export interface PlayedCardSlot {
   cssX: number;
   cssY: number;
-  cssRotDeg: number;
 }
 
 export type PlayedCardSlots = Record<'bottom' | 'right' | 'top' | 'left', PlayedCardSlot>;
 
-const PLAYED_CARD_SLOTS: PlayedCardSlots = {
-  bottom: { cssX: -8, cssY: 134, cssRotDeg: 5 },
-  right: { cssX: 142, cssY: 6, cssRotDeg: 96 },
-  top: { cssX: 8, cssY: -134, cssRotDeg: 6 },
-  left: { cssX: -138, cssY: -4, cssRotDeg: -84 },
-};
+/** Played cards stand upright in a cross, so no card hides the corner of another. */
+const cross = (x: number, y: number): PlayedCardSlots => ({
+  bottom: { cssX: 0, cssY: y },
+  right: { cssX: x, cssY: 0 },
+  top: { cssX: 0, cssY: -y },
+  left: { cssX: -x, cssY: 0 },
+});
 
-/** Held sideways there is width to spare and little height: the trick opens into a row. */
-const LANDSCAPE_CARD_SLOTS: PlayedCardSlots = {
-  bottom: { cssX: -82, cssY: 20, cssRotDeg: 5 },
-  right: { cssX: 268, cssY: 8, cssRotDeg: 96 },
-  top: { cssX: 82, cssY: -20, cssRotDeg: 6 },
-  left: { cssX: -268, cssY: -8, cssRotDeg: -84 },
+/** Held sideways there is no height for a cross: the trick lies in a row. */
+const ROW: PlayedCardSlots = {
+  bottom: { cssX: 109, cssY: 0 },
+  right: { cssX: 327, cssY: 0 },
+  top: { cssX: -109, cssY: 0 },
+  left: { cssX: -327, cssY: 0 },
 };
-
-export const BID_CARD_SLOT: PlayedCardSlot = { cssX: 0, cssY: 0, cssRotDeg: 0 };
 
 /** Everything the table needs to place itself, for one stage size. */
 export interface StageRegion {
@@ -127,6 +125,9 @@ export interface StageRegion {
   cardH: number;
   handCardW: number;
   handCardH: number;
+  /** The one size of everything lying in front of a player: won tricks, projects and Sawa. */
+  smallW: number;
+  smallH: number;
 }
 
 type Position = 'bottom' | 'right' | 'top' | 'left';
@@ -137,36 +138,26 @@ export function handTop(region: StageRegion): number {
   return region.canvasH - dock - region.handCardH + region.handOverlap;
 }
 
+/** Neighbouring small cards show this much of each other. */
+export const smallStep = (region: StageRegion): number => Math.round(region.smallW * 0.43);
+export const smallRowWidth = (region: StageRegion, cards: number): number => region.smallW + (cards - 1) * smallStep(region);
+
 /**
- * The middle of a box of this size lying right in front of a player: centred on them, against their edge
- * of the rug. Won tricks, projects and Sawa all lie here.
+ * The middle of a row of small cards, this wide, right in front of a player: centred on them, at their
+ * edge of the rug.
  */
-export function frontPoint(region: StageRegion, position: Position, width: number, height: number): { x: number; y: number } {
+export function frontPoint(region: StageRegion, position: 'bottom' | 'right' | 'top' | 'left', width: number): { x: number; y: number } {
   const { playgroundCenterX: cx, playgroundCenterY: cy } = region;
   if (position === 'left' || position === 'right') {
-    const out = region.rugWidth / 2 + (region.mode === 'phone' ? 6 : -14) - width / 2;
+    const out = region.rugWidth / 2 + (region.mode === 'phone' ? 6 : -10) - width / 2;
     return { x: position === 'left' ? cx - out : cx + out, y: cy };
   }
-  // The seat above and the hand below end a little outside the rug, and held sideways well inside it
-  const top = region.topSeatTop + SEAT_HEIGHT * region.seatScale + 4;
-  const bottom = handTop(region) - 4;
-  return { x: cx, y: position === 'top' ? top + height / 2 : bottom - height / 2 };
-}
-
-export const PILE_CARD_W = 56;
-export const PILE_CARD_H = 83;
-
-/** Where a player's won tricks lie, in stage px. */
-export function pilePoint(region: StageRegion, position: Position): { x: number; y: number } {
-  const lying = position === 'top' || position === 'bottom';
-  const p = frontPoint(region, position, lying ? PILE_CARD_H : PILE_CARD_W, lying ? 66 : PILE_CARD_H);
-  // Held sideways the trick fills the height of the rug, so these two lie beside it
-  if (lying && region.mode === 'landscape') p.x += position === 'top' ? -150 : 150;
-  return p;
+  const out = region.rugHeight / 2 + 6 - region.smallH / 2;
+  return { x: cx, y: position === 'top' ? cy - out : cy + out };
 }
 
 export const SEAT_WIDTH = 196;
-export const SEAT_HEIGHT = 338;
+export const SEAT_HEIGHT = 280;
 /** Held sideways the dock splits into two corners of this width, with the hand between them. */
 export const LANDSCAPE_DOCK_SIDE = 364;
 
@@ -179,7 +170,7 @@ export function getStageRegion(stage: Pick<StageDimensions, 'mode' | 'designWidt
     ? {
         topbarHeight: 178,
         rugWidth: 600,
-        rugHeight: 760,
+        rugHeight: 860,
         leftSeatLeft: 106,
         rightSeatLeft: 914,
         bottomPanelLeft: 0,
@@ -187,10 +178,11 @@ export function getStageRegion(stage: Pick<StageDimensions, 'mode' | 'designWidt
         dockHeight: 250,
         handOverlap: 28,
         seatScale: 1,
-        playgroundScale: 0.88,
+        smallW: 70,
+        playgroundScale: 0.8,
         handCardW: 256,
         handCardH: 380,
-        cardSlots: PLAYED_CARD_SLOTS,
+        cardSlots: cross(199, 140),
         tapLabelY: 20,
         handWidth: 1020,
       }
@@ -205,11 +197,12 @@ export function getStageRegion(stage: Pick<StageDimensions, 'mode' | 'designWidt
         bottomPanelWidth: canvasW,
         dockHeight: 246,
         handOverlap: 92,
-        seatScale: 1,
-        playgroundScale: 0.78,
+        seatScale: 0.85,
+        smallW: 52,
+        playgroundScale: 0.5,
         handCardW: 214,
         handCardH: 318,
-        cardSlots: LANDSCAPE_CARD_SLOTS,
+        cardSlots: ROW,
         tapLabelY: -175,
         handWidth: canvasW - 2 * LANDSCAPE_DOCK_SIDE,
       }
@@ -224,10 +217,11 @@ export function getStageRegion(stage: Pick<StageDimensions, 'mode' | 'designWidt
         dockHeight: 202,
         handOverlap: 68,
         seatScale: 0.85,
-        playgroundScale: 0.62,
-        handCardW: 216,
-        handCardH: 320,
-        cardSlots: PLAYED_CARD_SLOTS,
+        smallW: 70,
+        playgroundScale: 0.6,
+        handCardW: 206,
+        handCardH: 306,
+        cardSlots: cross(217, 84),
         tapLabelY: -40,
         handWidth: 1080,
       };
@@ -235,22 +229,23 @@ export function getStageRegion(stage: Pick<StageDimensions, 'mode' | 'designWidt
   const handTop = canvasH - (landscape ? 0 : base.dockHeight) - base.handCardH + base.handOverlap;
   // Spare height on tall phones is shared between the gaps above and below the seats.
   const spare = phone ? canvasH - PHONE_MIN_HEIGHT : 0;
-  // On wide screens the top player's cards slip under the top bar, which leaves the trick its height.
-  const topSeatTop = base.topbarHeight + (landscape ? -104 : phone ? 12 + Math.round(spare * 0.14) : -60);
+  const topSeatTop = base.topbarHeight + (landscape ? -50 : phone ? 12 + Math.round(spare * 0.14) : -8);
   const topSeatBottom = topSeatTop + SEAT_HEIGHT * base.seatScale;
   const playgroundCenterY = Math.round((topSeatBottom + handTop) / 2);
   return {
     ...base,
-    // The rug lies between the players, not under them. Held sideways there is no height for that.
-    rugHeight: landscape ? base.rugHeight : Math.min(base.rugHeight, Math.floor(handTop - topSeatBottom - 28)),
+    // The rug lies between the players, not under them.
+    rugHeight: Math.min(base.rugHeight, Math.floor(handTop - topSeatBottom - 28)),
     mode: stage.mode,
     canvasW,
     canvasH,
     cardW: 205,
     cardH: 304,
+    smallH: Math.round((base.smallW * 304) / 205),
     topSeatTop,
     playgroundCenterX: canvasW / 2,
     playgroundCenterY,
-    sideSeatY: landscape ? base.topbarHeight + 8 + SEAT_HEIGHT / 2 : playgroundCenterY - 40,
+    // Held sideways the dock's corners reach up beside the rug
+    sideSeatY: landscape ? 282 : playgroundCenterY,
   };
 }

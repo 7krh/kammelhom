@@ -24,7 +24,6 @@ interface HandCardProps {
   width: number;
   height: number;
   dealDelayMs: number;
-  isTrump: boolean;
   canClick: boolean;
   dimmed: boolean;
   /** `raised` after the first tap; `queued` waits higher, outlined, and is played by itself. */
@@ -46,7 +45,6 @@ export const HandCard: React.FC<HandCardProps> = ({
   width,
   height,
   dealDelayMs,
-  isTrump,
   canClick,
   dimmed,
   state,
@@ -203,7 +201,6 @@ export const HandCard: React.FC<HandCardProps> = ({
               <PlayingCard
                 card={card}
                 flipOnEnter
-                isTrump={isTrump}
                 dimmed={dimmed}
                 // Keyboard and screen readers: a finger or a mouse was answered on the press already
                 onClick={

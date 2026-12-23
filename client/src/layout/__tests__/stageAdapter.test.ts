@@ -35,9 +35,9 @@ describe('the portrait and desktop stages', () => {
     expect(computeStageMetrics(1280, 800)).toMatchObject({ designWidth: 1420, designHeight: 1280, scale: 0.625 });
     expect(computeStageMetrics(390, 844)).toMatchObject({ designWidth: 1020, designHeight: 2207 });
     expect(getStageRegion(computeStageMetrics(1280, 800))).toMatchObject({
-      topSeatTop: 48,
-      playgroundCenterY: 581,
-      sideSeatY: 541,
+      topSeatTop: 100,
+      playgroundCenterY: 589,
+      sideSeatY: 589,
       handWidth: 1080,
     });
   });
@@ -72,7 +72,7 @@ describe.each(SIDEWAYS)('a phone held sideways, %ix%i', (w, h) => {
   it('keeps the hand between the corners and the trick between the top seat and the hand', () => {
     expect(region.handWidth + 2 * LANDSCAPE_DOCK_SIDE).toBe(region.canvasW);
     const handTop = region.canvasH - region.handCardH + region.handOverlap;
-    const seatBottom = region.topSeatTop + SEAT_HEIGHT;
+    const seatBottom = region.topSeatTop + SEAT_HEIGHT * region.seatScale;
     expect(region.playgroundCenterY - seatBottom).toBeGreaterThan((region.cardH * region.playgroundScale) / 2);
     expect(handTop - region.playgroundCenterY).toBeGreaterThan((region.cardH * region.playgroundScale) / 2);
     expect(region.sideSeatY + SEAT_HEIGHT / 2).toBeLessThan(region.canvasH - region.dockHeight);

@@ -26,7 +26,7 @@ import {
 } from '../../gameplay/projectSelection';
 import { CatchDispatchPayload } from '../../gameplay/qaydState';
 import { ReferenceStage } from '../../layout/ReferenceStage';
-import { SEAT_HEIGHT, getStageRegion, pilePoint } from '../../layout/stageAdapter';
+import { SEAT_HEIGHT, frontPoint, getStageRegion } from '../../layout/stageAdapter';
 import { RoomMeta, UserPreferences } from '../../net/useGameSocket';
 import { AfkModal } from '../modals/AfkModal';
 import { Leaving } from '../modals/Leaving';
@@ -36,6 +36,7 @@ import { ScoreboardModal } from '../modals/ScoreboardModal';
 import { BottomDock } from './BottomDock';
 import { CelebrationOverlay } from './CelebrationOverlay';
 import { ProjectThrows } from './ProjectThrows';
+import { Rug } from './Rug';
 import { SawaThrow, useSawaShow } from './SawaThrow';
 import { LeaveRankedDialog, ReportPlayerDialog } from './RankedTable';
 import { SeatBadge } from './SeatBadge';
@@ -365,7 +366,7 @@ export const GameTable: React.FC<GameTableProps> = ({
             });
 
             const pileOffset = (position: 'bottom' | 'top' | 'left' | 'right') => {
-              const { x, y } = pilePoint(region, position);
+              const { x, y } = frontPoint(region, position, region.smallW);
               return seatOffset(x, y);
             };
 
@@ -394,11 +395,9 @@ export const GameTable: React.FC<GameTableProps> = ({
                 </div>
 
                 {/* Sadu rug, seen from straight above */}
-                <img
-                  src="assets/table/sadu-flat.webp"
-                  alt={t('بساط السدو')}
-                  draggable={false}
-                  className="pointer-events-none absolute z-10 max-w-none select-none rounded-[10px] shadow-[0_0_0_4px_var(--line),0_12px_0_rgba(45,28,10,0.25)]"
+                <Rug
+                  border={region.mode === 'landscape' ? 40 : 56}
+                  className="absolute z-10"
                   style={{
                     left: region.playgroundCenterX - region.rugWidth / 2,
                     top: region.playgroundCenterY - region.rugHeight / 2,
@@ -520,6 +519,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                       left: pileOffset('left'),
                       right: pileOffset('right'),
                     }}
+                    pileCardW={region.smallW}
                     won={lastWonRef.current}
                     trickReveal={meta.trickReveal}
                     sentCard={sentCard}

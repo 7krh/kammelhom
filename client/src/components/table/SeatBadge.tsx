@@ -36,8 +36,8 @@ interface SeatBadgeProps {
 const BESIDE_AVATAR = 'top-[122px] left-[calc(50%+76px)]';
 
 /**
- * Opponent seat: a large fan of card backs, the avatar with its countdown over it, the nameplate,
- * and tabs that drop out from under the plate (contract, dealer).
+ * Opponent seat, the same for all three: a fan of card backs, the avatar with its countdown over it,
+ * the name, and small tabs (contract, dealer).
  */
 export const SeatBadge: React.FC<SeatBadgeProps> = ({
   player,
@@ -119,32 +119,24 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
       {/* Nameplate */}
       <div
         data-turn={isTurn}
-        className="seat-plate absolute bottom-0 left-0 z-10 h-[154px] w-full rounded-[22px] px-2 pb-2 flex flex-col items-center justify-end"
+        className="seat-plate absolute bottom-0 left-1/2 z-20 h-[58px] w-max min-w-[168px] max-w-[208px] -translate-x-1/2 rounded-full px-2.5 flex items-center justify-center gap-1.5"
       >
-        <span
-          role="img"
-          aria-label={player.isBot ? t('كمبيوتر') : t('لاعب')}
-          className="opacity-70"
-        >
-          {player.isBot ? <Bot size={28} strokeWidth={2.6} /> : <User size={28} strokeWidth={2.6} />}
+        <span role="img" aria-label={player.isBot ? t('كمبيوتر') : t('لاعب')} className="shrink-0 opacity-70">
+          {player.isBot ? <Bot size={22} strokeWidth={2.6} /> : <User size={22} strokeWidth={2.6} />}
         </span>
-        <div className="-mx-1 w-[calc(100%+8px)] text-[28px] leading-[44px] font-bold truncate text-center">
-          {nameOf(player)}
-        </div>
+        <span dir="auto" className="min-w-0 truncate text-[24px] leading-[44px] font-bold">{nameOf(player)}</span>
       </div>
 
-      {/* Tabs dropping out from under the plate: contract, then dealer */}
+      {/* Under the name; beside it for the top player, whose cards lie right below */}
       <div
-        className={`absolute z-0 flex flex-col ${
-          position === 'top'
-            ? 'top-[222px] left-[calc(100%-6px)] w-[156px] gap-1.5 *:rounded-none *:rounded-r-[16px]'
-            : 'inset-x-3.5 top-[calc(100%-6px)] *:-mt-1 *:pt-1.5'
+        className={`absolute z-10 flex items-center gap-1.5 *:whitespace-nowrap *:rounded-full *:border-4 *:border-[var(--line)] *:px-4 *:text-[27px] *:font-bold *:leading-[40px] ${
+          position === 'top' ? 'bottom-[5px] left-[calc(100%+8px)]' : 'left-1/2 top-[calc(100%+6px)] -translate-x-1/2 flex-col'
         }`}
       >
       {showContractPill && (
         <div
           data-testid="seat-contract-pill"
-          className="relative z-[1] animate-tab-drop rounded-b-[16px] border-4 border-[var(--line)] bg-[#fff4da] px-2 text-[29px] font-bold leading-[42px] text-[var(--night-700)] flex items-center justify-center gap-1.5"
+          className="animate-pop-in bg-[#fff4da] text-[var(--night-700)] flex items-center gap-1.5"
         >
           <span>
             {isTentativeHokm && !mode
@@ -174,7 +166,7 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
         </div>
       )}
       {isDealer && (
-        <div className="animate-tab-drop rounded-b-[16px] border-4 border-[var(--line)] bg-[var(--night-500)] px-2 text-center text-[29px] font-bold leading-[42px] text-[var(--night-ink)]">
+        <div className="animate-pop-in bg-[var(--night-500)] text-[var(--night-ink)]">
           {t('الموزع')}
         </div>
       )}
@@ -185,7 +177,7 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
         <div
           key={callout.id}
           className={`animate-pop-in absolute z-40 flex w-max justify-center ${
-            position === 'top' ? BESIDE_AVATAR : `bottom-[232px] min-w-full ${position === 'left' ? 'left-0' : 'right-0'}`
+            position === 'top' ? BESIDE_AVATAR : `${visibleBacks > 0 ? 'bottom-[calc(100%+6px)] land:bottom-[176px]' : 'bottom-[182px]'} min-w-full ${position === 'left' ? 'left-0' : 'right-0'}`
           }`}
         >
           <SayBubble callout={callout} className="text-[36px] whitespace-nowrap" />

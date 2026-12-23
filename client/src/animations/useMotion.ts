@@ -10,23 +10,6 @@ interface Motion {
 const SPRING = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
 const MOTIONS = {
-  /** Star behind a winning or special card: slow turn. */
-  cardRays: {
-    ms: 6000,
-    loop: true,
-    frames: [{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }],
-  },
-  /** Soft light around the same card: breathes. */
-  cardGlow: {
-    ms: 1800,
-    loop: true,
-    easing: 'ease-in-out',
-    frames: [
-      { opacity: 0.55, transform: 'scale(0.97)' },
-      { opacity: 1, transform: 'scale(1.03)' },
-      { opacity: 0.55, transform: 'scale(0.97)' },
-    ],
-  },
   /** VS badge: stamped onto the screen. */
   stamp: {
     ms: 520,

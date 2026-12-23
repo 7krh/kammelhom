@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ClientMatchView } from '@kammelhom/engine';
-import { PILE_CARD_W, computeStageMetrics, getStageRegion, pilePoint } from '../../../layout/stageAdapter';
+import { computeStageMetrics, frontPoint, getStageRegion, handTop } from '../../../layout/stageAdapter';
 import { tricksWon } from '../WonPiles';
 
 describe('piles of won tricks', () => {
@@ -10,17 +10,15 @@ describe('piles of won tricks', () => {
     expect(tricksWon(match, true)).toEqual({ 0: 0, 1: 0, 2: 2, 3: 0 });
   });
 
-  it.each([[393, 745], [390, 844], [1280, 720], [844, 390]])('lie in front of their player, clear of the dock (%i×%i)', (w, h) => {
+  it.each([[393, 745], [390, 844], [1280, 720], [844, 390]])('lie in front of their player and clear of the played cards (%i×%i)', (w, h) => {
     const region = getStageRegion(computeStageMetrics(w, h));
-    const middle = region.playgroundCenterX;
-    expect(pilePoint(region, 'left').y).toBe(region.playgroundCenterY);
-    if (region.mode !== 'landscape') expect(pilePoint(region, 'bottom').x).toBe(middle);
-    for (const position of ['bottom', 'top', 'left', 'right'] as const) {
-      const { x, y } = pilePoint(region, position);
-      expect(x).toBeGreaterThan(PILE_CARD_W);
-      expect(x).toBeLessThan(region.canvasW - PILE_CARD_W);
-      expect(y).toBeGreaterThan(region.topbarHeight);
-      expect(y).toBeLessThan(region.canvasH - region.dockHeight - (region.mode === 'landscape' ? 0 : region.handCardH - region.handOverlap));
-    }
+    const { playgroundCenterX: cx, playgroundCenterY: cy, playgroundScale, cardSlots, smallW, smallH } = region;
+    const at = (position: 'bottom' | 'top' | 'left' | 'right') => frontPoint(region, position, smallW);
+    expect([at('top').x, at('bottom').x, at('left').y, at('right').y]).toEqual([cx, cx, cy, cy]);
+    expect(at('bottom').y + smallH / 2).toBeLessThan(handTop(region));
+    const under = (at('bottom').y - smallH / 2) - (cy + (cardSlots.bottom.cssY + region.cardH / 2) * playgroundScale);
+    // Held sideways there is less height, so the trick may cover the edge of a pile
+    expect(under).toBeGreaterThan(region.mode === 'landscape' ? -20 : -12);
+    expect(at('right').x - smallW / 2 - (cx + (cardSlots.right.cssX + region.cardW / 2) * playgroundScale)).toBeGreaterThan(-12);
   });
 });

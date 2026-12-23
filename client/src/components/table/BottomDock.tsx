@@ -473,7 +473,6 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                 width={handCardW}
                 height={handCardH}
                 dealDelayMs={dealDelayFor(card.id)}
-                isTrump={round?.mode === 'hokm' && round.trumpSuit === card.suit}
                 canClick={canTouchHand && !guidedBlocked}
                 dimmed={guidedBlocked}
                 state={

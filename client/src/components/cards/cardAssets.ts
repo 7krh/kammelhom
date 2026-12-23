@@ -36,7 +36,6 @@ export function preloadCoreCardAssets(): void {
   preloaded = true;
   const coreUrls = [
     DEFAULT_CARD_BACK,
-    'assets/fx/card-glow.webp',
     'assets/fx/halo-shine.webp',
     'assets/fx/star-glow.webp',
     'assets/table/sadu-flat.webp',

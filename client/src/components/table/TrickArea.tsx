@@ -21,8 +21,6 @@ import {
 } from '../../animations/cardMotion';
 import { soundEngine } from '../../audio/sounds';
 import {
-  BID_CARD_SLOT,
-  PILE_CARD_W,
   PlayedCardSlots,
 } from '../../layout/stageAdapter';
 import { lieOf } from './WonPiles';
@@ -40,6 +38,8 @@ interface TrickAreaProps {
   seatOffsets: Record<'bottom' | 'right' | 'top' | 'left', Vec>;
   /** Where each player's won tricks lie, in the same px. */
   pileOffsets: Record<TablePosition, Vec>;
+  /** How wide the cards on a pile are, in stage px. */
+  pileCardW: number;
   /** Tricks already on each pile. */
   won: Record<Seat, number>;
   trickReveal: {
@@ -103,7 +103,7 @@ const CardFlight: React.FC<{
   cardId: string;
   isOwn: boolean;
   seatOffset: Vec;
-  slot: { cssX: number; cssY: number; cssRotDeg: number };
+  slot: { cssX: number; cssY: number };
   playgroundScale: number;
   cardW: number;
   children: React.ReactNode;
@@ -116,7 +116,7 @@ const CardFlight: React.FC<{
     let dx = seatOffset.x - slot.cssX;
     let dy = seatOffset.y - slot.cssY;
     let startScale = isOwn ? 1.5 : 0.45;
-    let spin = isOwn ? -slot.cssRotDeg : slot.cssRotDeg > 0 ? -50 : 50;
+    let spin = isOwn ? 0 : seatOffset.x > 0 ? 40 : -40;
     const origin = getCardOrigin(cardId);
     if (origin) {
       const scale = stageScaleOf(el) * playgroundScale;
@@ -124,7 +124,7 @@ const CardFlight: React.FC<{
       dx = (origin.center.x - here.x) / scale;
       dy = (origin.center.y - here.y) / scale;
       startScale = origin.width / (cardW * scale);
-      spin = turn(origin.angle - slot.cssRotDeg);
+      spin = turn(origin.angle);
     }
     // One curve from start to rest: quick off the hand, soft onto the table.
     const anim = el.animate(
@@ -151,6 +151,7 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
   cardH,
   seatOffsets,
   pileOffsets,
+  pileCardW,
   won,
   trickReveal,
   sentCard,
@@ -217,8 +218,6 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
 
   if (!round) return null;
 
-  const isTrump = (suit: string) => round.mode === 'hokm' && round.trumpSuit === suit;
-
   const opponents = ([0, 1, 2, 3] as Seat[])
     .filter((seat) => seat !== match.viewerSeat)
     .map((seat) => ({
@@ -282,13 +281,12 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
             data-testid="floor-card"
             className="animate-pop-in absolute"
             style={{
-              transform: `translate(${BID_CARD_SLOT.cssX}px, ${BID_CARD_SLOT.cssY}px) rotate(${BID_CARD_SLOT.cssRotDeg}deg)`,
+              scale: '1.2',
             }}
           >
             <PlayingCard
               card={round.floorCard}
               flipOnEnter
-              glow="unique"
               style={{ width: cardW, height: cardH }}
             />
           </div>
@@ -313,12 +311,13 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
     trickReveal && trickReveal.winnerSeat === match.viewerSeat
   );
   // The trick lands exactly as the pile will show its next card, so the swap cannot be seen.
-  let sweepTo = 'translate(0px, 0px) scale(1) rotate(0deg)';
+  let sweepTo = 'translate(0px, 0px) scale(1)';
   if (isSweeping && trickReveal) {
     const winner = getRelativePosition(trickReveal.winnerSeat);
     const { x, y } = pileOffsets[winner];
-    const lie = lieOf(winner, won[trickReveal.winnerSeat]);
-    sweepTo = `translate(${x + lie.x / playgroundScale}px, ${y + lie.y / playgroundScale}px) scale(${PILE_CARD_W / (cardW * playgroundScale)}) rotate(${lie.rot}deg)`;
+    const before = won[trickReveal.winnerSeat];
+    const lie = lieOf(winner, before, before + 1);
+    sweepTo = `translate(${x + lie.x / playgroundScale}px, ${y + lie.y / playgroundScale}px) scale(${pileCardW / (cardW * playgroundScale)})`;
   }
 
   return (
@@ -416,13 +415,12 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
                       ? `transform ${GATHER_MS}ms ease-out`
                       : `transform 240ms cubic-bezier(0.22, 1, 0.36, 1) ${FLIGHT_MS.other}ms`,
                     transform: isSweeping
-                      ? `rotate(${under * 1.5}deg) scale(1)`
-                      : `rotate(${slot.cssRotDeg}deg) scale(${isWinnerCard ? 1.08 : 1})`,
+                      ? 'scale(1)'
+                      : `scale(${isWinnerCard ? 1.08 : 1})`,
                   }}
                 >
                   <PlayingCard
                     card={play.card}
-                    isTrump={isTrump(play.card.suit)}
                     faceDown={isSweeping}
                     // A card played from the rug is face up already
                     flipOnEnter={isOpponentPlay && !document.querySelector(`[data-thrown-card="${play.card.id}"]`)}

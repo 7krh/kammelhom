@@ -1,14 +1,11 @@
 import React, { useState } from 'react';
 import { Card } from '@kammelhom/engine';
-import { useMotion } from '../../animations/useMotion';
 import { DEFAULT_CARD_BACK } from './cardAssets';
 import { PlayingCardFace } from './PlayingCardFace';
 import { t } from '../../i18n';
 
 /** The drawing is heavy and never changes, so a tap or a new game state does not draw it again. */
 const CardFace = React.memo(PlayingCardFace, (a, b) => a.card.id === b.card.id);
-
-export type CardGlowMode = 'none' | 'trump' | 'unique';
 
 export interface PlayingCardProps {
   card?: Card;
@@ -22,8 +19,6 @@ export interface PlayingCardProps {
   flipOnEnter?: boolean;
   /** Exact 78:116 aspect-preserving size presets */
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'trick' | 'hand';
-  isTrump?: boolean;
-  glow?: CardGlowMode;
   selectable?: boolean;
   dimmed?: boolean;
   selected?: boolean;
@@ -54,8 +49,6 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
   faceDown = false,
   flipOnEnter = false,
   size = 'hand',
-  isTrump = false,
-  glow = 'none',
   selectable = false,
   dimmed = false,
   selected = false,
@@ -65,12 +58,6 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
   className = '',
 }) => {
   const resolvedFront = frontImage;
-  const resolvedGlow: CardGlowMode =
-    glow !== 'none' ? glow : isTrump && !faceDown ? 'trump' : 'none';
-
-  const showAnimatedGlow = resolvedGlow === 'unique';
-  const beamsRef = useMotion<HTMLImageElement>('cardRays', showAnimatedGlow);
-  const backGlowRef = useMotion<HTMLImageElement>('cardGlow', showAnimatedGlow);
 
   // 3D only while turning over: a card at rest in a 3D layer is drawn soft.
   const [turning, setTurning] = useState(flipOnEnter && !faceDown);
@@ -102,26 +89,6 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
       ].join(' ')}
       dir="ltr"
     >
-      {/* Glow layer behind the card (never replaces card artwork) */}
-      {showAnimatedGlow && (
-        <span className="pointer-events-none absolute -inset-4 z-0 flex items-center justify-center">
-          <img
-            ref={beamsRef}
-            src="assets/fx/halo-shine.webp"
-            alt=""
-            draggable={false}
-            className="absolute w-[155%] h-[155%] max-w-none object-contain opacity-85"
-          />
-          <img
-            ref={backGlowRef}
-            src="assets/fx/card-glow.webp"
-            alt=""
-            draggable={false}
-            className="absolute w-[128%] h-[128%] max-w-none object-contain opacity-95"
-          />
-        </span>
-      )}
-
       {/* 3D Flip Card Body holding independent frontImage and backImage */}
       <span
         onAnimationEnd={() => setTurning(false)}
@@ -151,8 +118,6 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
               className="w-full h-full object-cover block"
             />
           )}
-          {/* Trump cards are a warmer paper */}
-          {resolvedGlow === 'trump' && <span className="absolute inset-0 bg-amber-300/20" />}
           {dimmed && <span className="absolute inset-0 bg-black/25" />}
         </span>
 

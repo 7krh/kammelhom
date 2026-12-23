@@ -1,24 +1,15 @@
 import React from 'react';
 import { ClientMatchView, Seat } from '@kammelhom/engine';
-import { PILE_CARD_H, PILE_CARD_W, StageRegion, pilePoint } from '../../layout/stageAdapter';
+import { StageRegion, frontPoint } from '../../layout/stageAdapter';
 import { CardBack } from '../cards/PlayingCard';
 
-/** How each trick comes to lie on the ones before it: a little turned, and a little higher. */
-const LIE = [
-  { rot: -4, x: 0, y: 0 },
-  { rot: 7, x: 2, y: -2 },
-  { rot: -9, x: -2, y: -4 },
-  { rot: 3, x: 2, y: -6 },
-  { rot: 11, x: -1, y: -8 },
-  { rot: -6, x: 1, y: -10 },
-  { rot: 5, x: -2, y: -12 },
-  { rot: -2, x: 1, y: -14 },
-];
+/** Each trick on a pile shows this much of the one before it, so the pile grows with the amount. */
+const PILE_STEP = 9;
 
-/** The nth trick (from 0) on a pile. Cards point at their player, so at the top and bottom they lie across. */
-export function lieOf(position: 'bottom' | 'right' | 'top' | 'left', n: number): { rot: number; x: number; y: number } {
-  const lie = LIE[Math.min(n, LIE.length - 1)];
-  return position === 'top' || position === 'bottom' ? { ...lie, rot: lie.rot + 90 } : lie;
+/** Where the nth trick (from 0) of a pile lies, from the middle of the pile. Piles grow along the edge of the rug. */
+export function lieOf(position: 'bottom' | 'right' | 'top' | 'left', n: number, tricks: number): { x: number; y: number } {
+  const off = (n - (tricks - 1) / 2) * PILE_STEP;
+  return position === 'top' || position === 'bottom' ? { x: off, y: 0 } : { x: 0, y: off };
 }
 
 /** Tricks taken by each seat. One still lying on the table is not on a pile yet. */
@@ -41,23 +32,24 @@ export const WonPiles: React.FC<WonPilesProps> = ({ won, region, getRelativePosi
     {([0, 1, 2, 3] as Seat[]).map((seat) => {
       if (won[seat] === 0) return null;
       const position = getRelativePosition(seat);
-      const { x, y } = pilePoint(region, position);
+      const { x, y } = frontPoint(region, position, region.smallW);
       return (
         <div
           key={seat}
           data-testid={`won-pile-${position}`}
           data-tricks={won[seat]}
           className="pointer-events-none absolute z-[12]"
-          style={{ left: x - PILE_CARD_W / 2, top: y - PILE_CARD_H / 2 }}
+          style={{ left: x - region.smallW / 2, top: y - region.smallH / 2 }}
         >
-          {Array.from({ length: won[seat] }, (_, i) => lieOf(position, i)).map((lie, i) => (
+          {Array.from({ length: won[seat] }, (_, i) => lieOf(position, i, won[seat])).map((lie, i) => (
             <CardBack
               key={i}
-              className="absolute"
+              className="absolute transition-transform duration-200 ease-out"
               style={{
-                width: PILE_CARD_W,
-                height: PILE_CARD_H,
-                transform: `translate(${lie.x}px, ${lie.y}px) rotate(${lie.rot}deg)`,
+                width: region.smallW,
+                height: region.smallH,
+                borderRadius: 6,
+                transform: `translate(${lie.x}px, ${lie.y}px)`,
               }}
             />
           ))}
