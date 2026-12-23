@@ -51,7 +51,7 @@ export function createKammelhomServer(options?: {
   shared?: SharedLink;
   /** Accounts and everything else that lasts. Without it, they are gone when the server stops. */
   db?: Db;
-  mailer?: Mailer;
+  mailer?: Mailer | null;
 }): KammelhomServerInstance {
   const app = express();
   app.disable('x-powered-by');

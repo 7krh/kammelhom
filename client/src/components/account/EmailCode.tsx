@@ -1,0 +1,71 @@
+import React, { useState } from 'react';
+import { latinDigits, t } from '../../i18n';
+import { clock, useNow } from '../../online/text';
+
+const RESEND_MS = 60_000;
+const TEXT_BUTTON = 'lobby-quiet h-11 px-2 -mx-2 rounded-xl text-sm font-bold underline underline-offset-4 cursor-pointer';
+
+interface EmailCodeProps {
+  email: string;
+  busy: boolean;
+  sentAt: number;
+  /** What went wrong, shown under the code. */
+  problem: React.ReactNode;
+  /** Six digits were typed. False clears them. */
+  onCode: (code: string) => Promise<boolean>;
+  onType: () => void;
+  onResend: () => void;
+  onBack: () => void;
+}
+
+/** The second step wherever we send a code to an address. */
+export const EmailCode: React.FC<EmailCodeProps> = ({ email, busy, sentAt, problem, onCode, onType, onResend, onBack }) => {
+  const [code, setCode] = useState('');
+  const wait = sentAt + RESEND_MS - useNow();
+
+  const type = async (text: string) => {
+    const digits = latinDigits(text).replace(/\D/g, '').slice(0, 6);
+    setCode(digits);
+    onType();
+    if (digits.length === 6 && !busy && !(await onCode(digits))) setCode('');
+  };
+
+  return (
+    <div className="flex flex-col gap-3">
+      <label htmlFor="signin-code" className="text-base font-semibold leading-relaxed">
+        {t('أرسلنا رمز من 6 أرقام إلى')} <bdi className="font-bold break-all">{email}</bdi>
+      </label>
+      <input
+        id="signin-code"
+        data-testid="signin-code"
+        dir="ltr"
+        autoFocus
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        value={code}
+        onChange={(e) => void type(e.target.value)}
+        disabled={busy}
+        placeholder="------"
+        className="lobby-field select-text h-16 rounded-xl ps-[0.4em] text-3xl font-bold text-center tracking-[0.4em] tabular-nums"
+      />
+      {problem}
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <button type="button" onClick={onBack} className={TEXT_BUTTON}>
+          {t('رجوع')}
+        </button>
+        <button
+          type="button"
+          data-testid="signin-resend"
+          disabled={wait > 0 || busy}
+          onClick={() => {
+            setCode('');
+            onResend();
+          }}
+          className={`${TEXT_BUTTON} disabled:no-underline disabled:cursor-default disabled:text-[#d9c7a4]`}
+        >
+          {wait > 0 ? t('تقدر تعيد الإرسال بعد {0}', clock(wait + 999)) : t('أعد إرسال الرمز')}
+        </button>
+      </div>
+    </div>
+  );
+};

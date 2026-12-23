@@ -5,6 +5,8 @@ import type { Db } from '../store/db.js';
 import { overLimit } from '../store/limits.js';
 import { COMMON_PASSWORDS } from './commonPasswords.js';
 import { isSame, keyedHash, sha256 } from './crypto.js';
+import { parseEmail, type EmailCodes } from './emailCodes.js';
+import type { Language } from '../mail/templates.js';
 
 // --- Hashing ---
 
@@ -95,7 +97,16 @@ export interface SignedIn {
   /** For the session that starts now. */
   startedAt: number;
 }
-type WithCode = SignedIn & { recoveryCode: string };
+/** `recoveryCode` only where no email stands behind the account. */
+type WithCode = SignedIn & { recoveryCode?: string };
+type CodeSent = { ok: true; sent: true };
+
+/** Who asks: the account of the session, their address on the internet and their language. */
+export interface Asker {
+  sessionUserId: string;
+  address: string;
+  lang: Language;
+}
 
 const failure = (code: OnlineError, retryAt?: number): OnlineFailure => ({ ok: false, code, retryAt });
 
@@ -103,29 +114,52 @@ const failure = (code: OnlineError, retryAt?: number): OnlineFailure => ({ ok: f
 export const knownMark = (username: string): string => keyedHash(`known ${subjectOf(username)}`);
 
 export class Passwords {
-  constructor(private db: Db, private accounts: Accounts) {}
+  /** Without `codes` this server sends no mail, and a recovery code replaces the email. */
+  constructor(private db: Db, private accounts: Accounts, private codes: EmailCodes | null) {}
 
   private async newSecrets(password: string): Promise<PasswordSecrets & { code: string }> {
     const code = newRecoveryCode();
     return { code, password: await hashPassword(password), recovery: recoveryHash(code) };
   }
 
-  /** Adds a username to the account `userId`, or makes a new account. */
-  async register(body: Record<string, unknown>, address: string, userId?: string): Promise<WithCode | OnlineFailure> {
+  /**
+   * Adds a username to the account `userId`, or makes a new account. Asked twice when an email has to be
+   * confirmed: first without its code, which sends it, then with it.
+   */
+  async register(body: Record<string, unknown>, asker: Asker, userId?: string): Promise<WithCode | CodeSent | OnlineFailure> {
+    const { address } = asker;
     const username = parseUsername(body.username);
     if (!username || !mayBePassword(body.password, username)) return failure('INVALID');
     const triedAt = await overLimit(this.db, 'register-try', address, 60, HOUR_MS);
     if (triedAt) return failure('LIMIT', triedAt);
     const subject = subjectOf(username);
     if (await this.accounts.passwordOf(subject)) return failure('NAME_TAKEN');
+
+    const hasEmail = userId !== undefined && (await this.accounts.get(userId))?.methods.some((m) => m.method === 'email');
+    let email: string | null = null;
+    if (this.codes && !hasEmail) {
+      email = parseEmail(body.email);
+      if (!email) return failure('INVALID_EMAIL');
+      if (body.code === undefined) return this.sendCode(email, asker);
+      if (!(await this.codes.isRight(asker.sessionUserId, email, body.code))) return failure('WRONG_CODE');
+    }
+
     const retryAt =
       (await overLimit(this.db, 'register', address, 10, HOUR_MS)) ??
       (await overLimit(this.db, 'register-day', address, 30, 24 * HOUR_MS));
     if (retryAt) return failure('LIMIT', retryAt);
     const { code, ...secrets } = await this.newSecrets(body.password);
-    const result = await this.accounts.register({ method: 'password', subject, label: username }, secrets, userId);
+    const isRecoverable = email !== null || hasEmail;
+    if (isRecoverable) secrets.recovery = '';
+    const result = await this.accounts.register({ method: 'password', subject, label: username }, secrets, userId, email);
     if (typeof result === 'string') return failure(result);
-    return { ok: true, userId: result.userId, username, startedAt: Date.now(), recoveryCode: code };
+    return { ok: true, userId: result.userId, username, startedAt: Date.now(), ...(!isRecoverable && { recoveryCode: code }) };
+  }
+
+  /** Never says whether an account with this address exists. */
+  private async sendCode(email: string, { sessionUserId, address, lang }: Asker): Promise<CodeSent | OnlineFailure> {
+    const retryAt = await this.codes!.send(sessionUserId, email, address, lang);
+    return retryAt ? failure('LIMIT', retryAt) : { ok: true, sent: true };
   }
 
   /** `known`: the mark this browser brought. */
@@ -158,6 +192,20 @@ export class Passwords {
     const startedAt = await this.accounts.usePassword(item, secrets);
     // Null: the code was used a moment ago
     return startedAt ? { ok: true, userId: item.userId, username, startedAt, recoveryCode: code } : failure('WRONG_CODE');
+  }
+
+  /** A new password with a code sent to the account's email. Asked twice, like `register`. */
+  async resetByEmail(body: Record<string, unknown>, asker: Asker): Promise<SignedIn | CodeSent | OnlineFailure> {
+    const email = parseEmail(body.email);
+    if (!this.codes || !email) return failure('INVALID_EMAIL');
+    if (!mayBePassword(body.password, '')) return failure('INVALID');
+    if (body.code === undefined) return this.sendCode(email, asker);
+    if (!(await this.codes.isRight(asker.sessionUserId, email, body.code))) return failure('WRONG_CODE');
+    const username = await this.accounts.usernameBehind(email);
+    const item = username && (await this.accounts.passwordOf(subjectOf(username)));
+    if (!item) return failure('NO_USERNAME');
+    const startedAt = await this.accounts.usePassword(item, { password: await hashPassword(body.password) });
+    return startedAt ? { ok: true, userId: item.userId, username, startedAt } : failure('WRONG_CODE');
   }
 
   async change(body: Record<string, unknown>, userId: string): Promise<SignedIn | OnlineFailure> {

@@ -31,7 +31,7 @@ const cleanups: (() => unknown)[] = [];
 let mails: Mail[];
 let db: MemoryDb;
 let url: string;
-let startServer: () => Promise<string>;
+let startServer: (sendsMail?: boolean) => Promise<string>;
 /** What Google puts into the next ID token. */
 let claims: Record<string, unknown>;
 let discordUser: Record<string, unknown>;
@@ -44,8 +44,8 @@ beforeEach(async () => {
   discordUser = { id: '42', username: 'saad', global_name: 'سعد', avatar: null };
   db = new MemoryDb();
   const [tables, queue, bus] = [new MemoryTableStore(), new MemoryQueueStore(), new MemoryBus()];
-  startServer = async () => {
-    const mailer = { send: async (mail: Mail) => void mails.push(mail) };
+  startServer = async (sendsMail = true) => {
+    const mailer = sendsMail ? { send: async (mail: Mail) => void mails.push(mail) } : null;
     const server = createKammelhomServer({ db, mailer, shared: { tables, queue, bus: bus.connect() } });
     await new Promise<void>((done) => server.httpServer.listen(0, '127.0.0.1', done));
     cleanups.push(() => server.close());
@@ -333,7 +333,7 @@ describe('email codes', () => {
     const [browser, thief] = [await guest(), await guest()];
     const { id } = await browser.me();
     await browser.ask('POST', '/auth/email/start', { email: ' Saad@Mail.test ', lang: 'en' });
-    expect(mails[0]).toMatchObject({ to: 'saad@mail.test', subject: 'Your Kammelhom sign-in code' });
+    expect(mails[0]).toMatchObject({ to: 'saad@mail.test', subject: 'Your Kammelhom code' });
     const answer = { email: 'saad@mail.test', code: codeIn(mails[0]) };
     expect(await thief.ask('POST', '/auth/email/verify', answer)).toMatchObject({ code: 'WRONG_CODE' });
     expect(await browser.ask('POST', '/auth/email/verify', { ...answer, email: 'other@mail.test' })).toMatchObject({ code: 'WRONG_CODE' });
@@ -390,7 +390,8 @@ describe('email codes', () => {
   });
 });
 
-describe('username and password', () => {
+describe('username and password, without mail', () => {
+  beforeEach(async () => void (url = await startServer(false)));
   const PASSWORD = 'سر طويل 77';
   type Done = { ok: boolean; code?: string; recoveryCode: string; retryAt?: number };
   const register = (browser: Browser, username: string, more: object = {}) =>
@@ -554,6 +555,82 @@ describe('username and password', () => {
     discordUser = { ...discordUser, avatar: 'abc' };
     expect(await browser.signIn('discord', { link: true })).toBe('linked');
     expect((await browser.me()).avatarUrl).toContain('abc');
+  });
+});
+
+describe('username and password with an email', () => {
+  const account = { username: 'saad', password: 'سر طويل 77', email: 'Saad@b.test' };
+  const register = (browser: Browser, more: object = {}) => browser.ask('POST', '/auth/password/register', { ...account, ...more });
+  const reset = (browser: Browser, more: object = {}) =>
+    browser.ask('POST', '/auth/password/reset-by-email', { email: 'saad@b.test', password: 'another one 5', ...more });
+  const made = async (more: object = {}) => {
+    const browser = await guest();
+    expect(await register(browser, more)).toEqual({ ok: true, sent: true });
+    expect(await register(browser, { ...more, code: codeIn(mails.at(-1)!) })).toEqual({ ok: true });
+    return browser;
+  };
+
+  it('makes the account only once the code is right, and gives nothing to save', async () => {
+    const browser = await guest();
+    const { id } = await browser.me();
+    expect(await register(browser, { email: 'x@y' })).toMatchObject({ code: 'INVALID_EMAIL' });
+    expect(await register(browser, { email: undefined })).toMatchObject({ code: 'INVALID_EMAIL' });
+    expect(await register(browser, { lang: 'en' })).toEqual({ ok: true, sent: true });
+    expect(mails).toMatchObject([{ to: 'saad@b.test', subject: 'Your Kammelhom code' }]);
+    const code = codeIn(mails[0]);
+    expect(await register(browser, { code: code === '000000' ? '000001' : '000000' })).toMatchObject({ code: 'WRONG_CODE' });
+    expect(await register(browser, { code, email: 'other@b.test' })).toMatchObject({ code: 'WRONG_CODE' });
+    expect((await browser.me()).guest).toBe(true);
+    expect(await register(browser, { code })).toEqual({ ok: true });
+    expect(await browser.me()).toMatchObject({
+      id, guest: false, methods: [{ method: 'password', label: 'saad' }, { method: 'email', label: 'saad@b.test' }],
+    });
+    expect(await (await guest()).ask('POST', '/auth/password/login', account)).toEqual({ ok: true });
+  });
+
+  it('never opens or changes the account that has the email, and says so only to its owner', async () => {
+    await made();
+    const other = await guest();
+    expect(await register(other, { username: 'two' })).toEqual({ ok: true, sent: true });
+    expect(await register(other, { username: 'two', code: codeIn(mails.at(-1)!) })).toMatchObject({ code: 'EMAIL_TAKEN' });
+    expect((await other.me()).guest).toBe(true);
+    expect(await register(await guest(), { email: 'new@b.test' })).toMatchObject({ code: 'NAME_TAKEN' });
+  });
+
+  it('sets a new password with a code from the email, and ends every other session', async () => {
+    const [browser, lost] = [await made(), await guest()];
+    const { id } = await browser.me();
+    expect(await reset(lost, { password: '12345678' })).toMatchObject({ code: 'INVALID' });
+    expect(await reset(lost)).toEqual({ ok: true, sent: true });
+    const code = codeIn(mails.at(-1)!);
+    expect(await reset(await guest(), { code })).toMatchObject({ code: 'WRONG_CODE' }); // another browser
+    expect(await reset(lost, { code })).toEqual({ ok: true });
+    expect((await lost.me()).id).toBe(id);
+    expect((await browser.me()).code).toBe('SIGN_IN_REQUIRED');
+    const login = (password: string) => lost.ask('POST', '/auth/password/login', { username: 'saad', password });
+    expect(await login(account.password)).toMatchObject({ code: 'WRONG_PASSWORD' });
+    // There is no recovery code that could open it
+    expect(await lost.ask('POST', '/auth/password/reset', { username: 'saad', recoveryCode: '', password: 'a third one 6' })).toMatchObject({ code: 'WRONG_CODE' });
+    const nobody = await guest();
+    await reset(nobody, { email: 'nobody@b.test' });
+    expect(await reset(nobody, { email: 'nobody@b.test', code: codeIn(mails.at(-1)!) })).toMatchObject({ code: 'NO_USERNAME' });
+  });
+
+  it('keeps the email while the password has no other way back', async () => {
+    const browser = await made();
+    const unlink = () => browser.ask('POST', '/auth/unlink', { method: 'email' });
+    expect(await unlink()).toMatchObject({ code: 'LAST_METHOD' });
+    await browser.signIn('discord', { link: true });
+    expect(await unlink()).toEqual({ ok: true });
+  });
+
+  it('is added to a Discord account, without asking again for an email it has', async () => {
+    const browser = await guest();
+    await browser.signIn('discord');
+    expect(await register(browser, { link: true })).toEqual({ ok: true, sent: true });
+    await browser.signInByMail('mine@b.test', true);
+    expect(await register(browser, { link: true, email: undefined })).toEqual({ ok: true });
+    expect((await browser.me()).methods).toHaveLength(3);
   });
 });
 

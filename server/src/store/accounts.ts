@@ -364,6 +364,9 @@ export class Accounts {
       const linked = profile?.methods.find((m) => m.method === method);
       if (!profile || !linked) return 'NOT_FOUND';
       if (profile.methods.length === 1) return 'LAST_METHOD';
+      const [rest, ...more] = profile.methods.filter((m) => m !== linked);
+      // Forgetting the password would then lose the account
+      if (rest.method === 'password' && more.length === 0 && !(await this.passwordOf(rest.subject))?.recovery) return 'LAST_METHOD';
       const isDone = await this.db.write(
         { put: withoutMethod(profile, method), expect: profile.v! },
         { remove: identityKey(linked) }
@@ -378,15 +381,32 @@ export class Accounts {
     return this.db.get<PasswordItem>(identityKey({ method: 'password', subject: username }));
   }
 
-  /** Gives the account a username, or makes a new account for it. Never touches the account of a taken name. */
-  register(identity: Identity, secrets: PasswordSecrets, userId?: string): Promise<Profile | 'NAME_TAKEN' | 'INVALID'> {
+  /** The username of the account with this email. */
+  async usernameBehind(email: string): Promise<string | undefined> {
+    const owner = await this.owner({ method: 'email', subject: email, label: email });
+    return owner ? (await this.get(owner.userId))?.methods.find((m) => m.method === 'password')?.label : undefined;
+  }
+
+  /**
+   * Gives the account a username, and the confirmed `email` if there is one, or makes a new account for them.
+   * Never touches the account of a taken name or address.
+   */
+  register(
+    identity: Identity,
+    secrets: PasswordSecrets,
+    userId?: string,
+    email?: string | null
+  ): Promise<Profile | 'NAME_TAKEN' | 'EMAIL_TAKEN' | 'INVALID'> {
+    const mail: Identity | null = email ? { method: 'email', subject: email, label: email } : null;
     return retry(async () => {
       const [me, owner] = await Promise.all([userId ? this.get(userId) : newProfile(randomUUID()), this.owner(identity)]);
       if (owner) return 'NAME_TAKEN';
+      if (mail && (await this.owner(mail))) return 'EMAIL_TAKEN';
       if (!me || me.deleteAt !== undefined || me.methods.some((m) => m.method === identity.method)) return 'INVALID';
       const isDone = await this.db.write(
-        { put: withIdentity(me, identity), expect: me.v ?? 'new' },
-        { put: { ...identityKey(identity), userId: me.userId, ...secrets } as PasswordItem, expect: 'new' }
+        { put: mail ? withIdentity(withIdentity(me, identity), mail) : withIdentity(me, identity), expect: me.v ?? 'new' },
+        { put: { ...identityKey(identity), userId: me.userId, ...secrets } as PasswordItem, expect: 'new' },
+        ...(mail ? [{ put: { ...identityKey(mail), userId: me.userId } as IdentityItem, expect: 'new' as const }] : [])
       );
       return isDone ? me : undefined;
     });

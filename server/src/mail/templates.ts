@@ -22,13 +22,13 @@ ${lines.map((line) => `<p style="margin:0 0 8px">${line}</p>`).join('\n')}
 
 const CODE_TEXT = {
   ar: {
-    subject: 'رمز الدخول إلى كملهم',
-    title: 'رمز الدخول',
+    subject: 'رمز التأكيد في كملهم',
+    title: 'رمز التأكيد',
     lines: ['الرمز صالح لمدة 10 دقائق ولمرة وحدة.', 'لا تعطيه أحد. إذا ما طلبته، تجاهل هذي الرسالة.'],
   },
   en: {
-    subject: 'Your Kammelhom sign-in code',
-    title: 'Your sign-in code',
+    subject: 'Your Kammelhom code',
+    title: 'Your code',
     lines: ['It works once, for 10 minutes.', 'Do not share it. If you did not ask for it, ignore this message.'],
   },
 };

@@ -7,6 +7,7 @@ Players can start as a guest, or sign in with Discord, Google or a username. One
 - A session is 256 random bits. The database holds only its SHA-256, so a session can be ended at any time.
 - On the website it is in an `HttpOnly` cookie. Inside Discord, where cookies are not reliable, the game sends it itself.
 - Passwords and recovery codes are stored as hashes.
+- A username needs an email, confirmed with a code. A server that sends no mail gives a recovery code instead.
 - Accounts are never joined because they share an email address.
 
 The dev site has no sign-in of its own: see [one-sign-in.md](one-sign-in.md).

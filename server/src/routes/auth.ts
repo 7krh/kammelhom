@@ -13,7 +13,7 @@ import {
   setSessionCookie,
 } from '../auth/http.js';
 import type { LiveSessions } from '../auth/liveSessions.js';
-import { knownMark, Passwords, type SignedIn } from '../auth/passwords.js';
+import { knownMark, Passwords, type Asker, type SignedIn } from '../auth/passwords.js';
 import { authorizeUrl, identityFrom, isAvailable, newFlow, type Flow } from '../auth/providers.js';
 import type { Session, Sessions } from '../auth/sessions.js';
 import { config } from '../config.js';
@@ -51,7 +51,7 @@ export function createAuthRouter({ db, accounts, sessions, live, mailer }: AuthP
   const router = Router();
   const limit = limitByAddress();
   const codes = mailer && new EmailCodes(db, mailer);
-  const passwords = availableMethods(mailer).includes('password') ? new Passwords(db, accounts) : null;
+  const passwords = availableMethods(mailer).includes('password') ? new Passwords(db, accounts, codes) : null;
 
   /** Signs this browser in. The session it had ends, so nobody who knew its token comes along. */
   async function signIn(res: Response, identity: Identity, before: Session | undefined): Promise<void> {
@@ -173,6 +173,12 @@ export function createAuthRouter({ db, accounts, sessions, live, mailer }: AuthP
     await replaceSession(res, userId, 'password', before, startedAt);
   }
 
+  const askerOf = (req: Request, session: Session): Asker => ({
+    sessionUserId: session.user.id,
+    address: req.ip ?? '',
+    lang: req.body?.lang === 'en' ? 'en' : 'ar',
+  });
+
   router.post('/auth/password/register', limit, handle(async (req, res) => {
     const session = sessionOf(req);
     if (!passwords) return fail(res, 'NOT_CONFIGURED');
@@ -180,8 +186,9 @@ export function createAuthRouter({ db, accounts, sessions, live, mailer }: AuthP
     const isMember = session.user.kind === 'member';
     const isLink = req.body?.link === true;
     if (bearerOf(req) && !(isLink && isMember)) return fail(res, 'NOT_ALLOWED');
-    const result = await passwords.register(req.body ?? {}, req.ip ?? '', isLink || !isMember ? session.user.id : undefined);
+    const result = await passwords.register(req.body ?? {}, askerOf(req, session), isLink || !isMember ? session.user.id : undefined);
     if (!result.ok) return fail(res, result.code, result.retryAt);
+    if ('sent' in result) return void res.json(result);
     if (isLink && isMember) {
       await live.changed(result.userId);
       await tellByMail(result.userId, 'password');
@@ -207,6 +214,18 @@ export function createAuthRouter({ db, accounts, sessions, live, mailer }: AuthP
     await enter(res, result, sessionOf(req));
     res.setHeader('Cache-Control', 'no-store');
     res.json({ ok: true, recoveryCode: result.recoveryCode });
+  }));
+
+  router.post('/auth/password/reset-by-email', limit, handle(async (req, res) => {
+    const session = sessionOf(req);
+    if (!passwords || !codes) return fail(res, 'NOT_CONFIGURED');
+    if (!session) return fail(res, 'SIGN_IN_REQUIRED');
+    if (bearerOf(req)) return fail(res, 'NOT_ALLOWED');
+    const result = await passwords.resetByEmail(req.body ?? {}, askerOf(req, session));
+    if (!result.ok) return fail(res, result.code, result.retryAt);
+    if ('sent' in result) return void res.json(result);
+    await enter(res, result, session);
+    res.json({ ok: true });
   }));
 
   router.post('/auth/password/change', limit, handle(async (req, res) => {

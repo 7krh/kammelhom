@@ -101,6 +101,12 @@ export function explain({ code, retryAt, tooFast }: Failure): string {
       return t('الرمز غلط أو انتهى وقته');
     case 'WRONG_PASSWORD':
       return t('اسم المستخدم أو كلمة المرور غلط');
+    case 'INVALID_EMAIL':
+      return t('تأكد من البريد');
+    case 'EMAIL_TAKEN':
+      return t('هذا البريد له حساب. ادخل من «عندي حساب»، أو غيّر كلمة المرور إذا نسيتها.');
+    case 'NO_USERNAME':
+      return t('ما فيه حساب باسم مستخدم على هذا البريد');
     case 'NAME_TAKEN':
       return t('اسم المستخدم هذا محجوز، اختر غيره');
     case 'NOT_CONFIGURED':

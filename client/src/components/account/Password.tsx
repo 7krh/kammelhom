@@ -1,9 +1,10 @@
 import React, { useId, useRef, useState } from 'react';
 import { Check, Copy, Eye, EyeOff } from 'lucide-react';
 import { api } from '../../online/api';
-import { latinDigits, t } from '../../i18n';
+import { latinDigits, t, useLang } from '../../i18n';
 import { Choice, LobbyDialog } from '../lobby/LobbyParts';
 import { LABEL, Problem, Spinner, useAction } from '../lobby/OnlineParts';
+import { EmailCode } from './EmailCode';
 
 const HINT = 'text-sm font-semibold text-[#d9c7a4] leading-relaxed';
 const SUBMIT = 'btn-go h-12 px-4 rounded-xl text-base font-bold flex items-center justify-center gap-2 cursor-pointer';
@@ -55,13 +56,13 @@ const Field: React.FC<FieldProps> = ({ label, hint, onChange, type = 'text', ...
 };
 
 /** What the server would refuse without saying why. */
-function wrongWith(username: string, password: string): string | null {
-  if (!/^[a-z0-9_.]{3,20}$/i.test(username)) {
+function wrongWith(username: string | null, password: string): string | null {
+  if (username !== null && !/^[a-z0-9_.]{3,20}$/i.test(username)) {
     return t('اسم المستخدم من 3 إلى 20 خانة: حروف إنجليزية وأرقام و _ ونقطة');
   }
   const length = [...password].length;
   if (length < 8 || length > 128) return t('كلمة المرور من 8 إلى 128 خانة');
-  return password.toLowerCase() === username.toLowerCase() ? t('لا تخلي كلمة المرور نفس اسم المستخدم') : null;
+  return password.toLowerCase() === username?.toLowerCase() ? t('لا تخلي كلمة المرور نفس اسم المستخدم') : null;
 }
 
 /** An action that explains some errors in its own words. */
@@ -127,23 +128,36 @@ const RecoveryCode: React.FC<{ code: string; onDone: () => void }> = ({ code, on
   );
 };
 
-type Mode = 'new' | 'in' | 'forgot';
+/** `recovery`: with the code that accounts without an email have. */
+type Mode = 'new' | 'in' | 'forgot' | 'recovery';
+type Answer = { sent?: true; recoveryCode?: string };
 
-/** A new account, signing in, or a new password with the recovery code. With `link` it adds a username to this account. */
-export const PasswordSignIn: React.FC<{ link?: boolean; start?: Mode; onDone: () => void }> = ({
+/**
+ * A new account, signing in, or a new password. With `link` it adds a username to this account, and with
+ * `withEmail` it asks for an address and the code we send there.
+ */
+export const PasswordSignIn: React.FC<{ link?: boolean; withEmail: boolean; start?: Mode; onDone: () => void }> = ({
   link = false,
+  withEmail,
   start = 'new',
   onDone,
 }) => {
+  const lang = useLang();
   const [mode, setMode] = useState<Mode>(start);
+  const [email, setEmail] = useState('');
+  const [sentAt, setSentAt] = useState(0);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [recoveryCode, setRecoveryCode] = useState<string | null>(null);
   const { busy, run, setWrong, clear, problem } = usePasswordAction({
-    WRONG_CODE: t('اسم المستخدم أو رمز الاسترجاع غلط'),
+    ...(mode === 'recovery' && { WRONG_CODE: t('اسم المستخدم أو رمز الاسترجاع غلط') }),
     ...(mode !== 'in' && { INVALID: t(TOO_COMMON) }),
   });
+
+  const isForgot = mode === 'forgot' || mode === 'recovery';
+  const needsEmail = mode === 'forgot' || (mode === 'new' && withEmail);
+  const needsUsername = mode !== 'forgot';
 
   const open = (next: Mode) => {
     setMode(next);
@@ -151,25 +165,55 @@ export const PasswordSignIn: React.FC<{ link?: boolean; start?: Mode; onDone: ()
     clear();
   };
 
-  const submit = async () => {
+  /** With an email this is asked twice: the first time sends the code, the second brings it. */
+  const submit = async (emailCode?: string): Promise<boolean> => {
     const name = username.trim();
     if (mode === 'in') {
-      if (await run(api('POST', '/auth/password/login', { username: name, password }))) onDone();
-      return;
+      const isIn = Boolean(await run(api('POST', '/auth/password/login', { username: name, password })));
+      if (isIn) onDone();
+      return isIn;
     }
-    const wrong = wrongWith(name, password);
-    if (wrong) return setWrong(wrong);
+    const wrong = wrongWith(needsUsername ? name : null, password);
+    if (wrong) {
+      setWrong(wrong);
+      return false;
+    }
+    const mail = needsEmail && { email: email.trim(), lang, ...(emailCode && { code: emailCode }) };
     const answer = await run(
       mode === 'new'
-        ? api<{ recoveryCode: string }>('POST', '/auth/password/register', { username: name, password, ...(link && { link }) })
-        : api<{ recoveryCode: string }>('POST', '/auth/password/reset', { username: name, recoveryCode: code, password })
+        ? api<Answer>('POST', '/auth/password/register', { username: name, password, ...mail, ...(link && { link }) })
+        : mode === 'forgot'
+          ? api<Answer>('POST', '/auth/password/reset-by-email', { password, ...mail })
+          : api<Answer>('POST', '/auth/password/reset', { username: name, recoveryCode: code, password })
     );
-    if (answer) setRecoveryCode(answer.recoveryCode);
+    if (!answer) return false;
+    if (answer.sent) setSentAt(Date.now());
+    else if (answer.recoveryCode) setRecoveryCode(answer.recoveryCode);
+    else onDone();
+    return true;
   };
+
+  if (sentAt) {
+    return (
+      <EmailCode
+        email={email.trim()}
+        busy={busy}
+        sentAt={sentAt}
+        problem={problem}
+        onCode={submit}
+        onType={clear}
+        onResend={() => void submit()}
+        onBack={() => {
+          setSentAt(0);
+          clear();
+        }}
+      />
+    );
+  }
 
   return (
     <div className="flex flex-col gap-4">
-      {!link && mode !== 'forgot' && (
+      {!link && !isForgot && (
         <div role="group" aria-label={t('ادخل أو سوّ حساب')} className="lobby-tabs">
           <Choice selected={mode === 'new'} data-testid="password-new" onClick={() => open('new')}>
             {t('حساب جديد')}
@@ -179,10 +223,14 @@ export const PasswordSignIn: React.FC<{ link?: boolean; start?: Mode; onDone: ()
           </Choice>
         </div>
       )}
-      {mode === 'forgot' && (
+      {isForgot && (
         <div>
           <h3 className="text-base font-bold">{t('نسيت كلمة المرور')}</h3>
-          <p className={HINT}>{t('اكتب رمز الاسترجاع اللي حفظته يوم سويت حسابك، واختر كلمة مرور جديدة.')}</p>
+          <p className={HINT}>
+            {mode === 'forgot'
+              ? t('اكتب بريد حسابك واختر كلمة مرور جديدة، ونرسل لك رمز تأكيد.')
+              : t('اكتب رمز الاسترجاع اللي حفظته يوم سويت حسابك، واختر كلمة مرور جديدة.')}
+          </p>
         </div>
       )}
       <form
@@ -194,17 +242,19 @@ export const PasswordSignIn: React.FC<{ link?: boolean; start?: Mode; onDone: ()
         }}
         className="flex flex-col gap-3"
       >
-        <Field
-          label={t('اسم المستخدم')}
-          name="username"
-          data-testid="password-username"
-          autoComplete="username"
-          maxLength={20}
-          value={username}
-          onChange={(text) => setUsername(latinDigits(text))}
-          hint={mode === 'new' ? t('للدخول فقط، وما يشوفه أحد غيرك. حروف إنجليزية وأرقام.') : undefined}
-        />
-        {mode === 'forgot' && (
+        {needsUsername && (
+          <Field
+            label={t('اسم المستخدم')}
+            name="username"
+            data-testid="password-username"
+            autoComplete="username"
+            maxLength={20}
+            value={username}
+            onChange={(text) => setUsername(latinDigits(text))}
+            hint={mode === 'new' ? t('للدخول فقط، وما يشوفه أحد غيرك. حروف إنجليزية وأرقام.') : undefined}
+          />
+        )}
+        {mode === 'recovery' && (
           <Field
             label={t('رمز الاسترجاع')}
             name="recovery-code"
@@ -216,9 +266,23 @@ export const PasswordSignIn: React.FC<{ link?: boolean; start?: Mode; onDone: ()
             onChange={(text) => setCode(latinDigits(text))}
           />
         )}
+        {needsEmail && (
+          <Field
+            label={t('البريد')}
+            type="email"
+            name="email"
+            data-testid="password-email"
+            autoComplete="email"
+            maxLength={254}
+            placeholder="name@example.com"
+            value={email}
+            onChange={setEmail}
+            hint={mode === 'new' ? t('نرسل لك رمز تأكيد. وإذا نسيت كلمة المرور، ترجع لحسابك ببريدك.') : undefined}
+          />
+        )}
         <Field
           key={mode} // hides it again
-          label={mode === 'forgot' ? t('كلمة المرور الجديدة') : t('كلمة المرور')}
+          label={isForgot ? t('كلمة المرور الجديدة') : t('كلمة المرور')}
           type="password"
           name="password"
           data-testid="password-password"
@@ -232,19 +296,24 @@ export const PasswordSignIn: React.FC<{ link?: boolean; start?: Mode; onDone: ()
         <button
           type="submit"
           data-testid="password-submit"
-          disabled={busy || !username.trim() || !password || (mode === 'forgot' && !code.trim())}
+          disabled={busy || !password || (needsUsername && !username.trim()) || (needsEmail && !email.trim()) || (mode === 'recovery' && !code.trim())}
           className={SUBMIT}
         >
           {busy && <Spinner />}
-          {link ? t('أضف اسم المستخدم') : mode === 'new' ? t('سوّ حسابي') : mode === 'in' ? t('ادخل') : t('غيّر كلمة المرور وادخل')}
+          {needsEmail ? t('أرسل الرمز') : link ? t('أضف اسم المستخدم') : mode === 'new' ? t('سوّ حسابي') : mode === 'in' ? t('ادخل') : t('غيّر كلمة المرور وادخل')}
         </button>
       </form>
       {mode === 'in' && (
-        <button type="button" data-testid="password-forgot" onClick={() => open('forgot')} className={TEXT_BUTTON}>
+        <button type="button" data-testid="password-forgot" onClick={() => open(withEmail ? 'forgot' : 'recovery')} className={TEXT_BUTTON}>
           {t('نسيت كلمة المرور؟')}
         </button>
       )}
       {mode === 'forgot' && (
+        <button type="button" data-testid="password-recovery-open" onClick={() => open('recovery')} className={TEXT_BUTTON}>
+          {t('عندي رمز استرجاع')}
+        </button>
+      )}
+      {isForgot && (
         <button type="button" onClick={() => open('in')} className={TEXT_BUTTON}>
           {t('رجوع')}
         </button>

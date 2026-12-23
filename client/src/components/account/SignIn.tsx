@@ -2,10 +2,10 @@ import React, { useState } from 'react';
 import { KeyRound, Mail } from 'lucide-react';
 import type { SignInMethod } from '@kammelhom/engine';
 import { api, apiUrl } from '../../online/api';
-import { clock, useNow } from '../../online/text';
-import { useLang, latinDigits, t } from '../../i18n';
+import { useLang, t } from '../../i18n';
 import { DiscordMark, LobbyDialog, SiteLinks } from '../lobby/LobbyParts';
 import { Problem, Spinner, useAction } from '../lobby/OnlineParts';
+import { EmailCode } from './EmailCode';
 import { PasswordSignIn } from './Password';
 
 export const METHOD_NAMES: Record<SignInMethod, string> = {
@@ -29,121 +29,77 @@ export const MethodMark: React.FC<{ method: SignInMethod }> = ({ method }) => {
   );
 };
 
-const RESEND_MS = 60_000;
-
 /** Two steps: the address, then the code we sent to it. */
-const EmailSignIn: React.FC<{ link: boolean; onDone: () => void }> = ({ link, onDone }) => {
+const LinkEmail: React.FC<{ onDone: () => void }> = ({ onDone }) => {
   const lang = useLang();
   const [email, setEmail] = useState('');
   const [sentAt, setSentAt] = useState(0);
-  const [code, setCode] = useState('');
   const { busy, error, setError, run } = useAction();
-  const wait = sentAt + RESEND_MS - useNow();
 
   const send = async () => {
-    if (!(await run(api('POST', '/auth/email/start', { email: email.trim(), lang })))) return;
-    setCode('');
-    setSentAt(Date.now());
+    if (await run(api('POST', '/auth/email/start', { email: email.trim(), lang }))) setSentAt(Date.now());
+  };
+  const verify = async (code: string) => {
+    const isRight = Boolean(await run(api('POST', '/auth/email/verify', { email: email.trim(), code, link: true })));
+    if (isRight) onDone();
+    return isRight;
   };
 
-  const verify = async (digits: string) => {
-    const body = { email: email.trim(), code: digits, ...(link && { link: true }) };
-    if (await run(api('POST', '/auth/email/verify', body))) onDone();
-    else setCode('');
-  };
-
-  const typeCode = (text: string) => {
-    const digits = latinDigits(text).replace(/\D/g, '').slice(0, 6);
-    setCode(digits);
-    setError(null);
-    if (digits.length === 6 && !busy) void verify(digits);
-  };
-
-  if (!sentAt) {
+  if (sentAt) {
     return (
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void send();
-        }}
-        className="flex flex-col gap-2.5"
-      >
-        <label htmlFor="signin-email" className="text-base font-bold">
-          {link ? t('اربط بريدك') : t('سوّ حسابك ببريدك')}
-        </label>
-        <p className="-mt-1.5 text-sm font-semibold text-[#d9c7a4] leading-relaxed">
-          {link
-            ? t('نرسل لك رمز تأكيد، وبعدها تقدر تدخل حسابك ببريدك.')
-            : t('نرسل لك رمز وتدخل، بدون كلمة مرور. وإذا لك حساب بهذا البريد يفتح لك.')}
-        </p>
-        <div className="flex gap-2">
-          <input
-            id="signin-email"
-            data-testid="signin-email"
-            data-quiet
-            type="email"
-            dir="ltr"
-            required
-            autoComplete="email"
-            maxLength={254}
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="name@example.com"
-            className="lobby-field select-text flex-1 min-w-0 h-12 rounded-xl px-3.5 text-base font-semibold"
-          />
-          <button
-            type="submit"
-            data-testid="signin-email-send"
-            disabled={busy || !email.trim()}
-            className="btn-sand h-12 px-4 rounded-xl text-sm font-bold flex items-center gap-1.5 cursor-pointer"
-          >
-            {busy && <Spinner />}
-            {t('أرسل الرمز')}
-          </button>
-        </div>
-        <Problem error={error} />
-      </form>
+      <EmailCode
+        email={email.trim()}
+        busy={busy}
+        sentAt={sentAt}
+        problem={<Problem error={error} />}
+        onCode={verify}
+        onType={() => setError(null)}
+        onResend={() => void send()}
+        onBack={() => setSentAt(0)}
+      />
     );
   }
-
   return (
-    <div className="flex flex-col gap-3">
-      <label htmlFor="signin-code" className="text-base font-semibold leading-relaxed">
-        {t('أرسلنا رمز من 6 أرقام إلى')} <bdi className="font-bold break-all">{email.trim()}</bdi>
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        void send();
+      }}
+      className="flex flex-col gap-2.5"
+    >
+      <label htmlFor="signin-email" className="text-base font-bold">
+        {t('اربط بريدك')}
       </label>
-      <input
-        id="signin-code"
-        data-testid="signin-code"
-        dir="ltr"
-        autoFocus
-        inputMode="numeric"
-        autoComplete="one-time-code"
-        value={code}
-        onChange={(e) => typeCode(e.target.value)}
-        disabled={busy}
-        placeholder="------"
-        className="lobby-field select-text h-16 rounded-xl ps-[0.4em] text-3xl font-bold text-center tracking-[0.4em] tabular-nums"
-      />
-      <Problem error={error} />
-      <div className="flex flex-wrap items-center justify-between gap-x-3">
+      <p className="-mt-1.5 text-sm font-semibold text-[#d9c7a4] leading-relaxed">
+        {t('نرسل لك رمز تأكيد. وإذا نسيت كلمة المرور، ترجع لحسابك ببريدك.')}
+      </p>
+      <div className="flex gap-2">
+        <input
+          id="signin-email"
+          data-testid="signin-email"
+          data-quiet
+          type="email"
+          dir="ltr"
+          required
+          autoComplete="email"
+          maxLength={254}
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="name@example.com"
+          className="lobby-field select-text flex-1 min-w-0 h-12 rounded-xl px-3.5 text-base font-semibold"
+        />
         <button
-          type="button"
-          onClick={() => setSentAt(0)}
-          className="lobby-quiet h-11 px-2 -mx-2 rounded-xl text-sm font-bold underline underline-offset-4 cursor-pointer"
+          type="submit"
+          data-testid="signin-email-send"
+          disabled={busy || !email.trim()}
+          className="btn-sand h-12 px-4 rounded-xl text-sm font-bold flex items-center gap-1.5 cursor-pointer"
         >
-          {t('غيّر البريد')}
-        </button>
-        <button
-          type="button"
-          data-testid="signin-resend"
-          disabled={wait > 0 || busy}
-          onClick={() => void send()}
-          className="lobby-quiet h-11 px-2 -mx-2 rounded-xl text-sm font-bold underline underline-offset-4 cursor-pointer disabled:no-underline disabled:cursor-default disabled:text-[#d9c7a4]"
-        >
-          {wait > 0 ? t('تقدر تعيد الإرسال بعد {0}', clock(wait + 999)) : t('أعد إرسال الرمز')}
+          {busy && <Spinner />}
+          {t('أرسل الرمز')}
         </button>
       </div>
-    </div>
+      <Problem error={error} />
+    </form>
   );
 };
 
@@ -154,7 +110,7 @@ const Or: React.FC = () => (
 );
 
 /** In a window of its own, so password managers do not fill in the other fields of the account page. */
-const LinkPassword: React.FC<{ onDone: () => void }> = ({ onDone }) => {
+const LinkPassword: React.FC<{ withEmail: boolean; onDone: () => void }> = ({ withEmail, onDone }) => {
   const [isOpen, setOpen] = useState(false);
   return (
     <>
@@ -176,6 +132,7 @@ const LinkPassword: React.FC<{ onDone: () => void }> = ({ onDone }) => {
         >
           <PasswordSignIn
             link
+            withEmail={withEmail}
             onDone={() => {
               setOpen(false);
               onDone();
@@ -198,13 +155,13 @@ export const SignInMethods: React.FC<{
   <div className="flex flex-col gap-3">
     {!link && methods.includes('password') && (
       <>
-        <PasswordSignIn start={hasAccount ? 'in' : 'new'} onDone={onDone} />
-        {methods.length > 1 && <Or />}
+        <PasswordSignIn start={hasAccount ? 'in' : 'new'} withEmail={methods.includes('email')} onDone={onDone} />
+        {methods.some((m) => m === 'discord' || m === 'google') && <Or />}
       </>
     )}
-    {methods.includes('email') && <EmailSignIn link={link} onDone={onDone} />}
-    {methods.includes('email') && methods.some((m) => m !== 'email' && (link || m !== 'password')) && <Or />}
-    {link && methods.includes('password') && <LinkPassword onDone={onDone} />}
+    {link && methods.includes('email') && <LinkEmail onDone={onDone} />}
+    {link && methods.includes('email') && methods.length > 1 && <Or />}
+    {link && methods.includes('password') && <LinkPassword withEmail={methods.includes('email')} onDone={onDone} />}
     {(['discord', 'google'] as const)
       .filter((m) => methods.includes(m))
       .map((m) => (
