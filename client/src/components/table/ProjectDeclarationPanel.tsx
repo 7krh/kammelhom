@@ -29,9 +29,9 @@ interface ProjectDeclarationPanelProps {
 }
 
 /**
- * Pure NO-HINT `المشاريع` tray docked directly above the bottom Userbox:
- * - Sun (`صن`):  400 [0] | 100 [0] | 50 [0] | سرا [0]  (ALL 4 clickable — zero hints!)
- * - Hokm (`حكم`): 100 [0] | 50 [0] | سرا [0]            (400 NEVER in Hokm!)
+ * Pure no-hint `المشاريع` tray docked directly above the bottom Userbox:
+ * - Sun (`صن`):  400 [0] | 100 [0] | 50 [0] | سرا [0]  (all 4 clickable — no hints)
+ * - Hokm (`حكم`): 100 [0] | 50 [0] | سرا [0]            (400 never in Hokm)
  * - Player chooses their own counts freely up to the mathematical 8-card hand cap (2 total).
  * - Validated on the server against the player's actual hand on Trick 1 play, then compared & placed on Trick 2.
  */

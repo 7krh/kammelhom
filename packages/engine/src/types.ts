@@ -82,7 +82,7 @@ export type Phase =
 
 /**
  * Bidding + doubling sub-state machine
- * All bidding and doubling occurs on 5-card hands BEFORE dealing the remaining 3 cards.
+ * All bidding and doubling occurs on 5-card hands before dealing the remaining 3 cards.
  */
 export type BiddingPhase =
   | 'r1_fresh'
@@ -282,7 +282,7 @@ export interface RoundState {
   hokm2Pending: boolean;
   qablakPending: QablakPending | null;
   tentativeHokmSeat: Seat | null; // mirrors hokmBidderSeat for SeatBadge compatibility
-  tentativeHokmSuit: Suit | null; // floor suit in R1 Hokm, null until hokm2_suit naming in R2!
+  tentativeHokmSuit: Suit | null; // floor suit in R1 Hokm, null until hokm2_suit naming in R2
   mode: GameMode | null;
   trumpSuit: Suit | null;
   buyerSeat: Seat | null;
@@ -291,12 +291,12 @@ export interface RoundState {
   // Doubling
   doubleLevel: DoubleLevel;
   hokmOpenMode: HokmOpenMode;
-  doublerSeat: Seat | null; // exact defender who initiated Double (strictly owns Four & open/closed!)
+  doublerSeat: Seat | null; // exact defender who initiated Double (owns Four & open/closed)
   doubleTurnSeat: Seat | null;
   doublePassedSeats: Seat[];
   awaitingOpenClosedChoice: boolean;
   // Projects & Baloot
-  availableProjects: Record<Seat, Project[]>; // server-side only (NEVER leaked as UI hints!)
+  availableProjects: Record<Seat, Project[]>; // server-side only (never leaked as UI hints)
   announcedProjectCounts: Record<Seat, ProjectCounts>; // Trick-1 announced counts
   declaredProjects: Record<Seat, Project[]>; // validated Trick-1 declared projects
   projectsResolved: boolean;
@@ -304,7 +304,7 @@ export interface RoundState {
   winningProjects: Project[];
   placedProjectSeats: Seat[]; // winning seats that placed/revealed their cards on Trick 2
   balootHolderSeat: Seat | null;
-  balootDeclaredCount: number; // 0, 1 (silent), 2 ("بلوت!" called ONCE when both K & Q placed)
+  balootDeclaredCount: number; // 0, 1 (silent), 2 ("بلوت!" called once when both K & Q placed)
   // Tricks
   trumpBroken: boolean;
   currentTrickIndex: number; // 0..7
@@ -343,17 +343,17 @@ export interface ClientRoundView
   > {
   myHand: Card[];
   handCounts: Record<Seat, number>;
-  /** Populated ONLY when cards are officially revealed (sawa_pending, qayd_review, qayd_verdict, round_over, match_over) */
+  /** Populated only when cards are officially revealed (sawa_pending, qayd_review, qayd_verdict, round_over, match_over) */
   revealedHands: Partial<Record<Seat, Card[]>>;
-  /** Never leaks unannounced projects to client! Only contains placed winning projects on Trick 2+. */
+  /** Never leaks unannounced projects to client. Only contains placed winning projects on Trick 2+. */
   placedProjectsBySeat: Partial<Record<Seat, Project[]>>;
   /** Valid bidding/doubling actions for viewerSeat in the current authoritative state (empty if not viewer's turn) */
   allowedBidding: AllowedBiddingView;
-  /** True in Limited mode ONLY when guaranteed; true in Free mode whenever on lead with 1..4 cards (no hints!) */
+  /** True in Limited mode only when guaranteed; true in Free mode whenever on lead with 1..4 cards (no hints) */
   canClaimSawaNow: boolean;
   /** True in Free Hokm when viewer is leading a trick (can optionally declare Ekka manually). */
   canDeclareEkkaNow: boolean;
-  legalCardIds: string[]; // used ONLY in guided mode
+  legalCardIds: string[]; // used only in guided mode
 }
 
 export interface ClientMatchView extends Omit<MatchState, 'round'> {

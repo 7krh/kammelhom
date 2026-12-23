@@ -148,7 +148,7 @@ export const GameTable: React.FC<GameTableProps> = ({
     lastSeenChatLenRef.current = meta.chat.length;
   }, [meta.chat, showChatDrawer]);
 
-  // Show the VS entrance STRICTLY ONCE per match start
+  // Show the VS entrance once per match start
   useEffect(() => {
     if (match.phase === 'waiting') {
       shownVsMatchRef.current = '';
@@ -286,11 +286,11 @@ export const GameTable: React.FC<GameTableProps> = ({
   };
 
   const handleToggleCatchPanel = () => {
-    // `CatchButtons`: NO invented catch-open sound when toggling the 3-button panel!
+    // `CatchButtons`: no invented catch-open sound when toggling the 3-button panel
     setCatchPanelOpen((prev) => !prev);
   };
 
-  // Qayd dispatch (board sound fires strictly on `qayd_review` entry!)
+  // Qayd dispatch (board sound fires on `qayd_review` entry)
   const handleCatchAction = (payload: CatchDispatchPayload) => {
     setCatchPanelOpen(false);
     if (payload.kind === 'open_cards') {
@@ -339,7 +339,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                 data-layout-mode={stage.mode}
                 className="kammelhom-stage relative w-full h-full overflow-x-visible overflow-y-clip"
               >
-                {/* UNIFIED COMPACT TOPBAR (BOTH Desktop & Phone — ZERO permanent sidebar!) */}
+                {/* Unified compact topbar (both Desktop & Phone — no permanent sidebar) */}
                 <div className="absolute top-0 left-0 z-40">
                   <TableTopbar
                     match={match}
@@ -357,7 +357,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                   />
                 </div>
 
-                {/* SADU RUG, seen from straight above */}
+                {/* Sadu rug, seen from straight above */}
                 <img
                   src="assets/table/sadu-flat.webp"
                   alt={t('بساط السدو')}
@@ -371,7 +371,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                   }}
                 />
 
-                {/* TOP OPPONENT SEAT (Partner — خويك) */}
+                {/* TOP opponent seat (Partner — خويك) */}
                 <div
                   className="absolute z-30 origin-top -translate-x-1/2"
                   style={{
@@ -402,7 +402,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                   />
                 </div>
 
-                {/* LEFT OPPONENT SEAT */}
+                {/* Left opponent seat */}
                 <div
                   className="absolute z-30 -translate-x-1/2 -translate-y-1/2"
                   style={{
@@ -433,7 +433,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                   />
                 </div>
 
-                {/* RIGHT OPPONENT SEAT */}
+                {/* Right opponent seat */}
                 <div
                   className="absolute z-30 -translate-x-1/2 -translate-y-1/2"
                   style={{
@@ -464,7 +464,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                   />
                 </div>
 
-                {/* PLAYGROUND CENTER (Dead-center over the Sadu Carpet) */}
+                {/* Playground center (Dead-center over the Sadu Carpet) */}
                 <div
                   className="absolute z-20 flex items-center justify-center"
                   style={{
@@ -499,7 +499,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                   getRelativePosition={getRelativePosition}
                 />
 
-                {/* CENTERED 1080-WIDE BOTTOM DOCK + HAND + SLIM TRAYS */}
+                {/* Centered 1080-wide bottom dock + HAND + slim trays */}
                 <div
                   className="absolute bottom-0 z-30"
                   style={{
@@ -546,7 +546,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                   />
                 </div>
 
-                {/* DEAD-CENTERED OVERLAYS & MODALS */}
+                {/* Dead-centered overlays & modals */}
                 {showVsIntro && (
                   <VsIntroOverlay
                     match={match}
@@ -589,7 +589,7 @@ export const GameTable: React.FC<GameTableProps> = ({
         </ReferenceStage>
       )}
 
-      {/* Native 1:1 viewport Chat & Spectators Sliding Sheet (BOTH Desktop & Phone!) */}
+      {/* Native 1:1 viewport Chat & Spectators Sliding Sheet (both Desktop & Phone) */}
       <PhoneChatSheet
         open={showChatDrawer}
         roomId={match.roomId}

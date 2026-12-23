@@ -1,5 +1,5 @@
 /**
- * Shared helpers so cards travel between REAL on-screen places (hand, table, seats)
+ * Shared helpers so cards travel between real on-screen places (hand, table, seats)
  * instead of appearing from fixed offsets.
  *
  * These short flights show who played what, so they also run when the OS asks for reduced motion;

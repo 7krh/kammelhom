@@ -113,7 +113,7 @@ export const SOUND_SLOTS: SoundSlot[] = [
     ['low drum', [n('dum')]],
     ['Chips and slap', [c('chips-collide-1'), c('card-place-1', 0.28, 0.7), u('drop_001', 0.28, 0.5, 0.6)]], ['Coffee cups', [u('glass_001'), u('glass_003', 0.14, 1.1), u('glass_001', 0.3, 1.25)]], ['Low thud', [u('bong_001', 0, 0.7)]],
   ]),
-  one('card-pick', 'Choosing a card in قيدها', [
+  one('card-pick', 'Choosing a card in قيد', [
     ['Short slide', [c('card-slide-1')], 0.12],
     ['Before', [c('card-slide-2')], 0.2],
     ['Paper', [paper('slide-2', 1.15, 50, 0, 50)]],
@@ -121,13 +121,13 @@ export const SOUND_SLOTS: SoundSlot[] = [
     ['click', [n('click_2')]],
     ['Tap', [c('card-place-2', 0, 1.3)]], ['Slide', [c('card-slide-3', 0, 1.3)]], ['Click', [u('select_002')]],
   ]),
-  one('qayd-open', 'قيدها opens', [
+  one('qayd-open', 'قيد opens', [
     ['Two knocks', [knock(0, 0.8, 0.8), knock(0.14, 0.7), ...qanun(0, 0.14, 0.4, 0.3)], 0.13],
     ['Before', [c('card-fan-1')], 0.2],
     ['knock', [n('click_4')]], ['low note', notes([0.75], 0)],
     ['Pull out cards', [c('cards-pack-take-out-1')]], ['Fan', [c('card-fan-2')]], ['Question', [u('question_001')]],
   ]),
-  one('qayd-win', 'قيدها was right', [
+  one('qayd-win', 'قيد was right', [
     ['Strings up', [...phrase([4, 7, 12], 0.1, 0, 0.4), dum(0, 0.5, 1.15), tak(0.2)], 0.16],
     ['Before', [...tune([4, 5, 7], 0.11), dum(0, 0.7), tak(0.22)], 0.2],
     ['Two notes up', notes([1, 1.5], 0.13)],
@@ -135,7 +135,7 @@ export const SOUND_SLOTS: SoundSlot[] = [
     ['deep bell', [n('ding_deep')]],
     ['Confirm', [u('confirmation_001')]], ['Slap and confirm', [c('card-place-1', 0, 0.8), u('confirmation_002', 0.16)]], ['Plucks up', run('pluck_001', UP, 0.11)],
   ]),
-  one('qayd-fail', 'قيدها was wrong', [
+  one('qayd-fail', 'قيد was wrong', [
     ['Half step down', [...qanun(1, 0, 0.8, 0.1), ...qanun(0, 0.19, 0.8, 0.5), dum(0.19, 0.35, 1.15)], 0.14],
     ['Before', tune([4, 1, 0], 0.17), 0.2],
     ['Two notes down', notes([0.84, 0.63], 0.17)],

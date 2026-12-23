@@ -164,7 +164,7 @@ export function registerGameHandlers(on: Listen, socket: Connection, rooms: Room
   });
 
   seated('game:take_trick', nothing, ({ ctx, seat }, _, ack) => {
-    // Tap-to-take during Free-mode Sawa reveal (no popup!)
+    // Tap-to-take during Free-mode Sawa reveal (no popup)
     if (ctx.state.phase === 'sawa_pending' && ctx.state.round?.pendingSawa) {
       ctx.sawaTappedSeats.add(seat);
       ack(acceptSawa(ctx));

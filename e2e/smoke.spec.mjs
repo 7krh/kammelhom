@@ -131,7 +131,7 @@ async function verifyViewport(browser, { name, width, height, expectedMode }) {
     await vsOverlay.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
   }
 
-  // Advance past bidding into playing phase (supports all 12 bidding sub-states!)
+  // Advance past bidding into playing phase (supports all 12 bidding sub-states)
   for (let i = 0; i < 20; i++) {
     if (await vsOverlay.isVisible().catch(() => false)) {
       await vsOverlay.click({ force: true }).catch(() => {});
@@ -167,7 +167,7 @@ async function verifyViewport(browser, { name, width, height, expectedMode }) {
   // Verify Qayd Catch Tray -> `اكشف الورق` Trick Inspection Modal -> `إغلاق`
   const qaydBtn = page.locator('[data-testid="btn-qayd"]');
   if (await qaydBtn.isVisible().catch(() => false)) {
-    // Wait until at least 1 card has been played so `قيدها` enables
+    // Wait until at least 1 card has been played so `قيد` enables
     for (let t = 0; t < 12; t++) {
       const disabled = await qaydBtn.isDisabled().catch(() => true);
       if (!disabled) break;

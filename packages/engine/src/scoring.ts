@@ -176,7 +176,7 @@ export function computeRoundSummary(input: ComputeRoundScoreInput): RoundSummary
       if (gahwaWinner === 'us') pointsUs = targetScore;
       else pointsThem = targetScore;
     } else if (kabootWinner) {
-      // Kaboot: 25 in Hokm, 44 in Sun (+ Kaboot winner's own winning projects only; loser's projects are cancelled!)
+      // Kaboot: 25 in Hokm, 44 in Sun (+ Kaboot winner's own winning projects only; loser's projects are cancelled)
       outcome = 'kaboot';
       outcomeLabelAr = 'كبّوت!';
       const kabootPts = mode === 'hokm' ? 25 : 44;
@@ -221,7 +221,7 @@ export function computeRoundSummary(input: ComputeRoundScoreInput): RoundSummary
         if (mult > 1) {
           // Tutorial rule:
           // "في حال تعادل الفريقين بعدد الأبناط فيكون الفريق المدبل في هذه الحالة خاسرًا للعبة إذا كانت حكم أو صن."
-          // On equal Abnat in a doubled round (Hokm or Sun), the doubling team LOSES (never splits 50/50!).
+          // On equal Abnat in a doubled round (Hokm or Sun), the doubling team loses (never splits 50/50).
           const effectiveDoublerTeam: Team = doublerTeam ?? opponentTeam(buyerTeam);
           const winnerTeam: Team =
             buyerAbnat === defenderAbnat

@@ -56,12 +56,8 @@ export function computeTrickAbnat(
  * - Free discard (التهريب) when partner is winning the trick or when unable to beat opponent's trump
  * - Closed Hokm (`CLOSED_HOKM_LEAD` / ربع في الدبل) restriction on leading trump before trump is broken
  *
- * TODO(Section 8 / UNVERIFIED): trace still required for two standard-rules nuances:
- *   1. Non-trump covering in Hokm (whether following a non-trump led suit requires playing a higher card
- *      of that suit; Qayd tabs only name `ما كبر بحكم` = trump over-trump).
- *   2. Partner-win certainty when void in the led suit in Hokm (current rule treats any partner-winning
- *      state as free discard matching `خويك ماكلها`).
- * Do NOT silently change Qayd violation classification here until verified against live traces.
+ * House rules differ on two points. Here a player who follows a plain suit in Hokm need not play higher,
+ * and a player without the led suit may throw any card while their partner is winning.
  */
 export function getLegalCards(
   hand: Card[],
@@ -130,7 +126,7 @@ export function getLegalCards(
   }
 
   // Hokm void in led suit:
-  // If partner is currently winning the trick (خويك ماكلها), cutting is NOT forced!
+  // If partner is currently winning the trick (خويك ماكلها), cutting is not forced
   if (partnerIsWinning) {
     return { legalCards: [...hand] };
   }
@@ -151,7 +147,7 @@ export function getLegalCards(
     };
   }
 
-  // Opponent already cut with a trump -> must over-trump ONLY if player holds a higher trump
+  // Opponent already cut with a trump -> must over-trump only if player holds a higher trump
   const bestTrumpPower = HOKM_TRUMP_STRENGTH[bestPlay.card.rank];
   const higherTrumps = trumpsInHand.filter(
     (c) => HOKM_TRUMP_STRENGTH[c.rank] > bestTrumpPower

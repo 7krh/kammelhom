@@ -57,9 +57,9 @@ function findSuitRuns(cards: Card[]): { suit: Suit; run: Card[] }[] {
 }
 
 /**
- * Detects all valid projects in a player's 8-card hand according to official Saudi Baloot rules:
- * - 400: 4 Aces (SUN ONLY!). In Hokm, 4 Aces = 100.
- * - 100: 4 of K, Q, J, 10 (or A in Hokm); OR 5+ consecutive cards in same suit.
+ * Detects all valid projects in a player's 8-card hand according to Saudi Baloot rules:
+ * - 400: 4 Aces (Sun only). In Hokm, 4 Aces = 100.
+ * - 100: 4 of K, Q, J, 10 (or A in Hokm); or 5+ consecutive cards in same suit.
  * - 50: 4 consecutive cards in same suit.
  * - Sira: 3 consecutive cards in same suit.
  * Cards are never reused across two projects. Taking a 4-of-a-kind still preserves
@@ -68,7 +68,7 @@ function findSuitRuns(cards: Card[]): { suit: Suit; run: Card[] }[] {
 export function detectProjects(hand: Card[], mode: GameMode, seat: Seat): Project[] {
   const candidates: Project[] = [];
 
-  // 1. Four of a kind (A, K, Q, J, 10 — NEVER 9, 8, 7)
+  // 1. Four of a kind (A, K, Q, J, 10 — never 9, 8, 7)
   for (const rank of FOUR_OF_A_KIND_RANKS) {
     const matching = hand.filter((c) => c.rank === rank);
     if (matching.length === 4) {
@@ -181,7 +181,7 @@ export function detectProjects(hand: Card[], mode: GameMode, seat: Seat): Projec
 /**
  * Matches a player's Trick-1 announced project counts (e.g., `{ sira: 1, '50': 1 }`) against
  * their actual initial 8-card hand without leaking hints or allowing fake/non-existent projects:
- * - `'400'` is NEVER allowed in Hokm (ignored if passed).
+ * - `'400'` is never allowed in Hokm (ignored if passed).
  * - Total valid projects in an 8-card hand is capped at 2 (mathematically max 2 non-overlapping sets).
  * - Supports declaring a lower sequence tier than held (e.g., calling Sira when holding a 4-card run 50)
  *   by selecting the highest valid non-overlapping subset of cards for each declared type.
@@ -304,16 +304,16 @@ export function seatOrderPriority(seat: Seat, dealerSeat: Seat): number {
 }
 
 /**
- * Compares two individual projects according to official Saudi Baloot rules.
+ * Compares two individual projects according to Saudi Baloot rules.
  * Returns > 0 if `a` beats `b`:
  * 1. Higher value tier wins (400 > 100 > 50 > Sira).
- * 2. Within 100: 4-of-a-kind ALWAYS beats 5-card sequence (المية المتساوية تقهر المتسلسلة)!
+ * 2. Within 100: 4-of-a-kind always beats 5-card sequence (المية المتساوية تقهر المتسلسلة)
  * 3. Same kind & tier: Higher top rank wins (A > K > Q > J > 10 > 9 > 8 > 7).
- * 4. Complete tie: Seat earlier counter-clockwise from right of dealer wins!
+ * 4. Complete tie: Seat earlier counter-clockwise from right of dealer wins
  */
 export function compareProjects(a: Project, b: Project, dealerSeat: Seat): number {
   if (a.abnat !== b.abnat) return a.abnat - b.abnat;
-  // Rule 2: 4-of-a-kind 100 ALWAYS beats 5-card sequence 100 regardless of top rank!
+  // Rule 2: 4-of-a-kind 100 always beats 5-card sequence 100 regardless of top rank
   if (a.isFourOfAKind !== b.isFourOfAKind) return a.isFourOfAKind ? 1 : -1;
   // Rule 3: Higher top rank wins (A > K > Q > J > 10 > 9 > 8 > 7)
   if (a.topRankOrder !== b.topRankOrder) return a.topRankOrder - b.topRankOrder;
@@ -323,7 +323,7 @@ export function compareProjects(a: Project, b: Project, dealerSeat: Seat): numbe
 
 /**
  * Resolves all declared projects across the 4 seats at the end of Trick 1.
- * Only the team holding the single strongest project keeps ALL of its declared projects;
+ * Only the team holding the single strongest project keeps all of its declared projects;
  * the opposing team's projects are completely cancelled.
  */
 export function resolveDeclaredProjects(
@@ -355,7 +355,7 @@ export function resolveDeclaredProjects(
 }
 
 /**
- * Converts a project to game points (NOT raw Abnat):
+ * Converts a project to game points (not raw Abnat):
  * - Hokm: sira=2, 50=5, 100=10
  * - Sun: sira=4, 50=10, 100=20, 400=40
  */

@@ -1,6 +1,6 @@
 import { winChance, type Skill } from './rating.js';
 
-/** Finds fair tables among waiting players. The rules: docs/architecture/accounts-and-ranked.md, section 8. */
+/** Finds fair tables among waiting players. The rules: docs/architecture/accounts-and-ranked.md. */
 export interface Waiting extends Skill {
   userId: string;
   since: number;

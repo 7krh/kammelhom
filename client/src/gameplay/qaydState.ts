@@ -19,7 +19,7 @@ export interface CatchDispatchPayload {
 /**
  * Catch Menu state derivation:
  * - Only active in Free (`qayd`) mode (`IsCheatingAllowed === true`).
- * - Wrong Sawa (`سوا خطأ`): enabled ONLY when an opponent has a pending Sawa (`phase === 'sawa_pending'`).
+ * - Wrong Sawa (`سوا خطأ`): enabled only when an opponent has a pending Sawa (`phase === 'sawa_pending'`).
  * - Wrong Ekka (`إكة خاطئة`): visible in Hokm only; enabled in Free Hokm during play once >= 1 card played.
  * - Open Cards (`اكشف الورق`): enabled in Free mode during play once >= 1 card played.
  */

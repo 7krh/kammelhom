@@ -15,8 +15,8 @@ export function createEmptyProjectCounts(): ProjectSelectionCounts {
 
 /**
  * Official Saudi Baloot project tray order (L -> R):
- * - Sun:  400, 100, 50, Sira  (all 4 always clickable — ZERO hints!)
- * - Hokm: 100, 50, Sira       (400 is NEVER in Hokm; 4 Aces = 100 in Hokm!)
+ * - Sun:  400, 100, 50, Sira  (all 4 always clickable — no hints)
+ * - Hokm: 100, 50, Sira       (400 is never in Hokm; 4 Aces = 100 in Hokm)
  */
 export function getOrderedProjectTypes(mode: GameMode): ProjectType[] {
   return mode === 'sun' ? ['400', '100', '50', 'sira'] : ['100', '50', 'sira'];
@@ -27,7 +27,7 @@ export function getTotalSelectedProjects(counts: ProjectSelectionCounts): number
 }
 
 /**
- * Pure blind counter cycling (ZERO peeking at the player's hand — no hints!):
+ * Pure blind counter cycling (no peeking at the player's hand — no hints):
  * - `'400'` is disallowed in Hokm and capped at 1 in Sun.
  * - `'100'`, `'50'`, `'sira'` are each capped at 2.
  * - Total selected projects across all types is capped at 2 (mathematically max 2 non-overlapping sets in an 8-card hand).

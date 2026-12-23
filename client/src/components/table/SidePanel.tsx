@@ -82,7 +82,7 @@ export const TableTopbar: React.FC<TableTopbarProps> = ({
   const oppScore = myTeam === 'us' ? match.scoreThem : match.scoreUs;
 
   const round = match.round;
-  // Determine clear "What is Bought" status for active or tentative contract (strictly when round exists)
+  // Determine clear "What is Bought" status for active or tentative contract (when round exists)
   const activeMode = round
     ? round.mode ?? (round.tentativeHokmSeat !== null ? 'hokm' : null)
     : null;
@@ -227,8 +227,8 @@ interface PhoneChatSheetProps {
 }
 
 /**
- * Native 1:1 viewport sliding Chat & Spectators Drawer (used on BOTH Desktop and Phone,
- * rendered OUTSIDE CSS-scaled ReferenceStage so typing & Arabic typography stay crisp).
+ * Native 1:1 viewport sliding Chat & Spectators Drawer (used on both Desktop and Phone,
+ * rendered outside CSS-scaled ReferenceStage so typing & Arabic typography stay crisp).
  */
 export const PhoneChatSheet: React.FC<PhoneChatSheetProps> = ({
   open,

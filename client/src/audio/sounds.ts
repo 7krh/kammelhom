@@ -87,7 +87,7 @@ class SoundEngine {
   /** Sound lab: told about every sound as it is scheduled (seconds from now, and its length). */
   public onPlay: ((url: string, inSec: number, durationSec: number) => void) | null = null;
 
-  /** Locks one consistent named actor per seat for the ENTIRE match. */
+  /** Locks one consistent voice per seat for the entire match. */
   public setMatchSeed(matchSeed: string): Record<Seat, VoiceActorId> {
     if (this.activeMatchSeed !== matchSeed) {
       this.activeMatchSeed = matchSeed;
@@ -382,7 +382,7 @@ class SoundEngine {
     this.scheduleFile(SFX.uiClick, { ...humanise(0.28), rate: 0.96 + Math.random() * 0.08, maxLateSec: 0.1 });
   }
 
-  /** Plays the seat's locked named actor clip (strictly after server acceptance). */
+  /** Plays the seat's locked voice clip (after server acceptance). */
   public playVoice(seat: Seat, clip: VoiceClipName, delaySec = 0): void {
     if (!this.voiceEnabled) return;
     const ctx = this.getReadyContext();

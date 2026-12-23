@@ -15,7 +15,7 @@ const SUIT_COLOR: Record<Suit, string> = {
 };
 
 /**
- * Classic Kem crisp vector suit glyph centered in [-12..12].
+ * Suit symbol centered in [-12..12].
  */
 const SuitGlyph: React.FC<{
   suit: Suit;
@@ -71,7 +71,7 @@ interface PipSpec {
   inverted?: boolean;
 }
 
-/** Authentic Kem balanced pip coordinates with generous breathing room */
+/** Where the suit symbols sit on number cards */
 const PIP_LAYOUTS: Record<'7' | '8' | '9' | '10', PipSpec[]> = {
   '7': [
     { x: 68, y: 66 },
@@ -118,11 +118,11 @@ const PIP_LAYOUTS: Record<'7' | '8' | '9' | '10', PipSpec[]> = {
 };
 
 /**
- * Original Kammelhom luxury Ace of Spades medallion (zero third-party branding).
+ * The medallion on the ace of spades.
  */
 const OriginalAceOfSpades: React.FC = () => (
   <g transform="translate(100, 148)">
-    {/* Delicate outer gold compass diamond */}
+    {/* Outer gold diamond */}
     <path
       d="M 0,-70 L 50,0 L 0,70 L -50,0 Z"
       fill="none"
@@ -130,14 +130,14 @@ const OriginalAceOfSpades: React.FC = () => (
       strokeWidth="1.5"
       opacity="0.55"
     />
-    {/* Crisp luxury Spade body */}
+    {/* Spade */}
     <path
       d="M 0,-54 C -8.5,-38 -45,-9 -45,15 C -45,31 -32,41 -18,41 C -9.5,41 -4,37 -1.5,31 C -2,42 -7,49 -17.5,55 L 17.5,55 C 7,49 2,42 1.5,31 C 4,37 9.5,41 18,41 C 32,41 45,31 45,15 C 45,-9 8.5,-38 0,-54 Z"
       fill="#14171d"
       stroke="#c79734"
       strokeWidth="1.8"
     />
-    {/* Inner geometric Sadu-inspired diamond filigree */}
+    {/* Inner Sadu diamonds */}
     <path
       d="M 0,-28 L 21,5 L 0,28 L -21,5 Z"
       fill="none"
@@ -151,7 +151,7 @@ const OriginalAceOfSpades: React.FC = () => (
 );
 
 /**
- * Classic Tall Condensed Playing-Card Corner Index (Kem style).
+ * The rank and suit in the corner of a card.
  * Uses condensed geometric numerals tucked cleanly in the corner rail so 8 fanned cards stay 100% legible.
  */
 const CornerIndex: React.FC<{ rank: Rank; suit: Suit; inverted?: boolean }> = ({
@@ -200,7 +200,7 @@ const CornerIndex: React.FC<{ rank: Rank; suit: Suit; inverted?: boolean }> = ({
 };
 
 /**
- * Clean 4K-sharp Vector Baloot Card Face (exact 200x296 = 78:116 ratio).
+ * The drawn face of a card (exact 200x296 = 78:116 ratio).
  */
 /** Every server update brings new card objects, so the drawing is kept while the card itself is the same. */
 export const PlayingCardFace = React.memo(function PlayingCardFace({ card, className = '' }: PlayingCardFaceProps) {
@@ -217,7 +217,7 @@ export const PlayingCardFace = React.memo(function PlayingCardFace({ card, class
       aria-label={`${rank} ${suit}`}
       role="img"
     >
-      {/* Pure Crisp White Card Surface with Hairline Border */}
+      {/* White card with a thin border */}
       <rect
         x="1"
         y="1"

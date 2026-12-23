@@ -3,11 +3,11 @@ import { ClientMatchView, SAWA_MAX_CARDS_ERROR_AR } from '@kammelhom/engine';
 export interface SawaState {
   /**
    * Standard Sawa rules:
-   * - Available ONLY when leading a trick (`currentTrick.length === 0`), online, seated human.
+   * - Available only when leading a trick (`currentTrick.length === 0`), online, seated human.
    * - Maximum 4 cards (`1..4`). Clicking with `> 4` cards displays `SAWA_MAX_CARDS_ERROR_AR`
-   *   and MUST NOT emit `game:sawa`.
+   *   and must not emit `game:sawa`.
    * - Guided (`guided`) mode: `canUseStandardSawa` requires `canClaimSawaNow === true`.
-   * - Free (`qayd`) mode: `canUseStandardSawa` is true for any `1..4` card lead (ZERO guarantee hints!).
+   * - Free (`qayd`) mode: `canUseStandardSawa` is true for any `1..4` card lead (no guarantee hint).
    */
   canUseStandardSawa: boolean;
   /** True when viewer is on lead with >4 cards so clicking shows `blockedMessageAr` instead of sending. */

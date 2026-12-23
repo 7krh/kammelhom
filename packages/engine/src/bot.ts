@@ -61,7 +61,7 @@ function evaluateSunHand(cards: Card[], seat: Seat): number {
       score += 10.5;
     }
 
-    // Protected 10 is huge; bare unprotected 10 is risky!
+    // Protected 10 is huge; bare unprotected 10 is risky
     if (has10) {
       if (hasA) score += 8.5;
       else if (suited.length >= 3) score += 5;
@@ -136,7 +136,7 @@ function evaluateHokmHand(cards: Card[], suit: Suit, seat: Seat): number {
     if (!hasJ && !has9) score -= 12; // never buy Hokm on 2 weak trumps
     else score -= 3;
   } else {
-    score -= 18; // 0 or 1 trump -> pass!
+    score -= 18; // 0 or 1 trump -> pass
   }
 
   // Side suit Aces & cutting voids (if we have 3+ trumps)
@@ -144,7 +144,7 @@ function evaluateHokmHand(cards: Card[], suit: Suit, seat: Seat): number {
     if (s === suit) continue;
     const suited = cards.filter((c) => c.suit === s);
     if (suited.length === 0 && trumps.length >= 3) {
-      score += 3.5; // void ready to cut!
+      score += 3.5; // void ready to cut
     } else {
       if (suited.some((c) => c.rank === 'A')) score += 6;
       if (suited.some((c) => c.rank === 'A') && suited.some((c) => c.rank === '10')) {
@@ -232,8 +232,8 @@ function countRemainingExternalTrumps(
 }
 
 /**
- * Checks if any opponent committed a Qayd violation that has ALREADY been visibly exposed
- * by cards played on the table (never cheats using hidden cards!).
+ * Checks if any opponent committed a Qayd violation that has already been visibly exposed
+ * by cards played on the table (never cheats using hidden cards).
  */
 export function findExposedViolationForBot(
   state: MatchState,
@@ -286,7 +286,7 @@ export function chooseBotAction(state: MatchState, seat: Seat): BotDecision {
     return { kind: 'cut', cutIndex: 10 + Math.floor(Math.random() * 13) };
   }
 
-  // 2. Unified Bidding + Doubling State Machine (all on 5-card hands!)
+  // 2. Unified Bidding + Doubling State Machine (all on 5-card hands)
   const isBiddingOrDoubling =
     state.phase === 'bidding_r1' ||
     state.phase === 'bidding_hokm_confirm' ||
@@ -326,7 +326,7 @@ export function chooseBotAction(state: MatchState, seat: Seat): BotDecision {
       return { kind: 'bid', action: 'pass' };
     }
 
-    // 2b. R2_FRESH (`ثاني`) — Hokm2 is UNNAMED at bid time!
+    // 2b. R2_FRESH (`ثاني`) — Hokm2 is unnamed at bid time
     if (bp === 'r2_fresh') {
       const isLastSpeaker = round.r2FreshCount === 3;
       const sunScore = evaluateSunHand(handWithFloor, seat);
@@ -375,7 +375,7 @@ export function chooseBotAction(state: MatchState, seat: Seat): BotDecision {
         return { kind: 'bid', action: 'ashkal' };
       }
 
-      // Opposing team ONLY may Double inline during HOKM_ASK
+      // Opposing team only may Double inline during HOKM_ASK
       if (!partnerHasHokm) {
         const defStrength =
           !round.hokm2Pending && round.floorCard
@@ -389,7 +389,7 @@ export function chooseBotAction(state: MatchState, seat: Seat): BotDecision {
       return { kind: 'bid', action: passAction };
     }
 
-    // 2d. HOKM_CONFIRM (R1 only, exclusive to Hokm bidder — ONLY confirm_hokm or to_sun!)
+    // 2d. HOKM_CONFIRM (R1 only, exclusive to Hokm bidder — only confirm_hokm or to_sun)
     if (bp === 'hokm_confirm') {
       const currentSuit = round.floorCard?.suit ?? 'spades';
       const currentHokmScore = evaluateHokmHand(handWithFloor, currentSuit, seat);
@@ -434,7 +434,7 @@ export function chooseBotAction(state: MatchState, seat: Seat): BotDecision {
       return { kind: 'bid', action: 'name_suit', suit: bestSuit };
     }
 
-    // 2f-2. R2 Hokm2 ladder: the buyer names the trump OR raises, in the same turn.
+    // 2f-2. R2 Hokm2 ladder: the buyer names the trump or raises, in the same turn.
     // States 31-34 (3 suits + Triple) and 41-44 (3 suits + Qahwa) have no Pass.
     if ((bp === 'triple' || bp === 'qahwa') && round.hokm2Pending) {
       const otherSuits = SUITS.filter((s) => s !== round.floorCard?.suit);
@@ -456,7 +456,7 @@ export function chooseBotAction(state: MatchState, seat: Seat): BotDecision {
       return { kind: 'bid', action: 'name_suit', suit: bestSuit };
     }
 
-    // 2g. Doubling ladder & Sun double (all on 5-card hands!)
+    // 2g. Doubling ladder & Sun double (all on 5-card hands)
     const evalHand = seat === round.buyerSeat ? handWithFloor : hand5;
     const suitForEval =
       round.trumpSuit ?? (!round.hokm2Pending ? round.floorCard?.suit ?? null : null);
@@ -486,7 +486,7 @@ export function chooseBotAction(state: MatchState, seat: Seat): BotDecision {
     return { kind: 'bid', action: 'pass' };
   }
 
-  // 4b. React to opponent's pending Sawa in Free mode (since all 4 hands are revealed!)
+  // 4b. React to opponent's pending Sawa in Free mode (since all 4 hands are revealed)
   if (state.phase === 'sawa_pending' && round.pendingSawa && round.mode) {
     if (teamOf(round.pendingSawa.seat) !== teamOf(seat)) {
       const isGuaranteed = canClaimSawa(round, round.pendingSawa.seat);
@@ -577,8 +577,8 @@ export function chooseBotAction(state: MatchState, seat: Seat): BotDecision {
         if (masterTrump) return { kind: 'play', cardId: masterTrump.id };
       }
 
-      // 2. Lead a live master non-trump card (A, or 10/K whose higher cards dropped!)
-      // In Free Hokm, announce Ekka ("أكة!") when leading a true live master non-trump!
+      // 2. Lead a live master non-trump card (A, or 10/K whose higher cards dropped)
+      // In Free Hokm, announce Ekka ("أكة!") when leading a true live master non-trump
       const masterSide = legalCards.find(
         (c) => c.suit !== trumpSuit && isLiveMaster(c, playedIds, mode, trumpSuit)
       );
@@ -641,7 +641,7 @@ export function chooseBotAction(state: MatchState, seat: Seat): BotDecision {
 
     if (winningCards.length > 0) {
       if (isLastToAct) {
-        // Last seat: win with the cheapest card (or highest point card if equally safe!)
+        // Last seat: win with the cheapest card (or highest point card if equally safe)
         winningCards.sort(
           (a, b) =>
             getCardPowerInSuit(a, mode, trumpSuit) - getCardPowerInSuit(b, mode, trumpSuit)
@@ -649,7 +649,7 @@ export function chooseBotAction(state: MatchState, seat: Seat): BotDecision {
         return { kind: 'play', cardId: winningCards[0].id };
       }
 
-      // Opponent still behind us: if trick has valuable Abnat (>= 10), take firmly with a live master!
+      // Opponent still behind us: if trick has valuable Abnat (>= 10), take firmly with a live master
       if (trickPointsSoFar >= 10) {
         const strongMaster = winningCards.find((c) =>
           isLiveMaster(c, playedIds, mode, trumpSuit)
@@ -678,7 +678,7 @@ export function chooseBotAction(state: MatchState, seat: Seat): BotDecision {
 }
 
 /**
- * Higher score = card is MORE valuable to KEEP (should NOT be discarded when losing a trick).
+ * Higher score = card is MORE valuable to KEEP (should not be discarded when losing a trick).
  */
 function discardPenalty(
   card: Card,
@@ -695,7 +695,7 @@ function discardPenalty(
     penalty += 25;
   }
 
-  // Protect a 10 that has a guard card in the same suit (throw the guard 7/8/9 instead!)
+  // Protect a 10 that has a guard card in the same suit (throw the guard 7/8/9 instead)
   if (card.rank === '10' && !isTrump) {
     const suitCount = hand.filter((c) => c.suit === card.suit).length;
     if (suitCount >= 2) penalty += 14;

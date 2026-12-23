@@ -15,9 +15,9 @@ export interface PlayingCardProps {
   backImage?: string;
   /** When true, displays `backImage` (face-down, dealing, flying, or trick sweep) */
   faceDown?: boolean;
-  /** Plays a crisp back-to-front reveal flip upon mount */
+  /** Plays a back-to-front reveal flip upon mount */
   flipOnEnter?: boolean;
-  /** Exact 78:116 aspect-preserving size presets — zoomed-in bold proportions */
+  /** Exact 78:116 aspect-preserving size presets */
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'trick' | 'hand';
   isTrump?: boolean;
   glow?: CardGlowMode;
@@ -32,8 +32,8 @@ export interface PlayingCardProps {
 }
 
 /**
- * Every size strictly preserves the verified 78:116 (~0.6724) card face aspect ratio.
- * Zoomed-in proportions match bold table presence with zero stretching or cropping.
+ * Every size preserves the verified 78:116 (~0.6724) card face aspect ratio.
+ * Cards are never stretched or cropped.
  */
 const SIZE_CLASSES: Record<NonNullable<PlayingCardProps['size']>, string> = {
   xs: 'w-[38px] h-[56px] rounded-[4px]',
@@ -100,7 +100,7 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
       ].join(' ')}
       dir="ltr"
     >
-      {/* Non-destructive glow layer BEHIND the card (never replaces card artwork) */}
+      {/* Glow layer behind the card (never replaces card artwork) */}
       {showAnimatedGlow && (
         <span className="pointer-events-none absolute -inset-4 z-0 flex items-center justify-center">
           <img
@@ -138,7 +138,7 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
           turning && !faceDown ? 'animate-card-reveal-flip' : '',
         ].join(' ')}
       >
-        {/* Front Face (4K-sharp Vector HD SVG by default, or explicit frontImage override) */}
+        {/* Front Face (the drawn SVG by default, or explicit frontImage override) */}
         <span className="card-face card-face-front rounded-[inherit] overflow-hidden bg-white shadow-[0_6px_16px_rgba(0,0,0,0.4)]">
           {resolvedFront ? (
             <img

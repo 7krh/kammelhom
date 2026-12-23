@@ -50,7 +50,7 @@ function makeRng(seedStart = 12345): () => number {
 }
 
 describe('Acceptance #13 & #14 & #19: Audio and Voice Actor Lock', () => {
-  it('#13: locks one named actor per seat for the whole match and maps every accepted callout to the exact voice clip', () => {
+  it('locks one voice per seat for the whole match and maps every accepted callout to the exact voice clip', () => {
     const actors = assignMatchVoiceActors('MATCH-SEED-99');
     expect(new Set(Object.values(actors)).size).toBe(4);
     for (const s of [0, 1, 2, 3] as Seat[]) {
@@ -114,7 +114,7 @@ describe('Acceptance #13 & #14 & #19: Audio and Voice Actor Lock', () => {
       view
     );
     expect(playVoiceSpy).not.toHaveBeenCalled();
-    // The Qahwa sound fires ONLY on Qahwa
+    // The Qahwa sound fires only on Qahwa
     expect(playQahwaSpy).toHaveBeenCalledTimes(1);
 
     triggerAcceptedVoiceForCallout(
@@ -135,7 +135,7 @@ describe('Acceptance #13 & #14 & #19: Audio and Voice Actor Lock', () => {
     playVerdictSpy.mockRestore();
   });
 
-  it('#14: card plays use every take, never repeat a recent one, and land with the card', () => {
+  it('card plays use every take, never repeat a recent one, and land with the card', () => {
     const rng = makeRng(987654);
     const pick = createTakePicker(CARD_PLAY_SOUND_URLS);
     const heard = Array.from({ length: 1000 }, () => pick(rng));
@@ -157,7 +157,7 @@ describe('Acceptance #13 & #14 & #19: Audio and Voice Actor Lock', () => {
     }
   });
 
-  it('#14b: dealing plays one sound per packet, when that packet leaves the deck', () => {
+  it('dealing plays one sound per packet, when that packet leaves the deck', () => {
     const scheduleSpy = vi.spyOn(soundEngine, 'scheduleFile').mockImplementation(() => {});
     soundEngine.playDeal(FIRST_DEAL_PACKETS_MS);
     expect(scheduleSpy).toHaveBeenCalledTimes(8);
@@ -233,27 +233,27 @@ describe('Acceptance #15: Exhaustive Bidding Sub-State Snapshot Matrix', () => {
     return state;
   }
 
-  it('walks EVERY bidding sub-state and verifies speaker buttons match Section 2 while all other seats see none', () => {
-    // Path A: R1_FRESH (seats 1,2,3,0) -> HOKM_ASK (opponent & partner) -> HOKM_CONFIRM (dealer!)
+  it('walks every bidding sub-state and verifies speaker buttons match the rules while all other seats see none', () => {
+    // Path A: R1_FRESH (seats 1,2,3,0) -> HOKM_ASK (opponent & partner) -> HOKM_CONFIRM (dealer)
     const sA = createMatchState('snap-A', makeHumanSeatPlayers(), { enableDeckCut: false });
     startMatch(sA, makeRng(101));
     sA.round!.floorCard = createCard('hearts', 'K');
 
-    // Seat 1 (dealer's right): NO Ashkal!
+    // Seat 1 (dealer's right): no Ashkal
     assertOnlySpeakerSeesActions(sA, 1, ['pass', 'hokm', 'sun']);
     expect(placeBid(sA, 1, 'pass').ok).toBe(true);
-    // Seat 2 (dealer's partner): NO Ashkal!
+    // Seat 2 (dealer's partner): no Ashkal
     assertOnlySpeakerSeesActions(sA, 2, ['pass', 'hokm', 'sun']);
     expect(placeBid(sA, 2, 'pass').ok).toBe(true);
-    // Seat 3 (dealer-left): HAS Ashkal!
+    // Seat 3 (dealer-left): has Ashkal
     assertOnlySpeakerSeesActions(sA, 3, ['pass', 'hokm', 'sun', 'ashkal']);
     expect(placeBid(sA, 3, 'pass').ok).toBe(true);
-    // Seat 0 (dealer): HAS Ashkal!
+    // Seat 0 (dealer): has Ashkal
     assertOnlySpeakerSeesActions(sA, 0, ['pass', 'hokm', 'sun', 'ashkal']);
     expect(placeBid(sA, 0, 'hokm').ok).toBe(true);
 
     // HOKM_ASK: seat 1 (opponent -> Double), seat 2 (partner -> no Double),
-    // seat 3 (opponent AND dealer-left -> Double + Ashkal).
+    // seat 3 (opponent and dealer-left -> Double + Ashkal).
     assertOnlySpeakerSeesActions(sA, 1, ['pass', 'sun', 'double']);
     expect(placeBid(sA, 1, 'pass').ok).toBe(true);
     assertOnlySpeakerSeesActions(sA, 2, ['pass', 'sun']);
@@ -261,11 +261,11 @@ describe('Acceptance #15: Exhaustive Bidding Sub-State Snapshot Matrix', () => {
     assertOnlySpeakerSeesActions(sA, 3, ['pass', 'sun', 'ashkal', 'double']);
     expect(placeBid(sA, 3, 'pass').ok).toBe(true);
 
-    // HOKM_CONFIRM (required EVEN FOR DEALER!): ONLY confirm_hokm + to_sun
+    // HOKM_CONFIRM (required even FOR DEALER): only confirm_hokm + to_sun
     assertOnlySpeakerSeesActions(sA, 0, ['confirm_hokm', 'to_sun']);
     expect(placeBid(sA, 0, 'confirm_hokm').ok).toBe(true);
     expect(sA.phase).toBe('playing');
-    // Zero bidding controls once playing starts!
+    // No bidding controls once playing starts
     for (const s of [0, 1, 2, 3] as Seat[]) {
       const ctrl = computeTableControlsState(createClientView(sA, s));
       expect(ctrl.bidding.visible).toBe(false);
@@ -284,7 +284,7 @@ describe('Acceptance #15: Exhaustive Bidding Sub-State Snapshot Matrix', () => {
     expect(placeBid(sB, 2, 'double').ok).toBe(true);
     assertOnlySpeakerSeesActions(sB, 2, ['hokm_open', 'hokm_close']);
     expect(placeBid(sB, 2, 'hokm_close').ok).toBe(true);
-    // Hokm2 after Double: buyer picks one of the 3 non-floor suits OR calls Triple. No Pass button.
+    // Hokm2 after Double: buyer picks one of the 3 non-floor suits or calls Triple. No Pass button.
     assertOnlySpeakerSeesActions(sB, 1, [
       'name_suit:spades',
       'name_suit:clubs',
@@ -296,7 +296,7 @@ describe('Acceptance #15: Exhaustive Bidding Sub-State Snapshot Matrix', () => {
     expect(placeBid(sB, 2, 'four').ok).toBe(true);
     assertOnlySpeakerSeesActions(sB, 2, ['hokm_open', 'hokm_close']);
     expect(placeBid(sB, 2, 'hokm_open').ok).toBe(true);
-    // Hokm2 after Four: buyer picks the trump at x4 OR calls Qahwa. No Pass button.
+    // Hokm2 after Four: buyer picks the trump at x4 or calls Qahwa. No Pass button.
     assertOnlySpeakerSeesActions(sB, 1, [
       'name_suit:spades',
       'name_suit:clubs',
@@ -304,7 +304,7 @@ describe('Acceptance #15: Exhaustive Bidding Sub-State Snapshot Matrix', () => {
       'qahwa',
     ]);
     expect(placeBid(sB, 1, 'qahwa').ok).toBe(true);
-    // Doubled Hokm2 suit naming: exact 3 non-floor suits, NO to_sun!
+    // Doubled Hokm2 suit naming: exact 3 non-floor suits, no to_sun
     assertOnlySpeakerSeesActions(sB, 1, [
       'name_suit:spades',
       'name_suit:clubs',
@@ -313,7 +313,7 @@ describe('Acceptance #15: Exhaustive Bidding Sub-State Snapshot Matrix', () => {
     expect(placeBid(sB, 1, 'name_suit', 'spades').ok).toBe(true);
     expect(sB.phase).toBe('playing');
 
-    // Path C: Undoubled Hokm2 -> hokm2_suit HAS 3 suits + to_sun -> buyer ToSun opens NO Qablak
+    // Path C: Undoubled Hokm2 -> hokm2_suit has 3 suits + to_sun -> buyer ToSun opens no Qablak
     // and settles directly into the Sun double window (>=100 vs <100).
     const sC = createMatchState('snap-C', makeHumanSeatPlayers(), {
       enableDeckCut: false,
@@ -336,8 +336,8 @@ describe('Acceptance #15: Exhaustive Bidding Sub-State Snapshot Matrix', () => {
       'to_sun',
     ]);
     expect(placeBid(sC, 2, 'to_sun').ok).toBe(true);
-    // Buyer seat 2 ('us', score 110 >= 100) vs defender ('them', 50 < 100) -> sun_double!
-    // ToSun by the current buyer does NOT open a BeforeSun window.
+    // Buyer seat 2 ('us', score 110 >= 100) vs defender ('them', 50 < 100) -> sun_double
+    // ToSun by the current buyer does not open a BeforeSun window.
     assertOnlySpeakerSeesActions(sC, 3, ['double', 'pass']);
     expect(placeBid(sC, 3, 'pass').ok).toBe(true);
     assertOnlySpeakerSeesActions(sC, 1, ['double', 'pass']);
@@ -414,7 +414,7 @@ describe('Acceptance #16: Full 8-Trick (All 32 Card Plays) Per-Card Control Mask
       enableDeckCut: false,
     });
     startMatch(state, makeRng(555));
-    // Seat 1 bids Hokm, all pass, Seat 1 confirms Hokm -> 8-card Hokm round starts!
+    // Seat 1 bids Hokm, all pass, Seat 1 confirms Hokm -> 8-card Hokm round starts
     expect(placeBid(state, 1, 'hokm').ok).toBe(true);
     expect(placeBid(state, 2, 'pass').ok).toBe(true);
     expect(placeBid(state, 3, 'pass').ok).toBe(true);
@@ -433,14 +433,14 @@ describe('Acceptance #16: Full 8-Trick (All 32 Card Plays) Per-Card Control Mask
 
         const activeSeat = round.turnSeat;
 
-        // Assert EVERY seat's control mask BEFORE this play (at plays 0, 1, 2, 3 of every trick)
+        // Assert every seat's control mask before this play (at plays 0, 1, 2, 3 of every trick)
         for (const seat of [0, 1, 2, 3] as Seat[]) {
           const view = createClientView(state, seat);
           const ctrl = computeTableControlsState(view, {
             manualEkkaArmed: false,
           });
 
-          // 1. NEVER any bidding controls during play
+          // 1. Never any bidding controls during play
           expect(ctrl.bidding.visible).toBe(false);
           expect(ctrl.bidding.buttons).toEqual([]);
           expect(ctrl.playing.visible).toBe(true);
@@ -454,13 +454,13 @@ describe('Acceptance #16: Full 8-Trick (All 32 Card Plays) Per-Card Control Mask
             expect(ctrl.playing.catchButton.enabled).toBe(totalPlays > 0);
           }
 
-          // 3. Projects button: Trick 1 ONLY before seat has played in Trick 1; hidden Trick 2+!
+          // 3. Projects button: Trick 1 only before seat has played in Trick 1; hidden Trick 2+
           const seatPlayedInTrick = round.currentTrick.some((p) => p.seat === seat);
           const expectProjects = trick === 0 && !seatPlayedInTrick;
           expect(ctrl.playing.projectsButton.visible).toBe(expectProjects);
           expect(ctrl.playing.projectsButton.enabled).toBe(expectProjects);
 
-          // 4. Sawa button: leading seat only; >4 cards shows blockedMessageAr & canSubmitNow=false!
+          // 4. Sawa button: leading seat only; >4 cards shows blockedMessageAr & canSubmitNow=false
           const isLead = seat === activeSeat && stepInTrick === 0;
           const handLen = view.round!.myHand.length;
           if (isLead && handLen > 4) {
@@ -476,7 +476,7 @@ describe('Acceptance #16: Full 8-Trick (All 32 Card Plays) Per-Card Control Mask
             expect(ctrl.playing.sawaButton.canSubmitNow).toBe(false);
           }
 
-          // 5. Ekka (Hokm): Guided is fully automatic (no button); Free has the manual button ONLY, enabled on lead
+          // 5. Ekka (Hokm): Guided is fully automatic (no button); Free has the manual button only, enabled on lead
           const hasCards = handLen > 0;
           if (hasCards) {
             if (ruleMode === 'guided') {
@@ -487,7 +487,7 @@ describe('Acceptance #16: Full 8-Trick (All 32 Card Plays) Per-Card Control Mask
             }
           }
 
-          // 6. Hand playability: only activeSeat can play; Free NEVER dims cards
+          // 6. Hand playability: only activeSeat can play; Free never dims cards
           expect(ctrl.hand.canPlayCardNow).toBe(seat === activeSeat);
           if (ruleMode === 'qayd') {
             expect(ctrl.hand.dimmedCardIds).toEqual([]);
@@ -509,7 +509,7 @@ describe('Acceptance #16: Full 8-Trick (All 32 Card Plays) Per-Card Control Mask
     expect(totalPlays).toBe(32);
     expect(state.phase).toBe('round_over');
 
-    // After Trick 8 (`round_over`): ZERO stale play/catch/sawa/ekka/projects/bidding controls!
+    // After Trick 8 (`round_over`): no stale play/catch/sawa/ekka/projects/bidding controls
     for (const seat of [0, 1, 2, 3] as Seat[]) {
       const endCtrl = computeTableControlsState(createClientView(state, seat));
       expect(endCtrl.bidding.visible).toBe(false);
@@ -532,7 +532,7 @@ describe('Acceptance #16: Full 8-Trick (All 32 Card Plays) Per-Card Control Mask
 });
 
 describe('Acceptance #17 & #18: Predetermination Safety, Sawa >4 Non-Emit, and Auto-Ekka != AFK', () => {
-  it('#17: bidding predetermination never fires invalid actions and never skips Qablak, Hokm confirm, or doubling ladder', () => {
+  it('bidding predetermination never fires invalid actions and never skips Qablak, Hokm confirm, or doubling ladder', () => {
     const state = createMatchState('predet-guard', makeHumanSeatPlayers(), {
       enableDeckCut: false,
     });
@@ -545,7 +545,7 @@ describe('Acceptance #17 & #18: Predetermination Safety, Sawa >4 Non-Emit, and A
     expect(preCtrl.bidding.visible).toBe(true);
     expect(preCtrl.bidding.isPreSelectionMode).toBe(true);
 
-    // Seat 1 bids Hokm -> state moves to HOKM_ASK! Seat 2's planned R1 `hokm` MUST be rejected!
+    // Seat 1 bids Hokm -> state moves to HOKM_ASK. Seat 2's planned R1 `hokm` must be rejected
     expect(placeBid(state, 1, 'hokm').ok).toBe(true);
     expect(
       isPlannedBidStillValid(createClientView(state, 2), {
@@ -554,7 +554,7 @@ describe('Acceptance #17 & #18: Predetermination Safety, Sawa >4 Non-Emit, and A
       })
     ).toBe(false);
 
-    // Seat 2 overrides with Sun -> Qablak window opens for seat 1! Predetermination MUST NOT skip Qablak!
+    // Seat 2 overrides with Sun -> Qablak window opens for seat 1. Predetermination must not skip Qablak
     expect(placeBid(state, 2, 'sun').ok).toBe(true);
     expect(state.round!.biddingPhase).toBe('qablak');
     expect(
@@ -566,13 +566,13 @@ describe('Acceptance #17 & #18: Predetermination Safety, Sawa >4 Non-Emit, and A
     // The eligible Qablak seat only sees BeforeToSun + Pass in this window.
     const qablakCtrl = computeTableControlsState(createClientView(state, 1));
     expect(qablakCtrl.bidding.buttons.map((b) => b.action)).toEqual(['qablak', 'pass']);
-    // Non-speakers in Qablak see NO pre-selection menu even with biddingPredetermination: true!
+    // Non-speakers in Qablak see no pre-selection menu even with biddingPredetermination: true
     const otherInQablak = computeTableControlsState(createClientView(state, 3), {
       biddingPredetermination: true,
     });
     expect(otherInQablak.bidding.visible).toBe(false);
 
-    // Check Hokm Confirm & Doubling Ladder: predetermination NEVER fires in confirm or doubling!
+    // Check Hokm Confirm & Doubling Ladder: predetermination never fires in confirm or doubling
     const s2 = createMatchState('predet-confirm', makeHumanSeatPlayers(), { enableDeckCut: false });
     startMatch(s2, makeRng(888));
     placeBid(s2, 1, 'hokm');
@@ -651,7 +651,7 @@ describe('Acceptance #17 & #18: Predetermination Safety, Sawa >4 Non-Emit, and A
     expect(normalCtrl.bidding.buttons.map((b) => b.action)).toContain('ashkal');
   });
 
-  it('#18: Sawa with >4 cards produces exact localized error without emitting game:sawa', () => {
+  it('Sawa with >4 cards produces exact localized error without emitting game:sawa', () => {
     const state = createMatchState('sawa-ekka-check', makeHumanSeatPlayers(), {
       ruleMode: 'qayd',
       enableDeckCut: false,
@@ -681,7 +681,7 @@ describe('Acceptance #17 & #18: Predetermination Safety, Sawa >4 Non-Emit, and A
     expect(notifiedMsg).toBe(SAWA_MAX_CARDS_ERROR_AR);
     expect(emittedSawa).toBe(0);
 
-    // Static guard: BottomDock & GameTable must NEVER route play controls to `toggle_auto_play`
+    // Static guard: BottomDock & GameTable must never route play controls to `toggle_auto_play`
     const dockSrc = fs.readFileSync(
       path.resolve(process.cwd(), 'src', 'components', 'table', 'BottomDock.tsx'),
       'utf8'
@@ -690,12 +690,12 @@ describe('Acceptance #17 & #18: Predetermination Safety, Sawa >4 Non-Emit, and A
     expect(dockSrc).not.toContain('onToggleAutoPlay');
   });
 
-  it('#19: partner sees Sun (and Ashkal if eligible) when friend bids Hokm; zero Eastern Arabic-Indic digits in client UI source', () => {
+  it('partner sees Sun (and Ashkal if eligible) when friend bids Hokm; no Eastern Arabic-Indic digits in client UI source', () => {
     const state = createMatchState('partner-hokm-ui', makeHumanSeatPlayers(), {
       enableDeckCut: false,
     });
     startMatch(state, makeRng(555));
-    // Dealer = 0 (partner of seat 2, Ashkal-eligible!). Seat 1 passes, Seat 2 (friend) bids hokm, Seat 3 passes.
+    // Dealer = 0 (partner of seat 2, Ashkal-eligible). Seat 1 passes, Seat 2 (friend) bids hokm, Seat 3 passes.
     placeBid(state, 1, 'pass');
     placeBid(state, 2, 'hokm');
     placeBid(state, 3, 'pass');

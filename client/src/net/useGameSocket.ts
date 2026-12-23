@@ -193,7 +193,7 @@ export function useGameSocket(session: string | null) {
     }, 3200);
   }, []);
 
-  // Unlock Web Audio strictly after first user interaction
+  // Unlock Web Audio after first user interaction
   useEffect(() => {
     const unlock = () => soundEngine.unlock();
     window.addEventListener('pointerdown', unlock, { once: true });

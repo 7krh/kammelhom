@@ -228,8 +228,8 @@ export class RoomTurns {
         !ctx.afkUntilBySeat[winnerSeat];
 
       // Tap-to-take hold timings:
-      // - Last trick (Trick 8): 5s hold (or advances immediately when all connected humans tap!)
-      // - Normal tricks (1..7): 3s hold for human winner to tap (auto-sweeps at 3s); 1.15s if bot won!
+      // - Last trick (Trick 8): 5s hold (or advances immediately when all connected humans tap)
+      // - Normal tricks (1..7): 3s hold for human winner to tap (auto-sweeps at 3s); 1.15s if bot won
       const holdMs = lastTrick ? 5000 : winnerIsHuman ? 3000 : 1150;
       ctx.trickReveal = {
         plays: [...round.lastCompletedTrick.plays],

@@ -27,7 +27,7 @@ export const REFERENCE_STAGES: Record<LayoutMode, { width: number; height: numbe
 const LANDSCAPE_BELOW = 500;
 
 /**
- * Selects Phone Portrait, Desktop/Tablet or a phone held sideways strictly from the container's
+ * Selects Phone Portrait, Desktop/Tablet or a phone held sideways from the container's
  * size — never user-agent sniffing alone.
  */
 export function selectLayoutMode(width: number, height: number): LayoutMode {

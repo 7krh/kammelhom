@@ -61,7 +61,7 @@ interface BottomDockProps {
   /** Free Hokm one-shot manual Ekka declaration on lead. */
   manualEkkaArmed: boolean;
   onToggleManualEkka: () => void;
-  /** Pure blind Trick-1 project counts (ZERO hints!). */
+  /** Pure blind Trick-1 project counts (no hints). */
   selectedProjectCounts: ProjectSelectionCounts;
   onSelectProjectType: (type: ProjectType) => void;
   myCallout?: Callout;
@@ -84,9 +84,9 @@ const playButtonClass = (enabled: boolean, activeClass = 'btn-sand') =>
 
 /**
  * Bottom Player Dock driven by ONE pure selector (`computeTableControlsState`).
- * - Recomputes on every authoritative state update & every card play (no local visibility timers!).
+ * - Recomputes on every authoritative state update & every card play (no local visibility timers).
  * - The button row never disappears: buttons that cannot be used right now are dimmed.
- * - Bidding predetermination is strictly gated by user preference & never bypasses Qablak/confirm/ladder.
+ * - Bidding predetermination is gated by user preference & never bypasses Qablak/confirm/ladder.
  * - Sawa >4 cards displays the exact localized error and never emits `game:sawa`.
  */
 export const BottomDock: React.FC<BottomDockProps> = ({
@@ -153,7 +153,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   const myHand = round?.myHand ?? [];
   const floorCard = round?.floorCard ?? null;
 
-  // SINGLE PURE SELECTOR — all bidding, playing, hand, and panel states derived here!
+  // Single pure selector — all bidding, playing, hand, and panel states derived here
   const controls = computeTableControlsState(match, {
     isSpectator,
     isAfkReplaced,
@@ -231,7 +231,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
     }
   }, [biddingPredetermination, plannedBid, round?.biddingPhase]);
 
-  // Auto-fire planned bid ONLY when viewer's live turn arrives AND `isPlannedBidStillValid` passes!
+  // Auto-fire planned bid only when viewer's live turn arrives and `isPlannedBidStillValid` passes
   useEffect(() => {
     if (!biddingPredetermination || !plannedBid || !controls.bidding.isLiveTurn) return;
     if (!isPlannedBidStillValid(match, plannedBid)) {
@@ -379,7 +379,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
     const sb = controls.playing.sawaButton;
     if (!sb.enabled) return;
 
-    // Rule: clicking Sawa with >4 cards shows localized error and NEVER emits `game:sawa`!
+    // Rule: clicking Sawa with >4 cards shows localized error and never emits `game:sawa`
     if (sb.blockedMessageAr) {
       onNotify(t(sb.blockedMessageAr));
       return;
@@ -414,7 +414,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
       className="relative flex flex-col items-center select-none w-full"
       style={{ width: `${dockWidth}px` }}
     >
-      {/* Player Hand Fan (stable keys — never remounted on turns!) */}
+      {/* Player Hand Fan (stable keys — never remounted on turns) */}
       {myHand.length > 0 && (
         <div
           dir="ltr"
@@ -457,7 +457,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
         </div>
       )}
 
-      {/* Machined Brushed Metallic Bottom Control Dock */}
+      {/* Control dock */}
       <div
         className={
           isLandscape
@@ -466,7 +466,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
         }
         style={{ height: dockHeight }}
       >
-        {/* SLIM DOCKED TRAYS DIRECTLY ABOVE USERBOX (Qayd 3-Button Panel / Trick-1 Projects / Sawa Confirm) */}
+        {/* Slim docked trays directly above userbox (Qayd 3-Button Panel / Trick-1 Projects / Sawa Confirm) */}
         {controls.panels.catchPanelOpen && (
           <div className="absolute bottom-full left-[2%] z-30 w-[96%] land:inset-x-0 land:mx-auto land:w-[980px]" style={{ marginBottom: trayGap }}>
             <QaydCatchTray
@@ -769,7 +769,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                 </div>
               )}
 
-              {/* >4 cards: shows the exact error and does NOT emit `game:sawa` */}
+              {/* >4 cards: shows the exact error and does not emit `game:sawa` */}
               <button
                 type="button"
                 data-testid="btn-sawa"
@@ -834,7 +834,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                     controls.panels.catchPanelOpen ? 'btn-gold' : undefined
                   )}
                 >
-                  <span>{t('قيدها')}</span>
+                  <span>{t('قيد')}</span>
                 </button>
               )}
 

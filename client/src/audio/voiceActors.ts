@@ -61,7 +61,7 @@ function hashString(str: string): number {
 
 /**
  * Deterministically assigns 4 different voices (one per seat 0..3) at match start.
- * Each seat keeps its assigned actor for the ENTIRE match — never mixing actors per seat.
+ * Each seat keeps its assigned actor for the entire match — never mixing actors per seat.
  */
 export function assignMatchVoiceActors(matchSeed: string): Record<Seat, VoiceActorId> {
   const pool: VoiceActorId[] = [...BALOOT_VOICE_ACTORS];

@@ -62,7 +62,7 @@ describe('Kammelhom Baloot Engine — Cutting & Legal Moves (القطع والت
     ];
     const res = evaluateCardPlay(
       hand,
-      createCard('hearts', '7'), // tried to discard instead of cutting with spades!
+      createCard('hearts', '7'), // tried to discard instead of cutting with spades
       2,
       trick,
       'hokm',
@@ -329,7 +329,7 @@ describe('Projects & Baloot (المشاريع والبلوت)', () => {
       targetScore: 152,
     });
     expect(summary.outcome).toBe('khosara');
-    expect(summary.pointsUs).toBe(2); // Baloot preserved!
+    expect(summary.pointsUs).toBe(2); // Baloot preserved
     expect(summary.pointsThem).toBe(16);
   });
 });
@@ -383,11 +383,11 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
     expect(state.round!.violations).toHaveLength(1);
     expect(state.round!.violations[0].type).toBe('NO_FOLLOW_SUIT');
 
-    // Client view NEVER exposes hidden violations or opponents' hands
+    // Client view never exposes hidden violations or opponents' hands
     const view1 = createClientView(state, 1);
     expect('violations' in (view1.round as object)).toBe(false);
 
-    // Opponent (seat 1) calls Qayd!
+    // Opponent (seat 1) calls Qayd
     expect(openQayd(state, 1).ok).toBe(true);
     expect(state.phase).toBe('qayd_review');
 
@@ -402,14 +402,14 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
     expect(state.phase).toBe('qayd_verdict');
     expect(dismissQaydVerdict(state).ok).toBe(true);
     expect(state.phase).toBe('round_over');
-    expect(state.scoreThem).toBe(26); // Full Sun round awarded to accuser!
+    expect(state.scoreThem).toBe(26); // Full Sun round awarded to accuser
     expect(state.scoreUs).toBe(0);
   });
 
   it('penalizes false Qayd accusation and prevents peeking via cancelQayd', () => {
     const state = setupPlayingQaydState();
     expect(playCard(state, 1, 'A-spades').ok).toBe(true);
-    expect(playCard(state, 2, '10-spades').ok).toBe(true); // Legal play!
+    expect(playCard(state, 2, '10-spades').ok).toBe(true); // Legal play
 
     expect(openQayd(state, 1).ok).toBe(true);
     // In qayd_review, all 4 remaining hands are revealed (اكشف الورق)
@@ -424,7 +424,7 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
     expect(res.ok).toBe(true);
     expect(res.result?.valid).toBe(false);
     expect(state.phase).toBe('qayd_verdict');
-    expect(state.scoreUs).toBe(26); // False accuser punished!
+    expect(state.scoreUs).toBe(26); // False accuser punished
     expect(state.scoreThem).toBe(0);
 
     // Calling cancelQayd in a fresh review also prevents peeking exploit
@@ -439,7 +439,7 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
   it('supports 2-card Pink+Green Qayd claim and blocks Qayd after round_over', () => {
     const state = setupPlayingQaydState();
     expect(playCard(state, 1, 'A-spades').ok).toBe(true);
-    expect(playCard(state, 2, '7-clubs').ok).toBe(true); // Illegal! Seat 2 still holds 10-spades
+    expect(playCard(state, 2, '7-clubs').ok).toBe(true); // Illegal. Seat 2 still holds 10-spades
 
     expect(openQayd(state, 1).ok).toBe(true);
     const res = submitQaydClaim(state, 1, {
@@ -462,7 +462,7 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
   });
 
   it('enforces 4-of-a-kind 100 beating 5-card sequence 100, blind project counts, Trick-2 placement, single Baloot call, Wrong Ekka, and Free-mode Sawa challenge', () => {
-    // 1. 4 Tens (100 4-of-a-kind) MUST beat 10-J-Q-K-A (100 5-card sequence)!
+    // 1. 4 Tens (100 4-of-a-kind) must beat 10-J-Q-K-A (100 5-card sequence)
     const fourTens = detectProjects(
       [createCard('spades', '10'), createCard('hearts', '10'), createCard('diamonds', '10'), createCard('clubs', '10')],
       'sun',
@@ -491,7 +491,7 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
     expect(matchDeclaredCountsToHand(fourAcesHand, 'sun', 0, { '400': 1 })).toHaveLength(1);
     expect(matchDeclaredCountsToHand(fourAcesHand, 'sun', 0, { '50': 1 })).toHaveLength(0);
 
-    // 3. Baloot called ONCE ONLY when BOTH K and Q of trump are placed!
+    // 3. Baloot called once only when both K and Q of trump are placed
     const hState = createMatchState('baloot-once', makePlayers(), {
       ruleMode: 'qayd',
       enableDeckCut: false,
@@ -502,7 +502,7 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
     expect(placeBid(hState, 2, 'pass').ok).toBe(true);
     expect(placeBid(hState, 3, 'pass').ok).toBe(true);
     expect(placeBid(hState, 0, 'pass').ok).toBe(true);
-    // R1 Hokm buyer confirmation (`تأكيد حكم` | `يقلب صن`) — opponents already passed Double in HOKM_ASK!
+    // R1 Hokm buyer confirmation (`تأكيد حكم` | `يقلب صن`) — opponents already passed Double in HOKM_ASK
     expect(hState.phase).toBe('bidding_hokm_confirm');
     expect(hState.round!.biddingPhase).toBe('hokm_confirm');
     expect(hState.round!.hands[0]).toHaveLength(5);
@@ -521,7 +521,7 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
     hState.round!.turnSeat = 0;
     hState.round!.currentTrickLead = 0;
 
-    // Play 1st Baloot card (K-spades) -> NO callout yet!
+    // Play 1st Baloot card (K-spades) -> no callout yet
     const beforeCallouts = hState.callouts.filter((c) => c.kind === 'baloot').length;
     expect(playCard(hState, 0, 'K-spades').ok).toBe(true);
     expect(hState.callouts.filter((c) => c.kind === 'baloot').length).toBe(beforeCallouts);
@@ -530,12 +530,12 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
     expect(playCard(hState, 2, '9-spades').ok).toBe(true);
     expect(playCard(hState, 3, 'J-spades').ok).toBe(true);
 
-    // Seat 3 leads next trick; Seat 0 plays 2nd Baloot card (Q-spades) -> calls "بلوت!" ONCE!
+    // Seat 3 leads next trick; Seat 0 plays 2nd Baloot card (Q-spades) -> calls "بلوت!" once
     expect(playCard(hState, 3, 'A-spades').ok).toBe(true);
     expect(playCard(hState, 0, 'Q-spades').ok).toBe(true);
     expect(hState.callouts.filter((c) => c.kind === 'baloot')).toHaveLength(beforeCallouts + 1);
 
-    // 4. Wrong Ekka in Free Hokm: leading 10-clubs while A-clubs is unplayed -> caught by submitWrongEkkaQayd!
+    // 4. Wrong Ekka in Free Hokm: leading 10-clubs while A-clubs is unplayed -> caught by submitWrongEkkaQayd
     const ekkaState = createMatchState('ekka-test', makePlayers(), {
       ruleMode: 'qayd',
       enableDeckCut: false,
@@ -563,11 +563,11 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
     expect(ekkaRes.result?.offendingCardId).toBe('10-clubs');
     expect(ekkaState.phase).toBe('qayd_verdict');
 
-    // 5. Free-mode Sawa challenge (`سوا خطأ`): seat 0 calls Sawa without guaranteed win -> seat 1 catches!
+    // 5. Free-mode Sawa challenge (`سوا خطأ`): seat 0 calls Sawa without guaranteed win -> seat 1 catches
     const sawaState = setupPlayingQaydState();
     sawaState.round!.turnSeat = 0;
     sawaState.round!.currentTrickLead = 0;
-    // Seat 0 holds 7-spades, 8-hearts -> NOT guaranteed!
+    // Seat 0 holds 7-spades, 8-hearts -> not guaranteed
     const sawaCall = claimSawa(sawaState, 0);
     expect(sawaCall.ok).toBe(true);
     expect(sawaCall.pending).toBe(true);
@@ -599,7 +599,7 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
     const ok = claimSawa(state, 0);
     expect(ok.ok).toBe(true);
 
-    // Guided mode: Sawa with <=4 cards ONLY when mathematically guaranteed; bot respects <=4!
+    // Guided mode: Sawa with <=4 cards only when guaranteed; bot respects <=4
     const gState = createMatchState('guided-sawa', makePlayers(), {
       ruleMode: 'guided',
       enableDeckCut: false,
@@ -609,7 +609,7 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
     gState.round!.turnSeat = 0;
     gState.round!.currentTrickLead = 0;
     gState.round!.currentTrickIndex = 3; // 5 cards remaining = Trick 4
-    // 5 unbeatable cards -> bot MUST NOT claim Sawa with 5 cards!
+    // 5 unbeatable cards -> bot must not claim Sawa with 5 cards
     gState.round!.hands = {
       0: [createCard('spades', 'A'), createCard('spades', '10'), createCard('spades', 'K'), createCard('hearts', 'A'), createCard('hearts', '10')],
       1: [createCard('spades', '7'), createCard('hearts', '7'), createCard('diamonds', '7'), createCard('clubs', '7'), createCard('clubs', '8')],
@@ -624,7 +624,7 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
     gState.round!.hands[1] = [createCard('spades', 'A'), createCard('hearts', 'A'), createCard('diamonds', 'A'), createCard('clubs', 'A')];
     expect(claimSawa(gState, 0).ok).toBe(false);
 
-    // 4 guaranteed master cards in guided mode -> accepted AND bot claims Sawa!
+    // 4 guaranteed master cards in guided mode -> accepted and bot claims Sawa
     gState.round!.hands[0] = [createCard('spades', 'A'), createCard('spades', '10'), createCard('hearts', 'A'), createCard('hearts', '10')];
     gState.round!.hands[1] = [createCard('spades', '7'), createCard('spades', '8'), createCard('hearts', '7'), createCard('hearts', '8')];
     gState.round!.hands[2] = [createCard('diamonds', '7'), createCard('diamonds', '8'), createCard('clubs', '7'), createCard('clubs', '8')];
@@ -633,7 +633,7 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
     expect(claimSawa(gState, 0).ok).toBe(true);
   });
 
-  it('Acceptance #10: resolves Trick-1 projects at Trick-1 end, reveals ONLY winning team on Trick 2, and blocks declaration after first play', () => {
+  it('resolves Trick-1 projects at Trick-1 end, reveals only winning team on Trick 2, and blocks declaration after first play', () => {
     const state = createMatchState('proj-lifecycle', makePlayers(), {
       ruleMode: 'qayd',
       enableDeckCut: false,
@@ -654,31 +654,31 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
     state.round!.turnSeat = 1;
     state.round!.currentTrickLead = 1;
 
-    // Both seats declare in Trick 1 BEFORE playing their card
+    // Both seats declare in Trick 1 before playing their card
     expect(declareProjects(state, 1, { sira: 1 }).ok).toBe(true);
     expect(declareProjects(state, 0, { '50': 1 }).ok).toBe(true);
 
     // Play Trick 1: Seat 1 -> 2 -> 3 -> 0
     expect(playCard(state, 1, 'A-spades').ok).toBe(true);
-    // Seat 1 cannot declare again AFTER playing their 1st card!
+    // Seat 1 cannot declare again after playing their 1st card
     expect(declareProjects(state, 1, { sira: 1 }).ok).toBe(false);
     expect(playCard(state, 2, 'J-spades').ok).toBe(true);
     expect(playCard(state, 3, 'K-spades').ok).toBe(true);
-    // Nothing revealed during Trick 1!
+    // Nothing revealed during Trick 1
     expect(createClientView(state, 1).round!.placedProjectsBySeat).toEqual({});
     expect(playCard(state, 0, '7-spades').ok).toBe(true);
 
-    // End of Trick 1: resolved -> 'us' (seat 0's 50) beats 'them' (seat 1's Sira); still not placed until Trick 2!
+    // End of Trick 1: resolved -> 'us' (seat 0's 50) beats 'them' (seat 1's Sira); still not placed until Trick 2
     expect(state.round!.projectsResolved).toBe(true);
     expect(state.round!.winningProjectsTeam).toBe('us');
     expect(state.round!.placedProjectSeats).toEqual([]);
 
-    // Trick 2: Seat 1 (losing team) plays -> NEVER reveals!
+    // Trick 2: Seat 1 (losing team) plays -> never reveals
     expect(playCard(state, 1, '7-hearts').ok).toBe(true);
     expect(createClientView(state, 0).round!.placedProjectsBySeat[1]).toBeUndefined();
     expect(playCard(state, 2, '10-hearts').ok).toBe(true);
     expect(playCard(state, 3, 'A-hearts').ok).toBe(true);
-    // Seat 0 (winning team holder) plays Trick 2 -> reveals their 50 project!
+    // Seat 0 (winning team holder) plays Trick 2 -> reveals their 50 project
     expect(playCard(state, 0, '7-clubs').ok).toBe(true);
     expect(state.round!.placedProjectSeats).toEqual([0]);
     expect(createClientView(state, 1).round!.placedProjectsBySeat[0]).toHaveLength(1);
@@ -686,7 +686,7 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
   });
 
   it('allows Sun override after Hokm2 in Round 2 and preserves remaining Sira after 4-of-a-kind', () => {
-    // 4 Kings + Q-J-10 of Spades -> 100 (4K) + Sira (10-J-Q spades)!
+    // 4 Kings + Q-J-10 of Spades -> 100 (4K) + Sira (10-J-Q spades)
     const comboHand = [
       createCard('spades', 'K'),
       createCard('hearts', 'K'),
@@ -727,7 +727,7 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
     expect(kabootSum.pointsUs).toBe(25);
     expect(kabootSum.pointsThem).toBe(0);
 
-    // Round 2: seat 1 bids UNNAMED hokm2 (no suit stored yet!), seat 2 overrides with Sun -> Qablak offered to seat 1!
+    // Round 2: seat 1 bids unnamed hokm2 (no suit stored yet), seat 2 overrides with Sun -> Qablak offered to seat 1
     const st = createMatchState('r2-test', makePlayers(), { enableDeckCut: false });
     startMatch(st, () => 0.25);
     expect(placeBid(st, 1, 'pass').ok).toBe(true);
@@ -741,7 +741,7 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
     expect(st.phase).toBe('bidding_r2');
     expect(st.round!.biddingPhase).toBe('hokm_ask');
     expect(st.round!.hokmBidderSeat).toBe(1);
-    expect(st.round!.tentativeHokmSuit).toBeNull(); // suit NOT stored at bid time!
+    expect(st.round!.tentativeHokmSuit).toBeNull(); // suit not stored at bid time
     expect(st.round!.trumpSuit).toBeNull();
     expect(placeBid(st, 2, 'sun').ok).toBe(true);
     // Qablak window offered to previous speaker (seat 1)
@@ -753,7 +753,7 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
   });
 
   it('Acceptance #1-#7 & #12: complete bidding, Qablak, Hokm2 deferred naming, doubling ladder, Sun double, and doubled-tie scoring', () => {
-    // --- Acceptance #1: R1 order (dealer right -> dealer last), 4 passes -> R2, 4 R2 wala -> redeal next dealer & no score change ---
+    // --- R1 order (dealer right -> dealer last), 4 passes -> R2, 4 R2 wala -> redeal next dealer & no score change ---
     const s1 = createMatchState('acc-1', makePlayers(), { enableDeckCut: false });
     startMatch(s1, () => 0.42);
     s1.scoreUs = 42;
@@ -765,7 +765,7 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
     expect(placeBid(s1, 2, 'pass').ok).toBe(true);
     expect(s1.round!.turnSeat).toBe(3);
     expect(placeBid(s1, 3, 'pass').ok).toBe(true);
-    expect(s1.round!.turnSeat).toBe(0); // dealer speaks last!
+    expect(s1.round!.turnSeat).toBe(0); // dealer speaks last
     expect(placeBid(s1, 0, 'pass').ok).toBe(true);
     expect(s1.phase).toBe('bidding_r2');
     expect(s1.round!.biddingPhase).toBe('r2_fresh');
@@ -774,22 +774,22 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
     expect(placeBid(s1, 2, 'wala').ok).toBe(true);
     expect(placeBid(s1, 3, 'wala').ok).toBe(true);
     expect(placeBid(s1, 0, 'wala').ok).toBe(true);
-    // Redeal with next dealer (seat 1), scores unchanged!
+    // Redeal with next dealer (seat 1), scores unchanged
     expect(s1.phase).toBe('bidding_r1');
     expect(s1.round!.dealerSeat).toBe(1);
     expect(s1.round!.turnSeat).toBe(2);
     expect(s1.scoreUs).toBe(42);
     expect(s1.scoreThem).toBe(31);
 
-    // --- Acceptance #2: R1 Hokm is NOT final; earlier passers ARE asked again wrapping around; Sun -> Qablak; Double -> settled + ladder (no confirm!) ---
+    // --- R1 Hokm is not final; earlier passers ARE asked again wrapping around; Sun -> Qablak; Double -> settled + ladder (no confirm) ---
     const s2a = createMatchState('acc-2a', makePlayers(), { enableDeckCut: false });
     startMatch(s2a, () => 0.42);
     expect(placeBid(s2a, 1, 'pass').ok).toBe(true); // seat 1 passes earlier
     expect(placeBid(s2a, 2, 'hokm').ok).toBe(true); // seat 2 bids Hokm
     expect(s2a.round!.biddingPhase).toBe('hokm_ask');
-    expect(s2a.round!.hokmAskQueue).toEqual([3, 0, 1]); // asks 3, then 0 (partner), then 1 (earlier passer!)
+    expect(s2a.round!.hokmAskQueue).toEqual([3, 0, 1]); // asks 3, then 0 (partner), then 1 (earlier passer)
     expect(placeBid(s2a, 3, 'pass').ok).toBe(true);
-    // Seat 0 is Hokm bidder's partner -> CANNOT double!
+    // Seat 0 is Hokm bidder's partner -> cannot double
     expect(getAllowedBidActions(s2a, 0).actions).not.toContain('double');
     expect(placeBid(s2a, 0, 'double').ok).toBe(false);
     expect(placeBid(s2a, 0, 'pass').ok).toBe(true);
@@ -800,44 +800,44 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
     expect(s2a.round!.mode).toBe('sun');
     expect(s2a.round!.buyerSeat).toBe(1);
 
-    // Opponent doubles during HOKM_ASK -> Hokm settles immediately, ladder starts, NO confirm turn!
+    // Opponent doubles during HOKM_ASK -> Hokm settles immediately, ladder starts, no confirm turn
     const s2b = createMatchState('acc-2b', makePlayers(), { enableDeckCut: false });
     startMatch(s2b, () => 0.42);
     s2b.round!.floorCard = createCard('hearts', 'K');
     expect(placeBid(s2b, 1, 'hokm').ok).toBe(true);
-    expect(placeBid(s2b, 2, 'double').ok).toBe(true); // opponent doubles during HOKM_ASK!
+    expect(placeBid(s2b, 2, 'double').ok).toBe(true); // opponent doubles during HOKM_ASK
     expect(s2b.phase).toBe('doubling');
     expect(s2b.round!.biddingPhase).toBe('double_open_choice');
     expect(s2b.round!.buyerSeat).toBe(1);
     expect(s2b.round!.doublerSeat).toBe(2);
-    expect(s2b.round!.turnSeat).toBe(2); // Doubler chooses open/closed!
+    expect(s2b.round!.turnSeat).toBe(2); // Doubler chooses open/closed
     expect(s2b.round!.hands[1]).toHaveLength(5);
 
-    // --- Acceptance #3: All 3 pass after Hokm -> Hokm bidder gets confirm_hokm/to_sun EVEN IF DEALER! ---
+    // --- All 3 pass after Hokm -> Hokm bidder gets confirm_hokm/to_sun even if DEALER ---
     const s3a = createMatchState('acc-3-dealer-confirm', makePlayers(), { enableDeckCut: false });
     startMatch(s3a, () => 0.42);
     s3a.round!.floorCard = createCard('clubs', 'Q');
     expect(placeBid(s3a, 1, 'pass').ok).toBe(true);
     expect(placeBid(s3a, 2, 'pass').ok).toBe(true);
     expect(placeBid(s3a, 3, 'pass').ok).toBe(true);
-    expect(placeBid(s3a, 0, 'hokm').ok).toBe(true); // Dealer (seat 0) buys Hokm!
+    expect(placeBid(s3a, 0, 'hokm').ok).toBe(true); // Dealer (seat 0) buys Hokm
     expect(placeBid(s3a, 1, 'pass').ok).toBe(true);
     expect(placeBid(s3a, 2, 'pass').ok).toBe(true);
     expect(placeBid(s3a, 3, 'pass').ok).toBe(true);
-    // REQUIRED even when Hokm bidder IS the dealer!
+    // Required even when Hokm bidder is the dealer
     expect(s3a.phase).toBe('bidding_hokm_confirm');
     expect(s3a.round!.biddingPhase).toBe('hokm_confirm');
     expect(s3a.round!.turnSeat).toBe(0);
     expect(getAllowedBidActions(s3a, 0).actions).toEqual(['confirm_hokm', 'to_sun']);
-    // Hokm2 NOT allowed in R1 confirm
+    // Hokm2 not allowed in R1 confirm
     expect(placeBid(s3a, 0, 'hokm2', 'spades').ok).toBe(false);
     expect(placeBid(s3a, 0, 'confirm_hokm').ok).toBe(true);
     expect(s3a.phase).toBe('playing');
     expect(s3a.round!.mode).toBe('hokm');
-    expect(s3a.round!.trumpSuit).toBe('clubs'); // floor suit!
+    expect(s3a.round!.trumpSuit).toBe('clubs'); // floor suit
     expect(s3a.round!.buyerSeat).toBe(0);
 
-    // Non-dealer Hokm -> all 3 pass -> confirm turn -> to_sun -> Sun buyer!
+    // Non-dealer Hokm -> all 3 pass -> confirm turn -> to_sun -> Sun buyer
     const s3b = createMatchState('acc-3-tosun', makePlayers(), { enableDeckCut: false });
     startMatch(s3b, () => 0.42);
     s3b.round!.floorCard = createCard('hearts', '9');
@@ -852,14 +852,14 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
     expect(s3b.round!.buyerSeat).toBe(1);
     expect(s3b.phase).toBe('playing');
 
-    // --- Acceptance #4: Qablak (earlier opponents by bid order, same shape: Sun->Sun & Ashkal->Ashkal with floor to thief's partner!) ---
+    // --- Qablak (earlier opponents by bid order, same shape: Sun->Sun & Ashkal->Ashkal with floor to thief's partner) ---
     const s4sun = createMatchState('acc-4-sun', makePlayers(), { enableDeckCut: false });
     startMatch(s4sun, () => 0.42);
     const floor4s = s4sun.round!.floorCard!;
     expect(placeBid(s4sun, 1, 'pass').ok).toBe(true);
     expect(placeBid(s4sun, 2, 'sun').ok).toBe(true);
     expect(s4sun.round!.biddingPhase).toBe('qablak');
-    expect(s4sun.round!.turnSeat).toBe(1); // previous speaker (opponent) ONLY!
+    expect(s4sun.round!.turnSeat).toBe(1); // previous speaker (opponent) only
     expect(placeBid(s4sun, 0, 'qablak').ok).toBe(false); // partner of caller cannot Qablak
     expect(placeBid(s4sun, 3, 'qablak').ok).toBe(false); // seat after caller cannot Qablak
     expect(placeBid(s4sun, 1, 'double').ok).toBe(false); // no other action in Qablak window
@@ -871,29 +871,29 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
     expect(s4sun.round!.ashkalUsed).toBe(false);
     expect(s4sun.round!.hands[1].some((c) => c.id === floor4s.id)).toBe(true);
 
-    // Ashkal stolen by Qablak -> stays Ashkal, floor card goes to THIEF'S PARTNER!
+    // Ashkal stolen by Qablak -> stays Ashkal, floor card goes to THIEF'S PARTNER
     const s4ash = createMatchState('acc-4-ashkal', makePlayers(), { enableDeckCut: false });
     startMatch(s4ash, () => 0.42);
     // Replace floor card with an Ace not already in hands (test no invented rank!=A restriction)
     const floor4a = s4ash.round!.floorCard!;
     expect(placeBid(s4ash, 1, 'pass').ok).toBe(true);
     expect(placeBid(s4ash, 2, 'pass').ok).toBe(true);
-    // Seat 3 = prevSeat(dealer 0) calls Ashkal!
+    // Seat 3 = prevSeat(dealer 0) calls Ashkal
     expect(placeBid(s4ash, 3, 'ashkal').ok).toBe(true);
     expect(s4ash.round!.biddingPhase).toBe('qablak');
-    expect(s4ash.round!.turnSeat).toBe(2); // seat 2 spoke immediately before seat 3!
-    expect(placeBid(s4ash, 2, 'qablak').ok).toBe(true); // seat 2 steals Ashkal!
+    expect(s4ash.round!.turnSeat).toBe(2); // seat 2 spoke immediately before seat 3
+    expect(placeBid(s4ash, 2, 'qablak').ok).toBe(true); // seat 2 steals Ashkal
     expect(s4ash.round!.turnSeat).toBe(1); // seat 1 outranks seat 2, so it is still asked
     declineQablak(s4ash);
     expect(s4ash.phase).toBe('playing');
     expect(s4ash.round!.mode).toBe('sun');
     expect(s4ash.round!.buyerSeat).toBe(2);
     expect(s4ash.round!.ashkalUsed).toBe(true);
-    // Thief is seat 2 -> thief's partner is seat 0 -> floor card MUST be in seat 0's hand!
+    // Thief is seat 2 -> thief's partner is seat 0 -> floor card must be in seat 0's hand
     expect(s4ash.round!.hands[0].some((c) => c.id === floor4a.id)).toBe(true);
     expect(s4ash.round!.hands[2].some((c) => c.id === floor4a.id)).toBe(false);
 
-    // --- Acceptance #5: Hokm2 unnamed at bid time; opponents double without knowing suit; deferred 3-suit naming (floor suit rejected!) ---
+    // --- Hokm2 unnamed at bid time; opponents double without knowing suit; deferred 3-suit naming (floor suit rejected) ---
     const s5 = createMatchState('acc-5-hokm2', makePlayers(), { enableDeckCut: false });
     startMatch(s5, () => 0.42);
     s5.round!.floorCard = createCard('hearts', '10');
@@ -902,15 +902,15 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
     expect(placeBid(s5, 3, 'pass').ok).toBe(true);
     expect(placeBid(s5, 0, 'pass').ok).toBe(true);
     expect(placeBid(s5, 1, 'hokm2').ok).toBe(true);
-    // No suit stored at bid time!
+    // No suit stored at bid time
     expect(s5.round!.tentativeHokmSuit).toBeNull();
     expect(s5.round!.trumpSuit).toBeNull();
-    // Opponent (seat 2) doubles WITHOUT seeing the suit!
+    // Opponent (seat 2) doubles without seeing the suit
     expect(placeBid(s5, 2, 'double').ok).toBe(true);
     expect(s5.round!.biddingPhase).toBe('double_open_choice');
     expect(s5.round!.trumpSuit).toBeNull();
     expect(placeBid(s5, 2, 'hokm_close').ok).toBe(true);
-    // R2 Hokm2 buyer after Double sees 3 suits + Triple; there is NO Pass button.
+    // R2 Hokm2 buyer after Double sees 3 suits + Triple; there is no Pass button.
     expect(s5.round!.biddingPhase).toBe('triple');
     expect(getAllowedBidActions(s5, 1).actions).toEqual(['name_suit', 'triple']);
     expect(getAllowedBidActions(s5, 1).suits).toEqual(['spades', 'clubs', 'diamonds']);
@@ -945,7 +945,7 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
     expect(s5final.round!.doubleLevel).toBe(3);
     expect(s5final.round!.hokmOpenMode).toBe('open');
 
-    // Undoubled Hokm2 allows To Sun in hokm2_suit!
+    // Undoubled Hokm2 allows To Sun in hokm2_suit
     const s5b = createMatchState('acc-5-hokm2-tosun', makePlayers(), { enableDeckCut: false });
     startMatch(s5b, () => 0.42);
     for (const s of [1, 2, 3, 0] as Seat[]) placeBid(s5b, s, 'pass');
@@ -959,42 +959,42 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
     expect(s5b.phase).toBe('playing');
     expect(s5b.round!.mode).toBe('sun');
 
-    // --- Acceptance #6: Exact Doubling Ladder (doubler open/closed, buyer forced-open Triple, doubler Four + open/closed, buyer forced-open Qahwa, partner NEVER asked!) ---
+    // --- Exact Doubling Ladder (doubler open/closed, buyer forced-open Triple, doubler Four + open/closed, buyer forced-open Qahwa, partner never asked) ---
     const s6 = createMatchState('acc-6-ladder', makePlayers(), { enableDeckCut: false });
     startMatch(s6, () => 0.42);
     s6.round!.floorCard = createCard('spades', 'J');
     expect(placeBid(s6, 1, 'hokm').ok).toBe(true);
     expect(placeBid(s6, 2, 'pass').ok).toBe(true);
     expect(placeBid(s6, 3, 'pass').ok).toBe(true); // partner of buyer
-    expect(placeBid(s6, 0, 'double').ok).toBe(true); // seat 0 doubles!
+    expect(placeBid(s6, 0, 'double').ok).toBe(true); // seat 0 doubles
     expect(s6.round!.biddingPhase).toBe('double_open_choice');
     expect(s6.round!.doublerSeat).toBe(0);
-    // Buyer (seat 1) CANNOT choose open/closed after Double — ONLY doubler (seat 0)!
+    // Buyer (seat 1) cannot choose open/closed after Double — only doubler (seat 0)
     expect(placeBid(s6, 1, 'hokm_open').ok).toBe(false);
     expect(placeBid(s6, 0, 'hokm_close').ok).toBe(true);
     expect(s6.round!.hokmOpenMode).toBe('closed');
     expect(s6.round!.biddingPhase).toBe('triple');
     expect(s6.round!.turnSeat).toBe(1);
-    // Partner (seat 3) CANNOT triple!
+    // Partner (seat 3) cannot triple
     expect(placeBid(s6, 3, 'triple').ok).toBe(false);
-    // Buyer calls Triple -> FORCED OPEN (no open/closed choice!)
+    // Buyer calls Triple -> forced open (no open/closed choice)
     expect(placeBid(s6, 1, 'triple').ok).toBe(true);
     expect(s6.round!.doubleLevel).toBe(3);
     expect(s6.round!.hokmOpenMode).toBe('open');
     expect(s6.round!.biddingPhase).toBe('four');
-    expect(s6.round!.turnSeat).toBe(0); // strictly original doubler (seat 0)!
-    expect(placeBid(s6, 2, 'four').ok).toBe(false); // doubler's partner rejected!
-    // Doubler calls Four -> enters four_open_choice so doubler chooses open/closed again!
+    expect(s6.round!.turnSeat).toBe(0); // original doubler (seat 0)
+    expect(placeBid(s6, 2, 'four').ok).toBe(false); // doubler's partner rejected
+    // Doubler calls Four -> enters four_open_choice so doubler chooses open/closed again
     expect(placeBid(s6, 0, 'four').ok).toBe(true);
     expect(s6.round!.doubleLevel).toBe(4);
     expect(s6.round!.biddingPhase).toBe('four_open_choice');
     expect(s6.round!.turnSeat).toBe(0);
-    expect(placeBid(s6, 0, 'hokm_close').ok).toBe(true); // latest choice stands!
+    expect(placeBid(s6, 0, 'hokm_close').ok).toBe(true); // latest choice stands
     expect(s6.round!.hokmOpenMode).toBe('closed');
     expect(s6.round!.biddingPhase).toBe('qahwa');
     expect(s6.round!.turnSeat).toBe(1);
-    expect(placeBid(s6, 3, 'qahwa').ok).toBe(false); // buyer's partner rejected!
-    // Buyer calls Qahwa -> FORCED OPEN + deals 5->8 cards!
+    expect(placeBid(s6, 3, 'qahwa').ok).toBe(false); // buyer's partner rejected
+    // Buyer calls Qahwa -> forced open + deals 5->8 cards
     expect(placeBid(s6, 1, 'qahwa').ok).toBe(true);
     expect(s6.round!.doubleLevel).toBe('gahwa');
     expect(s6.round!.hokmOpenMode).toBe('open');
@@ -1003,7 +1003,7 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
       expect(s6.round!.hands[seat]).toHaveLength(8);
     }
 
-    // Decline at Four keeps ×3 OPEN; decline at Qahwa keeps ×4 with Four's closed choice
+    // Decline at Four keeps ×3 open; decline at Qahwa keeps ×4 with Four's closed choice
     const s6dec = createMatchState('acc-6-decline', makePlayers(), { enableDeckCut: false });
     startMatch(s6dec, () => 0.42);
     placeBid(s6dec, 1, 'hokm');
@@ -1017,18 +1017,18 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
     expect(s6dec.round!.doubleLevel).toBe(4);
     expect(s6dec.round!.hokmOpenMode).toBe('closed');
 
-    // --- Acceptance #7: Sun doubling ONLY when buyer >= 100 AND defender < 100; single ×2; no triple/four/qahwa ---
+    // --- Sun doubling only when buyer >= 100 and defender < 100; single ×2; no triple/four/qahwa ---
     const s7no = createMatchState('sun-double-blocked', makePlayers(), { enableDeckCut: false, sunDoubleAt100Only: true });
     startMatch(s7no, () => 0.42);
     s7no.scoreUs = 110;
-    s7no.scoreThem = 105; // both >= 100 -> NO Sun double
+    s7no.scoreThem = 105; // both >= 100 -> no Sun double
     expect(placeBid(s7no, 1, 'sun').ok).toBe(true);
     expect(s7no.phase).toBe('playing');
 
     const s7ok = createMatchState('sun-double-ok', makePlayers(), { enableDeckCut: false, sunDoubleAt100Only: true });
     startMatch(s7ok, () => 0.42);
     s7ok.scoreThem = 112;
-    s7ok.scoreUs = 64; // buyer 'them' >= 100, defender 'us' < 100 -> allowed!
+    s7ok.scoreUs = 64; // buyer 'them' >= 100, defender 'us' < 100 -> allowed
     expect(placeBid(s7ok, 1, 'sun').ok).toBe(true);
     expect(s7ok.phase).toBe('doubling');
     expect(s7ok.round!.biddingPhase).toBe('sun_double');
@@ -1057,7 +1057,7 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
     expect(placeBid(s7pass, 0, 'pass').ok).toBe(true);
     expect(s7pass.phase).toBe('playing');
 
-    // --- Acceptance #12: Doubled abnat tie -> doubling team LOSES (Hokm 81-81 & Sun 65-65); projects added AFTER multiplier ---
+    // --- Doubled abnat tie -> doubling team loses (Hokm 81-81 & Sun 65-65); projects added after multiplier ---
     const hokmTie = computeRoundSummary({
       roundNumber: 1,
       mode: 'hokm',
@@ -1081,7 +1081,7 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
       scoreThemBefore: 0,
       targetScore: 152,
     });
-    // Doubling team ('them') loses the tie -> buyer ('us') wins 16*2 + 2 (sira after multiplier) = 34!
+    // Doubling team ('them') loses the tie -> buyer ('us') wins 16*2 + 2 (sira after multiplier) = 34
     expect(hokmTie.pointsUs).toBe(34);
     expect(hokmTie.pointsThem).toBe(0);
 
@@ -1106,7 +1106,7 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
       scoreThemBefore: 60,
       targetScore: 152,
     });
-    // Doubling team ('them') loses Sun tie -> buyer ('us') wins 26*2 = 52!
+    // Doubling team ('them') loses Sun tie -> buyer ('us') wins 26*2 = 52
     expect(sunTie.pointsUs).toBe(52);
     expect(sunTie.pointsThem).toBe(0);
 
@@ -1129,7 +1129,7 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
     expect(lastRes.isLastTrick).toBe(true);
     expect(s5hold.phase).toBe('playing');
     expect(s5hold.round!.awaitingLastTrickFinalize).toBe(true);
-    // Bot MUST NOT crash or try to play when awaitingLastTrickFinalize / empty hand!
+    // Bot must not crash or try to play when awaitingLastTrickFinalize / empty hand
     expect(chooseBotAction(s5hold, s5hold.round!.turnSeat)).toEqual({ kind: 'none' });
     expect(finalizePendingLastTrick(s5hold).ok).toBe(true);
     expect(s5hold.phase).toBe('round_over');
@@ -1142,7 +1142,7 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
     }
   });
 
-  it('partner can ALWAYS override friend Hokm/Hokm2 with Sun (all dealers) and Ashkal (when dealer or dealer-left)', () => {
+  it('partner can always override friend Hokm/Hokm2 with Sun (all dealers) and Ashkal (when dealer or dealer-left)', () => {
     for (const dealer of [0, 1, 2, 3] as Seat[]) {
       // R1 Hokm by friend (seat 2), partner is seat 0
       const r1Sun = createMatchState(`partner-r1-sun-${dealer}`, makePlayers(), { enableDeckCut: false });
@@ -1154,7 +1154,7 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
       }
       expect(placeBid(r1Sun, 2, 'hokm').ok).toBe(true);
       expect(r1Sun.round!.biddingPhase).toBe('hokm_ask');
-      // Opponent seat 3 passes -> turn arrives at seat 0 (friend's partner, even if seat 0 passed earlier!)
+      // Opponent seat 3 passes -> turn arrives at seat 0 (friend's partner, even if seat 0 passed earlier)
       expect(placeBid(r1Sun, 3, 'pass').ok).toBe(true);
       expect(r1Sun.round!.turnSeat).toBe(0);
 
@@ -1168,7 +1168,7 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
         expect(allowed.actions).not.toContain('ashkal');
       }
 
-      // Partner overrides friend's Hokm with Sun!
+      // Partner overrides friend's Hokm with Sun
       expect(placeBid(r1Sun, 0, 'sun').ok).toBe(true);
       declineQablak(r1Sun);
       expect(r1Sun.phase).toBe('playing');
@@ -1214,10 +1214,10 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
     }
   });
 
-  it('placeDoubleAction strictly rejects unknown actions, invalid openMode, and fresh bidding phases', () => {
+  it('placeDoubleAction rejects unknown actions, invalid openMode, and fresh bidding phases', () => {
     const state = createMatchState('double-validation', makePlayers(), { enableDeckCut: false });
     startMatch(state, () => 0.42);
-    // Fresh R1 bidding (r1_fresh) must NEVER accept placeDoubleAction, not even pass
+    // Fresh R1 bidding (r1_fresh) must never accept placeDoubleAction, not even pass
     expect(state.round!.biddingPhase).toBe('r1_fresh');
     expect(placeDoubleAction(state, 1, 'pass').ok).toBe(false);
     expect(placeDoubleAction(state, 1, 'double').ok).toBe(false);

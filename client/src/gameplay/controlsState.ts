@@ -21,7 +21,7 @@ export interface ControlLocalState {
   sawaConfirmation?: boolean;
   /** Local one-shot manual Ekka arming for Free Hokm lead plays. */
   manualEkkaArmed?: boolean;
-  /** Open trays driven strictly alongside authoritative gates (no stale timers!). */
+  /** Open trays driven alongside authoritative gates (no stale timers). */
   catchPanelOpen?: boolean;
   projectsPanelOpen?: boolean;
   sawaPanelOpen?: boolean;
@@ -60,7 +60,7 @@ export interface BiddingControlsState {
 export interface PlayingControlsState {
   visible: boolean;
   catchButton: {
-    /** Visible ONLY in Free/Qayd mode for seated human. Guided mode has NO Catch entry point. */
+    /** Visible only in Free/Qayd mode for seated human. Guided mode has no Catch entry point. */
     visible: boolean;
     enabled: boolean;
   };
@@ -91,7 +91,7 @@ export interface PlayingControlsState {
 export interface HandPlayabilityState {
   canPlayCardNow: boolean;
   canPreSelectCard: boolean;
-  /** Dimmed card IDs (Guided mode illegal cards only, also while pre-selecting; Free mode NEVER dims based on legality). */
+  /** Dimmed card IDs (Guided mode illegal cards only, also while pre-selecting; Free mode never dims based on legality). */
   dimmedCardIds: string[];
   playableCardIds: string[];
 }
@@ -284,8 +284,8 @@ function buildBiddingButtons(
 
 /**
  * Validates whether a pre-selected bid (`تحديد شراء مسبق`) may safely fire when viewer's turn arrives.
- * Guarantees predetermination NEVER fires an invalid action and NEVER skips Qablak, Hokm confirm,
- * Hokm2 suit naming, HOKM_ASK, or any doubling ladder step!
+ * Guarantees predetermination never fires an invalid action and never skips Qablak, Hokm confirm,
+ * Hokm2 suit naming, HOKM_ASK, or any doubling ladder step
  */
 export function isPlannedBidStillValid(
   match: ClientMatchView,
@@ -313,8 +313,8 @@ export function isPlannedBidStillValid(
 }
 
 /**
- * SINGLE authoritative pure UI control selector (bidding + playing buttons).
- * Recomputed on every authoritative `game:state` update and after EVERY single card play (1st/2nd/3rd/4th).
+ * Single authoritative pure UI control selector (bidding + playing buttons).
+ * Recomputed on every authoritative `game:state` update and after every single card play (1st/2nd/3rd/4th).
  * Zero timers, zero scattered component predicates, zero hidden-information leaks.
  */
 export function computeTableControlsState(
@@ -366,8 +366,8 @@ export function computeTableControlsState(
         buttons: buildBiddingButtons(allowed.actions, allowed.suits, round.biddingPhase),
       };
     } else if (local?.biddingPredetermination) {
-      // Optional user preference (`تحديد شراء مسبق`): ONLY allow pre-highlighting in fresh R1/R2
-      // if the viewer has NOT spoken yet in that round. Never pre-select Qablak/confirm/ladder!
+      // Optional user preference (`تحديد شراء مسبق`): only allow pre-highlighting in fresh R1/R2
+      // if the viewer has not spoken yet in that round. Never pre-select Qablak/confirm/ladder
       const isAshkalSeat =
         (viewer === round.dealerSeat || viewer === prevSeat(round.dealerSeat)) &&
         // `isAshkalAvailable` helper (used only by ShowPredetermineBid) also excludes
@@ -446,14 +446,14 @@ export function computeTableControlsState(
     pendingSawa !== null &&
     teamOf(pendingSawa.seat) !== teamOf(viewer);
 
-  // Catch button (`قيدها`): Free/Qayd mode ONLY! Guided mode hides the entry point completely.
+  // Catch button (`قيد`): Free/Qayd mode only. Guided mode hides the entry point completely.
   const catchVisible =
     inPlayOrSawa && isFreeMode && round !== null && !round.qaydResult;
   const catchEnabled =
     catchVisible &&
     ((match.phase === 'playing' && totalPlayedCards > 0) || opponentPendingSawa);
 
-  // Projects button (`المشاريع`): Trick 1 ONLY before viewer plays their 1st card; hidden Trick 2+.
+  // Projects button (`المشاريع`): Trick 1 only before viewer plays their 1st card; hidden Trick 2+.
   const viewerPlayedInTrick = Boolean(
     round?.currentTrick.some((p) => p.seat === viewer)
   );
@@ -467,7 +467,7 @@ export function computeTableControlsState(
   const projectsEnabled = projectsVisible;
 
   // Sawa (`سوا`): online seated human, leading a trick (currentTrick empty).
-  // If >4 cards: clickable to display the exact localized error message without emitting `game:sawa`!
+  // If >4 cards: clickable to display the exact localized error message without emitting `game:sawa`
   const isLeadTurn =
     isPlayingLive &&
     !trickRevealActive &&
@@ -577,7 +577,7 @@ export function computeTableControlsState(
     playableCardIds,
   };
 
-  // --- 4. PANELS (pure authoritative visibility — zero stale timers!) ---
+  // --- 4. Panels ---
   const catchButtons = computeCatchButtonsState(match);
   const catchPanelOpen = Boolean(local?.catchPanelOpen) && catchEnabled;
   const projectsPanelOpen =

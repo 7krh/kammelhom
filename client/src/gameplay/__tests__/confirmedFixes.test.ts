@@ -193,7 +193,7 @@ describe('1. Voices', () => {
 });
 
 describe('2. Exact Three-Button Qayd Catching Panel State Machine', () => {
-  it('enables Wrong Sawa ONLY during sawa_pending called by an opponent', () => {
+  it('enables Wrong Sawa only during sawa_pending called by an opponent', () => {
     const noSawa = computeCatchButtonsState(makeMockMatch({ currentTrickLen: 1 }));
     expect(noSawa.wrongSawaEnabled).toBe(false);
 
@@ -203,7 +203,7 @@ describe('2. Exact Three-Button Qayd Catching Panel State Machine', () => {
     );
     expect(partnerSawa.wrongSawaEnabled).toBe(false);
 
-    // Opponent (seat 1) called Sawa -> enabled!
+    // Opponent (seat 1) called Sawa -> enabled
     const oppSawa = computeCatchButtonsState(
       makeMockMatch({ phase: 'sawa_pending', pendingSawaSeat: 1 })
     );

@@ -189,8 +189,8 @@ export const SCENARIOS: Scenario[] = [
       return { snaps: [...snaps, clone(s)] };
     } },
 
-  { id: 'qayd-right', group: 'قيدها', label: 'You catch a cheat', slots: ['qayd-open', 'qayd-win', 'card-pick'], record: () => qayd(true) },
-  { id: 'qayd-wrong', group: 'قيدها', label: 'You accuse wrongly', slots: ['qayd-open', 'qayd-fail', 'card-pick'], record: () => qayd(false) },
+  { id: 'qayd-right', group: 'قيد', label: 'You catch a cheat', slots: ['qayd-open', 'qayd-win', 'card-pick'], record: () => qayd(true) },
+  { id: 'qayd-wrong', group: 'قيد', label: 'You accuse wrongly', slots: ['qayd-open', 'qayd-fail', 'card-pick'], record: () => qayd(false) },
 
   { id: 'round-win', group: 'Results', label: 'You win the round', slots: ['round-win'], record: () => lastOf(3, find(playedOut(true))) },
   { id: 'round-lose', group: 'Results', label: 'You lose the round', slots: ['round-lose'], record: () => lastOf(3, find(playedOut(false))) },

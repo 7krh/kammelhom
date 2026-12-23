@@ -91,7 +91,7 @@ function finalizeQaydResolution(
   state.scoreThem = summary.totalThemAfter;
   state.history.push(summary);
   // Stay in `qayd_verdict` so all 4 players see verdict screen (`نتيجة القيد: صحيح / خاطئ`)
-  // with pink offending card + green proof card + `إغلاق` button before opening `النشرة`!
+  // with pink offending card + green proof card + `إغلاق` button before opening `النشرة`
   state.phase = 'qayd_verdict';
 
   pushCallout(
@@ -103,7 +103,7 @@ function finalizeQaydResolution(
 }
 
 /**
- * Opens `اكشف الورق` Qayd inspection modal, pausing the round and REVEALING ALL 4 HANDS.
+ * Opens `اكشف الورق` Qayd inspection modal, pausing the round and revealing all 4 HANDS.
  * Only permitted in Free (`qayd`) mode during `playing` once >= 1 card has been played.
  */
 export function openQayd(state: MatchState, accuserSeat: Seat): { ok: boolean; error?: string } {
@@ -138,7 +138,7 @@ export function openQayd(state: MatchState, accuserSeat: Seat): { ok: boolean; e
 
 /**
  * Resolves a Qayd review timeout (or explicit "no cheat found" close) when `اكشف الورق` was opened.
- * Because all 4 hidden hands were already exposed, failing to prove a violation results in a False Qayd!
+ * Because all 4 hidden hands were already exposed, failing to prove a violation results in a False Qayd
  */
 export function resolveQaydNoCheat(
   state: MatchState,
@@ -161,7 +161,7 @@ export function resolveQaydNoCheat(
 }
 
 /**
- * Cancels an open Qayd session ONLY when explicitly needed by internal callers.
+ * Cancels an open Qayd session only when explicitly needed by internal callers.
  */
 export function cancelQayd(
   state: MatchState,
@@ -175,7 +175,7 @@ export function cancelQayd(
   if (!forceTimeout && round.qaydSession.accuserSeat !== seat) {
     return { ok: false, error: 'فقط طالب القيد يمكنه الإغلاق' };
   }
-  // Because `اكشف الورق` revealed all 4 hidden hands, resolve as false Qayd (`لا يوجد غش`) rather than allowing free peeking!
+  // Because `اكشف الورق` revealed all 4 hidden hands, resolve as false Qayd (`لا يوجد غش`) rather than allowing free peeking
   resolveQaydNoCheat(state, round.qaydSession.accuserSeat);
   return { ok: true };
 }
@@ -196,7 +196,7 @@ export function dismissQaydVerdict(state: MatchState): { ok: boolean } {
  * Verifies a submitted `اكشف الورق` Qayd claim
  * against the authoritative server violation ledger:
  * - Card 1 (Pink / `playedCardId`): the offending play in `trickIndex` by `offenderSeat`
- * - Card 2 (Green / `proofCardId`): the proof card from a later trick OR from `offenderSeat`'s revealed hand
+ * - Card 2 (Green / `proofCardId`): the proof card from a later trick or from `offenderSeat`'s revealed hand
  *   (proving they held the required suit / trump / higher trump / non-trump card).
  * - Violation Type (`قاطع` / `ربع في الدبل` / `ما كبر بحكم` / `ما دق بحكم`).
  */
@@ -309,7 +309,7 @@ export function submitWrongEkkaQayd(
 
 /**
  * Direct `سوا خطأ` Qayd (`تقييد سوا`):
- * Allowed ONLY when an opponent called Sawa (`state.phase === 'sawa_pending'`).
+ * Allowed only when an opponent called Sawa (`state.phase === 'sawa_pending'`).
  * Checks whether the Sawa caller was genuinely guaranteed to win all remaining tricks.
  */
 export function challengePendingSawa(

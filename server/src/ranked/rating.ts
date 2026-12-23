@@ -2,7 +2,7 @@ import type { RankId } from '@kammelhom/engine';
 
 /**
  * Weng-Lin rating (Bradley-Terry, full pairs). The formulas and why these numbers were chosen:
- * docs/architecture/accounts-and-ranked.md, section 9.
+ * docs/architecture/accounts-and-ranked.md.
  */
 export interface Skill {
   /** The estimate. */

@@ -10,7 +10,7 @@ interface ReferenceStageProps {
 
 /**
  * Renders the game into a fixed-size design canvas
- * (1080x1920 Phone Portrait OR 2560x1920 Tablet/Desktop Landscape),
+ * (1080x1920 Phone Portrait or 2560x1920 Tablet/Desktop Landscape),
  * observed via ResizeObserver and uniformly scaled with
  * `scale = Math.min(availableWidth / designWidth, availableHeight / designHeight)`.
  * Respects mobile safe-area insets and fills letterbox margins cleanly without stretching.
@@ -65,7 +65,7 @@ export const ReferenceStage: React.FC<ReferenceStageProps> = ({
         paddingRight: 'env(safe-area-inset-right, 0px)',
       }}
     >
-      {/* Seamless warm Kammelhom Majlis cream backdrop across full viewport (no dark grey letterbox bars!) */}
+      {/* Cream background across full viewport (no dark grey letterbox bars) */}
       <div
         className="pointer-events-none absolute inset-0"
         style={{

@@ -55,7 +55,7 @@ export interface SiteConfig {
 export interface ProblemReport {
   kind: 'bug' | 'idea' | 'crash';
   text: string;
-  /** Filled in by the game and shown to the player before sending. */
+  /** Filled in by the game. */
   details: { version: string; screen: string; language: string; device: string; error?: string };
 }
 

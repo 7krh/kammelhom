@@ -10,7 +10,7 @@ import {
 import { soundEngine } from './sounds';
 
 /**
- * Maps server-accepted callouts strictly to the seat's locked named Baloot actor clip
+ * Maps server-accepted callouts to the seat's locked voice clip
  * and the matching sound effects.
  * Never fires on hover/pointer-down.
  */

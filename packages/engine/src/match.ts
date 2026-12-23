@@ -84,8 +84,8 @@ function addCallout(
 }
 
 /**
- * Returns any cards in `card.suit` strictly stronger than `card` (in non-trump Sun order)
- * that have NOT yet been played in earlier tricks or the current trick.
+ * Returns any cards in `card.suit` stronger than `card` (in non-trump Sun order)
+ * that have not yet been played in earlier tricks or the current trick.
  * If empty (and `card.suit !== trumpSuit`), `card` is a true Ekka (أكة — live master of its suit).
  */
 export function getHigherUnplayedNonTrumpCards(card: Card, round: RoundState): Card[] {
@@ -288,11 +288,11 @@ export function performDeckCut(
 
 /**
  * Ashkal (`أشكل`): Sun variant where the buyer gives the floor card to their partner.
- * Allowed ONLY to the dealer or the player to the dealer's left (`prevSeat(dealer)`).
+ * Allowed only to the dealer or the player to the dealer's left (`prevSeat(dealer)`).
  *
  * Ashkal is offered to those seats in R1 fresh,
  * R2 fresh, answers to a Hokm call, and Qablak windows.
- * The live state tables do NOT check floor rank; only the predetermination helper
+ * The live state tables do not check floor rank; only the predetermination helper
  * An Ace floor card also rules it out.
  */
 export function canBidAshkal(state: MatchState, seat: Seat): boolean {
@@ -381,7 +381,7 @@ export function getAllowedBidActions(state: MatchState, seat: Seat): AllowedBidd
       if (canBidAshkal(state, seat)) {
         actions.push('ashkal');
       }
-      // Only opposing team of Hokm bidder may Double during HOKM_ASK (never partner!).
+      // Only opposing team of Hokm bidder may Double during HOKM_ASK (never partner).
       if (round.hokmBidderSeat !== null && teamOf(seat) !== teamOf(round.hokmBidderSeat)) {
         actions.push('double');
       }
@@ -545,9 +545,9 @@ function settleSunOrAshkal(
 /**
  * Opens the Qablak (`قبلك`) window after a non-buyer Sun/Ashkal.
  *
- * Priority follows bid order (dealer's right first, dealer last): every opponent EARLIER than the
+ * Priority follows bid order (dealer's right first, dealer last): every opponent earlier than the
  * caller is asked, highest priority first. A seat that takes it becomes the new caller, so an even
- * earlier opponent may take it in turn. The caller's order strictly decreases, so the chain ends.
+ * earlier opponent may take it in turn. The caller's order decreases, so the chain ends.
  * With nobody left to ask, the buy settles. Buyer ToSun never opens this window.
  */
 function enterSunOrAshkalWithQablak(
@@ -614,7 +614,7 @@ function finishHokmDoublingLadder(state: MatchState): void {
  * - after a Double the buyer sees [3 suits] + Triple (no Pass);
  * - after Four the buyer sees [3 suits] + Qahwa (no Pass);
  * - after Qahwa / after the ladder ends the buyer sees [3 suits] only.
- * Choosing a suit settles Hokm at the CURRENT double level/open mode and ends the ladder.
+ * Choosing a suit settles Hokm at the current double level/open mode and ends the ladder.
  * That is intentionally different from R1 Hokm, whose trump is fixed to the floor suit.
  */
 function settleHokm2Suit(
@@ -755,7 +755,7 @@ export function placeBid(
       return { ok: false, error: 'أشكل متاح للموزع أو اللاعب على يسار الموزع فقط' };
     }
 
-    // IMPORTANT: Hokm2 is UNNAMED at bid time (do NOT store suit yet!)
+    // Important: Hokm2 is unnamed at bid time (do not store suit yet)
     round.bids.push({ seat, round: 2, action: norm });
     round.r2FreshCount += 1;
 
@@ -775,7 +775,7 @@ export function placeBid(
       round.hokmBidderSeat = seat;
       round.hokm2Pending = true;
       round.tentativeHokmSeat = seat;
-      round.tentativeHokmSuit = null; // unnamed until hokm2_suit!
+      round.tentativeHokmSuit = null; // unnamed until hokm2_suit
       round.trumpSuit = null;
       round.hokmAskQueue = [nextSeat(seat), partnerOf(seat), prevSeat(seat)];
       round.biddingPhase = 'hokm_ask';
@@ -823,7 +823,7 @@ export function placeBid(
       if (teamOf(seat) === teamOf(hokmBidder)) {
         return { ok: false, error: 'لا يمكن لخوي المشتري تدبيل الحكم' };
       }
-      // Double SETTLES Hokm immediately (no buyer confirm turn!) and enters open/closed choice for doubler!
+      // Double settles Hokm immediately (no buyer confirm turn) and enters open/closed choice for doubler
       round.bids.push({ seat, round: round.biddingRound, action: 'double' });
       round.mode = 'hokm';
       round.buyerSeat = hokmBidder;
@@ -855,7 +855,7 @@ export function placeBid(
         state.phase = 'bidding_r2';
         round.turnSeat = hokmBidder;
       } else {
-        // All 3 passed after R1 Hokm -> REQUIRED Hokm buyer confirmation turn EVEN IF DEALER!
+        // All 3 passed after R1 Hokm -> required Hokm buyer confirmation turn even if DEALER
         round.biddingPhase = 'hokm_confirm';
         state.phase = 'bidding_hokm_confirm';
         round.turnSeat = hokmBidder;
@@ -866,7 +866,7 @@ export function placeBid(
     return { ok: false, error: 'يمكنك فقط اختيار صن أو دبل (للخصم) أو بس/ولا' };
   }
 
-  // --- 4. HOKM_BUYER_CONFIRM (R1 only, exclusive to hokmBidderSeat, REQUIRED even if dealer!) ---
+  // --- 4. HOKM_BUYER_CONFIRM (R1 only, exclusive to hokmBidderSeat, required even if dealer) ---
   if (bp === 'hokm_confirm') {
     if (seat !== round.hokmBidderSeat) {
       return { ok: false, error: 'فقط مشتري الحكم يمكنه التأكيد أو قلبها صن' };
@@ -892,7 +892,7 @@ export function placeBid(
     if (norm === 'to_sun') {
       round.bids.push({ seat, round: 1, action: 'to_sun' });
       addCallout(state, seat, 'يقلب صن!', 'bid');
-      // ToSun by the current buyer does NOT open a BeforeSun/Qablak
+      // ToSun by the current buyer does not open a BeforeSun/Qablak
       // window. Only a non-buyer Sun/Ashkal call triggers the BeforeSun window.
       settleSunOrAshkal(state, seat, false);
       return { ok: true };
@@ -939,7 +939,7 @@ export function placeBid(
     return { ok: false, error: 'في نافذة قبلك يمكنك فقط اختيار قبلك أو بس' };
   }
 
-  // --- 6. DOUBLE_OPEN_CHOICE (STRICTLY doublerSeat chooses `دبل مفتوح` / `دبل مقفل`) ---
+  // --- 6. DOUBLE_OPEN_CHOICE (doublerSeat chooses `دبل مفتوح` / `دبل مقفل`) ---
   if (bp === 'double_open_choice') {
     if (seat !== round.doublerSeat) {
       return { ok: false, error: 'فقط المدبّل يحدد دبل مفتوح أو مقفل' };
@@ -952,14 +952,14 @@ export function placeBid(
     round.bids.push({ seat, round: round.biddingRound, action });
     addCallout(state, seat, action === 'hokm_open' ? 'دبل مفتوح' : 'دبل مقفل', 'double');
 
-    // Next: buyerSeat ONLY decides Triple (`ثري`) or decline
+    // Next: buyerSeat only decides Triple (`ثري`) or decline
     round.biddingPhase = 'triple';
     round.turnSeat = round.buyerSeat!;
     round.doubleTurnSeat = round.buyerSeat!;
     return { ok: true };
   }
 
-  // --- 7. TRIPLE (STRICTLY buyerSeat ONLY — forced OPEN if called!) ---
+  // --- 7. TRIPLE (buyerSeat only — forced open if called) ---
   if (bp === 'triple') {
     if (seat !== round.buyerSeat) {
       return { ok: false, error: 'فقط المشتري يحق له طلب ثري' };
@@ -970,10 +970,10 @@ export function placeBid(
     }
     if (action === 'triple') {
       round.doubleLevel = 3;
-      round.hokmOpenMode = 'open'; // FORCED OPEN on Triple!
+      round.hokmOpenMode = 'open'; // Forced open on Triple
       round.bids.push({ seat, round: round.biddingRound, action: 'triple' });
       addCallout(state, seat, 'ثري!', 'double');
-      // Next: original doublerSeat ONLY decides Four (`فور`) or decline
+      // Next: original doublerSeat only decides Four (`فور`) or decline
       const doubler = round.doublerSeat!;
       round.biddingPhase = 'four';
       round.turnSeat = doubler;
@@ -992,7 +992,7 @@ export function placeBid(
     return { ok: false, error: 'يمكنك اختيار ثري أو بس' };
   }
 
-  // --- 8. FOUR (STRICTLY original doublerSeat ONLY) ---
+  // --- 8. FOUR (original doublerSeat only) ---
   if (bp === 'four') {
     if (seat !== round.doublerSeat) {
       return { ok: false, error: 'فقط المدبّل يحق له طلب فور' };
@@ -1001,7 +1001,7 @@ export function placeBid(
       round.doubleLevel = 4;
       round.bids.push({ seat, round: round.biddingRound, action: 'four' });
       addCallout(state, seat, 'فور!', 'double');
-      // Doubler chooses Open or Closed for this Four (latest choice stands!)
+      // Doubler chooses Open or Closed for this Four (latest choice stands)
       round.biddingPhase = 'four_open_choice';
       round.awaitingOpenClosedChoice = true;
       round.turnSeat = seat;
@@ -1011,14 +1011,14 @@ export function placeBid(
     if (action === 'pass' || action === 'wala') {
       round.bids.push({ seat, round: round.biddingRound, action: 'pass' });
       addCallout(state, seat, 'بس', 'bid');
-      // Stays ×3 OPEN
+      // Stays ×3 open
       finishHokmDoublingLadder(state);
       return { ok: true };
     }
     return { ok: false, error: 'يمكنك اختيار فور أو بس' };
   }
 
-  // --- 9. FOUR_OPEN_CHOICE (STRICTLY doublerSeat chooses open/closed for Four) ---
+  // --- 9. FOUR_OPEN_CHOICE (doublerSeat chooses open/closed for Four) ---
   if (bp === 'four_open_choice') {
     if (seat !== round.doublerSeat) {
       return { ok: false, error: 'فقط المدبّل يحدد فور مفتوح أو مقفل' };
@@ -1031,14 +1031,14 @@ export function placeBid(
     round.bids.push({ seat, round: round.biddingRound, action });
     addCallout(state, seat, action === 'hokm_open' ? 'فور مفتوح' : 'فور مقفل', 'double');
 
-    // Next: buyerSeat ONLY decides Qahwa (`قهوة`) or decline
+    // Next: buyerSeat only decides Qahwa (`قهوة`) or decline
     round.biddingPhase = 'qahwa';
     round.turnSeat = round.buyerSeat!;
     round.doubleTurnSeat = round.buyerSeat!;
     return { ok: true };
   }
 
-  // --- 10. QAHWA (STRICTLY buyerSeat ONLY — forced OPEN, winner wins whole match!) ---
+  // --- 10. QAHWA (buyerSeat only — forced open, winner wins whole match) ---
   if (bp === 'qahwa') {
     if (seat !== round.buyerSeat) {
       return { ok: false, error: 'فقط المشتري يحق له طلب قهوة' };
@@ -1049,7 +1049,7 @@ export function placeBid(
     }
     if (action === 'qahwa') {
       round.doubleLevel = 'gahwa';
-      round.hokmOpenMode = 'open'; // FORCED OPEN on Qahwa!
+      round.hokmOpenMode = 'open'; // Forced open on Qahwa
       round.bids.push({ seat, round: round.biddingRound, action: 'qahwa' });
       addCallout(state, seat, 'قهوة!', 'double');
       finishHokmDoublingLadder(state);
@@ -1094,7 +1094,7 @@ export function placeBid(
     return { ok: false, error: 'اختر نوع الحكم الثاني من الألوان الثلاثة الأخرى' };
   }
 
-  // --- 12. SUN_DOUBLE (single ×2 double for defenders ONLY under >=100/<100 condition) ---
+  // --- 12. SUN_DOUBLE (single ×2 double for defenders only under >=100/<100 condition) ---
   if (bp === 'sun_double') {
     if (round.buyerTeam !== null && teamOf(seat) === round.buyerTeam) {
       return { ok: false, error: 'التدبيل للفريق الخصم فقط' };
@@ -1140,7 +1140,7 @@ const DOUBLE_COMPATIBLE_PHASES: ReadonlySet<BiddingPhase> = new Set([
 /**
  * Compatibility entrypoint for `game:double` socket events & tests.
  * Routes all doubling ladder actions through the unified `placeBid` state machine so ownership,
- * open/closed choice, forced-open Triple/Qahwa, and Hokm2 deferred suit naming are ALWAYS consistent.
+ * open/closed choice, forced-open Triple/Qahwa, and Hokm2 deferred suit naming are always consistent.
  */
 export function placeDoubleAction(
   state: MatchState,
@@ -1216,12 +1216,12 @@ export function placeDoubleAction(
 /**
  * Trick-1 Project Declaration (قول المشاريع في الأكلة الأولى — بدون كشف الورق حتى الأكلة الثانية):
  * Accepts either:
- * - `counts`: `{ sira?: number; '50'?: number; '100'?: number; '400'?: number }` (player's blind selection — NO hints!)
+ * - `counts`: `{ sira?: number; '50'?: number; '100'?: number; '400'?: number }` (player's blind selection — no hints)
  * - `projectIds`: `string[]` (legacy/bot explicit IDs)
  * - `undefined`: bots declaring their detected valid projects
  *
  * Server validates every declared count against `round.initialHands[seat]`.
- * Only real non-overlapping held projects count; 400 is strictly ignored in Hokm!
+ * Only real non-overlapping held projects count; 400 is ignored in Hokm
  */
 export function declareProjects(
   state: MatchState,
@@ -1256,7 +1256,7 @@ export function declareProjects(
       return { ok: false, error: 'لم يتم تحديد مشاريع صالحة' };
     }
   } else {
-    // Player-selected blind counts (no hints!)
+    // Player-selected blind counts (no hints)
     announced['400'] =
       round.mode === 'sun' ? Math.min(1, Math.max(0, Math.floor(input['400'] ?? 0))) : 0;
     announced['100'] = Math.min(2, Math.max(0, Math.floor(input['100'] ?? 0)));
@@ -1282,7 +1282,7 @@ export function declareProjects(
   round.announcedProjectCounts[seat] = counts;
   round.declaredProjects[seat] = validated;
 
-  // Call out ONLY valid declared project names on Trick 1 (NO cards shown until Trick 2!)
+  // Call out only valid declared project names on Trick 1 (no cards shown until Trick 2)
   if (validated.length > 0) {
     const label = validated.map((p) => PROJECT_LABELS_AR[p.type]).join(' + ');
     addCallout(state, seat, `${label}!`, 'project');
@@ -1366,9 +1366,9 @@ function finalizeRound(state: MatchState, forcedOutcome?: 'sawa'): void {
 /**
  * Play a card from `seat`'s hand.
  * - In `guided` (محدود) mode: illegal cards are rejected; Auto-Ekka announces "أكة!" automatically on master non-trump leads in Hokm.
- * - In `qayd` (حر) mode: illegal cards are allowed and silently logged in `round.violations`; manual `declareEkka` logs `WRONG_EKKA` if not truly highest remaining!
- * - Baloot (K+Q of trump): SILENT on 1st card, calls "بلوت!" ONCE when BOTH cards are placed!
- * - Trick 2: Winning project holders place/reveal their winning projects when they play their Trick-2 card!
+ * - In `qayd` (حر) mode: illegal cards are allowed and silently logged in `round.violations`; manual `declareEkka` logs `WRONG_EKKA` if not truly highest remaining
+ * - Baloot (K+Q of trump): silent on 1st card, calls "بلوت!" once when both cards are placed
+ * - Trick 2: Winning project holders place/reveal their winning projects when they play their Trick-2 card
  */
 export function playCard(
   state: MatchState,
@@ -1409,7 +1409,7 @@ export function playCard(
     if (state.settings.ruleMode === 'guided') {
       return { ok: false, error: legality.reasonAr ?? 'حركة غير قانونية' };
     }
-    // Free / Qayd mode: silently log violation for future Qayd accusation!
+    // Free / Qayd mode: silently log violation for future Qayd accusation
     round.violations.push({
       id: `v-${round.currentTrickIndex}-${seat}-${Date.now()}`,
       trickIndex: round.currentTrickIndex,
@@ -1424,8 +1424,8 @@ export function playCard(
   // Handle Ekka (إكة) on non-trump lead in Hokm:
   // - Guided mode: Auto-Ekka (`IsEkkaToBeDeclared`) is always on; announces "إكة!" on true live master non-trump leads.
   // - Free mode:
-  //   - Manual `declareEkka` ONLY: announces "إكة!", and logs `WRONG_EKKA` if not truly highest remaining.
-  //   - Neither mode EVER connects to AFK/autoplay/bot takeover.
+  //   - Manual `declareEkka` only: announces "إكة!", and logs `WRONG_EKKA` if not truly highest remaining.
+  //   - Neither mode ever connects to AFK/autoplay/bot takeover.
   let declaredEkka = false;
   if (round.mode === 'hokm' && round.currentTrick.length === 0) {
     if (state.settings.ruleMode === 'guided') {
@@ -1458,7 +1458,7 @@ export function playCard(
   hand.splice(cardIdx, 1);
   round.currentTrick.push({ seat, card, declaredEkka });
 
-  // Baloot (K+Q of trump): called ONCE ONLY when BOTH K and Q have been placed!
+  // Baloot (K+Q of trump): called once only when both K and Q have been placed
   if (round.mode === 'hokm' && round.trumpSuit && card.suit === round.trumpSuit) {
     round.trumpBroken = true;
     if (
@@ -1516,7 +1516,7 @@ export function playCard(
   round.lastCompletedTrick = completed;
   round.currentTrick = [];
 
-  // End of Trick 1: Compare all declared projects across the 4 seats to decide who gets to place on Trick 2!
+  // End of Trick 1: Compare all declared projects across the 4 seats to decide who gets to place on Trick 2
   if (round.currentTrickIndex === 0 && !round.projectsResolved) {
     const resolved = resolveDeclaredProjects(round.declaredProjects, round.dealerSeat);
     round.winningProjectsTeam = resolved.winningTeam;
@@ -1602,9 +1602,9 @@ function sweepAndFinalizeSawa(state: MatchState, seat: Seat): void {
 
 /**
  * Claim Sawa (سوا):
- * - In Limited (`guided`) mode: strictly requires mathematical guarantee (`canClaimSawa === true`) and finishes immediately.
- * - In Free (`qayd`) mode: player may call Sawa on lead with >=2 cards WITHOUT hints!
- *   All 4 hands are revealed (`sawa_pending`) so opponents can Accept OR Qayd (`سوا خطأ`)!
+ * - In Limited (`guided`) mode: requires guarantee (`canClaimSawa === true`) and finishes immediately.
+ * - In Free (`qayd`) mode: player may call Sawa on lead with >=2 cards without hints
+ *   All 4 hands are revealed (`sawa_pending`) so opponents can Accept or Qayd (`سوا خطأ`)
  */
 export function claimSawa(
   state: MatchState,
@@ -1635,7 +1635,7 @@ export function claimSawa(
     return { ok: true, pending: false };
   }
 
-  // Free / Qayd mode: reveal all 4 hands and open opponent Sawa challenge window (`سوا خطأ`)!
+  // Free / Qayd mode: reveal all 4 hands and open opponent Sawa challenge window (`سوا خطأ`)
   const now = Date.now();
   round.pendingSawa = {
     seat,
@@ -1701,10 +1701,10 @@ function publicPlayer(p: SeatPlayer): SeatPlayer {
 
 /**
  * Creates a safe, sanitized per-player view:
- * - NEVER leaks other players' hidden hands during normal play
- * - NEVER leaks unannounced projects (ZERO project hints!)
- * - NEVER leaks server violation ledger
- * - Reveals all 4 hands ONLY in `sawa_pending`, `qayd_review`, `qayd_verdict`, `round_over`, `match_over`
+ * - Never leaks other players' hidden hands during normal play
+ * - Never leaks unannounced projects (no project hints)
+ * - Never leaks server violation ledger
+ * - Reveals all 4 hands only in `sawa_pending`, `qayd_review`, `qayd_verdict`, `round_over`, `match_over`
  */
 export function createClientView(state: MatchState, viewerSeat: Seat): ClientMatchView {
   let roundView: ClientRoundView | null = null;
@@ -1745,8 +1745,8 @@ export function createClientView(state: MatchState, viewerSeat: Seat): ClientMat
 
     // Sawa availability:
     // - Never with more than 4 cards (message: "عذراً.. لا يمكنك طلب السوا بأكثر من 4 أوراق.").
-    // - Guided (محدود): ONLY when mathematically guaranteed
-    // - Free (حر): ANY time on lead with 1..4 cards (NO hint whether it wins!)
+    // - Guided (محدود): only when guaranteed
+    // - Free (حر): any time on lead with 1..4 cards (no hint whether it wins)
     const isOnLead =
       state.phase === 'playing' &&
       !r.awaitingLastTrickFinalize &&
@@ -1768,7 +1768,7 @@ export function createClientView(state: MatchState, viewerSeat: Seat): ClientMat
       r.mode === 'hokm' &&
       r.hands[viewerSeat].length > 0;
 
-    // Only expose winning project cards for seats that have ACTUALLY placed them on Trick 2+!
+    // Only expose winning project cards for seats that have actually placed them on Trick 2+
     const placedProjectsBySeat: Partial<Record<Seat, Project[]>> = {};
     if (r.projectsResolved && r.placedProjectSeats.length > 0 && r.currentTrickIndex <= 2) {
       for (const s of r.placedProjectSeats) {

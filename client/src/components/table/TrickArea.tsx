@@ -179,7 +179,7 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
       window.clearTimeout(t2);
       lastDealKeyRef.current = ''; // a cancelled deal must replay (React StrictMode remounts)
     };
-  // Do NOT depend on biddingPhase here: an accepted early bid must not cancel the deal reveal/awal
+  // Do not depend on biddingPhase here: an accepted early bid must not cancel the deal reveal/awal
   // timers. The effect runs once when the deal appears; the timers finish even if bidding advances.
   }, [match.roomId, round?.dealNumber, Boolean(round?.floorCard), round?.dealerSeat]);
 
@@ -240,7 +240,7 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
     );
   }
 
-  // FloorCard (Bid Card) stays centered at (0, 0) throughout bidding AND 5-card doubling!
+  // FloorCard (Bid Card) stays centered at (0, 0) throughout bidding and 5-card doubling
   if (
     match.phase === 'bidding_r1' ||
     match.phase === 'bidding_hokm_confirm' ||
@@ -287,7 +287,7 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
     );
   }
 
-  // Playing / Trick Reveal (tap-to-take normal tricks & 5s / all-tap last trick!)
+  // Playing / Trick Reveal (tap-to-take normal tricks & 5s / all-tap last trick)
   const displayedPlays = trickReveal ? trickReveal.plays : round.currentTrick;
   const isSweeping = Boolean(trickReveal?.sweeping);
   const canTapTable =

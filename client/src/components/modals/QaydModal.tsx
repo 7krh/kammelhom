@@ -30,10 +30,10 @@ interface QaydCatchTrayProps {
 
 /**
  * Layer 1 — `CatchButtons` Catching Panel:
- * - Strictly 3 controls ONLY: Wrong Sawa (`سوا خطأ`), Wrong Ekka (`إكة خاطئة`), Open Cards (`اكشف الورق`).
- * - Phone: vertical layout; Tablet/Desktop: horizontal layout; 0.4s slide animation (`SlideAnimationHelper`).
+ * - 3 Controls only: Wrong Sawa (`سوا خطأ`), Wrong Ekka (`إكة خاطئة`), Open Cards (`اكشف الورق`).
+ * - Phone: vertical layout; Tablet/Desktop: horizontal layout; 0.4s slide animation.
  * - Zero offender picker, zero violation picker, zero slider input, zero proof selector, zero cancel/confirm.
- * - No sound on toggle/open (detailed board open sound plays strictly when `CheatingCatchPopup` opens).
+ * - No sound on toggle/open (detailed board open sound plays when the inspection opens).
  */
 export const QaydCatchTray: React.FC<QaydCatchTrayProps> = ({
   match,
@@ -75,7 +75,7 @@ export const QaydCatchTray: React.FC<QaydCatchTrayProps> = ({
         </button>
       )}
 
-      {/* 2. Wrong Sawa (`سوا خطأ` — enabled ONLY when opponent called Sawa) */}
+      {/* 2. Wrong Sawa (`سوا خطأ` — enabled only when opponent called Sawa) */}
       {buttons.wrongSawaVisible && (
         <button
           type="button"
@@ -94,7 +94,7 @@ export const QaydCatchTray: React.FC<QaydCatchTrayProps> = ({
         </button>
       )}
 
-      {/* 3. Wrong Ekka (`إكة خاطئة` — Hokm Free mode ONLY) */}
+      {/* 3. Wrong Ekka (`إكة خاطئة` — Hokm Free mode only) */}
       {buttons.wrongEkkaVisible && (
         <button
           type="button"
@@ -181,10 +181,10 @@ interface SelectedCheat {
 
 /**
  * Qayd Screen:
- * - Handles BOTH `qayd_review` (live 2-card selection + 4 revealed hands)
- *   AND `qayd_verdict` (`نتيجة القيد: صحيح / خاطئ` + `إغلاق` -> `النشرة`).
- * - ZERO tutorial highlighting — all cards look identical so the player must identify
- *   the offending card and proof card themselves!
+ * - Handles both `qayd_review` (live 2-card selection + 4 revealed hands)
+ *   And `qayd_verdict` (`نتيجة القيد: صحيح / خاطئ` + `إغلاق` -> `النشرة`).
+ * - No highlighting — all cards look identical so the player must identify
+ *   the offending card and proof card themselves
  */
 export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
   match,
@@ -254,7 +254,7 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
   ];
 
   // For `ربع في الدبل` (CLOSED_HOKM_LEAD), 1 offending card is enough; for `قاطع` / `ما كبر بحكم` / `ما دق بحكم`,
-  // Picking Card 1 (offending) + Card 2 (proof) enables `قيدها`
+  // Picking Card 1 (offending) + Card 2 (proof) enables `قيد`
   const needsProofCard = violationType !== 'CLOSED_HOKM_LEAD';
   const canSubmit =
     isAccuser &&
@@ -283,7 +283,7 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
       return;
     }
 
-    // If the offending card is ALREADY selected and player clicks a LATER trick card by the SAME opponent -> pick as proof card!
+    // If the offending card is already selected and player clicks a later trick card by the same opponent -> pick as proof card
     if (
       cheatCard &&
       needsProofCard &&
@@ -301,7 +301,7 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
 
   const handleCardInRevealedHandClick = (seat: Seat, card: Card) => {
     if (!isAccuser || !cheatCard || !needsProofCard) return;
-    if (seat !== cheatCard.seat) return; // Proof card must belong to the accused opponent!
+    if (seat !== cheatCard.seat) return; // Proof card must belong to the accused opponent
     // Card-pick click.
     soundEngine.playCatchCardClick();
     setProofCardId((prev) => (prev === card.id ? null : card.id));
@@ -334,7 +334,7 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
     >
       <div
         {...dialog}
-        aria-label={t('قيدها')}
+        aria-label={t('قيد')}
         dir={dir()}
         className={`tray animate-modal-in ${isPhone ? 'w-[940px]' : 'w-[1300px]'} max-h-[92%] land:max-h-full flex flex-col overflow-hidden select-none outline-none`}
       >
@@ -387,7 +387,7 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
                     {t('اختر الورقة الدليل لـ')} {nameOf(match.players[cheatCard.seat])}
                   </span>
                 ) : (
-                  <span className="text-[#ffd56b]">{t('جاهز — اضغط «قيدها» بالأسفل')}</span>
+                  <span className="text-[#ffd56b]">{t('جاهز — اضغط «قيد» بالأسفل')}</span>
                 )}
               </div>
             </div>
@@ -427,12 +427,12 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
           </div>
         )}
 
-        {/* SCROLLABLE BODY: PLAYED TRICKS + 4-PLAYER REVEALED HANDS GRID */}
+        {/* Scrollable body: played tricks + 4-player revealed HANDS grid */}
         <div
           data-testid="qayd-tricks-list"
           className="flex-1 min-h-0 overflow-y-auto px-6 py-4 land:py-2 flex flex-col gap-4 land:gap-3"
         >
-          {/* Played Tricks (`الأكلة 1..N`) — omitted ONLY on pure Sawa 4-hand verdict */}
+          {/* Played Tricks (`الأكلة 1..N`) — omitted only on pure Sawa 4-hand verdict */}
           {!isSawaVerdictOnly && (
             <div className={`grid shrink-0 gap-4 ${isPhone ? '' : 'grid-cols-2'}`}>
             {tricksList.map((trick) => (
@@ -505,7 +505,7 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
             </div>
           )}
 
-          {/* 4-PLAYER REVEALED REMAINING HANDS GRID (2x2) */}
+          {/* 4-Player revealed remaining HANDS grid (2x2) */}
           <div className="shrink-0">
             <div
               data-testid="qayd-revealed-hands"
@@ -576,7 +576,7 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
           </div>
         </div>
 
-        {/* BOTTOM FOOTER BAR */}
+        {/* Bottom FOOTER BAR */}
         <div className="shrink-0 px-6 py-4 land:pt-2 land:pb-3 bg-[var(--night-800)] border-t border-white/10 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3.5 min-w-0">
             {isReview && session && (
@@ -625,7 +625,7 @@ export const QaydInspectModal: React.FC<QaydInspectModalProps> = ({
                     : 'btn-night',
                 ].join(' ')}
               >
-                {t('قيدها')}
+                {t('قيد')}
               </button>
             </div>
           ) : (
