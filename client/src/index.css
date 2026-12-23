@@ -400,6 +400,30 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
   box-shadow: 0 8px 0 rgba(20, 13, 8, 0.35);
 }
 
+/* A row of buttons that comes up from behind the dock */
+.shelf {
+  position: absolute;
+  z-index: 15;
+  display: flex;
+  padding: 16px;
+  background: var(--night-600);
+  border: 5px solid var(--line);
+  border-bottom: 0;
+  border-radius: 34px 34px 0 0;
+  color: var(--night-ink);
+}
+.shelf-button {
+  flex: 1 1 0;
+  height: 100px;
+  border-radius: 20px;
+  font-size: 36px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+@keyframes shelfUp { from { transform: translateY(100%); } }
+@keyframes shelfDown { to { transform: translateY(100%); } }
+.animate-shelf { animation: shelfUp 0.22s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+
 /* Deck-cut slider: a thumb big enough for a finger */
 .cut-slider {
   appearance: none;
@@ -545,13 +569,8 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
 @media (hover: hover) {
   [data-hand-slot]:hover .hand-tilt-hover { translate: 0 -18px; }
 }
-/* Will be played by itself, or picked as proof: an outline that shows on white cards and on the dark dock */
-.card-queued {
-  box-shadow: 0 0 0 5px var(--line), 0 0 0 10px #fff3d6;
-}
-@keyframes outlineIn { from { opacity: 0; } }
-.queued-outline { z-index: 50; animation: outlineIn 0.12s ease-out 0.1s backwards; }
-.card-dragging + .queued-outline { visibility: hidden; }
+/* Will be played by itself: the whole card turns yellow */
+.card-queued .card-face-front::after { content: ''; position: absolute; inset: 0; background: rgba(255, 240, 90, 0.3); }
 
 /* The border is cut from the woven picture between two of its diamonds, so it repeats without a seam */
 .rug {
@@ -610,6 +629,7 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
 [data-leaving] { pointer-events: none; }
 [data-leaving] > * { animation: fadeOut 150ms ease-in forwards; }
 [data-leaving] :is(.tray, .paper) { animation: sinkOut 150ms ease-in forwards; }
+[data-leaving] .animate-shelf { animation: shelfDown 150ms ease-in forwards; }
 [data-leaving] .animate-drawer { animation: drawerSlideOut 150ms ease-in forwards; }
 
 /* Reduced-motion preference: drop decorative motion, keep the short card and button feedback */
@@ -618,6 +638,7 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
   .animate-modal-in,
   .animate-drawer,
   .animate-sawa-slide,
+  .animate-shelf,
   .animate-vs-enter-right,
   .animate-vs-enter-left,
   .animate-spin-slow,

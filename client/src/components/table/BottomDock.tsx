@@ -326,12 +326,10 @@ export const BottomDock: React.FC<BottomDockProps> = ({
     ? controls.bidding.buttons
     : controls.bidding.restingButtons;
   const avatarSize = isPhone ? 136 : 108;
-  /** Trays open just above the avatar, which stands out of the dock. */
-  const trayGap = isPhone ? 78 : isLandscape ? 14 : 24;
-  /** On a desktop a full-width tray would hide the trick. */
-  const trayPlace = `absolute bottom-full z-30 inset-x-0 mx-auto ${isPhone ? 'w-[96%]' : isLandscape ? 'w-[980px]' : 'w-[680px]'}`;
-  /** Trays open over the hand, not on it. */
-  const aboveHand = isLandscape ? trayGap : handCardH - handOverlap + 16;
+  /** Trays slide up from behind the dock, as wide as it is. Held sideways they lie over the hand, between its two halves. */
+  const shelfPlace: React.CSSProperties = isLandscape
+    ? { bottom: 0, left: LANDSCAPE_DOCK_SIDE, right: LANDSCAPE_DOCK_SIDE }
+    : { bottom: dockHeight - 34, left: 0, right: 0, paddingBottom: isPhone ? 60 : 48 };
   const surface = `dock-surface ${isMyTurn ? 'dock-turn' : ''}`;
   const rowHeight = isPhone ? 116 : 98;
   const bidFontSize = [0, 42, 42, 42, 35, 30][Math.min(5, bidButtons.length)] - (isPhone ? 0 : 4);
@@ -491,6 +489,67 @@ export const BottomDock: React.FC<BottomDockProps> = ({
         </div>
       )}
 
+      {/* Trays: Qayd, projects, Sawa */}
+      <Leaving>{controls.panels.catchPanelOpen && (
+        <div className="shelf animate-shelf" style={shelfPlace}>
+          <QaydCatchTray
+            match={match}
+            open={controls.panels.catchPanelOpen}
+            onCatchAction={onCatchAction}
+          />
+        </div>
+      )}</Leaving>
+
+      <Leaving>{controls.panels.projectsPanelOpen && round?.mode && (
+        <div className="shelf animate-shelf" style={shelfPlace}>
+          <ProjectDeclarationPanel
+            mode={round.mode}
+            selectedCounts={selectedProjectCounts}
+            onSelectType={onSelectProjectType}
+          />
+        </div>
+      )}</Leaving>
+
+      <Leaving>{controls.panels.sawaConfirmPanelOpen && (
+        <div
+          dir={dir()}
+          data-testid="sawa-confirm-panel"
+          style={shelfPlace}
+          className="shelf animate-shelf flex-col! gap-3 select-none"
+        >
+          <p className="text-[30px] leading-snug font-bold text-center">
+            {t('اضغط تأكيد السوا لإتمام السوا بالأوراق الحالية. بإمكانك التراجع بالضغط على إلغاء.')}
+          </p>
+          <div className="flex items-center justify-center gap-3">
+            <button
+              type="button"
+              data-testid="btn-sawa-confirm"
+              onClick={handleConfirmSawa}
+              className="btn-go flex-1 h-[114px] rounded-2xl text-[34px] font-bold cursor-pointer"
+            >
+              {t('تأكيد السوا')}
+            </button>
+            <button
+              type="button"
+              data-testid="btn-sawa-cancel"
+              onClick={() => setSawaPanelOpen(false)}
+              className="btn-sand px-10 h-[114px] rounded-2xl text-[34px] font-bold cursor-pointer"
+            >
+              {t('إلغاء')}
+            </button>
+          </div>
+          <label className="flex items-center justify-center gap-4 h-[84px] text-[30px] font-semibold cursor-pointer">
+            <input
+              type="checkbox"
+              checked={dontConfirmSawaAgain}
+              onChange={(e) => setDontConfirmSawaAgain(e.target.checked)}
+              className="w-11 h-11 accent-[#eab43c]"
+            />
+            <span>{t('لا تكرر هذا التأكيد')}</span>
+          </label>
+        </div>
+      )}</Leaving>
+
       {/* Control dock */}
       <div
         className={
@@ -500,69 +559,6 @@ export const BottomDock: React.FC<BottomDockProps> = ({
         }
         style={{ height: dockHeight }}
       >
-        {/* Slim docked trays directly above userbox (Qayd 3-Button Panel / Trick-1 Projects / Sawa Confirm) */}
-        <Leaving>{controls.panels.catchPanelOpen && (
-          <div className={trayPlace} style={{ marginBottom: aboveHand }}>
-            <QaydCatchTray
-              match={match}
-              open={controls.panels.catchPanelOpen}
-              layoutMode={layoutMode}
-              onCatchAction={onCatchAction}
-            />
-          </div>
-        )}</Leaving>
-
-        <Leaving>{controls.panels.projectsPanelOpen && round?.mode && (
-          <div className={trayPlace} style={{ marginBottom: aboveHand }}>
-            <ProjectDeclarationPanel
-              mode={round.mode}
-              compact={!isPhone && !isLandscape}
-              selectedCounts={selectedProjectCounts}
-              onSelectType={onSelectProjectType}
-            />
-          </div>
-        )}</Leaving>
-
-        <Leaving>{controls.panels.sawaConfirmPanelOpen && (
-          <div
-            dir={dir()}
-            data-testid="sawa-confirm-panel"
-            style={{ marginBottom: aboveHand }}
-            className={`animate-sawa-slide ${trayPlace} tray px-5 pt-4 pb-3 flex flex-col gap-3 select-none`}
-          >
-            <p className="text-[30px] leading-snug font-bold text-center">
-              {t('اضغط تأكيد السوا لإتمام السوا بالأوراق الحالية. بإمكانك التراجع بالضغط على إلغاء.')}
-            </p>
-            <div className="flex items-center justify-center gap-3">
-              <button
-                type="button"
-                data-testid="btn-sawa-confirm"
-                onClick={handleConfirmSawa}
-                className="btn-go flex-1 h-[114px] rounded-2xl text-[34px] font-bold cursor-pointer"
-              >
-                {t('تأكيد السوا')}
-              </button>
-              <button
-                type="button"
-                data-testid="btn-sawa-cancel"
-                onClick={() => setSawaPanelOpen(false)}
-                className="btn-sand px-10 h-[114px] rounded-2xl text-[34px] font-bold cursor-pointer"
-              >
-                {t('إلغاء')}
-              </button>
-            </div>
-            <label className="flex items-center justify-center gap-4 h-[84px] text-[30px] font-semibold cursor-pointer">
-              <input
-                type="checkbox"
-                checked={dontConfirmSawaAgain}
-                onChange={(e) => setDontConfirmSawaAgain(e.target.checked)}
-                className="w-11 h-11 accent-[#eab43c]"
-              />
-              <span>{t('لا تكرر هذا التأكيد')}</span>
-            </label>
-          </div>
-        )}</Leaving>
-
         {/* Top Strip of Userbox */}
         <div
           className={
@@ -787,7 +783,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
               style={{ fontSize: isLandscape ? 32 : playFontSize }}
             >
               <Leaving>{showEmotes && (
-                <div style={{ marginBottom: isLandscape ? 28 : trayGap + (isPhone ? 76 : 74) }} className="tray animate-pop-in absolute bottom-full end-0 land:right-0 land:left-auto p-4 grid grid-cols-2 gap-x-3 gap-y-4 w-[600px] z-50">
+                <div style={{ marginBottom: isLandscape ? 28 : isPhone ? 154 : 98 }} className="tray animate-pop-in absolute bottom-full end-0 land:right-0 land:left-auto p-4 grid grid-cols-2 gap-x-3 gap-y-4 w-[600px] z-50">
                   {QUICK_EMOTES.map((em) => (
                     <button
                       key={em}

@@ -26,37 +26,30 @@ import { useDialog } from './useDialog';
 interface QaydCatchTrayProps {
   match: ClientMatchView;
   open: boolean;
-  layoutMode?: LayoutMode;
   onCatchAction: (payload: CatchDispatchPayload) => void;
 }
 
 /**
  * Layer 1 — `CatchButtons` Catching Panel:
  * - 3 Controls only: Wrong Sawa (`سوا خطأ`), Wrong Ekka (`إكة خاطئة`), Open Cards (`اكشف الورق`).
- * - Phone: vertical layout; Tablet/Desktop: horizontal layout.
+ * - One row on the shelf behind the dock.
  * - Zero offender picker, zero violation picker, zero slider input, zero proof selector, zero cancel/confirm.
  * - No sound on toggle/open (detailed board open sound plays when the inspection opens).
  */
 export const QaydCatchTray: React.FC<QaydCatchTrayProps> = ({
   match,
   open,
-  layoutMode = 'tablet',
   onCatchAction,
 }) => {
   if (!open || !match.round || match.settings.ruleMode !== 'qayd') return null;
 
   const buttons = computeCatchButtonsState(match);
-  const isVertical = layoutMode === 'phone';
 
   return (
     <div
       dir={dir()}
       data-testid="qayd-catching-panel"
-      data-orientation={isVertical ? 'vertical' : 'horizontal'}
-      className={[
-        'tray animate-sawa-slide w-full p-4 pb-6 flex items-stretch justify-center gap-3 select-none',
-        isVertical ? 'flex-col gap-4!' : 'flex-row',
-      ].join(' ')}
+      className="w-full flex items-stretch gap-3 select-none"
     >
       {/* 1. Open Cards (`اكشف الورق`) */}
       {buttons.openCardsVisible && (
@@ -66,8 +59,7 @@ export const QaydCatchTray: React.FC<QaydCatchTrayProps> = ({
           disabled={!buttons.openCardsEnabled}
           onClick={() => onCatchAction(buildCatchPayload('open_cards'))}
           className={[
-            'flex-1 h-[114px] rounded-2xl text-[38px] font-bold',
-            isVertical ? 'w-full flex-none!' : '',
+            'shelf-button',
             buttons.openCardsEnabled
               ? 'btn-sand cursor-pointer'
               : 'btn-night',
@@ -85,8 +77,7 @@ export const QaydCatchTray: React.FC<QaydCatchTrayProps> = ({
           disabled={!buttons.wrongSawaEnabled}
           onClick={() => onCatchAction(buildCatchPayload('wrong_sawa'))}
           className={[
-            'flex-1 h-[114px] rounded-2xl text-[38px] font-bold',
-            isVertical ? 'w-full flex-none!' : '',
+            'shelf-button',
             buttons.wrongSawaEnabled
               ? 'btn-sand cursor-pointer'
               : 'btn-night',
@@ -104,8 +95,7 @@ export const QaydCatchTray: React.FC<QaydCatchTrayProps> = ({
           disabled={!buttons.wrongEkkaEnabled}
           onClick={() => onCatchAction(buildCatchPayload('wrong_ekka'))}
           className={[
-            'flex-1 h-[114px] rounded-2xl text-[38px] font-bold',
-            isVertical ? 'w-full flex-none!' : '',
+            'shelf-button',
             buttons.wrongEkkaEnabled
               ? 'btn-sand cursor-pointer'
               : 'btn-night',

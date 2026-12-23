@@ -55,7 +55,7 @@ interface TrickAreaProps {
 
 type TablePosition = 'bottom' | 'right' | 'top' | 'left';
 
-// The server holds the trick for 380 ms while sweeping: gather into one, then fly to the winner's pile.
+// The server holds the trick for 460 ms while sweeping: gather into one, then fly to the winner's pile.
 const GATHER_MS = 150;
 const FLY_AFTER_MS = 100;
 const SWEEP_FLY_MS = 250;
@@ -157,6 +157,11 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
   const lastCompletionKeyRef = useRef<string>('');
   const [dealWave, setDealWave] = useState<'idle' | 'first' | 'rest'>('idle');
   const [floorRevealed, setFloorRevealed] = useState<boolean>(true);
+  /** The trick the viewer just took: it leaves the table at once, not when the server answers. */
+  const [taken, setTaken] = useState<number | null>(null);
+  useEffect(() => {
+    if (!trickReveal) setTaken(null);
+  }, [trickReveal]);
 
   // First deal, floor card, then the dealer calls `أول`. Timers only, so a cancelled deal is silent.
   useEffect(() => {
@@ -292,14 +297,15 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
     : sentCard
       ? [...round.currentTrick, { seat: match.viewerSeat, card: sentCard }]
       : round.currentTrick;
-  const isSweeping = Boolean(trickReveal?.sweeping);
+  const iWonTrick = Boolean(
+    trickReveal && trickReveal.winnerSeat === match.viewerSeat
+  );
+  const canTake = iWonTrick && !trickReveal?.isLastTrick;
+  const isSweeping = Boolean(trickReveal?.sweeping) || (canTake && taken === trickReveal?.trickIndex);
   const canTapTable =
     (Boolean(trickReveal) && !isSweeping) || match.phase === 'sawa_pending';
   const iAlreadyTapped = Boolean(
     trickReveal?.tappedSeats.includes(match.viewerSeat)
-  );
-  const iWonTrick = Boolean(
-    trickReveal && trickReveal.winnerSeat === match.viewerSeat
   );
   // The trick lands exactly as the pile will show its next card, so the swap cannot be seen.
   let sweepTo = 'translate(0px, 0px) rotate(0deg) scale(1)';
@@ -335,7 +341,10 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
         <button
           type="button"
           data-testid="tap-to-take-area"
-          onClick={onTakeTrick}
+          onClick={() => {
+            if (canTake && trickReveal) setTaken(trickReveal.trickIndex);
+            onTakeTrick();
+          }}
           aria-label={t('اضغط للمّ الأكلة')}
           className="absolute -inset-[300px] z-40 bg-transparent border-0 cursor-pointer flex items-end justify-center"
         >

@@ -286,15 +286,4 @@ addEnglish({
   'شفت الخصم لعب غلط؟ قيّد عليه. إذا كنت صح، الجولة لكم. وإذا غلطت، الجولة لهم. في اللعب المحدود ما فيه قيد، لأن اللعبة تمنع الغلط.': 'Did an opponent break a rule? Call it. If you are right, your team wins the round. If you are wrong, they do. Guided games have no Qayd, because the game prevents mistakes.',
   'في الحكم، تقول إن ورقتك هي أقوى ورقة باقية من لونها.': 'In Hokm, it says your card is the strongest one left in its suit.',
   'جرّب ضد الكمبيوتر': 'Try it against bots',
-
-  // --- Numbers for whoever runs the game ---
-  'أرقام اللعبة': 'Game numbers',
-  'ما فيه أرقام للحين': 'No numbers yet',
-  'اليوم': 'Day',
-  'دخلوا': 'Visited',
-  'جدد': 'New',
-  'لعبوا': 'Played',
-  'بدأت': 'Started',
-  'كملت': 'Finished',
-  'مع أصحاب': 'With friends',
 });

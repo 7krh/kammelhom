@@ -149,9 +149,9 @@ export class RoomTurns {
       this.room.broadcastAll(ctx);
       this.room.broadcastRoomList();
       if (!wasLastTrick) {
-        this.scheduleNextAction(ctx, 420);
+        this.scheduleNextAction(ctx, 340);
       }
-    }, 380);
+    }, 460);
   }
 
   /** Leaves the finished trick on the table until its time is up. */

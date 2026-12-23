@@ -20,14 +20,12 @@ const TRAY_LABELS: Record<ProjectType, string> = {
 
 interface ProjectDeclarationPanelProps {
   mode: GameMode;
-  /** Smaller buttons, where they are clicked with a mouse. */
-  compact: boolean;
   selectedCounts: ProjectSelectionCounts;
   onSelectType: (type: ProjectType) => void;
 }
 
 /**
- * Pure no-hint `المشاريع` tray docked directly above the bottom Userbox:
+ * Pure no-hint `المشاريع` buttons on the shelf behind the dock:
  * - Sun (`صن`):  400 [0] | 100 [0] | 50 [0] | سرا [0]  (all 4 clickable — no hints)
  * - Hokm (`حكم`): 100 [0] | 50 [0] | سرا [0]            (400 never in Hokm)
  * - Player chooses their own counts freely up to the mathematical 8-card hand cap (2 total).
@@ -35,7 +33,6 @@ interface ProjectDeclarationPanelProps {
  */
 export const ProjectDeclarationPanel: React.FC<ProjectDeclarationPanelProps> = ({
   mode,
-  compact,
   selectedCounts,
   onSelectType,
 }) => {
@@ -46,7 +43,7 @@ export const ProjectDeclarationPanel: React.FC<ProjectDeclarationPanelProps> = (
     <div
       dir="ltr"
       data-testid="projects-panel"
-      className={`animate-sawa-slide tray w-full flex items-center justify-center gap-3 select-none ${compact ? 'p-3 pb-4.5' : 'p-4 pb-6'}`}
+      className="w-full flex items-stretch gap-3 select-none"
     >
       {orderedTypes.map((type) => {
         const selectedCount = selectedCounts[type];
@@ -63,7 +60,7 @@ export const ProjectDeclarationPanel: React.FC<ProjectDeclarationPanelProps> = (
             data-selected-count={selectedCount}
             onClick={() => onSelectType(type)}
             className={[
-              `flex-1 rounded-2xl flex items-center justify-between gap-2 ${compact ? 'h-[70px] px-2.5' : 'h-[114px] px-4'}`,
+              'shelf-button flex items-center gap-2 px-4',
               atGlobalCapElsewhere
                 ? 'btn-night'
                 : isSelected
@@ -74,16 +71,16 @@ export const ProjectDeclarationPanel: React.FC<ProjectDeclarationPanelProps> = (
             <span
               data-testid={`project-counter-${type}`}
               className={[
-                `rounded-full flex items-center justify-center font-bold ${compact ? 'min-w-[36px] h-[38px] px-1.5 text-[24px]' : 'min-w-[48px] h-[52px] px-2 text-[32px]'}`,
+                'w-[52px] h-[60px] rounded-xl border-3 border-[var(--line)] flex items-center justify-center font-bold text-[34px]',
                 isSelected
                   ? 'bg-[var(--night-700)] text-[#ffd56b]'
-                  : 'bg-[#e3d0a6] text-[var(--night-700)]',
+                  : 'bg-[#fffaf0] text-[var(--night-700)]',
               ].join(' ')}
             >
               {selectedCount}
             </span>
 
-            <span className={`flex-1 text-center font-bold leading-none ${compact ? 'text-[30px]' : 'text-[38px]'}`}>
+            <span className="flex-1 text-center leading-none">
               {t(TRAY_LABELS[type])}
             </span>
           </button>

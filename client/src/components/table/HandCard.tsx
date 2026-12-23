@@ -10,8 +10,8 @@ import { PlayingCard } from '../cards/PlayingCard';
 const DRAG_START_PX = 8;
 /** How far up (design px) a card must be dragged to count as played. */
 const DRAG_PLAY_DISTANCE = 120;
-/** How far (design px) a chosen card stands out of the fan. */
-const LIFT = { none: 0, raised: 48, queued: 80 };
+/** How much of its height a chosen card stands out of the fan. */
+const LIFT = 0.45;
 /** A little spring at the end, and it can be interrupted anywhere. */
 const MOVE = 'transform 220ms cubic-bezier(0.25, 1.35, 0.45, 1)';
 
@@ -26,8 +26,8 @@ interface HandCardProps {
   dealDelayMs: number;
   canClick: boolean;
   dimmed: boolean;
-  /** `raised` after the first tap; `queued` waits higher, outlined, and is played by itself. */
-  state: keyof typeof LIFT;
+  /** `raised` after the first tap; `queued` turns yellow and is played by itself. */
+  state: 'none' | 'raised' | 'queued';
   /** Lies on the table already; keeps its place here in case the server says no. */
   sent: boolean;
   onTap: () => void;
@@ -102,7 +102,7 @@ export const HandCard: React.FC<HandCardProps> = ({
   const rest = () => {
     if (!bodyRef.current || !tiltRef.current) return;
     bodyRef.current.style.transition = MOVE;
-    bodyRef.current.style.transform = `translate(0px, ${-LIFT[state]}px)`;
+    bodyRef.current.style.transform = `translate(0px, ${state === 'none' ? 0 : -height * LIFT}px)`;
     tiltRef.current.style.transform = '';
   };
 
@@ -163,70 +163,55 @@ export const HandCard: React.FC<HandCardProps> = ({
     if (!thrown) rest();
   };
 
-  const place: React.CSSProperties = {
-    left: `calc(50% - ${width / 2}px)`,
-    width,
-    height,
-    transform: `translate(${x}px, ${y}px) rotate(${rot}deg)`,
-  };
-
   return (
-    <>
-      <div
-        ref={slotRef}
-        data-hand-slot
-        className="absolute bottom-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
-        style={{
-          ...place,
-          zIndex,
-          touchAction: 'none',
-          WebkitTouchCallout: 'none',
-          WebkitTapHighlightColor: 'transparent',
-          visibility: sent ? 'hidden' : undefined,
-        }}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
-        onKeyDown={() => (pointerClick.current = false)}
-      >
-        <div ref={bodyRef}>
-          <div ref={tiltRef} className={`hand-tilt ${canClick && state === 'none' ? 'hand-tilt-hover' : ''}`}>
-            <div
-              ref={dealRef}
-              {...{ [CARD_ID_ATTR]: card.id }}
-              className="card-dealt"
-              style={{ width, height, '--deal-delay': `${dealDelayMs}ms` } as React.CSSProperties}
-            >
-              <PlayingCard
-                card={card}
-                flipOnEnter
-                dimmed={dimmed}
-                // Keyboard and screen readers: a finger or a mouse was answered on the press already
-                onClick={
-                  canClick
-                    ? () => {
-                        if (pointerClick.current) pointerClick.current = false;
-                        else onTap();
-                      }
-                    : undefined
-                }
-                className={state === 'queued' ? 'card-queued' : ''}
-                style={{ width, height, cursor: canClick ? 'pointer' : undefined }}
-              />
-            </div>
+    <div
+      ref={slotRef}
+      data-hand-slot
+      className="absolute bottom-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+      style={{
+        left: `calc(50% - ${width / 2}px)`,
+        width,
+        height,
+        transform: `translate(${x}px, ${y}px) rotate(${rot}deg)`,
+        zIndex,
+        touchAction: 'none',
+        WebkitTouchCallout: 'none',
+        WebkitTapHighlightColor: 'transparent',
+        visibility: sent ? 'hidden' : undefined,
+      }}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
+      onKeyDown={() => (pointerClick.current = false)}
+    >
+      <div ref={bodyRef}>
+        <div ref={tiltRef} className={`hand-tilt ${canClick && state === 'none' ? 'hand-tilt-hover' : ''}`}>
+          <div
+            ref={dealRef}
+            {...{ [CARD_ID_ATTR]: card.id }}
+            className="card-dealt"
+            style={{ width, height, '--deal-delay': `${dealDelayMs}ms` } as React.CSSProperties}
+          >
+            <PlayingCard
+              card={card}
+              flipOnEnter
+              dimmed={dimmed}
+              // Keyboard and screen readers: a finger or a mouse was answered on the press already
+              onClick={
+                canClick
+                  ? () => {
+                      if (pointerClick.current) pointerClick.current = false;
+                      else onTap();
+                    }
+                  : undefined
+              }
+              className={state === 'queued' ? 'card-queued' : ''}
+              style={{ width, height, cursor: canClick ? 'pointer' : undefined }}
+            />
           </div>
         </div>
       </div>
-      {/* The part of the outline that the next cards cover */}
-      {state === 'queued' && !sent && (
-        <div
-          className="queued-outline pointer-events-none absolute bottom-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
-          style={place}
-        >
-          <div className="card-queued h-full rounded-[10px]" style={{ transform: `translateY(${-LIFT.queued}px)` }} />
-        </div>
-      )}
-    </>
+    </div>
   );
 };

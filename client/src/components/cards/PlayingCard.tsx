@@ -83,7 +83,7 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
           ? 'cursor-pointer active:scale-95'
           : 'cursor-default',
         selected ? '-translate-y-7 z-40' : '',
-        dimmed ? 'opacity-55 hover:translate-y-0' : '',
+        dimmed ? 'hover:translate-y-0' : '',
         SIZE_CLASSES[size],
         className,
       ].join(' ')}
@@ -91,7 +91,8 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
     >
       {/* 3D Flip Card Body holding independent frontImage and backImage */}
       <span
-        onAnimationEnd={() => setTurning(false)}
+        // A little later, so an opponent's card has landed when it leaves its 3D layer
+        onAnimationEnd={() => window.setTimeout(() => setTurning(false), 120)}
         className={[
           'pointer-events-none relative z-10 block w-full h-full rounded-[inherit] card-flip-inner',
           faceDown ? 'card-is-flipped' : '',
@@ -100,7 +101,7 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
         ].join(' ')}
       >
         {/* Front Face (the drawn SVG by default, or explicit frontImage override) */}
-        <span className="card-face card-face-front rounded-[inherit] overflow-hidden bg-white shadow-[0_0_0_2px_var(--line),0_6px_16px_rgba(0,0,0,0.4)]">
+        <span className="card-face card-face-front rounded-[inherit] overflow-hidden bg-white shadow-[0_0_0_2px_var(--line),0_4px_6px_rgba(0,0,0,0.35)]">
           {resolvedFront ? (
             <img
               src={resolvedFront}
@@ -118,11 +119,11 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
               className="w-full h-full object-cover block"
             />
           )}
-          {dimmed && <span className="absolute inset-0 bg-black/25" />}
+          {dimmed && <span className="absolute inset-0 bg-[#4a4037]/30" />}
         </span>
 
         {/* Back Face (Original Kammelhom Sadu/Cream/Gold/Dark Back) */}
-        {!flat && <span className="card-face card-face-back rounded-[inherit] overflow-hidden shadow-[0_5px_14px_rgba(0,0,0,0.38)] border border-[#f5e7cc]/80">
+        {!flat && <span className="card-face card-face-back rounded-[inherit] overflow-hidden shadow-[0_4px_6px_rgba(0,0,0,0.35)] border border-[#f5e7cc]/80">
           <img
             src={backImage}
             alt=""
@@ -145,7 +146,7 @@ export const CardBack: React.FC<{
     <div
       style={style}
       className={[
-        'overflow-hidden border-[3px] border-[#f5e7cc] bg-[#2a221c] shadow-[0_3px_9px_rgba(0,0,0,0.35)]',
+        'overflow-hidden border-[3px] border-[#f5e7cc] bg-[#2a221c] shadow-[0_2px_4px_rgba(0,0,0,0.35)]',
         SIZE_CLASSES[size],
         className,
       ].join(' ')}

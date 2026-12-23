@@ -33,7 +33,7 @@ export const CircularTimer: React.FC<CircularTimerProps> = ({
     const progress = Math.min(1, left / Math.max(1000, totalSec * 1000));
     const anim = ringRef.current?.animate(
       [{ strokeDashoffset: circumference * (1 - progress) }, { strokeDashoffset: circumference }],
-      { duration: left, fill: 'forwards' }
+      { duration: left, easing: `steps(${Math.max(1, Math.ceil(left / 100))})`, fill: 'forwards' }
     );
     return () => anim?.cancel();
   }, [deadlineAt, totalSec, circumference]);
