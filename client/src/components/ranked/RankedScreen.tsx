@@ -22,6 +22,22 @@ interface RankedScreenProps {
   onBack: () => void;
 }
 
+/** The first matches of a season decide the rank: one diamond each. */
+const Placements: React.FC<{ me: RankedMe }> = ({ me }) => (
+  <div className="flex flex-col items-center gap-3 text-center" data-testid="ranked-placements">
+    <div className="flex gap-3.5" role="img" aria-label={t('{0} من {1}', me.games, me.games + me.placementsLeft)}>
+      {Array.from({ length: me.games + me.placementsLeft }, (_, i) => (
+        <span
+          key={i}
+          className={`w-5 h-5 rotate-45 rounded-[4px] border-2 border-[var(--line)] ${i < me.games ? 'bg-[#e3ac36]' : 'bg-[var(--night-900)]'}`}
+        />
+      ))}
+    </div>
+    <p className="mt-1 text-lg font-bold">{t('باقي {0} وتطلع رتبتك', count(me.placementsLeft, 'match'))}</p>
+    <p className="text-sm font-semibold text-[#d9c7a4]">{t('رتبتك على حسب لعبك ونتايجك')}</p>
+  </div>
+);
+
 /** My rank and how far the next step is. */
 const Standing: React.FC<{ me: RankedMe }> = ({ me }) => {
   const isTop = stepAt(me.points) === null;
@@ -85,7 +101,7 @@ const More: React.FC<{ next?: string | number | null; loading: boolean; onMore: 
 const BoardRows: React.FC<{ season: number }> = ({ season }) => {
   const board = usePages<{ rows: BoardRow[]; next?: string | number }, BoardRow>(`/ranked/board?season=${season}`, boardRows);
   if (!board.rows) return board.error ? <Failed error={board.error} onRetry={() => void board.load()} /> : <Loading />;
-  if (board.rows.length === 0) return <Empty>{t('ما أحد لعب في هذا الموسم')}</Empty>;
+  if (board.rows.length === 0) return <Empty>{t('ما أحد طلعت رتبته في هذا الموسم')}</Empty>;
   return (
     <>
       <ol className="flex flex-col gap-1.5">
@@ -184,9 +200,11 @@ const History: React.FC = () => {
                 </span>
               </span>
               <bdi dir="ltr" className={`text-lg font-bold ${change > 0 ? 'text-[#f0c662]' : ''}`}>
-                {change > 0 ? `+${change}` : change < 0 ? `−${-change}` : '0'}
+                {m.placement ? '' : change > 0 ? `+${change}` : change < 0 ? `−${-change}` : '0'}
               </bdi>
-              <span className="w-11 text-end text-sm font-semibold text-[#d9c7a4] tabular-nums">{m.pointsAfter}</span>
+              <span className="min-w-11 text-end text-sm font-semibold text-[#d9c7a4] tabular-nums">
+                {m.placement && m.pointsAfter === 0 ? t('تحديد الرتبة') : m.pointsAfter}
+              </span>
             </li>
           );
         })}
@@ -321,6 +339,8 @@ const RankedScreen: React.FC<RankedScreenProps> = ({
                 <RankBadge rank={data.me?.rank ?? null} className="w-28 h-28 lg:w-36 lg:h-36 short:w-16 short:h-16" />
                 {!data.me ? (
                   <p className="text-base font-semibold text-center">{t('العب واجمع نقاط، وارتفع من رتبة لرتبة')}</p>
+                ) : data.me.placementsLeft > 0 ? (
+                  <Placements me={data.me} />
                 ) : (
                   <Standing me={data.me} />
                 )}

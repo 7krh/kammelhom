@@ -33,7 +33,7 @@ it('serves whoever waits longest first, and makes several tables at once', () =>
   const made = advanceQuick(q, 2000, []);
   expect(made.map((o) => o.players.map((p) => p.userId))).toEqual([['i', 'h', 'g', 'f'], ['e', 'd', 'c', 'b']]);
   expect(waiting(q)).toEqual(['a']);
-  expect(quickStatusFor(q, 'i')).toEqual({ waitingSince: 1000, searching: 9 });
+  expect(quickStatusFor(q, 'i')).toEqual({ waitingSince: 1000, searching: 9, fillMs: Infinity });
   expect(advanceQuick(q, 2000, [])).toEqual([]);
 });
 
@@ -63,6 +63,11 @@ it('lets computers fill a table when nobody else comes', () => {
   const [table] = advanceQuick(q, 1000 + fillMs, here);
   expect(table.players.map((p) => p.userId)).toEqual(['a', 'b']);
   expect(waiting(q)).toEqual([]);
+  // Not everyone waits the whole time
+  joinQuick(q, { ...page('c'), playerName: '', since: 1000, seenAt: 1000, patience: 1 / 3 });
+  expect(quickStatusFor(q, 'c')).toMatchObject({ fillMs: 5000 });
+  expect(advanceQuick(q, 5999, [page('c')])).toEqual([]);
+  expect(advanceQuick(q, 6000, [page('c')])).toHaveLength(1);
 });
 
 it('puts players of the same strength together, in even teams, and widens the search with time', () => {

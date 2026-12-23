@@ -45,7 +45,7 @@ describe('points', () => {
   const settled = (over: Partial<Rating> = {}): Rating => ({ ...newRating(), mu: 1000, sigma: 100, points: Math.round(pointsFor(1000)), games: 50, ...over });
   const play = (before: Rating, over: Partial<MatchNews> = {}, skill: Skill = before) => {
     const { after, parts } = afterMatch(before, { mu: skill.mu, sigma: skill.sigma }, { won: true, left: false, expected: 0.5, margin: 60, ...over }, 5);
-    expect(parts.reduce((sum, p) => sum + p.points, 0)).toBe(after.points - before.points);
+    if (before.games >= 5) expect(parts.reduce((sum, p) => sum + p.points, 0)).toBe(after.points - before.points);
     return { after, change: after.points - before.points, parts: Object.fromEntries(parts.map((p) => [p.kind, p.points])) };
   };
 
@@ -74,7 +74,7 @@ describe('points', () => {
   it('climbs faster at first, from below the own skill, and on a streak', () => {
     const low = settled({ points: 300 });
     expect(play(low).change).toBeGreaterThan(play(settled()).change + 10);
-    expect(play({ ...low, games: 0 }).parts.start).toBeGreaterThan(10);
+    expect(play({ ...low, games: 5 }).parts.start).toBeGreaterThan(5);
     expect(play(settled({ points: 700, streak: 2 })).parts.streak).toBeGreaterThan(0);
     expect(play(settled({ points: 1400, streak: 5 })).parts.streak).toBeUndefined();
   });
@@ -93,7 +93,7 @@ describe('points', () => {
     const random = seededRandom(8);
     for (let i = 0; i < 3000; i++) {
       const before = settled({
-        mu: 300 + 1500 * random(), points: Math.round(2600 * random()), games: Math.floor(20 * random()), streak: Math.floor(12 * random()) - 6,
+        mu: 300 + 1500 * random(), points: Math.round(2600 * random()), games: 5 + Math.floor(20 * random()), streak: Math.floor(12 * random()) - 6,
         shield: random() < 0.5,
       });
       const news = { expected: random(), margin: 200 * random(), left: random() < 0.2 };
@@ -108,9 +108,31 @@ describe('points', () => {
     expect([at(2300, 7), at(2300, 9), at(2300, 60), at(1900, 60)]).toEqual([2300, 2260, 2100, 1900]);
   });
 
-  it('keeps most of the points for the next season', () => {
+  it('gives a rank after five matches, by results and play, and counts leaving as one of them', () => {
+    const season = (won: boolean, lost: number, left = false) => {
+      let r = newRating();
+      for (let i = 0; i < 5; i++) {
+        expect(r.points).toBe(0);
+        const tally = { ...noTally(), play: [lost * 60, 60] as [number, number] };
+        const isLeft = left && i === 0;
+        r = play(r, { won: won && !isLeft, left: isLeft, tally }, rate(r, r, [r, r], won && !isLeft)).after;
+      }
+      expect(r.games).toBe(5);
+      return r;
+    };
+    const usual = season(true, 0.8);
+    expect(usual.points).toBeGreaterThan(600);
+    expect(season(true, 0.2).points).toBeGreaterThan(usual.points + 100);
+    expect(season(false, 0.2).points).toBeGreaterThan(season(false, 0.95).points + 200);
+    expect(season(false, 0.95).points).toBeLessThan(450);
+    expect(season(true, 0.05).points).toBeLessThan(1500);
+    expect(season(true, 0.8, true)).toMatchObject({ wins: 4 });
+    expect(season(true, 0.8, true).points).toBeLessThan(usual.points);
+  });
+
+  it('starts the next season from the skill, without a rank', () => {
     const last = settled({ mu: 1400, sigma: 75, points: 2000, wins: 30 });
-    expect(softReset(last)).toEqual({ ...newRating(), mu: 1300, sigma: 125, points: 1200 });
+    expect(softReset(last)).toEqual({ ...newRating(), mu: 1300, sigma: 125 });
   });
 
   it('starts computer players near the points of their level', () => {

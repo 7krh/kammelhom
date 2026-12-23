@@ -69,7 +69,7 @@ export class Quick extends SharedQueue<QuickState> {
     await this.change((q) => {
       // Pressed twice, and the first one already led to a table
       if (q.starts.some((s) => s.player.socketId === socket.id && this.isOnTheWay(socket, s))) return;
-      joinQuick(q, { userId, playerName, since: now, seenAt: now, socketId: socket.id, skill });
+      joinQuick(q, { userId, playerName, since: now, seenAt: now, socketId: socket.id, skill, patience: (1 + 2 * Math.random()) / 3 });
     });
     // Joined ranked on another page at the same moment. Ranked does the reverse, so one of the two sees it
     if (await this.ranked.isQueued(userId)) {

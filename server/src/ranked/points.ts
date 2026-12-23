@@ -51,6 +51,11 @@ const DAY = 86_400_000;
 /** The top rank starts to fade after a week without a match. */
 const FADE_AFTER_DAYS = 7;
 const FADE_PER_DAY = 20;
+/** A rank appears after this many matches of a season. Leaving one counts too, as a loss. */
+export const PLACEMENTS = 5;
+/** Nobody starts above this, and everyone a little below what they showed, so there is something to climb. */
+const PLACED_BELOW = 1500;
+const PLACED_SHARE = 0.85;
 /** The first matches of a season count up to double. */
 const FIRST_MATCHES = 10;
 const LEAVE_COST = 15;
@@ -59,7 +64,6 @@ const QUALITY_POINTS = 3;
 const CARDS_NEEDED = 20;
 /** Losses cost less in the first two ranks. */
 const SOFTER = [0.5, 0.75];
-const KEPT = 0.6;
 
 const clamp = (n: number, low: number, high: number) => Math.min(high, Math.max(low, n));
 
@@ -80,12 +84,10 @@ export const newRating = (): Rating => ({
 /** The points that belong to a hidden skill. */
 export const pointsFor = (mu: number): number => Math.max(0, ((mu - 620) / 780) * TOP);
 
-/** The start of a season for someone who played an earlier one. */
-export const softReset = (last: Rating): Rating => ({
-  ...newRating(),
-  ...softSkill(last),
-  points: Math.round(KEPT * last.points),
-});
+/** The start of a season for someone who played an earlier one: what is known of their skill leads the new rank. */
+export const softReset = (last: Rating): Rating => ({ ...newRating(), ...softSkill(last) });
+
+export const placementsLeft = ({ games }: Pick<Rating, 'games'>): number => Math.max(0, PLACEMENTS - games);
 
 /** The points at a moment: whoever stays away from the top rank slides down inside it. */
 export function pointsAt({ points, lastAt }: Pick<Rating, 'points' | 'lastAt'>, now: number): number {
@@ -105,6 +107,25 @@ function usualFor(mu: number): [average: number, spread: number] {
   const [low, high] = [USUAL[next - 1], USUAL[next]];
   const part = (mu - low[0]) / (high[0] - low[0]);
   return [1, 2].map((i) => low[i] + part * (high[i] - low[i])) as [number, number];
+}
+
+/**
+ * The skill after the first matches: from the results, and from how the cards were played. Few matches say
+ * little, so every skill is weighed by how well it explains both.
+ */
+function judgedSkill({ mu, sigma }: Skill, tally: Tally): Skill {
+  const [lost, cards] = cardsOf(tally);
+  if (cards < CARDS_NEEDED) return { mu, sigma };
+  let [total, sum, squares] = [0, 0, 0];
+  for (let m = mu - 3 * sigma; m <= mu + 3 * sigma; m += sigma / 10) {
+    const [average, spread] = usualFor(m);
+    // People have their own style, which no number of matches averages out
+    const doubt = spread ** 2 / PLACEMENTS + 0.15 ** 2;
+    const weight = Math.exp(-(((m - mu) / sigma) ** 2) / 2 - (lost / cards - average) ** 2 / (2 * doubt)) / Math.sqrt(doubt);
+    [total, sum, squares] = [total + weight, sum + weight * m, squares + weight * m * m];
+  }
+  const mean = sum / total;
+  return { mu: mean, sigma: Math.sqrt(squares / total - mean ** 2) };
 }
 
 const percent = ([lost, cards]: Share) => Math.round(100 * Math.exp(-lost / cards / 2));
@@ -129,8 +150,28 @@ export function skillsOf({ tally, best }: Rating): RankedSkills {
 /** `before.points` are the ones at the time of the match, `skill` is the hidden skill after it. */
 export function afterMatch(before: Rating, skill: Skill, match: MatchNews, now: number): { after: Rating; parts: PointPart[] } {
   const { won, left, expected, margin, tally, steady } = match;
+  const all = before.tally;
+  const after: Rating = {
+    ...before,
+    ...skill,
+    games: before.games + 1,
+    wins: before.wins + (won ? 1 : 0),
+    streak: won ? Math.max(1, before.streak + 1) : Math.min(-1, before.streak - 1),
+    lastAt: now,
+    tally: tally
+      ? { play: add(all.play, tally.play), help: add(all.help, tally.help), buy: add(all.buy, tally.buy), qayd: add(all.qayd, tally.qayd) }
+      : all,
+    best: Math.max(before.best, qualityOf(tally) ?? 0),
+  };
+  if (!steady && placementsLeft(before) > 0) {
+    if (placementsLeft(after) > 0) return { after: { ...after, points: 0 }, parts: [] };
+    const placed = judgedSkill(skill, after.tally);
+    const points = Math.min(PLACED_BELOW - 1, Math.round(PLACED_SHARE * pointsFor(placed.mu)));
+    return { after: { ...after, ...placed, points, streak: 0, shield: true }, parts: [] };
+  }
+
+  const { streak } = after;
   const surprise = (won ? 1 : 0) - expected;
-  const streak = won ? Math.max(1, before.streak + 1) : Math.min(-1, before.streak - 1);
   const parts: Partial<Record<PointPart['kind'], number>> = {
     result: STEP * (won ? 0.5 : -0.5) + 2.5,
     rivals: left ? Math.min(0, STEP * (0.5 - expected)) : STEP * (0.5 - expected),
@@ -180,19 +221,5 @@ export function afterMatch(before: Rating, skill: Skill, match: MatchNews, now: 
   const shown = (Object.entries(parts) as [PointPart['kind'], number][]).map(([kind, n]) => ({ kind, points: Math.round(n) }));
   shown[0].points += change - shown.reduce((total, p) => total + p.points, 0);
 
-  const all = before.tally;
-  const after: Rating = {
-    ...skill,
-    points,
-    games: before.games + 1,
-    wins: before.wins + (won ? 1 : 0),
-    streak,
-    shield,
-    lastAt: now,
-    tally: tally
-      ? { play: add(all.play, tally.play), help: add(all.help, tally.help), buy: add(all.buy, tally.buy), qayd: add(all.qayd, tally.qayd) }
-      : all,
-    best: Math.max(before.best, qualityOf(tally) ?? 0),
-  };
-  return { after, parts: shown.filter((p) => p.points !== 0) };
+  return { after: { ...after, points, shield }, parts: shown.filter((p) => p.points !== 0) };
 }

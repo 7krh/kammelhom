@@ -22,6 +22,8 @@ export interface QuickEntry {
   /** The page that gets the seat: the last one that asked or was opened. */
   socketId: string;
   skill?: Skill;
+  /** How much of `QUICK.fillMs` this player waits for people, from a third to all of it. */
+  patience?: number;
 }
 
 export interface Opening {
@@ -69,7 +71,7 @@ const entryOf = (q: QuickState, userId: string): QuickEntry | undefined =>
 
 export function joinQuick(q: QuickState, entry: QuickEntry): void {
   const known = entryOf(q, entry.userId);
-  if (known) Object.assign(known, { ...entry, since: known.since });
+  if (known) Object.assign(known, { ...entry, since: known.since, patience: known.patience });
   else q.waiting.push(entry);
 }
 
@@ -101,6 +103,8 @@ export function lostConnection(q: QuickState, userId: string, socketId: string, 
 
 export const skillOf = (p: QuickEntry): Skill => p.skill ?? QUICK_START;
 
+const fillAfter = (p: QuickEntry): number => QUICK.fillMs * (p.patience ?? 1);
+
 /** Partners sit opposite each other: of the three ways to pair four players, the most even one. */
 function evenTeams([a, b, c, d]: QuickEntry[]): QuickEntry[] {
   const lead = ([p, q, r, s]: QuickEntry[]) =>
@@ -113,9 +117,10 @@ function nextTable(ready: QuickEntry[], now: number): QuickEntry[] | null {
   for (const first of ready) {
     const gap = (p: QuickEntry) => Math.abs(skillOf(p).mu - skillOf(first).mu);
     const waited = now - first.since;
-    const range = waited >= QUICK.fillMs ? Infinity : QUICK.range + (QUICK.rangePerSec * waited) / 1000;
+    const isLate = waited >= fillAfter(first);
+    const range = isLate ? Infinity : QUICK.range + (QUICK.rangePerSec * waited) / 1000;
     const others = ready.filter((p) => p !== first && gap(p) <= range).sort((a, b) => gap(a) - gap(b)).slice(0, 3);
-    if (others.length < 3 && waited < QUICK.fillMs) continue;
+    if (others.length < 3 && !isLate) continue;
     const table = [first, ...others];
     for (const p of table) ready.splice(ready.indexOf(p), 1);
     return table.length === 4 ? evenTeams(table) : table;
@@ -170,5 +175,5 @@ export function putBack(q: QuickState, roomId: string, present: string[], absent
 export function quickStatusFor(q: QuickState, userId: string): QuickStatus | null {
   const entry = entryOf(q, userId);
   const searching = q.waiting.length + q.opening.reduce((n, o) => n + o.players.length, 0);
-  return entry ? { waitingSince: entry.since, searching } : null;
+  return entry ? { waitingSince: entry.since, searching, fillMs: Math.round(fillAfter(entry)) } : null;
 }

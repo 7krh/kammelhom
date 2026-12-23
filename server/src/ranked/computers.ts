@@ -11,6 +11,7 @@ const START_POINTS: Record<BotLevel, number> = { 1: 180, 2: 600, 3: 1000, 4: 165
 const BY_ID = new Map(CHARACTERS.map((c) => [PREFIX + c.id, c]));
 
 export const isComputer = (userId: string): boolean => userId.startsWith(PREFIX);
+/** Undefined for one that is no longer in the game. */
 export const computerOf = (userId: string): Character | undefined => BY_ID.get(userId);
 export const COMPUTER_IDS: readonly string[] = [...BY_ID.keys()];
 

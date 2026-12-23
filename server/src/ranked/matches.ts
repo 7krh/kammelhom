@@ -14,10 +14,21 @@ import {
 } from '@kammelhom/engine';
 import { userPk } from '../store/accounts.js';
 import { inSeconds, update, type Db, type Item, type Key, type Page, type Write } from '../store/db.js';
-import { COMPUTER_IDS, computerRating, isComputer } from './computers.js';
+import { COMPUTER_IDS, computerOf, computerRating, isComputer } from './computers.js';
 import { riyadhDay } from './hours.js';
 import type { Four } from './matchmaker.js';
-import { afterMatch, newRating, pointsAt, pointsFor, qualityOf, softReset, type Rating, type Tally } from './points.js';
+import {
+  afterMatch,
+  newRating,
+  placementsLeft,
+  pointsAt,
+  pointsFor,
+  qualityOf,
+  softReset,
+  type MatchNews,
+  type Rating,
+  type Tally,
+} from './points.js';
 import { rate, RATING_VERSION, winChance } from './rating.js';
 import type { Seasons } from './seasons.js';
 
@@ -38,8 +49,10 @@ interface Change {
   outcome: Outcome;
   pointsBefore: number;
   pointsAfter: number;
-  rankBefore: RankId;
-  rankAfter: RankId;
+  /** Null while the first matches of a season decide it. */
+  rankBefore: RankId | null;
+  rankAfter: RankId | null;
+  placementsLeft: number;
   parts: PointPart[];
   quality?: number;
 }
@@ -251,33 +264,29 @@ export class Matches {
       const partner = partnerOf(seat);
       const { item } = ratings[seat];
       const rating = { ...ratings[seat].rating, points: pointsAt(ratings[seat].rating, now) };
+      const isUnranked = placementsLeft(rating) > 0;
+      if (isUnranked && !isComputer(userId)) rating.points = 0;
       const outcome = outcomeFor(seat, end);
       const tally = end.tallies?.[seat];
       const quality = qualityOf(tally) ?? undefined;
       let after: Rating = rating;
       let parts: PointPart[] = [];
       if (outcome !== 'void') {
-        const won = outcome === 'win';
-        const rivals = SEATS.filter((s) => teamOf(s) !== teamOf(seat)).map((s) => ratings[s].rating);
-        const mate = ratings[partner].rating;
-        const steady = isComputer(userId);
-        // How good a computer player is does not change, only its points do
-        const skill = steady ? { mu: rating.mu, sigma: rating.sigma } : rate(rating, mate, [rivals[0], rivals[1]], won);
         const news = {
-          won, steady, tally,
+          won: outcome === 'win',
           left: outcome === 'left',
-          expected: winChance([rating, mate], [rivals[0], rivals[1]]),
           margin: end.winner ? Math.abs(end.score[0] - end.score[1]) : null,
+          tally,
         };
-        ({ after, parts } = afterMatch(rating, skill, news, now));
+        ({ after, parts } = rated(ratings.map((r) => r.rating), seat, news, isComputer(userId), now));
         writes.push({ put: ratingItem(userId, seasonId, after), expect: expecting(item) });
       }
       const change: Change = {
         outcome,
-        pointsBefore: rating.points,
-        pointsAfter: after.points,
-        rankBefore: rankAt(rating.points),
-        rankAfter: rankAt(after.points),
+        ...{ pointsBefore: rating.points, pointsAfter: after.points },
+        rankBefore: isUnranked ? null : rankAt(rating.points),
+        rankAfter: placementsLeft(after) > 0 ? null : rankAt(after.points),
+        placementsLeft: placementsLeft(after),
         parts,
         quality,
       };
@@ -291,6 +300,7 @@ export class Matches {
         pointsAfter: change.pointsAfter,
         seasonId,
         quality,
+        placement: isUnranked || undefined,
       };
       writes.push(
         { put: { pk: userPk(userId), sk: `PLAYED#${matchId}`, ...played } as PlayedItem },
@@ -321,6 +331,21 @@ export class Matches {
     return { finished, writes };
   }
 
+  /** A match between computer players: only their points change. */
+  async recordComputers(ids: string[], seasonId: number, end: { winner: Team; score: [number, number] }): Promise<void> {
+    for (let i = 0; i < 10; i++) {
+      const now = Date.now();
+      const ratings = await Promise.all(ids.map((id) => this.rating(id, seasonId)));
+      const margin = Math.abs(end.score[0] - end.score[1]);
+      const writes = SEATS.map((seat): Write => {
+        const news = { won: teamOf(seat) === end.winner, left: false, margin };
+        const { after } = rated(ratings.map((r) => r.rating), seat, news, true, now);
+        return { put: ratingItem(ids[seat], seasonId, after), expect: expecting(ratings[seat].item) };
+      });
+      if (await this.db.write(...writes)) return void this.boards.delete(seasonId);
+    }
+  }
+
   /** Who met whom, from the first day on, so a reviewer can look back. */
   private pairs(match: MatchItem, winner: Team): Promise<Write[]> {
     const pairs = SEATS.flatMap((a) => SEATS.filter((b) => b > a).map((b): [Seat, Seat] => [a, b]));
@@ -347,8 +372,8 @@ export class Matches {
 
   async history(userId: string, after?: string): Promise<Page<PlayedMatch>> {
     const page = await this.db.query<PlayedItem>(userPk(userId), { prefix: 'PLAYED#', reverse: true, limit: 20, after });
-    const matches = page.items.map(({ id, endedAt, outcome, pointsBefore, pointsAfter, seasonId, quality }) => ({
-      id, endedAt, outcome, pointsBefore, pointsAfter, seasonId, quality,
+    const matches = page.items.map(({ id, endedAt, outcome, pointsBefore, pointsAfter, seasonId, quality, placement }) => ({
+      id, endedAt, outcome, pointsBefore, pointsAfter, seasonId, quality, placement,
     }));
     return { items: matches, next: page.next };
   }
@@ -372,9 +397,10 @@ export class Matches {
       after = page.next;
     } while (after && rows.length < BOARD_SIZE);
     // A computer player who has not played yet this season stands where it starts
+    const listed = rows.filter((r) => (isComputer(r.userId) ? computerOf(r.userId) : placementsLeft(r) === 0));
     const known = new Set(rows.map((r) => r.userId));
     const resting = COMPUTER_IDS.filter((id) => !known.has(id)).map((userId) => ({ userId, ...computerRating(userId) }));
-    return [...rows, ...resting]
+    return [...listed, ...resting]
       .map((r) => ({ userId: r.userId, points: pointsAt(r, now), games: r.games, wins: r.wins }))
       .sort((a, b) => b.points - a.points)
       .slice(0, BOARD_SIZE);
@@ -397,6 +423,16 @@ export class Matches {
   }
 }
 
+/** What a match does to one of the four. The computer players' own skill never changes. */
+function rated(four: Rating[], seat: Seat, news: Omit<MatchNews, 'expected'>, steady: boolean, now: number) {
+  const me = four[seat];
+  const mate = four[partnerOf(seat)];
+  const [x, y] = SEATS.filter((s) => teamOf(s) !== teamOf(seat)).map((s) => four[s]);
+  const skill = steady ? { mu: me.mu, sigma: me.sigma } : rate(me, mate, [x, y], news.won);
+  const before = { ...me, points: pointsAt(me, now) };
+  return afterMatch(before, skill, { ...news, steady, expected: winChance([me, mate], [x, y]) }, now);
+}
+
 /** Protects the partner of someone who left: their win counts, their loss does not. */
 function outcomeFor(seat: Seat, end: MatchEnd): Outcome {
   if (end.left.includes(seat)) return 'left';
@@ -409,7 +445,8 @@ function ratingItem(userId: string, seasonId: number, rating: Rating): RatingIte
   const { mu, sigma, points, games, wins, streak, shield, lastAt, tally, best } = rating;
   return {
     ...ratingKey(userId, seasonId),
-    ...{ gpk: boardOf(seasonId), gsk: sortable(points), ratingVersion: RATING_VERSION },
+    ...((isComputer(userId) || placementsLeft(rating) === 0) && { gpk: boardOf(seasonId), gsk: sortable(points) }),
+    ratingVersion: RATING_VERSION,
     ...{ userId, seasonId, mu, sigma, points, games, wins, streak, shield, lastAt, tally, best },
   };
 }

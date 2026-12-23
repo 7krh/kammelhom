@@ -7,10 +7,10 @@ import { t } from '../../i18n';
 import { LobbyDialog, Places } from './LobbyParts';
 
 /** What is true right now. Bots are never counted as people. */
-const found = (searching: number, late: boolean) => {
+const found = (searching: number) => {
   if (searching >= 3) return t('ثلاثة في البحث، باقي لاعب واحد');
   if (searching === 2) return t('اثنين في البحث، باقي لاعبين');
-  return late ? t('ما فيه أحد غيرك الحين') : t('ندوّر لك لاعبين');
+  return t('ما فيه أحد غيرك الحين');
 };
 const isLate = (status: QuickStatus, now: number) => now - status.waitingSince >= QUICK_NOBODY_MS;
 
@@ -21,15 +21,19 @@ export const QuickWaiting: React.FC<{ status: QuickStatus; connected: boolean; o
   onLeave,
 }) => {
   const now = useNow();
+  // The empty seats go to computers one by one, the last one just before the table opens
+  const people = Math.min(status.searching, 4);
+  const time = status.fillMs ? Math.min(1, (now - status.waitingSince) / status.fillMs) : 0;
+  const seats = people + Math.floor((4 - people) * time);
   return (
     <div
       data-testid="quick-waiting"
       className="animate-fade-in rounded-2xl bg-[var(--night-900)] border-2 border-[var(--line)] h-24 short:h-20 px-2.5 lg:px-3.5 flex items-center gap-3"
     >
-      <Places accepted={Math.min(status.searching, 4)} className="h-18 short:h-16" />
+      <Places accepted={seats} className="h-18 short:h-16" />
       <div className="flex-1 min-w-0">
         <div role="status" className="text-sm lg:text-base font-bold leading-snug">
-          {connected ? found(status.searching, isLate(status, now)) : t('جاري الاتصال...')}
+          {!connected ? t('جاري الاتصال...') : seats === 4 ? t('اكتملت الجلسة') : t('ندوّر لك لاعبين')}
         </div>
         <div className="flex items-baseline gap-3 text-xl lg:text-2xl leading-tight font-bold tabular-nums text-[#f0c662]">
           <bdi dir="ltr">{clock(now - status.waitingSince)}</bdi>
@@ -77,7 +81,7 @@ export const NobodyDialog: React.FC<NobodyDialogProps> = ({
       onClose={onKeepWaiting}
     >
       <p role="status" className="mb-4 short:mb-3 text-base font-semibold leading-relaxed">
-        {alone ? t('ما لقينا أحد يدوّر صكة. تقدر تنتظر، أو تلعب بطريقة ثانية.') : found(status.searching, true)}
+        {alone ? t('ما لقينا أحد يدوّر صكة. تقدر تنتظر، أو تلعب بطريقة ثانية.') : found(status.searching)}
       </p>
       <div className="grid gap-3 short:grid-cols-2 short:*:last:odd:col-span-2 mb-1">
         <button type="button" data-testid="quick-keep" onClick={onKeepWaiting} className={`btn-go ${option}`}>

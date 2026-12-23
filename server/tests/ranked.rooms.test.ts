@@ -139,7 +139,7 @@ describe('a ranked table', () => {
 
     finishNow(server.roomManager, ctx, 170, 60);
     await vi.waitFor(() => expect(outcomes(players)).toEqual(['win', 'loss', 'win', 'loss']));
-    expect(p.results[0]).toMatchObject({ pointsBefore: 0, rankBefore: 'bronze', parts: expect.arrayContaining([{ kind: 'result', points: expect.any(Number) }]) });
+    expect(p.results[0]).toMatchObject({ pointsBefore: 0, pointsAfter: 0, rankBefore: null, rankAfter: null, placementsLeft: 4 });
     expect(await ask(p.socket, 'chat:send', 'لعب حلو')).toMatchObject({ ok: true });
     p.socket.emit('game:start'); // no rematch
     await sleep(100);
@@ -258,10 +258,10 @@ describe('computer players in ranked', () => {
     Object.assign(ctx.judged, { [me]: { play: [1, 30], help: [0, 5] } });
     finishNow(server.roomManager, ctx, me % 2 ? 60 : 170, me % 2 ? 170 : 60);
     await vi.waitFor(() => expect(outcomes([a])).toEqual(['win']));
-    expect(a.results[0]).toMatchObject({ quality: 99, parts: expect.arrayContaining([{ kind: 'quality', points: 3 }]) });
+    expect(a.results[0]).toMatchObject({ quality: 99, placementsLeft: 4 });
     const { rows } = await get<{ rows: BoardRow[] }>('/ranked/board?season=0', a);
     expect(rows[0]).toMatchObject({ level: 5, rank: 'kammelhom', avatarUrl: expect.stringMatching(/faces/) });
-    expect(await get('/ranked/history', a)).toMatchObject({ matches: [{ quality: 99 }] });
+    expect(await get('/ranked/history', a)).toMatchObject({ matches: [{ quality: 99, placement: true }] });
   });
 });
 
@@ -308,7 +308,7 @@ describe('ranked pages', () => {
     const board = await get<{ rows: unknown[] }>('/ranked/board?season=0', b);
     expect(board.rows.slice(0, 3)).toMatchObject([{ place: 1, points: 9210 }, { place: 1, points: 9210 }, { place: 3, name: 'name-of-boss', me: false }]);
     expect(await get<RankedOverview>('/ranked', boss)).toMatchObject({ me: { place: 3 } });
-    expect(await get<RankedOverview>('/ranked', await enter('new'))).toMatchObject({ me: { points: 0, rank: 'bronze', place: null, skills: { play: null } }, cannotPlay: null });
+    expect(await get<RankedOverview>('/ranked', await enter('new'))).toMatchObject({ me: { points: 0, rank: null, placementsLeft: 5, place: null, skills: { play: null } }, cannotPlay: null });
     expect(await get('/ranked/board?season=9')).toMatchObject({ code: 'NOT_FOUND' });
     expect(await get('/ranked/history')).toMatchObject({ code: 'SIGN_IN_REQUIRED' });
 

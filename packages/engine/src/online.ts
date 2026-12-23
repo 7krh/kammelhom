@@ -103,7 +103,9 @@ export interface RankedMe {
   points: number;
   games: number;
   wins: number;
-  rank: RankId;
+  /** Null until the first matches of a season are done. */
+  rank: RankId | null;
+  placementsLeft: number;
   place: number | null;
   skills: RankedSkills;
 }
@@ -113,13 +115,13 @@ export interface BoardRow { place: number; name: string; avatarUrl?: string; poi
 // GET /ranked/board?season=&after=   { season, rows: BoardRow[], next? }
 // GET /ranked/seasons                { seasons: Season[] }
 /** GET /ranked/history?after=  { matches: PlayedMatch[], next? } */
-export interface PlayedMatch { id: string; endedAt: number; outcome: 'win' | 'loss' | 'void' | 'left'; pointsBefore: number; pointsAfter: number; seasonId: number; quality?: number }
+export interface PlayedMatch { id: string; endedAt: number; outcome: 'win' | 'loss' | 'void' | 'left'; pointsBefore: number; pointsAfter: number; seasonId: number; quality?: number; placement?: boolean }
 
 /** After this long in the ranked queue computer players take the empty seats. */
 export const RANKED_FILL_MS = 30_000;
 export interface QueueStatus { waitingSince: number; searching: number }
 export interface QueueOffer { offerId: string; expiresAt: number; accepted: number }
-export interface RankedResult { matchId: string; outcome: PlayedMatch['outcome']; pointsBefore: number; pointsAfter: number; rankBefore: RankId; rankAfter: RankId; parts?: PointPart[]; quality?: number; partnerLeft?: boolean }
+export interface RankedResult { matchId: string; outcome: PlayedMatch['outcome']; pointsBefore: number; pointsAfter: number; rankBefore: RankId | null; rankAfter: RankId | null; placementsLeft: number; parts?: PointPart[]; quality?: number; partnerLeft?: boolean }
 /** What moved the points. The parts add up to the change. */
 export interface PointPart {
   kind: 'result' | 'rivals' | 'score' | 'quality' | 'streak' | 'level' | 'start' | 'guard' | 'left';
@@ -134,12 +136,17 @@ export type PlayerReportReason = 'cheating' | 'bot' | 'left' | 'abuse';
 
 // --- Quick play: no rating, and computers only where no player was found. They are always marked ---
 
-/** After this long computers take the empty seats. */
+/** At the latest after this long computers take the empty seats, and at the earliest after a third of it. */
 export const QUICK_FILL_MS = 15_000;
 /** If there is still no table after this long, the game says that nobody is around and offers bots or a table. */
 export const QUICK_NOBODY_MS = 45_000;
 /** `searching` counts everyone in quick play, this player too. */
-export interface QuickStatus { waitingSince: number; searching: number }
+export interface QuickStatus {
+  waitingSince: number;
+  searching: number;
+  /** How long after `waitingSince` the last empty seat gets a computer. */
+  fillMs: number;
+}
 // Client to server:  quick:join {} -> { ok } | OnlineFailure   quick:leave {} -> { ok }
 // Server to client:  quick:status QuickStatus | null   quick:start { roomId, seat: Seat }   (seated already, and the match starts by itself)
 

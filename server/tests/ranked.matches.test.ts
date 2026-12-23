@@ -1,6 +1,7 @@
 import { CHARACTERS } from '@kammelhom/engine';
 import { describe, expect, it } from 'vitest';
 import { newMatchId, Matches, type MatchEnd, type MatchItem } from '../src/ranked/matches.js';
+import { ComputerMatches } from '../src/ranked/computerMatches.js';
 import { computerRating } from '../src/ranked/computers.js';
 import type { Four } from '../src/ranked/matchmaker.js';
 import { Seasons } from '../src/ranked/seasons.js';
@@ -133,7 +134,7 @@ describe('recording a ranked result', () => {
     expect(old.games).toBe(1);
     const { rating, item } = await matches.rating('a', 1);
     expect(item).toBeNull();
-    expect(rating).toMatchObject({ games: 0, points: Math.round(0.6 * old.points), mu: 1000 + 0.75 * (old.mu - 1000) });
+    expect(rating).toMatchObject({ games: 0, points: 0, mu: 1000 + 0.75 * (old.mu - 1000) });
     expect((await matches.rating('new', 1)).rating.points).toBe(0);
   });
 });
@@ -154,6 +155,18 @@ describe('computer players', () => {
     expect((await matches.standing('a')).partners).toEqual([strong]);
   });
 
+  it('meet each other in real matches, one at a time for all servers', { timeout: 30_000 }, async () => {
+    const { db, matches, seasons } = setup();
+    const servers = [1, 2].map(() => new ComputerMatches(db, matches, () => seasons.current()));
+    const now = Date.now();
+    expect((await Promise.all(servers.map((s) => s.playNext(now)))).filter(Boolean)).toHaveLength(1);
+    expect(await servers[0].playNext(now + 1)).toBe(false);
+    const played = (await matches.board((await seasons.current())!)).filter((r) => r.games > 0);
+    expect(played).toHaveLength(4);
+    expect(played.reduce((wins, r) => wins + r.wins, 0)).toBe(2);
+    expect(await matches.unfinished()).toEqual([]);
+  });
+
   it('can be in two matches at once', async () => {
     const { matches, start, rating } = setup();
     const [one, two] = [await start(['a', weak, strong, 'b']), await start(['c', weak, strong, 'd'])];
@@ -171,7 +184,8 @@ describe('leaderboard', () => {
     await matches.finish((await start()).matchId, end());
     const season = (await matches.seasons.current())!;
     const board = await matches.board(season);
-    expect(board).toHaveLength(CHARACTERS.length + 4);
+    // The other three have no rank yet
+    expect(board).toHaveLength(CHARACTERS.length + 1);
     expect(board.map((r) => r.points)).toEqual([...board.map((r) => r.points)].sort((x, y) => y - x));
     expect(board.find((r) => r.userId === 'a')).toMatchObject({ games: 41, wins: 26 });
     expect(board.find((r) => r.userId === 'a')!.points).toBeGreaterThan(1400);

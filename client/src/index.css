@@ -262,7 +262,7 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
 .btn-google:active { background: #e2e2e2; }
 .btn-google:focus-visible { outline: 3px solid #fbbf24; outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) {
-  .lobby-in, .lobby-wait { animation: none; }
+  .lobby-in, .lobby-wait, .place-in { animation: none; }
   .lobby-fan g, :is(.lobby-choice, .lobby-quiet, .lobby-on-sand, button.online-row, button.room-seat) { transition-duration: 0.01ms; }
 }
 
@@ -648,5 +648,20 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* A seat of the waiting table that was just taken */
+.place-in {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: place-in 0.35s ease-out;
+}
+@keyframes place-in {
+  from {
+    transform: scale(0);
+  }
+  60% {
+    transform: scale(1.3);
   }
 }

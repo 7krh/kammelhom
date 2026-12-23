@@ -18,10 +18,13 @@ friendly matches, not counting ones they left.
 
 ## Computer players
 
-After 30 seconds in the queue, computer players take the empty seats. They are 150 characters with five levels, always shown with a
+After 30 seconds in the queue, computer players take the empty seats. They are 100 characters with five levels, always shown with a
 computer icon. They stand in the leaderboard and win and lose points like everyone, but their hidden skill is fixed: it was measured in
 thousands of matches between the levels (`npm run sim:bots`). Of 60 possible tables the queue takes a fair one. Nothing about them is
 stored except their points.
+
+They also meet each other: every 8 minutes one server plays a whole match between four of them, with the same rules, and saves the new
+points. At the start of a season it is every 10 seconds, until each has played 5.
 
 ## Matchmaking
 
@@ -77,21 +80,25 @@ Everyone sees points, and after each match what moved them (`server/src/ranked/p
 | Level | Towards the points that belong to the hidden skill: 10, or up to 40 from far below |
 | Streak | From the third win in a row, up to 8, and only while the points are below the skill |
 | Card play | At most ±3 |
-| First matches | The first 10 of a season count up to double |
+| First matches | After the rank appears, up to the 10th match of a season: up to half more |
 | Protection | Losses cost half in Bronze and three quarters in Silver, and the first loss at the bottom of a rank does not cost the rank |
 
 A win always brings at least 8 points. A loss costs at least 5, before the protection.
 
 **Card play.** For each card a person plays, 60 likely deals are played to the end with every legal card, using only what that player
 could see. The difference to the best card is what the card gave away. The average is compared with what is usual for that skill. The
-judge thinks like the computer players and a good person may think differently, so it counts little and never changes the hidden skill.
+judge thinks like the computer players and a good person may think differently, so it counts little, and changes the hidden skill only once, when the rank appears.
 
 ## Ranks and seasons
+
+A rank appears after the first 5 matches of a season. Leaving one of them counts too, as a loss. The rank comes from the hidden skill
+after those matches together with the card play in them: every possible skill is weighed by how well it explains both
+(`judgedSkill`). It is set 15% below what they showed, and at most at the end of Emerald, so there is something to climb.
 
 Bronze, Silver, Gold, Platinum, Emerald, Diamond and Elite have three steps of 100 points each. Kammelhom starts at 2100 and shows a
 place instead. Someone there who does not play for a week loses 20 points a day, down to 2100.
 
-A season lasts three months. The next one starts with 60% of the points, and the skill closer to the middle:
+A season lasts three months. The next one starts without a rank, and with the skill closer to the middle:
 `μ = 1000 + 0.75 × (μ − 1000)`.
 
 ## Leaving

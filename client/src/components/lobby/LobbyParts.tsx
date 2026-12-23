@@ -136,6 +136,7 @@ export const Places: React.FC<{ accepted: number; className: string }> = ({ acce
         fill={i < accepted ? '#e3ac36' : 'none'}
         stroke={i < accepted ? '#f8ebcf' : '#a08a66'}
         strokeDasharray={i < accepted ? undefined : '4 4'}
+        className={i < accepted ? 'place-in' : undefined}
       />
     ))}
     <rect x="30" y="30" width="60" height="60" rx="8" fill="#f8ebcf" stroke="#140d08" />

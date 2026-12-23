@@ -6,7 +6,8 @@ import type { QueueStore } from '../store/queueStore.js';
 import { opensAt, parseHours } from './hours.js';
 import { Matches } from './matches.js';
 import { Queue, type QueueHost } from './queue.js';
-import { pointsAt, skillsOf } from './points.js';
+import { ComputerMatches } from './computerMatches.js';
+import { placementsLeft, pointsAt, skillsOf } from './points.js';
 import { Seasons } from './seasons.js';
 
 /** Ranked play as the rest of the server sees it. */
@@ -14,6 +15,7 @@ export class Ranked {
   readonly seasons: Seasons;
   readonly matches: Matches;
   private queue: Queue;
+  readonly computers: ComputerMatches;
   private hours = parseHours(config.rankedHours);
 
   constructor(
@@ -25,6 +27,7 @@ export class Ranked {
     this.seasons = new Seasons(db, config.seasonMonths);
     this.matches = new Matches(db, this.seasons);
     this.queue = new Queue(queue, this.matches, host, async () => (await this.opening()).season !== null);
+    this.computers = new ComputerMatches(db, this.matches, async () => (await this.opening()).season);
   }
 
   /** The season one can play in now, or when ranked opens next if that is known. */
@@ -93,6 +96,7 @@ export class Ranked {
 
   close(): void {
     this.queue.close();
+    this.computers.close();
   }
 
   // --- For the ranked page ---
@@ -117,8 +121,9 @@ export class Ranked {
     const [{ rating }, board] = await Promise.all([this.matches.rating(userId, season.id), this.matches.board(season)]);
     const { games, wins } = rating;
     const isListed = board.some((r) => r.userId === userId);
-    const points = pointsAt(rating, Date.now());
+    const left = placementsLeft(rating);
+    const points = left ? 0 : pointsAt(rating, Date.now());
     const place = isListed ? 1 + board.filter((r) => r.userId !== userId && r.points > points).length : null;
-    return { points, games, wins, rank: rankAt(points), place, skills: skillsOf(rating) };
+    return { points, games, wins, rank: left ? null : rankAt(points), placementsLeft: left, place, skills: skillsOf(rating) };
   }
 }
