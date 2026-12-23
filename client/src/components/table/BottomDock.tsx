@@ -328,6 +328,8 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   const avatarSize = isPhone ? 136 : 108;
   /** Trays open just above the avatar, which stands out of the dock. */
   const trayGap = isPhone ? 78 : isLandscape ? 14 : 24;
+  /** On a desktop a full-width tray would hide the trick. */
+  const trayPlace = `absolute bottom-full z-30 inset-x-0 mx-auto ${isPhone ? 'w-[96%]' : isLandscape ? 'w-[980px]' : 'w-[680px]'}`;
   /** Trays open over the hand, not on it. */
   const aboveHand = isLandscape ? trayGap : handCardH - handOverlap + 16;
   const surface = `dock-surface ${isMyTurn ? 'dock-turn' : ''}`;
@@ -501,7 +503,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
       >
         {/* Slim docked trays directly above userbox (Qayd 3-Button Panel / Trick-1 Projects / Sawa Confirm) */}
         <Leaving>{controls.panels.catchPanelOpen && (
-          <div className="absolute bottom-full left-[2%] z-30 w-[96%] land:inset-x-0 land:mx-auto land:w-[980px]" style={{ marginBottom: aboveHand }}>
+          <div className={trayPlace} style={{ marginBottom: aboveHand }}>
             <QaydCatchTray
               match={match}
               open={controls.panels.catchPanelOpen}
@@ -512,9 +514,10 @@ export const BottomDock: React.FC<BottomDockProps> = ({
         )}</Leaving>
 
         <Leaving>{controls.panels.projectsPanelOpen && round?.mode && (
-          <div className="absolute bottom-full left-[2%] z-30 w-[96%] land:inset-x-0 land:mx-auto land:w-[980px]" style={{ marginBottom: aboveHand }}>
+          <div className={trayPlace} style={{ marginBottom: aboveHand }}>
             <ProjectDeclarationPanel
               mode={round.mode}
+              compact={!isPhone && !isLandscape}
               selectedCounts={selectedProjectCounts}
               onSelectType={onSelectProjectType}
             />
@@ -526,7 +529,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
             dir={dir()}
             data-testid="sawa-confirm-panel"
             style={{ marginBottom: aboveHand }}
-            className="animate-sawa-slide absolute bottom-full left-[2%] z-30 w-[96%] land:inset-x-0 land:mx-auto land:w-[980px] tray px-5 pt-4 pb-3 flex flex-col gap-3 select-none"
+            className={`animate-sawa-slide ${trayPlace} tray px-5 pt-4 pb-3 flex flex-col gap-3 select-none`}
           >
             <p className="text-[30px] leading-snug font-bold text-center">
               {t('اضغط تأكيد السوا لإتمام السوا بالأوراق الحالية. بإمكانك التراجع بالضغط على إلغاء.')}

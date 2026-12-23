@@ -25,7 +25,7 @@ import {
   PILE_CARD_W,
   PlayedCardSlots,
 } from '../../layout/stageAdapter';
-import { LIE } from './WonPiles';
+import { lieOf } from './WonPiles';
 import { CardBack, PlayingCard } from '../cards/PlayingCard';
 import { dir, t } from '../../i18n';
 
@@ -315,8 +315,9 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
   // The trick lands exactly as the pile will show its next card, so the swap cannot be seen.
   let sweepTo = 'translate(0px, 0px) scale(1) rotate(0deg)';
   if (isSweeping && trickReveal) {
-    const { x, y } = pileOffsets[getRelativePosition(trickReveal.winnerSeat)];
-    const lie = LIE[Math.min(won[trickReveal.winnerSeat], LIE.length - 1)];
+    const winner = getRelativePosition(trickReveal.winnerSeat);
+    const { x, y } = pileOffsets[winner];
+    const lie = lieOf(winner, won[trickReveal.winnerSeat]);
     sweepTo = `translate(${x + lie.x / playgroundScale}px, ${y + lie.y / playgroundScale}px) scale(${PILE_CARD_W / (cardW * playgroundScale)}) rotate(${lie.rot}deg)`;
   }
 

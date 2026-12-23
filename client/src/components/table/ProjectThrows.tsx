@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { ClientMatchView, Project, ProjectType, Seat } from '@kammelhom/engine';
 import { Vec } from '../../animations/cardMotion';
-import { SEAT_HEIGHT, StageRegion } from '../../layout/stageAdapter';
+import { StageRegion, frontPoint } from '../../layout/stageAdapter';
 import { dir, t } from '../../i18n';
-import { PICK_UP_MS, RugPuff, THROW_HIT, THROW_MS, TablePosition, ThrownCard, handTop, scatter, seatPoint } from './ThrownCard';
+import { PICK_UP_MS, RugPuff, THROW_HIT, THROW_MS, TablePosition, ThrownCard, scatter, seatPoint } from './ThrownCard';
 
 const LABELS: Record<ProjectType, string> = { sira: 'سرا', '50': '50', '100': '100', '400': '400' };
 
@@ -11,36 +11,32 @@ const LABELS: Record<ProjectType, string> = { sira: 'سرا', '50': '50', '100':
 const SHOW_MS = 4000;
 const AFTER_TRICK_MS = 1000;
 
-const CARD_W = 112;
-const CARD_H = 166;
-const STEP = 38;
+const CARD_W = 70;
+const CARD_H = 104;
+const STEP = 25;
 const CARD_GAP_MS = 60;
 
 interface Spot extends Vec {
-  /** Two projects lie side by side, or one below the other where the rug is narrow. */
+  /** Two projects lie side by side in front of the top and bottom players, one above the other at the sides. */
   stack: 'row' | 'column';
 }
 
-/** The free place in front of a player, beside the trick. */
-function spotFor(region: StageRegion, position: TablePosition): Spot {
-  const { playgroundCenterX: cx, playgroundCenterY: cy, canvasW, mode } = region;
-  const phone = mode === 'phone';
-  const landscape = mode === 'landscape';
-  if (position === 'bottom') {
-    if (landscape) return { x: cx + 430, y: cy - 24, stack: 'column' };
-    return { x: phone ? canvasW - 218 : cx + 300, y: handTop(region) - CARD_H / 2 - (phone ? 34 : 10), stack: 'row' };
+/** In front of the player, at their edge of the rug. */
+function spotFor(region: StageRegion, position: TablePosition, count: number): Spot {
+  const p = frontPoint(region, position, WIDEST, CARD_H);
+  if (position === 'top' || position === 'bottom') {
+    // Held sideways the trick fills the height of the rug, so these two lie beside it
+    if (region.mode === 'landscape') p.x += position === 'top' ? -250 : 410;
+    return { ...p, stack: 'row' };
   }
-  if (position === 'top') {
-    const seatBottom = region.topSeatTop + SEAT_HEIGHT * region.seatScale;
-    return { x: phone ? 218 : cx - 310, y: seatBottom - CARD_H / 2 - (phone ? 30 : 6), stack: 'row' };
-  }
-  const side = position === 'left' ? -1 : 1;
-  // Phones have no room beside the trick, so it goes above the player's cards
-  if (phone) return { x: cx + side * 292, y: region.sideSeatY - 258, stack: 'row' };
-  return { x: cx + side * (landscape ? 430 : 334), y: cy - (landscape ? 70 : 0), stack: 'column' };
+  // On a phone the trick reaches the players at the sides, so theirs lie just above it
+  if (region.mode === 'phone') p.y -= 100 + (count * (CARD_H + 8)) / 2;
+  if (region.mode === 'landscape') p.x += position === 'left' ? -95 : 95;
+  return { ...p, stack: 'column' };
 }
 
 const widthOf = (cards: number) => CARD_W + (cards - 1) * STEP;
+const WIDEST = widthOf(5);
 
 const SeatProjects: React.FC<{
   region: StageRegion;
@@ -68,12 +64,12 @@ const SeatProjects: React.FC<{
 
   if (stage === 'gone') return null;
 
-  const spot = spotFor(region, position);
   const from = seatPoint(region, position);
   // Only what is still in the hand: 9-8-7 with the 9 and 8 gone is a lone 7
   const groups = projects
     .map((project) => ({ project, cards: project.cards.filter((c) => !played.has(c.id)) }))
     .filter((g) => g.cards.length > 0);
+  const spot = spotFor(region, position, groups.length);
   const gap = 14;
   const rowWidth = groups.reduce((sum, g) => sum + widthOf(g.cards.length), 0) + gap * (groups.length - 1);
   let rowX = spot.x - rowWidth / 2;
@@ -87,10 +83,12 @@ const SeatProjects: React.FC<{
         const y = spot.stack === 'row' ? spot.y : spot.y + (g - (groups.length - 1) / 2) * (CARD_H + 8);
         rowX += width + gap;
         const first = order;
+        // A played card can cover the middle of the front row, so the names stand at its ends
+        const tagX = spot.stack === 'column' ? x : x + (g === 0 && groups.length > 1 ? -1 : 1) * (width / 2 + 14);
         const landed = (order + cards.length - 1) * CARD_GAP_MS + THROW_MS * THROW_HIT;
         return (
           <React.Fragment key={project.id}>
-            <RugPuff x={x} y={y} width={width + 150} delayMs={landed} />
+            <RugPuff x={x} y={y} width={width + 90} delayMs={landed} />
             {cards.map((card, i) => {
               const o = i - (cards.length - 1) / 2;
               const off = scatter(card.id);
@@ -100,7 +98,7 @@ const SeatProjects: React.FC<{
                   key={card.id}
                   card={card}
                   x={x + o * STEP}
-                  y={y + o * o * 2 + off.y}
+                  y={y + o * o + off.y / 2}
                   rot={o * 5 + off.rot}
                   width={CARD_W}
                   from={from}
@@ -113,11 +111,11 @@ const SeatProjects: React.FC<{
             })}
             <span
               className="absolute left-0 top-0 transition-transform duration-300"
-              style={{ transform: `translate(${x}px, ${y + CARD_H / 2 - 26}px)`, zIndex: 50 }}
+              style={{ transform: `translate(${tagX}px, ${y + CARD_H / 2 - 30}px)`, zIndex: 50 }}
             >
               <span
                 dir={dir()}
-                className="project-tag absolute whitespace-nowrap rounded-full px-5 text-[30px] font-bold leading-[42px]"
+                className="project-tag absolute whitespace-nowrap rounded-full px-3 text-[22px] font-bold leading-[28px]"
                 style={{ animationDelay: `${landed}ms`, opacity: stage === 'leaving' ? 0 : 1 }}
               >
                 {t(LABELS[project.type])}

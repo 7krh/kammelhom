@@ -10,8 +10,11 @@ describe('piles of won tricks', () => {
     expect(tricksWon(match, true)).toEqual({ 0: 0, 1: 0, 2: 2, 3: 0 });
   });
 
-  it.each([[393, 745], [390, 844], [1280, 720], [844, 390]])('lie on the screen, clear of the dock (%i×%i)', (w, h) => {
+  it.each([[393, 745], [390, 844], [1280, 720], [844, 390]])('lie in front of their player, clear of the dock (%i×%i)', (w, h) => {
     const region = getStageRegion(computeStageMetrics(w, h));
+    const middle = region.playgroundCenterX;
+    expect(pilePoint(region, 'left').y).toBe(region.playgroundCenterY);
+    if (region.mode !== 'landscape') expect(pilePoint(region, 'bottom').x).toBe(middle);
     for (const position of ['bottom', 'top', 'left', 'right'] as const) {
       const { x, y } = pilePoint(region, position);
       expect(x).toBeGreaterThan(PILE_CARD_W);

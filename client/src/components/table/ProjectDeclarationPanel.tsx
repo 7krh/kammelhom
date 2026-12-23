@@ -20,6 +20,8 @@ const TRAY_LABELS: Record<ProjectType, string> = {
 
 interface ProjectDeclarationPanelProps {
   mode: GameMode;
+  /** Smaller buttons, where they are clicked with a mouse. */
+  compact: boolean;
   selectedCounts: ProjectSelectionCounts;
   onSelectType: (type: ProjectType) => void;
 }
@@ -33,6 +35,7 @@ interface ProjectDeclarationPanelProps {
  */
 export const ProjectDeclarationPanel: React.FC<ProjectDeclarationPanelProps> = ({
   mode,
+  compact,
   selectedCounts,
   onSelectType,
 }) => {
@@ -43,7 +46,7 @@ export const ProjectDeclarationPanel: React.FC<ProjectDeclarationPanelProps> = (
     <div
       dir="ltr"
       data-testid="projects-panel"
-      className="animate-sawa-slide tray w-full p-4 pb-6 flex items-center justify-center gap-3 select-none"
+      className={`animate-sawa-slide tray w-full flex items-center justify-center gap-3 select-none ${compact ? 'p-3 pb-4.5' : 'p-4 pb-6'}`}
     >
       {orderedTypes.map((type) => {
         const selectedCount = selectedCounts[type];
@@ -60,7 +63,7 @@ export const ProjectDeclarationPanel: React.FC<ProjectDeclarationPanelProps> = (
             data-selected-count={selectedCount}
             onClick={() => onSelectType(type)}
             className={[
-              'flex-1 h-[114px] rounded-2xl px-4 flex items-center justify-between gap-2',
+              `flex-1 rounded-2xl flex items-center justify-between gap-2 ${compact ? 'h-[70px] px-2.5' : 'h-[114px] px-4'}`,
               atGlobalCapElsewhere
                 ? 'btn-night'
                 : isSelected
@@ -71,7 +74,7 @@ export const ProjectDeclarationPanel: React.FC<ProjectDeclarationPanelProps> = (
             <span
               data-testid={`project-counter-${type}`}
               className={[
-                'min-w-[48px] h-[52px] px-2 rounded-full flex items-center justify-center text-[32px] font-bold',
+                `rounded-full flex items-center justify-center font-bold ${compact ? 'min-w-[36px] h-[38px] px-1.5 text-[24px]' : 'min-w-[48px] h-[52px] px-2 text-[32px]'}`,
                 isSelected
                   ? 'bg-[var(--night-700)] text-[#ffd56b]'
                   : 'bg-[#e3d0a6] text-[var(--night-700)]',
@@ -80,7 +83,7 @@ export const ProjectDeclarationPanel: React.FC<ProjectDeclarationPanelProps> = (
               {selectedCount}
             </span>
 
-            <span className="flex-1 text-center text-[38px] font-bold leading-none">
+            <span className={`flex-1 text-center font-bold leading-none ${compact ? 'text-[30px]' : 'text-[38px]'}`}>
               {t(TRAY_LABELS[type])}
             </span>
           </button>

@@ -11,12 +11,6 @@ export const THROW_MS = 520;
 export const THROW_HIT = 0.62;
 export const PICK_UP_MS = 300;
 
-/** Where the viewer's hand begins. Held sideways it stands beside the dock instead of on it. */
-export function handTop(region: StageRegion): number {
-  const dock = region.mode === 'landscape' ? 0 : region.dockHeight;
-  return region.canvasH - dock - region.handCardH + region.handOverlap;
-}
-
 /** Where a player throws from, in stage px. */
 export function seatPoint(region: StageRegion, position: TablePosition): Vec {
   if (position === 'bottom') return { x: region.playgroundCenterX, y: region.canvasH - region.dockHeight - 60 };

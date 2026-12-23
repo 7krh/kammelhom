@@ -1,8 +1,8 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Card, ClientMatchView, Seat } from '@kammelhom/engine';
 import { SAWA_LOOK_MS, Vec } from '../../animations/cardMotion';
-import { StageRegion } from '../../layout/stageAdapter';
-import { PICK_UP_MS, RugPuff, THROW_HIT, THROW_MS, TablePosition, ThrownCard, handTop, scatter, seatPoint } from './ThrownCard';
+import { StageRegion, frontPoint } from '../../layout/stageAdapter';
+import { PICK_UP_MS, RugPuff, THROW_HIT, THROW_MS, TablePosition, ThrownCard, scatter, seatPoint } from './ThrownCard';
 
 const CARD_GAP_MS = 55;
 
@@ -67,41 +67,16 @@ interface Lay {
   y: number;
   width: number;
   step: number;
-  /** Side players' cards lie sideways where there is no room for a row. */
-  sideways: 0 | 90 | -90;
 }
 
-/** The caller's hand takes the middle of the rug. */
-function callerLay(region: StageRegion, count: number): Lay {
-  const phone = region.mode === 'phone';
-  const width = count > 5 ? (phone ? 158 : 148) : phone ? 184 : 166;
-  const room = phone ? 600 : 640;
-  return {
-    x: region.playgroundCenterX,
-    y: region.playgroundCenterY + (phone ? 0 : 18),
-    width,
-    step: Math.min(width * 0.62, (room - width) / Math.max(1, count - 1)),
-    sideways: 0,
-  };
-}
-
-/** Everyone else's cards turn up in front of them, smaller. */
-function otherLay(region: StageRegion, position: TablePosition, count: number): Lay {
-  const { playgroundCenterX: cx, playgroundCenterY: cy, rugHeight, canvasW, mode } = region;
-  const left = position === 'left';
-  if (mode === 'landscape') {
-    const small = { width: 78, step: Math.min(36, 220 / Math.max(1, count - 1)) };
-    if (position === 'top') return { ...small, x: cx - 270, y: region.topbarHeight + 72, sideways: 0 };
-    return { ...small, x: left ? cx - 448 : cx + 448, y: cy - 14, sideways: left ? 90 : -90 };
-  }
-  const width = 96;
-  const step = Math.min(44, 300 / Math.max(1, count - 1));
-  if (position === 'top') return { x: cx, y: cy - rugHeight / 2 + 64, width, step, sideways: 0 };
-  if (mode === 'phone') {
-    const y = Math.min(region.sideSeatY + 333, handTop(region) - 75);
-    return { x: left ? 210 : canvasW - 210, y, width, step, sideways: 0 };
-  }
-  return { x: left ? cx - 392 : cx + 392, y: cy, width, step, sideways: left ? 90 : -90 };
+/** Each hand lies in a row in front of its player, the caller's a little larger. */
+function layFor(region: StageRegion, position: TablePosition, count: number, isCaller: boolean): Lay {
+  const width = region.mode === 'landscape' ? (isCaller ? 88 : 70) : isCaller ? 112 : 74;
+  const atSide = position === 'left' || position === 'right';
+  // Two rows facing each other share the width of the rug
+  const room = isCaller ? (atSide ? 330 : 430) : 236;
+  const step = Math.min(width * 0.5, (room - width) / Math.max(1, count - 1));
+  return { ...frontPoint(region, position, width + step * (count - 1), Math.round((width * 304) / 205)), width, step };
 }
 
 interface SawaThrowProps {
@@ -111,7 +86,7 @@ interface SawaThrowProps {
   getRelativePosition: (seat: Seat) => TablePosition;
 }
 
-/** Sawa: the caller throws the whole hand on the rug, and the others turn theirs up to be checked. */
+/** Sawa: the caller throws the whole hand down in front of them, and the others turn theirs up to be checked. */
 export const SawaThrow: React.FC<SawaThrowProps> = ({ show, viewerSeat, region, getRelativePosition }) => {
   const callerCards = show.hands[show.caller] ?? [];
   const lastHit = (callerCards.length - 1) * CARD_GAP_MS + THROW_MS * THROW_HIT;
@@ -123,7 +98,7 @@ export const SawaThrow: React.FC<SawaThrowProps> = ({ show, viewerSeat, region, 
     const cards = show.hands[seat] ?? [];
     // The viewer's own cards stay in the dock unless they are the ones thrown
     if (cards.length === 0 || (!isCaller && seat === viewerSeat)) return null;
-    const lay = isCaller ? callerLay(region, cards.length) : otherLay(region, position, cards.length);
+    const lay = layFor(region, position, cards.length, isCaller);
     const seatAt = seatPoint(region, position);
     const mid = (cards.length - 1) / 2;
     const own = seat === viewerSeat;
@@ -137,9 +112,9 @@ export const SawaThrow: React.FC<SawaThrowProps> = ({ show, viewerSeat, region, 
         <ThrownCard
           key={card.id}
           card={card}
-          x={lay.x + (lay.sideways ? 0 : along) + (isCaller ? off.x : 0)}
-          y={lay.y + (lay.sideways ? along * Math.sign(lay.sideways) : o * o * (isCaller ? 3 : 1)) + (isCaller ? off.y * 2 : 0)}
-          rot={lay.sideways + o * (isCaller ? 3.5 : 2) + (isCaller ? off.rot * 1.4 : 0)}
+          x={lay.x + along + (isCaller ? off.x / 2 : 0)}
+          y={lay.y + o * o * 0.6 + (isCaller ? off.y / 2 : 0)}
+          rot={o * 1.6 + (isCaller ? off.rot / 2 : 0)}
           width={lay.width}
           from={from}
           fromScale={own ? region.handCardW / lay.width : 0.5}
@@ -152,10 +127,10 @@ export const SawaThrow: React.FC<SawaThrowProps> = ({ show, viewerSeat, region, 
     });
   };
 
-  const middle = callerLay(region, callerCards.length);
+  const thrown = layFor(region, getRelativePosition(show.caller), callerCards.length, true);
   return (
     <div dir="ltr" data-testid="sawa-throw" className="pointer-events-none absolute left-0 top-0 z-[32]">
-      <RugPuff x={middle.x} y={middle.y} width={820} delayMs={lastHit} />
+      <RugPuff x={thrown.x} y={thrown.y} width={thrown.width + thrown.step * (callerCards.length - 1) + 160} delayMs={lastHit} />
       {([0, 1, 2, 3] as Seat[]).map((seat) => (
         <React.Fragment key={seat}>{layOut(seat)}</React.Fragment>
       ))}
