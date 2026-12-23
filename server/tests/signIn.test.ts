@@ -390,7 +390,8 @@ describe('email codes', () => {
   });
 });
 
-describe('username and password, without mail', () => {
+// Hashing passwords is slow on purpose, and slower still on a busy machine
+describe('username and password, without mail', { timeout: 30_000 }, () => {
   beforeEach(async () => void (url = await startServer(false)));
   const PASSWORD = 'سر طويل 77';
   type Done = { ok: boolean; code?: string; recoveryCode: string; retryAt?: number };
@@ -558,7 +559,7 @@ describe('username and password, without mail', () => {
   });
 });
 
-describe('username and password with an email', () => {
+describe('username and password with an email', { timeout: 30_000 }, () => {
   const account = { username: 'saad', password: 'سر طويل 77', email: 'Saad@b.test' };
   const register = (browser: Browser, more: object = {}) => browser.ask('POST', '/auth/password/register', { ...account, ...more });
   const reset = (browser: Browser, more: object = {}) =>

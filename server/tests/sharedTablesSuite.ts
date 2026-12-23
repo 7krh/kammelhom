@@ -366,7 +366,7 @@ export function sharedTablesSuite(name: string, newLinks: () => () => SharedLink
       cleanups.push(() => Object.assign(QUICK, usual));
       Object.assign(QUICK, { fillMs: 200, aloneMs: 300 });
       await ask(first.socket, 'quick:join', {});
-      await vi.waitFor(() => expect(first.view?.round).toBeTruthy(), { timeout: 5000 });
+      await vi.waitFor(() => expect([first.view?.round, first.starts[0]]).toEqual([expect.anything(), expect.anything()]), { timeout: 5000 });
       QUICK.fillMs = 60_000;
       const { roomId } = first.starts[0];
       const ctx = (a.server.roomManager.rooms.get(roomId) ?? b.server.roomManager.rooms.get(roomId))!;
