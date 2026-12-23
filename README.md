@@ -10,7 +10,7 @@
 
 [العربية](README.ar.md) · English
 
-<img src="docs/images/table-en.webp" alt="A Baloot match" width="820">
+<img src="docs/images/play-en.gif" alt="A Baloot match" width="720">
 
 </div>
 
@@ -26,7 +26,7 @@
 It is in Arabic and English, and works on phones and computers.
 
 <div align="center">
-<img src="docs/images/menu-en.webp" alt="The menu" height="330"> <img src="docs/images/phone.webp" alt="On a phone" height="330">
+<img src="docs/images/menu-en.webp" alt="The menu" height="330"> <img src="docs/images/phone-en.gif" alt="On a phone" height="330">
 </div>
 
 ## Can it be fair if the code is public?

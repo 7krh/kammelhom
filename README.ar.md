@@ -10,7 +10,7 @@
 
 العربية · [English](README.md)
 
-<img src="docs/images/table-ar.webp" alt="صكة بلوت" width="820">
+<img src="docs/images/play-ar.gif" alt="صكة بلوت" width="720">
 
 </div>
 
@@ -30,7 +30,7 @@
 </div>
 
 <div align="center">
-<img src="docs/images/menu-ar.webp" alt="القائمة" height="330"> <img src="docs/images/phone.webp" alt="على الجوال" height="330">
+<img src="docs/images/menu-ar.webp" alt="القائمة" height="330"> <img src="docs/images/phone-ar.gif" alt="على الجوال" height="330">
 </div>
 
 <div dir="rtl">
