@@ -20,6 +20,8 @@ export interface QueueState {
 export interface Entry extends Waiting {
   /** When a server last saw the player connected. */
   seenAt: number;
+  /** How much of `QUEUE.fillMs` this player waits for people, from a third to all of it. */
+  patience?: number;
 }
 
 export interface Offer {
@@ -43,7 +45,7 @@ export const QUEUE = {
   acceptMs: 15_000,
   /** How long a player without a connection keeps their place. */
   graceMs: 20_000,
-  matchEveryMs: 2000,
+  matchEveryMs: 1000,
   /** Then computer players take the empty seats. */
   fillMs: RANKED_FILL_MS,
   /** An accepted match that no server could start by then goes back to the queue. */
@@ -170,7 +172,7 @@ export function advance(
     }
     q.waiting = [];
   } else if (now >= q.matchAt) {
-    const isLate = (p: Entry) => now - p.since >= QUEUE.fillMs;
+    const isLate = (p: Entry) => now - p.since >= QUEUE.fillMs * (p.patience ?? 1);
     if (q.waiting.length < 4 && !q.waiting.some(isLate)) return silent;
     q.matchAt = now + QUEUE.matchEveryMs;
     const searching = searchingIn(q);

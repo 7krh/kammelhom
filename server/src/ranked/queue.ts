@@ -59,7 +59,7 @@ export class Queue extends SharedQueue<QueueState> {
 
   async join(entry: { userId: string; mu: number; sigma: number; partners: string[] }): Promise<void> {
     const now = Date.now();
-    await this.change((q) => join(q, { ...entry, since: now, seenAt: now }));
+    await this.change((q) => join(q, { ...entry, since: now, seenAt: now, patience: (1 + 2 * Math.random()) / 3 }));
   }
 
   async leave(userId: string): Promise<void> {

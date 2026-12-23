@@ -118,7 +118,7 @@ export interface BoardRow { place: number; name: string; avatarUrl?: string; poi
 export interface PlayedMatch { id: string; endedAt: number; outcome: 'win' | 'loss' | 'void' | 'left'; pointsBefore: number; pointsAfter: number; seasonId: number; quality?: number; placement?: boolean }
 
 /** After this long in the ranked queue computer players take the empty seats. */
-export const RANKED_FILL_MS = 30_000;
+export const RANKED_FILL_MS = 15_000;
 export interface QueueStatus { waitingSince: number; searching: number }
 export interface QueueOffer { offerId: string; expiresAt: number; accepted: number }
 export interface RankedResult { matchId: string; outcome: PlayedMatch['outcome']; pointsBefore: number; pointsAfter: number; rankBefore: RankId | null; rankAfter: RankId | null; placementsLeft: number; parts?: PointPart[]; quality?: number; partnerLeft?: boolean }

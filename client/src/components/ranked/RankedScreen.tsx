@@ -34,8 +34,8 @@ const Placements: React.FC<{ me: RankedMe }> = ({ me }) => (
         />
       ))}
     </div>
-    <p className="mt-1 text-lg font-bold">{t('باقي {0} وتطلع رتبتك', count(me.placementsLeft, 'match'))}</p>
-    <p className="text-sm font-semibold text-[#d9c7a4]">{t('رتبتك على حسب لعبك ونتايجك')}</p>
+    <p className="mt-1 text-lg font-bold">{t('باقي {0} في التنافسي وتطلع رتبتك', count(me.placementsLeft, 'match'))}</p>
+    <p className="text-sm font-semibold text-[#d9c7a4]">{t('رتبتك على حسب لعبك ونتايجك. الصكة اللي تطلع منها تنحسب خسارة.')}</p>
   </div>
 );
 

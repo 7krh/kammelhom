@@ -18,7 +18,7 @@ is signed in.
 
 ## Computer players
 
-After 30 seconds in the queue, the others who wait get the seats first, up to three of them, the nearest strength first and
+After 5 to 15 seconds in the queue, the others who wait get the seats first, up to three of them, the nearest strength first and
 whatever the gap. Computer players take only the seats that are still empty. They are 150 characters with five levels, always shown with a
 computer icon. They stand in the leaderboard and win and lose points like everyone, but their hidden skill is fixed: it was measured in
 thousands of matches between the levels (`npm run sim:bots`). Of 60 possible tables the queue takes a fair one. Nothing about them is
@@ -30,7 +30,7 @@ points. At the start of a season it is every 10 seconds, until each has played 5
 
 ## Matchmaking
 
-Every 2 seconds, starting with the player who has waited longest:
+Every second, starting with the player who has waited longest:
 
 1. **Range.** Accept ratings within `100 + 50 × floor(wait / 15)` points, at most 600. After 150 seconds,
    accept anyone. Two players fit if the wider of their two ranges covers the gap.

@@ -269,6 +269,19 @@ describe('computer players in ranked', () => {
     expect(rows[0]).toMatchObject({ level: 5, rank: 'kammelhom', avatarUrl: expect.stringMatching(/faces/) });
     expect(await get('/ranked/history', a)).toMatchObject({ matches: [{ quality: 99, placement: true }] });
   });
+
+  it('count leaving them as one of the first five matches, and as a loss', async () => {
+    QUEUE.fillMs = 200;
+    const a = await enter('a');
+    await ask(a.socket, 'queue:join', {});
+    await vi.waitFor(() => expect(a.offer).toMatchObject({ accepted: 3 }), { timeout: 5000 });
+    await ask(a.socket, 'queue:answer', { offerId: a.offer!.offerId, accept: true });
+    await vi.waitFor(() => expect(a.start).toBeTruthy(), { timeout: 5000 });
+    await sit(a);
+    await ask(a.socket, 'room:leave');
+    await vi.waitFor(async () =>
+      expect(await get('/ranked', a)).toMatchObject({ me: { games: 1, wins: 0, placementsLeft: 4 }, cannotPlay: { code: 'COOLDOWN' } }));
+  });
 });
 
 describe('what a substitute may see', () => {
