@@ -86,8 +86,6 @@ export const EN: Record<string, string> = {
   'أونلاين': 'Online',
   'بلوت سعودي مجاني، بدون إعلانات': 'Free Saudi Baloot, no ads',
   'روابط': 'Links',
-  'أضفها لديسكورد': 'Add to Discord',
-  'الكود المصدري': 'Source code',
   'افتح جلسة': 'Open a table',
   'جلسات مفتوحة': 'Open tables',
   'ما فيه جلسات مفتوحة الحين': 'No open tables right now',

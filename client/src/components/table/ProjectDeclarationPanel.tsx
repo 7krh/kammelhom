@@ -96,8 +96,8 @@ export const ProjectDeclarationPanel: React.FC<ProjectDeclarationPanelProps> = (
 
 type TablePosition = 'bottom' | 'right' | 'top' | 'left';
 
-const FAN_CARD_W = 124;
-const FAN_CARD_H = 184;
+const FAN_CARD_W = 104;
+const FAN_CARD_H = 154;
 
 interface FanSlot {
   x: number;
@@ -106,43 +106,28 @@ interface FanSlot {
   rot: number;
   /** Where the cards slide out from, relative to the fan. */
   from: { x: number; y: number };
-  /** The label's place when the end of the fan is covered (phone sides). */
-  label?: { x: number; y: number };
 }
 
-/** A seat's fans sit beside it, clear of the trick. Only one team ever reveals projects. */
+/** A seat's fans lie on the rug in front of it, clear of the trick. Only one team ever reveals projects. */
 function fanSlots(region: StageRegion, position: TablePosition, count: number): FanSlot[] {
   const { playgroundCenterX: cx, playgroundCenterY: cy } = region;
-  const phone = region.canvasW < 1200;
+  const phone = region.mode === 'phone';
   const landscape = region.mode === 'landscape';
   if (position === 'left' || position === 'right') {
     const side = position === 'left' ? 1 : -1;
-    const seatX = position === 'left' ? region.leftSeatLeft : region.rightSeatLeft;
-    const x = seatX + side * (phone ? 138 : landscape ? 184 : 196);
-    const ys = phone ? [226, -226] : landscape ? [count > 1 ? 0 : -90, -230] : count > 1 ? [60, -190] : [20];
-    return ys.map((dy) => ({
-      x,
-      y: cy + dy,
-      rot: side * 90,
-      from: { x: -side * 150, y: 0 },
-      label: phone ? { x: -side * 142, y: dy > 0 ? 30 : -42 } : undefined,
-    }));
+    const x = cx - side * (phone ? 212 : landscape ? 520 : 326);
+    // On phones the trick is as wide as the rug, so the fans go above and below it
+    const ys = phone ? [252, -252] : landscape ? [count > 1 ? 0 : -90, -230] : count > 1 ? [118, -118] : [0];
+    return ys.map((dy) => ({ x, y: cy + dy, rot: side * 90, from: { x: -side * 150, y: 0 } }));
   }
-  if (position === 'top') {
-    const y = Math.max(region.topSeatTop + 150 * region.seatScale, region.topbarHeight + 100);
-    return [-1, 1].map((side) => ({
-      x: cx + side * 240,
-      y,
-      rot: 0,
-      from: { x: -side * 170, y: 0 },
-    }));
-  }
-  const y = cy + (phone ? 226 : landscape ? 0 : 95);
-  return [1, -1].map((side) => ({
-    x: cx + side * (phone ? 320 : landscape ? 440 : 340),
-    y,
+  const up = position === 'top' ? -1 : 1;
+  const dx = phone ? 206 : landscape ? (up < 0 ? 240 : 440) : 246;
+  const dy = landscape ? (up < 0 ? region.topSeatTop + 176 - cy : 0) : up * (region.rugHeight / 2 - 84);
+  return [up, -up].map((side) => ({
+    x: cx + side * dx,
+    y: cy + dy,
     rot: 0,
-    from: { x: -side * 60, y: 260 },
+    from: { x: -side * 150, y: up * 200 },
   }));
 }
 
@@ -174,7 +159,7 @@ export const ProjectRevealLayer: React.FC<ProjectRevealLayerProps> = ({
           {projects.map((project, p) => {
             const slot = slots[p % slots.length];
             const n = project.cards.length;
-            const spread = n > 4 ? 40 : n > 3 ? 46 : 56;
+            const spread = n > 4 ? 34 : n > 3 ? 40 : 48;
             const sideways = slot.rot !== 0;
             return (
               <div
@@ -215,8 +200,7 @@ export const ProjectRevealLayer: React.FC<ProjectRevealLayerProps> = ({
                   className="animate-pop-in absolute z-10 whitespace-nowrap rounded-full say px-5 text-[30px] font-bold leading-[42px]"
                   style={{
                     translate: '-50% 0',
-                    left: slot.label?.x,
-                    top: slot.label?.y ?? (sideways ? Math.sign(slot.rot) * (((n - 1) / 2) * spread + 64) - 20 : 66),
+                    top: sideways ? -21 : 44,
                   }}
                 >
                   {t(TRAY_LABELS[project.type])}

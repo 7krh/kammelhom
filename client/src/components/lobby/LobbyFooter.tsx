@@ -29,13 +29,13 @@ export const LobbyFooter: React.FC<{ app: SiteApp }> = ({ app }) => {
           {app.discordClientId && (
             <a href={`https://discord.com/oauth2/authorize?client_id=${app.discordClientId}`} {...out}>
               <DiscordMark />
-              {t('أضفها لديسكورد')}
+              Discord
             </a>
           )}
           {app.sourceUrl && (
             <a href={app.sourceUrl} {...out}>
               <Github className="w-5 h-5 shrink-0" />
-              {t('الكود المصدري')}
+              GitHub
             </a>
           )}
           <a href={page('privacy.html')} {...out}>

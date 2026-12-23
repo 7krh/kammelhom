@@ -299,7 +299,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
     : controls.bidding.restingButtons;
   const avatarSize = isPhone ? 136 : 108;
   /** Trays open just above the avatar, which stands out of the dock. */
-  const trayGap = isPhone ? 78 : isLandscape ? 14 : 48;
+  const trayGap = isPhone ? 78 : isLandscape ? 14 : 24;
   const surface = `dock-surface ${isMyTurn ? 'dock-turn' : ''}`;
   const rowHeight = isPhone ? 116 : 98;
   const bidFontSize = [0, 42, 42, 42, 35, 30][Math.min(5, bidButtons.length)] - (isPhone ? 0 : 4);

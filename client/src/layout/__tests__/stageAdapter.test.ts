@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   LANDSCAPE_DOCK_SIDE,
   SEAT_HEIGHT,
+  SEAT_WIDTH,
   computeStageMetrics,
   getStageRegion,
   selectLayoutMode,
@@ -34,11 +35,22 @@ describe('the portrait and desktop stages', () => {
     expect(computeStageMetrics(1280, 800)).toMatchObject({ designWidth: 1420, designHeight: 1280, scale: 0.625 });
     expect(computeStageMetrics(390, 844)).toMatchObject({ designWidth: 1020, designHeight: 2207 });
     expect(getStageRegion(computeStageMetrics(1280, 800))).toMatchObject({
-      topSeatTop: 120,
-      playgroundCenterY: 607,
-      sideSeatY: 567,
+      topSeatTop: 48,
+      playgroundCenterY: 581,
+      sideSeatY: 541,
       handWidth: 1080,
     });
+  });
+
+  it.each([[1280, 800], [1920, 1080], [390, 844], [360, 640], [768, 1024]])('%ix%i keeps every player off the rug', (w, h) => {
+    const region = getStageRegion(computeStageMetrics(w, h));
+    const halfSeat = (SEAT_WIDTH * region.seatScale) / 2;
+    const handTop = region.canvasH - region.dockHeight - region.handCardH + region.handOverlap;
+    const { playgroundCenterX: cx, playgroundCenterY: cy, rugWidth, rugHeight } = region;
+    expect(cy - rugHeight / 2).toBeGreaterThan(region.topSeatTop + SEAT_HEIGHT * region.seatScale);
+    expect(cy + rugHeight / 2).toBeLessThan(handTop);
+    expect(cx - rugWidth / 2).toBeGreaterThan(region.leftSeatLeft + halfSeat);
+    expect(cx + rugWidth / 2).toBeLessThan(region.rightSeatLeft - halfSeat);
   });
 });
 

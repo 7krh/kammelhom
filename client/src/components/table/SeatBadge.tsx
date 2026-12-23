@@ -35,9 +35,8 @@ interface SeatBadgeProps {
   callout?: Callout;
 }
 
-/** The top player's words go above the avatar, or beside it when the top bar is right there. */
-const BESIDE_WHEN_LANDSCAPE =
-  'left-1/2 -translate-x-1/2 land:bottom-auto land:top-[122px] land:left-[calc(50%+76px)] land:min-w-0 land:translate-x-0';
+/** The top player's words go beside the avatar, because the top bar is right above it. */
+const BESIDE_AVATAR = 'top-[122px] left-[calc(50%+76px)]';
 
 /**
  * Opponent seat: a large fan of card backs, the avatar with its countdown over it, the nameplate,
@@ -137,10 +136,10 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
 
       {/* Tabs dropping out from under the plate: contract, then dealer */}
       <div
-        className={`absolute inset-x-4 top-[calc(100%-6px)] z-0 flex flex-col ${
+        className={`absolute z-0 flex flex-col ${
           position === 'top'
-            ? 'land:top-[226px] land:left-[calc(100%-8px)] land:right-auto land:w-[156px] land:gap-1 land:*:rounded-none land:*:rounded-r-[15px]'
-            : ''
+            ? 'top-[226px] left-[calc(100%-8px)] w-[156px] gap-1 *:rounded-none *:rounded-r-[15px]'
+            : 'inset-x-4 top-[calc(100%-6px)]'
         }`}
       >
       {showContractPill && (
@@ -187,9 +186,9 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
         <div
           dir="ltr"
           data-testid={`sawa-revealed-${position}`}
-          className={`animate-pop-in absolute z-40 pointer-events-none flex items-center justify-center ${position === 'top' ? 'land:top-[342px]!' : ''}`}
+          className={`animate-pop-in absolute z-40 pointer-events-none flex items-center justify-center`}
           style={{
-            top: position === 'top' ? SEAT_HEIGHT + 46 * (Number(showContractPill) + Number(isDealer)) : 160,
+            top: position === 'top' ? SEAT_HEIGHT + 4 : 160,
             left: position === 'left' ? '210px' : position === 'top' ? '50%' : undefined,
             right: position === 'right' ? '210px' : undefined,
             transform: position === 'top' ? 'translateX(-50%)' : 'none',
@@ -213,15 +212,12 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
       {callout && (
         <div
           key={callout.id}
-          className={`animate-pop-in absolute bottom-[232px] z-40 flex min-w-full w-max justify-center ${
-            position === 'left' ? 'left-0' : position === 'right' ? 'right-0' : BESIDE_WHEN_LANDSCAPE
+          className={`animate-pop-in absolute z-40 flex w-max justify-center ${
+            position === 'top' ? BESIDE_AVATAR : `bottom-[232px] min-w-full ${position === 'left' ? 'left-0' : 'right-0'}`
           }`}
         >
           <SayBubble callout={callout} className="text-[36px] whitespace-nowrap" />
-          <span
-            className={`say-tail ${position === 'top' ? 'land:hidden' : ''}`}
-            style={position === 'right' ? { right: SEAT_WIDTH / 2 - 12 } : { left: position === 'left' ? SEAT_WIDTH / 2 - 12 : 'calc(50% - 12px)' }}
-          />
+          {position !== 'top' && <span className="say-tail" style={{ [position]: SEAT_WIDTH / 2 - 12 }} />}
         </div>
       )}
     </div>

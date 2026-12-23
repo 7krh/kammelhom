@@ -142,8 +142,8 @@ export function getStageRegion(stage: Pick<StageDimensions, 'mode' | 'designWidt
   const base = phone
     ? {
         topbarHeight: 178,
-        rugWidth: 716,
-        rugHeight: 710,
+        rugWidth: 600,
+        rugHeight: 760,
         leftSeatLeft: 106,
         rightSeatLeft: 914,
         bottomPanelLeft: 0,
@@ -179,14 +179,14 @@ export function getStageRegion(stage: Pick<StageDimensions, 'mode' | 'designWidt
       }
     : {
         topbarHeight: 108,
-        rugWidth: 760,
+        rugWidth: 860,
         rugHeight: 654,
         leftSeatLeft: 150,
         rightSeatLeft: 1270,
         bottomPanelLeft: 170,
         bottomPanelWidth: 1080,
         dockHeight: 202,
-        handOverlap: 48,
+        handOverlap: 68,
         seatScale: 0.85,
         playgroundScale: 0.7,
         handCardW: 216,
@@ -199,11 +199,14 @@ export function getStageRegion(stage: Pick<StageDimensions, 'mode' | 'designWidt
   const handTop = canvasH - (landscape ? 0 : base.dockHeight) - base.handCardH + base.handOverlap;
   // Spare height on tall phones is shared between the gaps above and below the seats.
   const spare = phone ? canvasH - PHONE_MIN_HEIGHT : 0;
-  // Held sideways the top player's cards slip under the top bar, which leaves the trick its height.
-  const topSeatTop = base.topbarHeight + (landscape ? -104 : 12 + Math.round(spare * 0.14));
-  const playgroundCenterY = Math.round((topSeatTop + SEAT_HEIGHT * base.seatScale + handTop) / 2);
+  // On wide screens the top player's cards slip under the top bar, which leaves the trick its height.
+  const topSeatTop = base.topbarHeight + (landscape ? -104 : phone ? 12 + Math.round(spare * 0.14) : -60);
+  const topSeatBottom = topSeatTop + SEAT_HEIGHT * base.seatScale;
+  const playgroundCenterY = Math.round((topSeatBottom + handTop) / 2);
   return {
     ...base,
+    // The rug lies between the players, not under them. Held sideways there is no height for that.
+    rugHeight: landscape ? base.rugHeight : Math.min(base.rugHeight, Math.floor(handTop - topSeatBottom - 28)),
     mode: stage.mode,
     canvasW,
     canvasH,
