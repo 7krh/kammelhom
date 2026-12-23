@@ -73,6 +73,10 @@ export const config = {
   seasonMonths: Number(process.env.SEASON_MONTHS || 3),
   discordClientId: setting('DISCORD_CLIENT_ID'),
   discordClientSecret: setting('DISCORD_CLIENT_SECRET'),
+  /** The helper in the game's own Discord server: the app's bot token, and the ids of the server and its updates channel. */
+  discordBotToken: setting('DISCORD_BOT_TOKEN'),
+  discordServer: setting('DISCORD_SERVER'),
+  discordUpdatesChannel: setting('DISCORD_UPDATES_CHANNEL'),
   googleClientId: setting('GOOGLE_CLIENT_ID'),
   googleClientSecret: setting('GOOGLE_CLIENT_SECRET'),
   /** Sends the mail, through Amazon SES. Without it, players cannot sign in by email. */
