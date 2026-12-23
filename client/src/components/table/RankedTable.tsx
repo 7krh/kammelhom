@@ -5,17 +5,21 @@ import { nameOf, t } from '../../i18n';
 import { Choice, LobbyDialog } from '../lobby/LobbyParts';
 import { LABEL, Problem, Spinner, useAction } from '../lobby/OnlineParts';
 
-/** Leaving a ranked match costs points, so it is asked first. */
-export const LeaveRankedDialog: React.FC<{ onLeave: () => void; onStay: () => void }> = ({ onLeave, onStay }) => (
-  <LobbyDialog title={t('تطلع من صكة تنافسية؟')} testId="leave-ranked-dialog" maxWidth="max-w-sm" onClose={onStay}>
+/** Leaving a ranked or quick play match counts as a defeat, so it is asked first. */
+export const LeaveMatchDialog: React.FC<{ ranked: boolean; onLeave: () => void; onStay: () => void }> = ({ ranked, onLeave, onStay }) => (
+  <LobbyDialog title={ranked ? t('تطلع من صكة تنافسية؟') : t('تطلع من الصكة؟')} testId="leave-match-dialog" maxWidth="max-w-sm" onClose={onStay}>
     <div className="flex flex-col gap-4 text-base font-semibold leading-relaxed">
-      <p>{t('بتنحسب عليك خسارة حتى لو فاز فريقك، وتوقف عن التنافسي فترة، وما تقدر ترجع للصكة.')}</p>
+      <p>
+        {ranked
+          ? t('بتنحسب عليك خسارة حتى لو فاز فريقك، وتوقف عن التنافسي فترة، وما تقدر ترجع للصكة.')
+          : t('بتنحسب عليك خسارة، والكمبيوتر يكمّل مكانك.')}
+      </p>
       <button type="button" onClick={onStay} className="btn-go h-14 rounded-xl text-lg font-bold cursor-pointer">
         {t('أكمل اللعب')}
       </button>
       <button
         type="button"
-        data-testid="leave-ranked-yes"
+        data-testid="leave-match-yes"
         onClick={onLeave}
         className="btn-night h-12 mb-1 rounded-xl font-bold cursor-pointer"
       >

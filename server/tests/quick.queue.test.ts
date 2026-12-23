@@ -65,6 +65,26 @@ it('lets computers fill a table when nobody else comes', () => {
   expect(waiting(q)).toEqual([]);
 });
 
+it('puts players of the same strength together, in even teams, and widens the search with time', () => {
+  QUICK.fillMs = fillMs;
+  const q = emptyQuick();
+  enter(q, 1000, 'a', 'b', 'c', 'd', 'e');
+  const mu = { a: 900, b: 1700, c: 1000, d: 1100, e: 800 } as Record<string, number>;
+  for (const p of q.waiting) p.skill = { mu: mu[p.userId], sigma: 100 };
+  const [table] = advanceQuick(q, 1100, []);
+  const ids = table.players.map((p) => p.userId);
+  expect([...ids].sort()).toEqual(['a', 'c', 'd', 'e']);
+  expect(mu[ids[0]] + mu[ids[2]]).toBe(mu[ids[1]] + mu[ids[3]]);
+  expect(advanceQuick(q, 1200, [])).toEqual([]);
+
+  const far = emptyQuick();
+  enter(far, 1000, 'a', 'b', 'c', 'd');
+  for (const p of far.waiting) p.skill = { mu: p.userId === 'a' ? 1500 : 900, sigma: 100 };
+  const here = ['a', 'b', 'c', 'd'].map((id) => page(id));
+  expect(advanceQuick(far, 2000, here)).toEqual([]);
+  expect(advanceQuick(far, 12_000, here)).toHaveLength(1);
+});
+
 it('gives a table up when someone leaves while it is made, or no server can make it', () => {
   for (const [end, left] of [
     [(q: QuickState) => leaveQuick(q, 'b'), ['a', 'c', 'd']],

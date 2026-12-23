@@ -1,5 +1,5 @@
 import React from 'react';
-import { QUICK_FILL_MS, QUICK_NOBODY_MS, type QuickStatus } from '@kammelhom/engine';
+import { QUICK_NOBODY_MS, type QuickStatus } from '@kammelhom/engine';
 import { Bot, DoorOpen, Hourglass, Users } from 'lucide-react';
 import type { PublicRoomSummary } from '../../net/useGameSocket';
 import { clock, useNow } from '../../online/text';
@@ -10,7 +10,7 @@ import { LobbyDialog, Places } from './LobbyParts';
 const found = (searching: number, late: boolean) => {
   if (searching >= 3) return t('ثلاثة في البحث، باقي لاعب واحد');
   if (searching === 2) return t('اثنين في البحث، باقي لاعبين');
-  return late ? t('ما فيه أحد غيرك الحين') : t('ندوّر لك لاعبين، وبعد {0} ثانية يكمّل الكمبيوتر', QUICK_FILL_MS / 1000);
+  return late ? t('ما فيه أحد غيرك الحين') : t('ندوّر لك لاعبين');
 };
 const isLate = (status: QuickStatus, now: number) => now - status.waitingSince >= QUICK_NOBODY_MS;
 
@@ -33,10 +33,6 @@ export const QuickWaiting: React.FC<{ status: QuickStatus; connected: boolean; o
         </div>
         <div className="flex items-baseline gap-3 text-xl lg:text-2xl leading-tight font-bold tabular-nums text-[#f0c662]">
           <bdi dir="ltr">{clock(now - status.waitingSince)}</bdi>
-          <bdi dir="ltr" className="flex items-center gap-1 text-base text-[#d9c7a4]">
-            <Users aria-hidden="true" className="w-4 h-4" />
-            {Math.min(status.searching, 4)}/4
-          </bdi>
         </div>
       </div>
       <button

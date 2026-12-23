@@ -16,13 +16,13 @@ export function makeBot(seat: Seat, voiceActor?: VoiceActorId): SeatPlayer {
 }
 
 /** A computer player with a character, about as good as the others at the table. */
-export function makeCharacter(seat: Seat, table: readonly SeatPlayer[]): SeatPlayer {
+export function makeCharacter(seat: Seat, table: readonly SeatPlayer[], near?: BotLevel): SeatPlayer {
   const others = table.filter((p) => p.seat !== seat);
   const levels = others.flatMap((p) => (p.isBot && p.level ? [p.level] : []));
   const oneOf = (list: number[]) => list[Math.floor(Math.random() * list.length)];
   const usual = levels.length ? levels.reduce((a, b) => a + b, 0) / levels.length : oneOf([1, 2, 2, 3, 3, 3, 4]);
   // Leaning to the middle, so a table is mixed and not all legends
-  const level = Math.round(usual + (3 - usual) / 4) + oneOf([-1, 0, 0, 1]);
+  const level = (near ?? Math.round(usual + (3 - usual) / 4)) + oneOf([-1, 0, 0, 1]);
   const character = pickCharacter(Math.min(5, Math.max(1, level)) as BotLevel, others.map((p) => p.name));
   return {
     ...makeBot(seat),

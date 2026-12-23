@@ -1,7 +1,8 @@
-import { createMatchState, type Seat, type SeatPlayer } from '@kammelhom/engine';
+import { createMatchState, partnerOf, type Seat, type SeatPlayer } from '@kammelhom/engine';
 import { config } from '../config.js';
 import type { Quick } from '../ranked/quick.js';
 import { QUICK } from '../ranked/quickState.js';
+import { levelNear, QUICK_START, skillOfLevel, type Skill } from '../ranked/rating.js';
 import { makeCharacter, SEATS } from './seats.js';
 import type { SharedTables } from './sharedTables.js';
 import { createTable } from './table.js';
@@ -34,7 +35,7 @@ export class QuickTables {
     clearInterval(this.timer);
   }
 
-  async open(roomId: string, userIds: string[]): Promise<boolean> {
+  async open(roomId: string, userIds: string[], known: Skill[] = []): Promise<boolean> {
     if (this.host.rooms.has(roomId)) return true;
     if (this.host.rooms.size >= config.maxTables) return false;
     if (!(await this.tables.reserve(roomId))) {
@@ -46,7 +47,15 @@ export class QuickTables {
     }
     const player = (seat: Seat): SeatPlayer => ({ seat, id: userIds[seat], name: 'لاعب', isBot: false, connected: false });
     const players = { 0: player(0), 1: player(1), 2: player(2), 3: player(3) };
-    for (const s of SEATS.slice(userIds.length)) players[s] = makeCharacter(s, Object.values(players));
+    const skills = userIds.map((_, i) => known[i] ?? QUICK_START);
+    const usual = skills.reduce((sum, p) => sum + p.mu, 0) / skills.length;
+    for (const s of SEATS.slice(userIds.length)) {
+      // The weaker of two players gets the stronger partner
+      const partner = skills[partnerOf(s)];
+      const bot = makeCharacter(s, Object.values(players), levelNear(partner ? 2 * usual - partner.mu : usual));
+      players[s] = bot;
+      skills[s] = skillOfLevel(bot.level!);
+    }
     const state = createMatchState(roomId, players, {
       ruleMode: 'qayd',
       turnTimeoutSec: 15,
@@ -54,7 +63,7 @@ export class QuickTables {
       enableDeckCut: false,
     });
     const ctx = createTable({ state, hostName: '', isPrivate: true, password: null });
-    ctx.quick = { openedAt: Date.now(), left: [], closing: false };
+    ctx.quick = { openedAt: Date.now(), left: [], closing: false, skills };
     ctx.emptySince = Date.now();
     this.host.addRoom(ctx);
     await this.tables.open(ctx);

@@ -1,6 +1,7 @@
 import type { Contest, MatchState, Seat, TrickPlay } from '@kammelhom/engine';
 import type { MatchShuffle } from '../fair/shuffle.js';
 import type { TokenBucket } from '../net/rateLimit.js';
+import type { Skill } from '../ranked/rating.js';
 import type { Away } from './contestRules.js';
 
 export interface ChatMessage {
@@ -78,8 +79,8 @@ export interface RoomContext {
   hostAvatarUrl?: string;
   /** Accounts the host took out. They may not come back. */
   removed: string[];
-  /** Set at quick play tables. `left`: seats whose player left before the match. */
-  quick: { openedAt: number; left: Seat[]; closing: boolean } | null;
+  /** Set at quick play tables. `left`: seats whose player left before the match. `skills`: of all four, by seat. */
+  quick: { openedAt: number; left: Seat[]; closing: boolean; skills?: Skill[] } | null;
   isPrivate: boolean;
   password: string | null;
   passwordTries: TokenBucket;

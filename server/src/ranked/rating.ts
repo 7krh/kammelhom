@@ -1,4 +1,4 @@
-import type { RankId } from '@kammelhom/engine';
+import type { BotLevel, RankId } from '@kammelhom/engine';
 
 /**
  * Weng-Lin rating (Bradley-Terry, full pairs). The formulas and why these numbers were chosen:
@@ -18,6 +18,15 @@ const START = { mu: 1000, sigma: 250 };
 const BETA = 450;
 /** A little doubt added before every match, so nobody's rating freezes. */
 const TAU = 2.5;
+
+/** The computer players on the same scale, from thousands of matches between their levels (`npm run sim:bots`). */
+const LEVEL_MU: Record<BotLevel, number> = { 1: 605, 2: 823, 3: 973, 4: 1205, 5: 1395 };
+export const skillOfLevel = (level: BotLevel): Skill => ({ mu: LEVEL_MU[level], sigma: 80 });
+export const levelNear = (mu: number): BotLevel =>
+  ([1, 2, 3, 4, 5] as BotLevel[]).reduce((a, b) => (Math.abs(LEVEL_MU[b] - mu) < Math.abs(LEVEL_MU[a] - mu) ? b : a));
+
+/** Quick play has its own hidden skill. It starts a little low, so the first tables are easy. */
+export const QUICK_START: Skill = { mu: 900, sigma: 300 };
 
 const variance = (p: Skill) => p.sigma ** 2 + TAU ** 2;
 const uncertainty = (players: Skill[]) => Math.sqrt(players.reduce((sum, p) => sum + variance(p), 2 * BETA ** 2));

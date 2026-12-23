@@ -183,6 +183,8 @@ addEnglish({
   'كانت {0}': 'Was {0}',
   'تطلع من صكة تنافسية؟': 'Leave a ranked match?',
   'بتنحسب عليك خسارة حتى لو فاز فريقك، وتوقف عن التنافسي فترة، وما تقدر ترجع للصكة.': "It counts as a loss even if your team wins, you can't play ranked for a while, and you can't come back to this match.",
+  'تطلع من الصكة؟': 'Leave the match?',
+  'بتنحسب عليك خسارة، والكمبيوتر يكمّل مكانك.': 'It counts as a loss, and a bot finishes the match for you.',
   'أكمل اللعب': 'Keep playing',
   'اطلع واحسبها خسارة': 'Leave and take the loss',
   'الكتابة تفتح بعد نهاية الصكة': 'Writing opens after the match',

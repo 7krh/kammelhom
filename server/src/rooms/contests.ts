@@ -144,9 +144,10 @@ export class Contests {
     for (const ctx of [...this.host.rooms.values()]) {
       this.recordIfOver(ctx);
       if (ctx.state.phase === 'waiting') for (const seat of seatsToFree(ctx)) this.host.vacate(ctx, seat, true);
-      if (!isRanked(ctx) || !isPlaying(ctx)) continue;
-      if (isOutage(ctx)) this.host.endWithoutWinner(ctx);
-      else for (const seat of goneTooLong(ctx)) if (isPlaying(ctx)) this.host.vacate(ctx, seat, true);
+      if (!(isRanked(ctx) || ctx.quick) || !isPlaying(ctx)) continue;
+      if (isOutage(ctx)) {
+        if (isRanked(ctx)) this.host.endWithoutWinner(ctx);
+      } else for (const seat of goneTooLong(ctx)) if (isPlaying(ctx)) this.host.vacate(ctx, seat, true);
     }
   }
 

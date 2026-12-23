@@ -94,7 +94,7 @@ export const EN: Record<string, string> = {
   'كود الجلسة': 'Table code',
   'جلسة القناة الصوتية': 'Voice channel table',
   'الشروط': 'Terms',
-  'ندوّر لك لاعبين، وبعد {0} ثانية يكمّل الكمبيوتر': 'Finding players. After {0} seconds bots fill in',
+  'ندوّر لك لاعبين': 'Finding players for you',
   'ما فيه أحد غيرك الحين': 'Nobody else right now',
   'اثنين في البحث، باقي لاعبين': '2 searching, 2 more needed',
   'ثلاثة في البحث، باقي لاعب واحد': '3 searching, 1 more needed',

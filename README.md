@@ -16,7 +16,7 @@
 
 ## What you can do
 
-- **Quick play** finds three other people and starts
+- **Quick play** finds players of your level, and bots take the seats that stay empty
 - **Open a table** for friends with a code or a link, and fill empty seats with bots
 - **Play the full game:** Sun, Hokm, Ashkal, projects, Sawa, Kaboot, and doubling up to Qahwa
 - **Catch cheaters with Qayd:** an illegal card can be played, and it is up to you to notice

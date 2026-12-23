@@ -38,7 +38,7 @@ import { CelebrationOverlay } from './CelebrationOverlay';
 import { ProjectThrows } from './ProjectThrows';
 import { Rug } from './Rug';
 import { SawaThrow, useSawaShow } from './SawaThrow';
-import { LeaveRankedDialog, ReportPlayerDialog } from './RankedTable';
+import { LeaveMatchDialog, ReportPlayerDialog } from './RankedTable';
 import { SeatBadge } from './SeatBadge';
 import { PhoneChatSheet, TableTopbar } from './SidePanel';
 import { TrickArea } from './TrickArea';
@@ -241,7 +241,8 @@ export const GameTable: React.FC<GameTableProps> = ({
 
   const isRanked = meta.contest?.kind === 'ranked';
   const inMatch = match.phase !== 'waiting' && match.phase !== 'match_over';
-  const handleLeave = () => (isRanked && inMatch ? setOpen('leave') : onLeave());
+  const countsAsDefeat = isRanked || (meta.quick && !meta.isSpectator);
+  const handleLeave = () => (countsAsDefeat && inMatch ? setOpen('leave') : onLeave());
   const showFromDrawer = (window: 'problem' | 'player') => {
     setShowChatDrawer(false);
     setOpen(window);
@@ -661,7 +662,7 @@ export const GameTable: React.FC<GameTableProps> = ({
         onClose={() => setShowChatDrawer(false)}
       />
 
-      {open === 'leave' && inMatch && <LeaveRankedDialog onLeave={onLeave} onStay={() => setOpen(null)} />}
+      {open === 'leave' && inMatch && <LeaveMatchDialog ranked={isRanked} onLeave={onLeave} onStay={() => setOpen(null)} />}
       {open === 'player' && onReportPlayer && (
         <ReportPlayerDialog
           match={match}

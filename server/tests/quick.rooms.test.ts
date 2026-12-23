@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createKammelhomServer, type KammelhomServerInstance } from '../src/app.js';
 import { Leagues } from '../src/leagues/leagues.js';
 import { QUICK } from '../src/ranked/quickState.js';
-import { WAITING_ROOM } from '../src/rooms/contestRules.js';
+import { QUICK_START } from '../src/ranked/rating.js';
+import { CONTEST, WAITING_ROOM } from '../src/rooms/contestRules.js';
 import type { PublicRoomSummary, RoomMetaPayload } from '../src/rooms/types.js';
 import { MemoryDb } from '../src/store/memoryDb.js';
 import { ask, createClient, newSession, sleep } from './helpers.js';
@@ -105,12 +106,43 @@ describe('quick play', () => {
     const back = await enter(four[2].session);
     expect(await ask(back.socket, 'room:join', { roomId, rejoin: true })).toMatchObject({ ok: true, seat: 2 });
 
+    const recorded = vi.spyOn(server.roomManager.accounts, 'recordCasual');
+    const ids = Object.values(roomOf(four[0]).state.players).map((p) => p.id);
     await ask(four[3].socket, 'room:leave');
     await vi.waitFor(() => expect(four[0].view!.players[3].isBot).toBe(true));
-    const recorded = vi.spyOn(server.roomManager.accounts, 'recordCasual');
+    // Leaving is a defeat, and there is no way back to the hand
+    expect(recorded.mock.calls).toEqual([[ids[3], false, expect.objectContaining({ left: true })]]);
+    expect(await ask(four[3].socket, 'room:join', { roomId })).toMatchObject({ spectator: true });
     finishNow(server.roomManager, roomOf(four[0]), 160, 20);
-    expect(recorded.mock.calls.map((c) => c[1])).toEqual([true, false, true]);
+    // The partner who was left alone does not lose
+    expect(recorded.mock.calls.slice(1).map((c) => [c[0], c[1]])).toEqual([[ids[0], true], [ids[2], true]]);
+    await vi.waitFor(async () => {
+      const [won, lost] = await Promise.all([ids[0], ids[3]].map((id) => server.roomManager.accounts.get(id)));
+      expect(won!.quickSkill!.mu).toBeGreaterThan(QUICK_START.mu);
+      expect(lost).toMatchObject({ stats: { played: 1, losses: 1, left: 1 } });
+      expect(lost!.quickSkill!.mu).toBeLessThan(QUICK_START.mu);
+    });
     expect(await ask(four[0].socket, 'game:start')).toMatchObject({ ok: false }); // never with a bot
+  });
+
+  it('counts closing the page as leaving after a while, but not a short lost connection', async () => {
+    QUICK.fillMs = 300;
+    const awayMs = CONTEST.awayMs;
+    const recorded = vi.spyOn(server.roomManager.accounts, 'recordCasual');
+    const alone = await enter();
+    await search(alone);
+    await playing(alone);
+    const { roomId } = alone.starts[0];
+    alone.socket.disconnect();
+    await sleep(1200);
+    const back = await enter(alone.session);
+    expect(await ask(back.socket, 'room:join', { roomId, rejoin: true })).toMatchObject({ ok: true, seat: 0 });
+    expect(recorded).not.toHaveBeenCalled();
+    CONTEST.awayMs = 100;
+    back.socket.disconnect();
+    await vi.waitFor(() => expect(server.roomManager.rooms.has(roomId)).toBe(false), { timeout: 3000 });
+    CONTEST.awayMs = awayMs;
+    expect(recorded.mock.calls).toEqual([[expect.any(String), false, expect.objectContaining({ left: true })]]);
   });
 
   it('gives the match to the page that asked, not to another open one', async () => {

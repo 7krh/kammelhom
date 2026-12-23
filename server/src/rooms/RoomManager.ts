@@ -3,6 +3,7 @@ import type { Server } from 'socket.io';
 import {
   createClientView,
   createMatchState,
+  partnerOf,
   startMatch,
   teamOf,
   type Seat,
@@ -19,6 +20,7 @@ import { KeyedBuckets } from '../net/rateLimit.js';
 import type { QueueHost } from '../ranked/queue.js';
 import { Quick, type QuickHost } from '../ranked/quick.js';
 import { Ranked } from '../ranked/ranked.js';
+import { QUICK_START, rate, type Skill } from '../ranked/rating.js';
 import { type Accounts, isValidVoiceActor, type UserPreferences, type VoiceActorId } from '../store/accounts.js';
 import type { Db } from '../store/db.js';
 import { MemoryQueueStore } from '../store/queueStore.js';
@@ -280,7 +282,7 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
 
   adopt(ctx: RoomContext): void {
     ctx.emptySince = Date.now();
-    if (isRanked(ctx) || ctx.state.phase === 'waiting') forgiveAbsence(ctx);
+    if (isRanked(ctx) || ctx.quick || ctx.state.phase === 'waiting') forgiveAbsence(ctx);
     if (ctx.quick) Object.assign(ctx.quick, { openedAt: Date.now(), closing: false });
     this.rooms.set(ctx.state.roomId, ctx);
     this.turns.restore(ctx, config.tableReturnMs);
@@ -483,7 +485,7 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
       const inMatch = ctx.state.phase !== 'waiting' && ctx.state.phase !== 'match_over';
       const left = inMatch ? ctx.leftSeats.get(user.id) : undefined;
       // They have seen that hand: a second seat would show them another one
-      seat = left === undefined ? SEATS.find(isFree) : isFree(left) ? left : undefined;
+      seat = left === undefined ? SEATS.find(isFree) : isFree(left) && !ctx.quick ? left : undefined;
     }
     ctx.emptySince = null;
 
@@ -590,6 +592,7 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
       // Leaving a ranked table after the match is no leaving
       const counts = isRanked(ctx) ? isPlaying(ctx) : ctx.state.phase !== 'waiting';
       if (counts) ctx.leftSeats.set(player.id, seat);
+      if (ctx.quick && isPlaying(ctx)) this.recordFriendly(ctx, seat, player.id, false, true);
       ctx.state.players[seat] =
         ctx.state.phase === 'waiting'
           ? makeOpenSeat(seat)
@@ -604,7 +607,7 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
       this.pushSystemChat(ctx, `غادر ${player.name} الجلسة`);
     } else {
       player.connected = false;
-      if (isRanked(ctx) || ctx.state.phase === 'waiting') dropped(ctx, seat);
+      if (isRanked(ctx) || ctx.quick || ctx.state.phase === 'waiting') dropped(ctx, seat);
     }
     // Nothing was played yet, or nobody is left to play it
     const isPointless = noCardPlayed(ctx) || countHumanPlayers(ctx) === 0;
@@ -651,8 +654,12 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
     return this.contests.openRankedTable(matchId);
   }
 
-  openQuickTable(roomId: string, userIds: string[]): Promise<boolean> {
-    return this.quickTables.open(roomId, userIds);
+  openQuickTable(roomId: string, userIds: string[], skills: Skill[]): Promise<boolean> {
+    return this.quickTables.open(roomId, userIds, skills);
+  }
+
+  async quickSkill(userId: string): Promise<Skill | undefined> {
+    return (await this.accounts.get(userId))?.quickSkill;
   }
 
   dropQuickTable(roomId: string): void {
@@ -706,11 +713,22 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
     if (ctx.state.settings.targetScore < 152) return;
     for (const s of SEATS) {
       const p = ctx.state.players[s];
-      if (p.isBot) continue;
-      this.accounts.recordCasual(p.id, teamOf(s) === ctx.state.winnerTeam).catch((err: Error) => {
-        console.error('[accounts] result not saved:', err.message);
-      });
+      const won = teamOf(s) === ctx.state.winnerTeam;
+      // Whoever was left alone by their partner does not pay for it
+      const wasLeft = ctx.quick !== null && [...ctx.leftSeats.values()].includes(partnerOf(s));
+      if (!p.isBot && (won || !wasLeft)) this.recordFriendly(ctx, s, p.id, won);
     }
+  }
+
+  private recordFriendly(ctx: RoomContext, seat: Seat, userId: string, won: boolean, left = false): void {
+    const skills = ctx.quick?.skills;
+    const of = (n: number) => skills![(seat + n) % 4];
+    this.accounts
+      .recordCasual(userId, won, {
+        left,
+        rate: skills && ((before) => rate(before ?? QUICK_START, of(2), [of(1), of(3)], won)),
+      })
+      .catch((err: Error) => console.error('[accounts] result not saved:', err.message));
   }
 
   // --- Sending ---

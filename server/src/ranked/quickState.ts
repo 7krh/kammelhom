@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { QUICK_FILL_MS, type QuickStatus } from '@kammelhom/engine';
 import { newMatchId } from './matches.js';
+import { QUICK_START, winChance, type Skill } from './rating.js';
 
 /** Quick play as plain data, shared and changed like the ranked queue. First come, first served. */
 export interface QuickState {
@@ -20,6 +21,7 @@ export interface QuickEntry {
   seenAt: number;
   /** The page that gets the seat: the last one that asked or was opened. */
   socketId: string;
+  skill?: Skill;
 }
 
 export interface Opening {
@@ -37,6 +39,9 @@ export interface QuickStart {
 }
 
 export const QUICK = {
+  /** How far apart players may be at first, and how much more every second. After `fillMs` it does not matter. */
+  range: 250,
+  rangePerSec: 40,
   /** After this long computers take the seats that are still empty. */
   fillMs: QUICK_FILL_MS,
   /** How long a player without a connection keeps their place. */
@@ -94,6 +99,30 @@ export function lostConnection(q: QuickState, userId: string, socketId: string, 
   if (entry?.socketId === socketId) entry.seenAt = Math.min(entry.seenAt, now - QUICK.presentMs);
 }
 
+export const skillOf = (p: QuickEntry): Skill => p.skill ?? QUICK_START;
+
+/** Partners sit opposite each other: of the three ways to pair four players, the most even one. */
+function evenTeams([a, b, c, d]: QuickEntry[]): QuickEntry[] {
+  const lead = ([p, q, r, s]: QuickEntry[]) =>
+    Math.abs(winChance([skillOf(p), skillOf(r)], [skillOf(q), skillOf(s)]) - 0.5);
+  return [[a, b, c, d], [a, b, d, c], [a, c, b, d]].reduce((x, y) => (lead(y) < lead(x) - 0.001 ? y : x));
+}
+
+/** Takes the next table out of `ready`, longest wait first. Null: nobody has a table yet. */
+function nextTable(ready: QuickEntry[], now: number): QuickEntry[] | null {
+  for (const first of ready) {
+    const gap = (p: QuickEntry) => Math.abs(skillOf(p).mu - skillOf(first).mu);
+    const waited = now - first.since;
+    const range = waited >= QUICK.fillMs ? Infinity : QUICK.range + (QUICK.rangePerSec * waited) / 1000;
+    const others = ready.filter((p) => p !== first && gap(p) <= range).sort((a, b) => gap(a) - gap(b)).slice(0, 3);
+    if (others.length < 3 && waited < QUICK.fillMs) continue;
+    const table = [first, ...others];
+    for (const p of table) ready.splice(ready.indexOf(p), 1);
+    return table.length === 4 ? evenTeams(table) : table;
+  }
+  return null;
+}
+
 /** What time alone changes. `here` are the connections of the calling server. Returns the new tables. */
 export function advanceQuick(q: QuickState, now: number, here: { userId: string; socketId: string }[]): Opening[] {
   q.starts = q.starts.filter((s) => now - s.at < QUICK.startMs);
@@ -109,8 +138,7 @@ export function advanceQuick(q: QuickState, now: number, here: { userId: string;
 
   const made: Opening[] = [];
   const ready = q.waiting.filter((p) => now - p.seenAt < QUICK.presentMs).sort((a, b) => a.since - b.since);
-  while (ready.length >= 4) made.push({ roomId: quickRoomId(now), at: now, players: ready.splice(0, 4) });
-  if (ready.length > 0 && now - ready[0].since >= QUICK.fillMs) made.push({ roomId: quickRoomId(now), at: now, players: ready });
+  for (let players; (players = nextTable(ready, now)); ) made.push({ roomId: quickRoomId(now), at: now, players });
   q.opening.push(...made);
   q.waiting = q.waiting.filter((p) => !made.some((o) => o.players.includes(p)));
   return made;

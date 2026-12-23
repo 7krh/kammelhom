@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import type { MatchKind, SignInMethod } from '@kammelhom/engine';
 import type { Leagues } from '../leagues/leagues.js';
+import type { Skill } from '../ranked/rating.js';
 import { DayStats, dayName } from './stats.js';
 import { inSeconds, update, type Db, type Item, type Key, type Page, type Write } from './db.js';
 
@@ -35,7 +36,8 @@ export interface UserAccount {
   userId: string;
   displayName: string;
   avatarUrl?: string;
-  stats: { played: number; wins: number; losses: number };
+  /** `left`: how many of the losses are matches the player walked out of. */
+  stats: { played: number; wins: number; losses: number; left?: number };
   preferences: UserPreferences;
   createdAt: number;
   lastSeenAt: number;
@@ -74,6 +76,8 @@ export interface Profile extends Item, UserAccount {
   signedOutAt?: number;
   /** The player asked for deletion. Signing in before this time undoes it. */
   deleteAt?: number;
+  /** Hidden: finds quick play tables of the same strength. */
+  quickSkill?: Skill;
   /** The last days this account was counted as a visitor and as a player. */
   visitDay?: string;
   playDay?: string;
@@ -256,13 +260,24 @@ export class Accounts {
   }
 
   /** Counts a finished friendly match. */
-  async recordCasual(userId: string, won: boolean): Promise<void> {
+  async recordCasual(
+    userId: string,
+    won: boolean,
+    { left = false, rate }: { left?: boolean; rate?: (before: Skill | undefined) => Skill } = {}
+  ): Promise<void> {
     await update<Profile>(this.db, profileKey(userId), (p) => {
       if (!p || p.deleteAt !== undefined) return null;
       const { played, wins, losses } = p.stats;
+      const leftBefore = p.stats.left ?? 0;
       return seen({
         ...p,
-        stats: { played: played + 1, wins: wins + (won ? 1 : 0), losses: losses + (won ? 0 : 1) },
+        stats: {
+          played: played + 1,
+          wins: wins + (won ? 1 : 0),
+          losses: losses + (won ? 0 : 1),
+          ...(leftBefore + Number(left) > 0 && { left: leftBefore + Number(left) }),
+        },
+        ...(rate && { quickSkill: rate(p.quickSkill) }),
       });
     });
   }

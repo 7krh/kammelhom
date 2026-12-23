@@ -15,11 +15,13 @@ import {
   putBack,
   quickStarted,
   quickStatusFor,
+  skillOf,
   type Opening,
   type QuickStart,
   type QuickState,
 } from './quickState.js';
 import type { Ranked } from './ranked.js';
+import type { Skill } from './rating.js';
 import { SharedQueue } from './sharedQueue.js';
 
 /** What quick play needs from the server it runs in. */
@@ -28,7 +30,8 @@ export interface QuickHost {
   localPlayers(): Connection[];
   queueChanged(): void;
   /** Makes the table. Safe to repeat. False means: not yet, try again. */
-  openQuickTable(roomId: string, userIds: string[]): Promise<boolean>;
+  openQuickTable(roomId: string, userIds: string[], skills: Skill[]): Promise<boolean>;
+  quickSkill(userId: string): Promise<Skill | undefined>;
   dropQuickTable(roomId: string): void;
   isAt(socket: Connection, roomId: string): boolean;
   /** Sits down on the seat kept for this player. */
@@ -58,13 +61,15 @@ export class Quick extends SharedQueue<QuickState> {
     const { id: userId } = userOf(socket);
     if (await this.ranked.matches.activeMatch(userId)) return { ok: false, code: 'IN_MATCH' };
     if (!(await this.ranked.stopWaiting(userId))) return { ok: false, code: 'IN_MATCH' };
+    // Without the database they still find a table, only not one of their strength
+    const skill = await this.host.quickSkill(userId).catch(() => undefined);
     if (!socket.connected) return { ok: false, code: 'ENDED' };
     const now = Date.now();
     this.known.add(socket);
     await this.change((q) => {
       // Pressed twice, and the first one already led to a table
       if (q.starts.some((s) => s.player.socketId === socket.id && this.isOnTheWay(socket, s))) return;
-      joinQuick(q, { userId, playerName, since: now, seenAt: now, socketId: socket.id });
+      joinQuick(q, { userId, playerName, since: now, seenAt: now, socketId: socket.id, skill });
     });
     // Joined ranked on another page at the same moment. Ranked does the reverse, so one of the two sees it
     if (await this.ranked.isQueued(userId)) {
@@ -125,7 +130,7 @@ export class Quick extends SharedQueue<QuickState> {
       );
       const blocked = ids.filter((_, i) => isBlocked[i]);
       if (blocked.length > 0) return void (await this.change((q) => cancelOpening(q, roomId, blocked)));
-      if (!(await this.host.openQuickTable(roomId, ids))) return;
+      if (!(await this.host.openQuickTable(roomId, ids, players.map(skillOf)))) return;
       // False: somebody left, or it took too long
       if (!(await this.change((q) => quickStarted(q, roomId, Date.now())))) this.host.dropQuickTable(roomId);
     } catch (err) {
