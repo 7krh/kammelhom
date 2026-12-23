@@ -26,7 +26,7 @@ import {
 } from '../../gameplay/projectSelection';
 import { CatchDispatchPayload } from '../../gameplay/qaydState';
 import { ReferenceStage } from '../../layout/ReferenceStage';
-import { SEAT_HEIGHT, frontPoint, getStageRegion } from '../../layout/stageAdapter';
+import { SEAT_HEIGHT, getStageRegion, pilePoint } from '../../layout/stageAdapter';
 import { RoomMeta, UserPreferences } from '../../net/useGameSocket';
 import { AfkModal } from '../modals/AfkModal';
 import { Leaving } from '../modals/Leaving';
@@ -366,7 +366,7 @@ export const GameTable: React.FC<GameTableProps> = ({
             });
 
             const pileOffset = (position: 'bottom' | 'top' | 'left' | 'right') => {
-              const { x, y } = frontPoint(region, position, region.smallW);
+              const { x, y } = pilePoint(region, position);
               return seatOffset(x, y);
             };
 
@@ -396,7 +396,7 @@ export const GameTable: React.FC<GameTableProps> = ({
 
                 {/* Sadu rug, seen from straight above */}
                 <Rug
-                  border={region.mode === 'landscape' ? 40 : 56}
+                  border={region.mode === 'phone' ? 62 : region.mode === 'landscape' ? 34 : 46}
                   className="absolute z-10"
                   style={{
                     left: region.playgroundCenterX - region.rugWidth / 2,
@@ -503,8 +503,6 @@ export const GameTable: React.FC<GameTableProps> = ({
                   <TrickArea
                     match={match}
                     playgroundScale={region.playgroundScale}
-                    cardSlots={region.cardSlots}
-                    tapLabelY={region.tapLabelY}
                     cardW={region.cardW}
                     cardH={region.cardH}
                     seatOffsets={{
@@ -519,7 +517,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                       left: pileOffset('left'),
                       right: pileOffset('right'),
                     }}
-                    pileCardW={region.smallW}
+                    pileCardW={region.pileW}
                     won={lastWonRef.current}
                     trickReveal={meta.trickReveal}
                     sentCard={sentCard}

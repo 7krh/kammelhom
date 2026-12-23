@@ -1,8 +1,8 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Card, ClientMatchView, Seat } from '@kammelhom/engine';
 import { SAWA_LOOK_MS, Vec } from '../../animations/cardMotion';
-import { StageRegion, frontPoint, smallRowWidth, smallStep } from '../../layout/stageAdapter';
-import { PICK_UP_MS, RugPuff, THROW_HIT, THROW_MS, TablePosition, ThrownCard, seatPoint } from './ThrownCard';
+import { StageRegion, fanPoint } from '../../layout/stageAdapter';
+import { PICK_UP_MS, THROW_HIT, THROW_MS, TablePosition, ThrownCard, seatPoint } from './ThrownCard';
 
 const CARD_GAP_MS = 55;
 
@@ -81,23 +81,24 @@ export const SawaThrow: React.FC<SawaThrowProps> = ({ show, viewerSeat, region, 
     const cards = show.hands[seat] ?? [];
     // The viewer's own cards stay in the dock unless they are the ones thrown
     if (cards.length === 0 || (!isCaller && seat === viewerSeat)) return null;
-    const row = frontPoint(region, position, smallRowWidth(region, cards.length));
     const seatAt = seatPoint(region, position);
     const mid = (cards.length - 1) / 2;
     const own = seat === viewerSeat;
-    const handStep = Math.min(region.handCardW * 0.57, (region.handWidth - 56 - region.handCardW) / Math.max(1, mid * 2));
+    const handStep = Math.min(region.handCardW * 0.63, (region.handWidth - 20 - region.handCardW) / Math.max(1, mid * 2));
     return cards.map((card, i) => {
       const o = i - mid;
+      const { x, y, rot } = fanPoint(region, position, i, cards.length);
       const from: Vec = own ? { x: seatAt.x + o * handStep, y: seatAt.y - 40 } : seatAt;
       return (
         <ThrownCard
           key={card.id}
           card={card}
-          x={row.x + o * smallStep(region)}
-          y={row.y}
-          width={region.smallW}
+          x={x}
+          y={y}
+          rot={rot}
+          width={region.fanW}
           from={from}
-          fromScale={own ? region.handCardW / region.smallW : 0.5}
+          fromScale={own ? region.handCardW / region.fanW : 0.5}
           delayMs={isCaller ? i * CARD_GAP_MS : lastHit + 160 + i * 25}
           zIndex={(isCaller ? 40 : 0) + i}
           turnsUp={!own}
@@ -107,11 +108,8 @@ export const SawaThrow: React.FC<SawaThrowProps> = ({ show, viewerSeat, region, 
     });
   };
 
-  const rowW = smallRowWidth(region, callerCards.length);
-  const thrown = frontPoint(region, getRelativePosition(show.caller), rowW);
   return (
-    <div dir="ltr" data-testid="sawa-throw" className="pointer-events-none absolute left-0 top-0 z-[32]">
-      <RugPuff x={thrown.x} y={thrown.y} width={rowW + 160} delayMs={lastHit} />
+    <div dir="ltr" data-testid="sawa-throw" className="pointer-events-none absolute left-0 top-0 z-[22]">
       {([0, 1, 2, 3] as Seat[]).map((seat) => (
         <React.Fragment key={seat}>{layOut(seat)}</React.Fragment>
       ))}

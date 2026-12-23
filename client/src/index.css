@@ -383,19 +383,6 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
   color: var(--night-700);
 }
 .say-double { background: var(--night-600); color: #ffd56b; }
-/* Points from what a seat says to its avatar */
-.say-tail {
-  position: absolute;
-  bottom: -10px;
-  width: 24px;
-  height: 24px;
-  rotate: 45deg;
-  background: linear-gradient(135deg, transparent 50%, #fff4da 50%);
-  border: solid var(--line);
-  border-width: 0 4px 4px 0;
-}
-.say-double + .say-tail { background: linear-gradient(135deg, transparent 50%, var(--night-600) 50%); }
-
 /* Windows over the table, and the trays that open above the dock */
 .paper {
   background: #f8ebcf;
@@ -574,10 +561,8 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
 }
 .rug-field {
   height: 100%;
-  box-shadow: inset 0 0 0 calc(var(--rug-border) * 0.11) var(--line), inset 0 0 0 calc(var(--rug-border) * 0.18) #d79a37;
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='60'%3E%3Cpath d='M12 48 36 14l24 34z' fill='%23000' fill-opacity='.17'/%3E%3Cpath d='M26 48l10-14 10 14z' fill='%23fff' fill-opacity='.07'/%3E%3C/svg%3E") center,
-    #7c201a;
+  /* Only the picture's middle, with its black frame */
+  background: url('/assets/table/sadu-flat.webp') 50% 50% / 120.24% 124.04%;
 }
 
 /* Cards thrown on the rug */
@@ -586,29 +571,9 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
   background: rgba(30, 16, 4, 0.5);
   box-shadow: 0 5px 14px 4px rgba(30, 16, 4, 0.5);
 }
-@keyframes rugPuff {
-  0% { opacity: 0; transform: scale(0.45); }
-  18% { opacity: 0.85; }
-  100% { opacity: 0; transform: scale(1.12); }
-}
-.rug-puff {
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(255, 240, 205, 0) 48%, rgba(255, 240, 205, 0.6) 74%, rgba(255, 240, 205, 0) 100%);
-  animation: rugPuff 0.5s cubic-bezier(0.15, 0.7, 0.3, 1) both;
-}
-@keyframes tagStamp {
-  0% { opacity: 0; transform: translateX(-50%) scale(1.7); }
-  60% { opacity: 1; transform: translateX(-50%) scale(0.94); }
-  100% { transform: translateX(-50%); }
-}
-.project-tag {
-  background: #fff4da;
-  border: 4px solid var(--line);
-  color: var(--night-700);
-  transform: translateX(-50%);
-  transition: opacity 120ms;
-  animation: tagStamp 0.26s ease-out backwards;
-}
+/* Seat tabs (contract, dealer) drop out from under the nameplate */
+@keyframes tabDrop { from { transform: translateY(-46px); } }
+.animate-tab-drop { animation: tabDrop 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
 
 /* VS screen player card entrances */
 @keyframes vsEnterRight {

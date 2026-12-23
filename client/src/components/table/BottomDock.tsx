@@ -306,8 +306,8 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   // Distance between neighbouring cards: a wide fan that never passes the room it has.
   const cardStep = (count: number) =>
     Math.min(
-      handCardW * (count > 4 ? 0.57 : 0.7),
-      (handWidth - 56 - handCardW) / Math.max(1, count - 1)
+      handCardW * (count > 4 ? 0.63 : 0.7),
+      (handWidth - 20 - handCardW) / Math.max(1, count - 1)
     );
   // The fan closes as the card leaves, not when the server answers
   const fan = myHand.filter((c) => c.id !== sentCardId);

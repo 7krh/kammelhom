@@ -145,7 +145,7 @@ export const CardBack: React.FC<{
     <div
       style={style}
       className={[
-        'overflow-hidden border border-[#f5e7cc]/85 bg-[#2a221c] shadow-[0_3px_9px_rgba(0,0,0,0.35)]',
+        'overflow-hidden border-[3px] border-[#f5e7cc] bg-[#2a221c] shadow-[0_3px_9px_rgba(0,0,0,0.35)]',
         SIZE_CLASSES[size],
         className,
       ].join(' ')}

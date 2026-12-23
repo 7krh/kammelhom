@@ -20,9 +20,7 @@ import {
   stageScaleOf,
 } from '../../animations/cardMotion';
 import { soundEngine } from '../../audio/sounds';
-import {
-  PlayedCardSlots,
-} from '../../layout/stageAdapter';
+import { CARD_SLOTS, PlayedCardSlot } from '../../layout/stageAdapter';
 import { lieOf } from './WonPiles';
 import { CardBack, PlayingCard } from '../cards/PlayingCard';
 import { dir, t } from '../../i18n';
@@ -30,8 +28,6 @@ import { dir, t } from '../../i18n';
 interface TrickAreaProps {
   match: ClientMatchView;
   playgroundScale: number;
-  cardSlots: PlayedCardSlots;
-  tapLabelY: number;
   cardW: number;
   cardH: number;
   /** Seat centres relative to the table centre, in unscaled playground px. */
@@ -103,7 +99,7 @@ const CardFlight: React.FC<{
   cardId: string;
   isOwn: boolean;
   seatOffset: Vec;
-  slot: { cssX: number; cssY: number };
+  slot: PlayedCardSlot;
   playgroundScale: number;
   cardW: number;
   children: React.ReactNode;
@@ -116,7 +112,7 @@ const CardFlight: React.FC<{
     let dx = seatOffset.x - slot.cssX;
     let dy = seatOffset.y - slot.cssY;
     let startScale = isOwn ? 1.5 : 0.45;
-    let spin = isOwn ? 0 : seatOffset.x > 0 ? 40 : -40;
+    let spin = isOwn ? -slot.cssRotDeg : 40;
     const origin = getCardOrigin(cardId);
     if (origin) {
       const scale = stageScaleOf(el) * playgroundScale;
@@ -124,7 +120,7 @@ const CardFlight: React.FC<{
       dx = (origin.center.x - here.x) / scale;
       dy = (origin.center.y - here.y) / scale;
       startScale = origin.width / (cardW * scale);
-      spin = turn(origin.angle);
+      spin = turn(origin.angle - slot.cssRotDeg);
     }
     // One curve from start to rest: quick off the hand, soft onto the table.
     const anim = el.animate(
@@ -141,12 +137,10 @@ const CardFlight: React.FC<{
   return <div ref={ref}>{children}</div>;
 };
 
-/** Played cards sit at `cardSlots`; the bid card sits in the centre. */
+/** Played cards sit at `CARD_SLOTS`; the bid card sits in the centre. */
 export const TrickArea: React.FC<TrickAreaProps> = ({
   match,
   playgroundScale,
-  cardSlots,
-  tapLabelY,
   cardW,
   cardH,
   seatOffsets,
@@ -280,9 +274,6 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
           <div
             data-testid="floor-card"
             className="animate-pop-in absolute"
-            style={{
-              scale: '1.2',
-            }}
           >
             <PlayingCard
               card={round.floorCard}
@@ -311,13 +302,12 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
     trickReveal && trickReveal.winnerSeat === match.viewerSeat
   );
   // The trick lands exactly as the pile will show its next card, so the swap cannot be seen.
-  let sweepTo = 'translate(0px, 0px) scale(1)';
+  let sweepTo = 'translate(0px, 0px) rotate(0deg) scale(1)';
   if (isSweeping && trickReveal) {
     const winner = getRelativePosition(trickReveal.winnerSeat);
     const { x, y } = pileOffsets[winner];
-    const before = won[trickReveal.winnerSeat];
-    const lie = lieOf(winner, before, before + 1);
-    sweepTo = `translate(${x + lie.x / playgroundScale}px, ${y + lie.y / playgroundScale}px) scale(${pileCardW / (cardW * playgroundScale)})`;
+    const lie = lieOf(won[trickReveal.winnerSeat]);
+    sweepTo = `translate(${x + lie.x / playgroundScale}px, ${y + lie.y / playgroundScale}px) rotate(${lie.rot}deg) scale(${pileCardW / (cardW * playgroundScale)})`;
   }
 
   return (
@@ -352,16 +342,14 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
           {trickReveal?.isLastTrick ? (
             <span
               dir={dir()}
-              style={{ translate: `0 ${tapLabelY}px` }}
-              className="say pointer-events-none px-6 rounded-full text-[32px] leading-[50px] font-bold whitespace-nowrap"
+              className="say translate-y-[45px] pointer-events-none px-6 rounded-full text-[32px] leading-[50px] font-bold whitespace-nowrap"
             >
               {iAlreadyTapped ? t('تم ✓ بانتظار البقية...') : t('اضغط للمّ الأكلة الأخيرة')}
             </span>
           ) : iWonTrick && trickReveal ? (
             <span
               dir={dir()}
-              style={{ translate: `0 ${tapLabelY}px` }}
-              className="say pointer-events-none px-6 rounded-full text-[32px] leading-[50px] font-bold whitespace-nowrap"
+              className="say translate-y-[45px] pointer-events-none px-6 rounded-full text-[32px] leading-[50px] font-bold whitespace-nowrap"
             >
               {t('اضغط للمّ الأكلة')}
             </span>
@@ -381,7 +369,7 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
       >
         {displayedPlays.map((play, idx) => {
           const pos = getRelativePosition(play.seat);
-          const slot = cardSlots[pos];
+          const slot = CARD_SLOTS[pos];
           const isWinnerCard = Boolean(trickReveal && trickReveal.winnerSeat === play.seat);
           const isOpponentPlay = pos !== 'bottom';
           // Gathered with the winner's card on top
@@ -415,8 +403,8 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
                       ? `transform ${GATHER_MS}ms ease-out`
                       : `transform 240ms cubic-bezier(0.22, 1, 0.36, 1) ${FLIGHT_MS.other}ms`,
                     transform: isSweeping
-                      ? 'scale(1)'
-                      : `scale(${isWinnerCard ? 1.08 : 1})`,
+                      ? 'rotate(0deg) scale(1)'
+                      : `rotate(${slot.cssRotDeg}deg) scale(${isWinnerCard ? 1.08 : 1})`,
                   }}
                 >
                   <PlayingCard

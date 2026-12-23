@@ -35,22 +35,23 @@ describe('the portrait and desktop stages', () => {
     expect(computeStageMetrics(1280, 800)).toMatchObject({ designWidth: 1420, designHeight: 1280, scale: 0.625 });
     expect(computeStageMetrics(390, 844)).toMatchObject({ designWidth: 1020, designHeight: 2207 });
     expect(getStageRegion(computeStageMetrics(1280, 800))).toMatchObject({
-      topSeatTop: 100,
-      playgroundCenterY: 589,
-      sideSeatY: 589,
+      topSeatTop: 98,
+      playgroundCenterY: 583,
+      sideSeatY: 583 - 47 * 0.74,
       handWidth: 1080,
     });
   });
 
-  it.each([[1280, 800], [1920, 1080], [390, 844], [360, 640], [768, 1024]])('%ix%i keeps every player off the rug', (w, h) => {
+  it.each([[1280, 800], [1920, 1080], [390, 844], [360, 640], [768, 1024]])('%ix%i keeps the rug between the partner and the hand, with the side players on its edges', (w, h) => {
     const region = getStageRegion(computeStageMetrics(w, h));
     const halfSeat = (SEAT_WIDTH * region.seatScale) / 2;
+    expect(region.leftSeatLeft - halfSeat).toBeGreaterThan(0);
     const handTop = region.canvasH - region.dockHeight - region.handCardH + region.handOverlap;
     const { playgroundCenterX: cx, playgroundCenterY: cy, rugWidth, rugHeight } = region;
     expect(cy - rugHeight / 2).toBeGreaterThan(region.topSeatTop + SEAT_HEIGHT * region.seatScale);
     expect(cy + rugHeight / 2).toBeLessThan(handTop);
-    expect(cx - rugWidth / 2).toBeGreaterThan(region.leftSeatLeft + halfSeat);
-    expect(cx + rugWidth / 2).toBeLessThan(region.rightSeatLeft - halfSeat);
+    expect(cx - rugWidth / 2).toBeGreaterThan(region.leftSeatLeft);
+    expect(cx + rugWidth / 2).toBeLessThan(region.rightSeatLeft);
   });
 });
 
@@ -75,6 +76,6 @@ describe.each(SIDEWAYS)('a phone held sideways, %ix%i', (w, h) => {
     const seatBottom = region.topSeatTop + SEAT_HEIGHT * region.seatScale;
     expect(region.playgroundCenterY - seatBottom).toBeGreaterThan((region.cardH * region.playgroundScale) / 2);
     expect(handTop - region.playgroundCenterY).toBeGreaterThan((region.cardH * region.playgroundScale) / 2);
-    expect(region.sideSeatY + SEAT_HEIGHT / 2).toBeLessThan(region.canvasH - region.dockHeight);
+    expect(region.sideSeatY + (SEAT_HEIGHT * region.seatScale) / 2).toBeLessThan(region.canvasH - region.dockHeight);
   });
 });

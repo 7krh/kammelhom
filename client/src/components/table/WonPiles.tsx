@@ -1,15 +1,13 @@
 import React from 'react';
 import { ClientMatchView, Seat } from '@kammelhom/engine';
-import { StageRegion, frontPoint } from '../../layout/stageAdapter';
+import { StageRegion, pilePoint } from '../../layout/stageAdapter';
 import { CardBack } from '../cards/PlayingCard';
 
-/** Each trick on a pile shows this much of the one before it, so the pile grows with the amount. */
-const PILE_STEP = 9;
+const TURNS = [38, -8, 66, 14, -34, 52, -20, 80];
 
-/** Where the nth trick (from 0) of a pile lies, from the middle of the pile. Piles grow along the edge of the rug. */
-export function lieOf(position: 'bottom' | 'right' | 'top' | 'left', n: number, tricks: number): { x: number; y: number } {
-  const off = (n - (tricks - 1) / 2) * PILE_STEP;
-  return position === 'top' || position === 'bottom' ? { x: off, y: 0 } : { x: 0, y: off };
+/** How the nth trick (from 0) lies on a pile: dropped on the ones before it, each turned its own way. */
+export function lieOf(n: number): { x: number; y: number; rot: number } {
+  return { x: ((n * 5) % 7) - 3, y: ((n * 3) % 7) - 3, rot: TURNS[n % TURNS.length] };
 }
 
 /** Tricks taken by each seat. One still lying on the table is not on a pile yet. */
@@ -32,24 +30,24 @@ export const WonPiles: React.FC<WonPilesProps> = ({ won, region, getRelativePosi
     {([0, 1, 2, 3] as Seat[]).map((seat) => {
       if (won[seat] === 0) return null;
       const position = getRelativePosition(seat);
-      const { x, y } = frontPoint(region, position, region.smallW);
+      const { x, y } = pilePoint(region, position);
       return (
         <div
           key={seat}
           data-testid={`won-pile-${position}`}
           data-tricks={won[seat]}
           className="pointer-events-none absolute z-[12]"
-          style={{ left: x - region.smallW / 2, top: y - region.smallH / 2 }}
+          style={{ left: x - region.pileW / 2, top: y - region.pileH / 2 }}
         >
-          {Array.from({ length: won[seat] }, (_, i) => lieOf(position, i, won[seat])).map((lie, i) => (
+          {Array.from({ length: won[seat] }, (_, i) => lieOf(i)).map((lie, i) => (
             <CardBack
               key={i}
-              className="absolute transition-transform duration-200 ease-out"
+              className="absolute"
               style={{
-                width: region.smallW,
-                height: region.smallH,
-                borderRadius: 6,
-                transform: `translate(${lie.x}px, ${lie.y}px)`,
+                width: region.pileW,
+                height: region.pileH,
+                borderRadius: 5,
+                transform: `translate(${lie.x}px, ${lie.y}px) rotate(${lie.rot}deg)`,
               }}
             />
           ))}

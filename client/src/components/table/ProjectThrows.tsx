@@ -1,17 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { ClientMatchView, Project, ProjectType, Seat } from '@kammelhom/engine';
-import { StageRegion, frontPoint, smallRowWidth, smallStep } from '../../layout/stageAdapter';
-import { dir, t } from '../../i18n';
-import { PICK_UP_MS, RugPuff, THROW_HIT, THROW_MS, TablePosition, ThrownCard, seatPoint } from './ThrownCard';
-
-const LABELS: Record<ProjectType, string> = { sira: 'سرا', '50': '50', '100': '100', '400': '400' };
+import { ClientMatchView, Project, Seat } from '@kammelhom/engine';
+import { StageRegion, fanPoint } from '../../layout/stageAdapter';
+import { PICK_UP_MS, TablePosition, ThrownCard, seatPoint } from './ThrownCard';
 
 /** A project stays this long, or until a moment after the second trick is taken. */
 const SHOW_MS = 4000;
 const AFTER_TRICK_MS = 1000;
 
 const CARD_GAP_MS = 60;
-const GAP = 10;
 
 const SeatProjects: React.FC<{
   region: StageRegion;
@@ -42,64 +38,30 @@ const SeatProjects: React.FC<{
   const from = seatPoint(region, position);
   // Only what is still in the hand: 9-8-7 with the 9 and 8 gone is a lone 7
   const groups = projects
-    .map((project) => ({ project, cards: project.cards.filter((c) => !played.has(c.id)) }))
-    .filter((g) => g.cards.length > 0);
-  const { smallW, smallH, playgroundScale, cardH } = region;
-  const step = smallStep(region);
-  // Two projects lie side by side in front of the top and bottom players, one above the other at the sides
-  const inRow = position === 'top' || position === 'bottom';
-  const widths = groups.map((g) => smallRowWidth(region, g.cards.length));
-  const rowWidth = widths.reduce((sum, w) => sum + w, 0) + GAP * (groups.length - 1);
-  const spot = frontPoint(region, position, inRow ? rowWidth : Math.max(...widths));
-  // On a phone the trick reaches the players at the sides, so theirs lie just above it
-  const blockH = groups.length * (smallH + GAP);
-  if (!inRow && region.mode === 'phone') spot.y -= (cardH * playgroundScale + blockH) / 2;
-  let rowX = spot.x - rowWidth / 2;
-  let order = 0;
+    .map((project) => project.cards.filter((c) => !played.has(c.id)))
+    .filter((cards) => cards.length > 0);
+  // One fan for everything, with an empty place between two projects
+  const held = groups.flatMap((cards, g) => (g === 0 ? cards : [null, ...cards]));
 
   return (
-    <div dir="ltr" data-testid={`revealed-projects-${position}`} className="pointer-events-none absolute left-0 top-0 z-[15]">
-      {groups.map(({ project, cards }, g) => {
-        const width = widths[g];
-        const x = inRow ? rowX + width / 2 : spot.x;
-        const y = inRow ? spot.y : spot.y + (g - (groups.length - 1) / 2) * (smallH + GAP);
-        rowX += width + GAP;
-        const first = order;
-        const landed = (order + cards.length - 1) * CARD_GAP_MS + THROW_MS * THROW_HIT;
+    <div dir="ltr" data-testid={`revealed-projects-${position}`} className="pointer-events-none absolute left-0 top-0 z-[22]">
+      {held.map((card, i) => {
+        if (!card) return null;
+        const { x, y, rot } = fanPoint(region, position, i, held.length);
         return (
-          <React.Fragment key={project.id}>
-            <RugPuff x={x} y={y} width={width + 90} delayMs={landed} />
-            {cards.map((card, i) => {
-              const o = i - (cards.length - 1) / 2;
-              order++;
-              return (
-                <ThrownCard
-                  key={card.id}
-                  card={card}
-                  x={x + o * step}
-                  y={y}
-                  width={smallW}
-                  from={from}
-                  delayMs={(first + i) * CARD_GAP_MS}
-                  zIndex={10 * g + i}
-                  turnsUp={position !== 'bottom'}
-                  pickUpTo={stage === 'leaving' ? from : null}
-                />
-              );
-            })}
-            <span
-              className="absolute left-0 top-0 transition-transform duration-300"
-              style={{ transform: `translate(${x}px, ${y + smallH / 2 - 27}px)`, zIndex: 50 }}
-            >
-              <span
-                dir={dir()}
-                className="project-tag absolute whitespace-nowrap rounded-full px-3 text-[22px] font-bold leading-[28px]"
-                style={{ animationDelay: `${landed}ms`, opacity: stage === 'leaving' ? 0 : 1 }}
-              >
-                {t(LABELS[project.type])}
-              </span>
-            </span>
-          </React.Fragment>
+          <ThrownCard
+            key={card.id}
+            card={card}
+            x={x}
+            y={y}
+            rot={rot}
+            width={region.fanW}
+            from={from}
+            delayMs={i * CARD_GAP_MS}
+            zIndex={i}
+            turnsUp={position !== 'bottom'}
+            pickUpTo={stage === 'leaving' ? from : null}
+          />
         );
       })}
     </div>

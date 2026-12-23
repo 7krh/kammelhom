@@ -31,6 +31,7 @@ interface ThrownCardProps {
   /** Where it comes to rest, in stage px. */
   x: number;
   y: number;
+  rot: number;
   width: number;
   from: Vec;
   fromScale?: number;
@@ -47,6 +48,7 @@ export const ThrownCard: React.FC<ThrownCardProps> = ({
   card,
   x,
   y,
+  rot,
   width,
   from,
   fromScale = 0.5,
@@ -124,24 +126,16 @@ export const ThrownCard: React.FC<ThrownCardProps> = ({
       style={{ transform: `translate(${x}px, ${y}px)`, zIndex }}
     >
       <div ref={shadowRef} className="absolute left-0 top-0">
-        <div className="thrown-shadow absolute" style={box} />
+        <div className="thrown-shadow absolute" style={{ ...box, rotate: `${rot}deg` }} />
       </div>
       <div ref={cardRef} className="absolute left-0 top-0">
         <div
           className="card-dealt absolute"
-          style={{ ...box, '--deal-delay': `${delayMs + 60}ms` } as React.CSSProperties}
+          style={{ ...box, rotate: `${rot}deg`, '--deal-delay': `${delayMs + 60}ms` } as React.CSSProperties}
         >
-          <PlayingCard card={card} flipOnEnter={turnsUp} faceDown={pickedUp && turnsUp} style={{ width, height, borderRadius: 6 }} />
+          <PlayingCard card={card} flipOnEnter={turnsUp} faceDown={pickedUp && turnsUp} style={{ width, height, borderRadius: 8 }} />
         </div>
       </div>
     </div>
   );
 };
-
-/** Dust that jumps off the rug where cards land. */
-export const RugPuff: React.FC<{ x: number; y: number; width: number; delayMs: number }> = ({ x, y, width, delayMs }) => (
-  <span
-    className="rug-puff absolute"
-    style={{ left: x - width / 2, top: y - width * 0.3, width, height: width * 0.6, animationDelay: `${delayMs}ms` }}
-  />
-);
