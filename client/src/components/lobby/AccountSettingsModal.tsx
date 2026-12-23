@@ -1,4 +1,5 @@
-import React, { Suspense, lazy, useState } from 'react';
+import React, { Suspense, useState } from 'react';
+import { lazy } from '../../lazy';
 import { DEFAULT_TABLE_PREFERENCES, type Me } from '@kammelhom/engine';
 import { CircleUserRound, MessageSquareWarning, Palette, RotateCcw, Smile, Spade, Volume2 } from 'lucide-react';
 import { soundEngine } from '../../audio/sounds';
@@ -81,7 +82,7 @@ const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
     onUpdatePrefs(patch);
   };
 
-  const displayName = me?.name || t(account?.displayName || fallbackName || 'لاعب');
+  const displayName = me && me.name !== 'لاعب' ? me.name : t(account?.displayName || fallbackName || 'لاعب');
   const avatarUrl = me?.avatarUrl || account?.avatarUrl || fallbackAvatarUrl;
   const stats = account?.stats ?? { played: 0, wins: 0, losses: 0 };
   const statCells = [

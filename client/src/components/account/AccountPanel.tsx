@@ -76,19 +76,6 @@ const AccountPanel: React.FC<AccountPanelProps> = ({ me, inDiscord, onChanged })
 
   return (
     <div className="flex flex-col gap-5" data-testid="account-panel">
-      {me.guest && !inDiscord && (
-        <section>
-          <h3 className={`${LABEL} mb-2`}>{t('أنت داخل كضيف. سوّ حسابك عشان ما تضيع نتايجك')}</h3>
-          <SignInMethods
-            methods={me.available}
-            onDone={() => window.location.assign('/?signin=ok')}
-          />
-          <p className="mt-3 text-sm font-semibold text-[#d9c7a4] leading-relaxed">
-            {t('عندك حساب من قبل؟ بندخلك عليه، ونتايجك كضيف ما تنتقل معك.')}
-          </p>
-        </section>
-      )}
-
       <form
         onSubmit={async (e) => {
           e.preventDefault();
@@ -119,6 +106,19 @@ const AccountPanel: React.FC<AccountPanelProps> = ({ me, inDiscord, onChanged })
         </div>
         <Problem error={naming.error} />
       </form>
+
+      {me.guest && !inDiscord && (
+        <section>
+          <h3 className={`${LABEL} mb-2`}>{t('أنت داخل كضيف. سوّ حسابك عشان ما تضيع نتايجك')}</h3>
+          <SignInMethods
+            methods={me.available}
+            onDone={() => window.location.assign('/?signin=ok')}
+          />
+          <p className="mt-3 text-sm font-semibold text-[#d9c7a4] leading-relaxed">
+            {t('عندك حساب من قبل؟ بندخلك عليه، ونتايجك كضيف ما تنتقل معك.')}
+          </p>
+        </section>
+      )}
 
       {!me.guest && (
         <section>

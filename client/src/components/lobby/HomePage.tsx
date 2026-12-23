@@ -1,8 +1,9 @@
-import React, { Suspense, lazy, useState } from 'react';
+import React, { Suspense, useState } from 'react';
+import { lazy } from '../../lazy';
 import type { QuickStatus } from '@kammelhom/engine';
 import { BookOpen, Bot, LoaderCircle, MessageSquareWarning, Plus, Trophy, Users } from 'lucide-react';
 import type { PublicRoomSummary } from '../../net/useGameSocket';
-import { t } from '../../i18n';
+import { latinDigits, t } from '../../i18n';
 import type { LobbyPage } from './LobbyScreen';
 import { OpenTables } from './OpenTables';
 
@@ -218,7 +219,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 spellCheck={false}
                 data-testid="join-code-input"
                 value={code}
-                onChange={(e) => setCode(e.target.value.toUpperCase())}
+                onChange={(e) => setCode(latinDigits(e.target.value).toUpperCase())}
                 placeholder={t('كود الجلسة')}
                 aria-label={t('كود الجلسة')}
                 maxLength={10}

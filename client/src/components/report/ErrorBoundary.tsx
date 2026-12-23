@@ -1,4 +1,5 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense } from 'react';
+import { lazy } from '../../lazy';
 import { dir, t } from '../../i18n';
 
 const ReportDialog = lazy(() => import('./ReportDialog'));

@@ -1,8 +1,7 @@
 import React, { useId, useRef, useState } from 'react';
 import { Check, Copy, Eye, EyeOff } from 'lucide-react';
 import { api } from '../../online/api';
-import { latinDigits } from '../../online/text';
-import { t } from '../../i18n';
+import { latinDigits, t } from '../../i18n';
 import { Choice, LobbyDialog } from '../lobby/LobbyParts';
 import { LABEL, Problem, Spinner, useAction } from '../lobby/OnlineParts';
 

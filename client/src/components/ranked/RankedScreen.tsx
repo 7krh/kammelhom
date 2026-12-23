@@ -1,4 +1,5 @@
-import React, { Suspense, lazy, useState } from 'react';
+import React, { Suspense, useState } from 'react';
+import { lazy } from '../../lazy';
 import { Bot, Search, Wrench } from 'lucide-react';
 import { stepAt } from '@kammelhom/engine';
 import type { BoardRow, OnlineFailure, PlayedMatch, RankedMe, RankedOverview, RankedSkills, Season } from '@kammelhom/engine';

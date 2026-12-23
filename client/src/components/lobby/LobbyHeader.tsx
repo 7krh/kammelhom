@@ -137,7 +137,7 @@ export const LobbyHeader: React.FC<LobbyHeaderProps> = ({
             <Settings className="w-5 h-5" />
             <span className="hidden lg:inline">{t('الإعدادات')}</span>
           </button>
-          <button type="button" onClick={toggleMuted} className={button} aria-label={t('الصوت')} aria-pressed={!muted}>
+          <button type="button" onClick={toggleMuted} className={`${button} ${onSignIn ? 'max-sm:hidden' : ''}`} aria-label={t('الصوت')} aria-pressed={!muted}>
             {muted ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
           </button>
         </div>

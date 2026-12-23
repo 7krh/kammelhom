@@ -67,7 +67,8 @@ interface BottomDockProps {
   trickRevealActive: boolean;
   turnDeadlineAt: number | null;
   turnTotalSec: number;
-  afkUntil: number | null;
+  /** The computer plays for me until I say that I am back. */
+  isAway: boolean;
   onReturnFromAfk: () => void;
   /** User preference: Bidding predetermination (`تحديد شراء مسبق`). */
   biddingPredetermination?: boolean;
@@ -122,7 +123,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   trickRevealActive,
   turnDeadlineAt,
   turnTotalSec,
-  afkUntil,
+  isAway,
   onReturnFromAfk,
   biddingPredetermination = false,
   sawaConfirmation = true,
@@ -166,7 +167,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   const viewer = match.viewerSeat;
   const me = match.players[viewer];
   const isDealer = round?.dealerSeat === viewer;
-  const isAfkReplaced = Boolean(afkUntil && afkUntil > Date.now());
+  const isAfkReplaced = isAway;
   const isFreeMode = match.settings.ruleMode === 'qayd';
   const myHand = round?.myHand ?? [];
   const floorCard = round?.floorCard ?? null;
@@ -604,7 +605,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                 {t('الموزع')}
               </span>
             )}
-            <span data-turn={isMyTurn} className="seat-plate rounded-xl px-4 text-[31px] leading-[48px] font-bold truncate">
+            <span dir="auto" data-turn={isMyTurn} className="seat-plate rounded-xl px-4 text-[31px] leading-[48px] font-bold truncate">
               {me.name}
             </span>
             {(iAmBuyer || iAmTentativeHokm) && round && (
@@ -712,7 +713,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
               className="w-full flex land:flex-col items-center justify-between gap-4 ps-3 land:p-0 land:text-center"
             >
               <span className="text-[30px] leading-tight font-bold text-[var(--night-ink)]">
-                {t('تم استبدالك بالكمبيوتر حتى نهاية الجولة')}
+                {t('الكمبيوتر يلعب عنك')}
               </span>
               <button
                 type="button"

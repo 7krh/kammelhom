@@ -48,10 +48,6 @@ export function span(ms: number): string {
   return hours < 48 ? count(hours, 'hour') : count(Math.round(hours / 24), 'day');
 }
 
-/** An Arabic keyboard writes its own digits. */
-export const latinDigits = (text: string) =>
-  text.replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x660));
-
 /** 1:05 */
 export function clock(ms: number): string {
   const sec = Math.max(0, Math.floor(ms / 1000));

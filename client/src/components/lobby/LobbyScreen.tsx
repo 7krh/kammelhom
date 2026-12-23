@@ -1,4 +1,5 @@
-import React, { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { lazy } from '../../lazy';
 import type { Me, OnlineFailure, QueueStatus, QuickStatus } from '@kammelhom/engine';
 import type { JoinAnswer, JoinParams, PublicRoomSummary, UserAccount } from '../../net/useGameSocket';
 import { dir, t } from '../../i18n';
@@ -305,8 +306,12 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
         >
           <p className="text-base font-semibold leading-relaxed">
             {t(inviteProblem)}
-            <br />
-            {t('يمكن أصحابك قفلوها. اطلب منهم رابط جديد، أو افتح جلسة وأرسل لهم رابطها.')}
+            {inviteProblem !== 'صاحب الجلسة أخرجك منها' && (
+              <>
+                <br />
+                {t('يمكن أصحابك قفلوها. اطلب منهم رابط جديد، أو افتح جلسة وأرسل لهم رابطها.')}
+              </>
+            )}
           </p>
           <div className="grid grid-cols-2 gap-2.5 mt-5 mb-1">
             <button

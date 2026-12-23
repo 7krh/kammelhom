@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Card } from '@kammelhom/engine';
+import { Card, SUIT_NAMES_AR } from '@kammelhom/engine';
 import { DEFAULT_CARD_BACK } from './cardAssets';
 import { PlayingCardFace } from './PlayingCardFace';
 import { t } from '../../i18n';
@@ -63,12 +63,13 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
   const altText = faceDown
     ? t('ظهر ورقة كمّلهم')
     : card
-      ? `${card.rank} ${card.suit}`
+      ? `${card.rank} ${t(SUIT_NAMES_AR[card.suit])}`
       : t('ورقة لعب');
 
   return (
     <button
       type="button"
+      aria-label={altText}
       onClick={onClick}
       onPointerDown={onPointerDown}
       disabled={!onClick}

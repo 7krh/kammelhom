@@ -292,7 +292,7 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
           type="button"
           data-testid="round-summary-next-btn"
           onClick={onNextRound}
-          className="btn-go w-full py-5 land:mb-2 rounded-2xl font-bold text-[36px] cursor-pointer"
+          className="btn-go w-full py-9 land:py-5 land:mb-2 rounded-2xl font-bold text-[40px] cursor-pointer"
         >
           {summary.totalUsAfter >= match.settings.targetScore ||
           summary.totalThemAfter >= match.settings.targetScore

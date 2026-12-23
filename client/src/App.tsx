@@ -1,4 +1,5 @@
-import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
+import { lazy } from './lazy';
 import { preloadCoreCardAssets, rugUrl } from './components/cards/cardAssets';
 import { DiscordIdentity, initDiscordIdentity, isDevInDiscord, realGameInDiscord } from './discord/sdk';
 import { useGameSocket } from './net/useGameSocket';
@@ -151,6 +152,14 @@ const Game: React.FC = () => {
       showToast('انتهت الجلسة أثناء انقطاع الاتصال');
     });
   }, [identity, game.connected, game.syncAccount]);
+
+  // Back in the menu: the match that just ended has changed the results
+  const wasAtTable = useRef(false);
+  useEffect(() => {
+    const isAtTable = game.match !== null;
+    if (wasAtTable.current && !isAtTable && identity && game.connected) void game.syncAccount({ displayName: identity.username });
+    wasAtTable.current = isAtTable;
+  }, [game.match === null]);
 
   if (!identity || game.sessionExpired) {
     return (

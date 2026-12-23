@@ -1,4 +1,5 @@
-import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy } from '../../lazy';
 import {
   BidActionType,
   Callout,
@@ -223,7 +224,9 @@ export const GameTable: React.FC<GameTableProps> = ({
   const isRanked = meta.contest?.kind === 'ranked';
   const inMatch = match.phase !== 'waiting' && match.phase !== 'match_over';
   const countsAsDefeat = isRanked || (meta.quick && !meta.isSpectator);
-  const handleLeave = () => (countsAsDefeat && inMatch ? setOpen('leave') : onLeave());
+  // Nobody else holds the match: it ends when I go
+  const isAlone = !meta.isSpectator && Object.values(match.players).filter((p) => !p.isBot).length === 1;
+  const handleLeave = () => ((countsAsDefeat || isAlone) && inMatch ? setOpen('leave') : onLeave());
   const showFromDrawer = (window: 'problem' | 'player') => {
     setShowChatDrawer(false);
     setOpen(window);
@@ -234,10 +237,10 @@ export const GameTable: React.FC<GameTableProps> = ({
     onNotify(t('تم نسخ كود الجلسة: {0}', match.roomId));
   };
 
-  const myAfkUntil = meta.afkUntilBySeat[viewer] ?? null;
+  const isAway = meta.afkUntilBySeat[viewer] !== undefined && !meta.isSpectator;
   const tableControls = computeTableControlsState(match, {
     isSpectator: Boolean(meta.isSpectator),
-    isAfkReplaced: Boolean(myAfkUntil && myAfkUntil > Date.now()),
+    isAfkReplaced: isAway,
     trickRevealActive: Boolean(meta.trickReveal),
     manualEkkaArmed,
     catchPanelOpen,
@@ -559,7 +562,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                     trickRevealActive={Boolean(meta.trickReveal)}
                     turnDeadlineAt={activeTurnSeat === viewer ? meta.turnDeadlineAt : null}
                     turnTotalSec={meta.turnTotalSec}
-                    afkUntil={myAfkUntil}
+                    isAway={isAway}
                     onReturnFromAfk={onReturnFromAfk}
                     biddingPredetermination={Boolean(preferences?.biddingPredetermination)}
                     sawaConfirmation={preferences?.sawaConfirmation ?? true}
@@ -620,8 +623,8 @@ export const GameTable: React.FC<GameTableProps> = ({
                 </Leaving>
 
                 <Leaving>
-                  {myAfkUntil && myAfkUntil > Date.now() && (
-                    <AfkModal afkUntil={myAfkUntil} onReturn={onReturnFromAfk} />
+                  {isAway && inMatch && (
+                    <AfkModal onReturn={onReturnFromAfk} />
                   )}
                 </Leaving>
 
@@ -673,7 +676,7 @@ export const GameTable: React.FC<GameTableProps> = ({
         onClose={() => setShowChatDrawer(false)}
       />
 
-      {open === 'leave' && inMatch && <LeaveMatchDialog ranked={isRanked} onLeave={onLeave} onStay={() => setOpen(null)} />}
+      {open === 'leave' && inMatch && <LeaveMatchDialog ranked={isRanked} defeat={countsAsDefeat} onLeave={onLeave} onStay={() => setOpen(null)} />}
       {open === 'player' && onReportPlayer && (
         <ReportPlayerDialog
           match={match}

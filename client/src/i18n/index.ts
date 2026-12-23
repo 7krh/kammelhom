@@ -69,6 +69,10 @@ export const nameOf = (p: { name: string; isBot: boolean } | undefined): string 
   return (lang === 'en' && characterNamed(p.name)?.nameEn) || t(p.name);
 };
 
+/** An Arabic keyboard writes its own digits. */
+export const latinDigits = (text: string) =>
+  text.replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x660));
+
 const LEVELS: Record<BotLevel, string> = { 1: 'مبتدئ', 2: 'هاوي', 3: 'لعّيب', 4: 'محترف', 5: 'أسطورة' };
 export const levelName = (level: BotLevel): string => t(LEVELS[level]);
 

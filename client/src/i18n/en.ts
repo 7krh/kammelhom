@@ -277,11 +277,10 @@ export const EN: Record<string, string> = {
   'اختيارك المسبق ما عاد متاح، اختر من جديد': 'Your early choice is no longer available. Choose again.',
   'الورقة اللي اخترتها ما تمشي على هذا اللون، اختر غيرها':
     "The card you picked doesn't follow this suit. Pick another.",
-  'تجاوزت الفترة المسموحة': 'You ran out of time',
-  'لقد تجاوزت الفترة المسموحة بها دون أن تلعب، تم استبدالك بلاعب كمبيوتر، وسيتم حجز المقعد لمدة 60 ثانية':
-    "You didn't play in time, so a bot is playing for you. Your seat is held for 60 seconds.",
+  'راح وقتك': 'You ran out of time',
+  'الكمبيوتر يلعب عنك لين ترجع': 'The computer plays for you until you are back',
   'العودة للعب': 'Back to the game',
-  'تم استبدالك بالكمبيوتر حتى نهاية الجولة': 'A bot is playing for you until the round ends',
+  'الكمبيوتر يلعب عنك': 'The computer is playing for you',
 
   // --- Emotes ---
   'كفو': 'Well played',

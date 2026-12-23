@@ -5,14 +5,23 @@ import { Choice, LobbyDialog } from '../lobby/LobbyParts';
 import { EmotePicker } from '../social/EmotePicker';
 import { LABEL, Problem, Spinner, useAction } from '../lobby/OnlineParts';
 
-/** Leaving a ranked or quick play match counts as a defeat, so it is asked first. */
-export const LeaveMatchDialog: React.FC<{ ranked: boolean; onLeave: () => void; onStay: () => void }> = ({ ranked, onLeave, onStay }) => (
+interface LeaveMatchDialogProps {
+  ranked: boolean;
+  defeat: boolean;
+  onLeave: () => void;
+  onStay: () => void;
+}
+
+/** Asked first when leaving counts as a defeat, or ends a match against the computer. */
+export const LeaveMatchDialog: React.FC<LeaveMatchDialogProps> = ({ ranked, defeat, onLeave, onStay }) => (
   <LobbyDialog title={ranked ? t('تطلع من صكة تنافسية؟') : t('تطلع من الصكة؟')} testId="leave-match-dialog" maxWidth="max-w-sm" onClose={onStay}>
     <div className="flex flex-col gap-4 text-base font-semibold leading-relaxed">
       <p>
         {ranked
           ? t('بتنحسب عليك خسارة حتى لو فاز فريقك، وتوقف عن التنافسي فترة، وما تقدر ترجع للصكة.')
-          : t('بتنحسب عليك خسارة، والكمبيوتر يكمّل مكانك.')}
+          : defeat
+            ? t('بتنحسب عليك خسارة، والكمبيوتر يكمّل مكانك.')
+            : t('صكتك ضد الكمبيوتر بتنتهي، وما تقدر ترجع لها.')}
       </p>
       <button type="button" onClick={onStay} className="btn-go h-14 rounded-xl text-lg font-bold cursor-pointer">
         {t('أكمل اللعب')}
@@ -23,7 +32,7 @@ export const LeaveMatchDialog: React.FC<{ ranked: boolean; onLeave: () => void; 
         onClick={onLeave}
         className="btn-night h-12 mb-1 rounded-xl font-bold cursor-pointer"
       >
-        {t('اطلع واحسبها خسارة')}
+        {defeat ? t('اطلع واحسبها خسارة') : t('اطلع')}
       </button>
     </div>
   </LobbyDialog>

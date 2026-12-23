@@ -217,7 +217,7 @@ export function createGameAudio() {
       if (sweeping && !wasSweeping) soundEngine.playCollect();
       wasSweeping = sweeping;
 
-      const away = meta.autoPlaySeats?.includes(viewerSeat) || (meta.afkUntilBySeat?.[viewerSeat] ?? 0) > Date.now();
+      const away = meta.autoPlaySeats?.includes(viewerSeat) || meta.afkUntilBySeat?.[viewerSeat] !== undefined;
       const myTurn = viewerTurn && !meta.trickReveal && !meta.isSpectator && !away;
       if (myTurn && !remindedTurn) soundEngine.playMyTurn();
       else if (!myTurn && remindedTurn) soundEngine.endMyTurn();

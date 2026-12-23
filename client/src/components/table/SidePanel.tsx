@@ -58,7 +58,7 @@ const TopbarButton: React.FC<{
     data-testid={testId}
     data-sound={sound}
     onClick={onClick}
-    className="btn-sand relative -mt-1.5 h-[136px] w-[138px] land:h-[146px] land:w-[190px] rounded-2xl flex flex-col items-center justify-center cursor-pointer"
+    className="btn-sand relative after:absolute after:-inset-x-2 after:-inset-y-5 -mt-1.5 h-[136px] w-[138px] land:h-[146px] land:w-[190px] rounded-2xl flex flex-col items-center justify-center cursor-pointer"
   >
     {children}
     <span className="mt-1 land:mt-0 text-[28px] land:text-[46px] font-bold leading-tight">{label}</span>

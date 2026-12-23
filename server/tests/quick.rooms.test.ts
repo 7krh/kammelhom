@@ -340,6 +340,7 @@ describe('the room before a match', () => {
     const [solo, host, friend] = await enterAll(3);
     await open(solo, { soloBots: true });
     await playing(solo);
+    expect(await ask(friend.socket, 'rooms:list')).toEqual([]);
     const { roomId } = await open(host);
     expect(await ask(friend.socket, 'room:join', { roomId, soloBots: true, settings: {} })).toMatchObject({ seat: 1 });
     await vi.waitFor(() => expect(friend.view!.phase).toBe('waiting'));

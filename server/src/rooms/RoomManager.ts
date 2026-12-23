@@ -466,7 +466,7 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
         state,
         hostName: name,
         hostAvatarUrl: user.avatarUrl,
-        isPrivate: Boolean(league) || req.isPrivate,
+        isPrivate: Boolean(league || playsBots) || req.isPrivate,
         password: league ? null : req.password || null,
         discordInstanceId: req.discordInstanceId,
         contest: league && { kind: 'league', leagueId: league.leagueId, name: league.name },
