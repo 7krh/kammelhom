@@ -9,12 +9,15 @@ import {
   getCardAbnat,
   getCardPowerInSuit,
 } from './deck.js';
+import { bestCard, contractValue } from './botSearch.js';
 import { canBidAshkal, canCallKasho } from './match.js';
 import { detectProjects } from './projects.js';
 import { canClaimSawa } from './sawa.js';
 import { getCurrentTrickWinner, getLegalCards } from './tricks.js';
 import {
   BidActionType,
+  BotLevel,
+  BotStyle,
   Card,
   DoubleActionType,
   GameMode,
@@ -23,8 +26,105 @@ import {
   QaydClaim,
   Seat,
   Suit,
+  partnerOf,
   teamOf,
 } from './types.js';
+
+interface Skill {
+  /** How much of the cards gone by is remembered. The last trick always is. */
+  memory: number;
+  /** How often any legal card is played without a thought. */
+  slip: number;
+  /** How far off the judgement of a hand can be. */
+  misjudge: number;
+  /** How often a cheat that has come to light, or a wrong Sawa, is noticed. */
+  qayd: number;
+  /** Most cards left for a Sawa. */
+  sawa: number;
+  /** How often a project is remembered in time. */
+  projects: number;
+  ekka: boolean;
+  /** Deals thought through for a card, and for a bid. */
+  worlds: number;
+  bidWorlds: number;
+}
+
+/** The stand-in for an absent player: never forgets, never misses a cheat, does not think ahead. */
+const STAND_IN: Skill = { memory: 1, slip: 0, misjudge: 0, qayd: 1, sawa: 4, projects: 1, ekka: true, worlds: 0, bidWorlds: 0 };
+
+const SKILLS: Record<BotLevel, Skill> = {
+  1: { memory: 0.2, slip: 0.25, misjudge: 9, qayd: 0, sawa: 0, projects: 0.6, ekka: false, worlds: 0, bidWorlds: 0 },
+  2: { memory: 0.5, slip: 0.1, misjudge: 5, qayd: 0.15, sawa: 2, projects: 0.85, ekka: false, worlds: 0, bidWorlds: 0 },
+  3: { memory: 0.85, slip: 0.03, misjudge: 2, qayd: 0.5, sawa: 4, projects: 1, ekka: true, worlds: 0, bidWorlds: 0 },
+  4: { memory: 1, slip: 0, misjudge: 1, qayd: 0.85, sawa: 4, projects: 1, ekka: true, worlds: 10, bidWorlds: 0 },
+  5: { memory: 1, slip: 0, misjudge: 0, qayd: 1, sawa: 4, projects: 1, ekka: true, worlds: 100, bidWorlds: 60 },
+};
+
+/** How much better or worse than it is a hand looks to them. */
+const LEAN: Record<BotStyle, number> = { calm: -2.5, balanced: 0, bold: 2.5 };
+
+export interface BotMind {
+  level: BotLevel;
+  style: BotStyle;
+}
+
+/** What a buy has to bring on average, in points, to be better than waiting. */
+const WORTH_IT = { first: 1, second: 0, last: -3, overHokm: 0 };
+
+/** The buying itself, thought through deal by deal. Null: this is no such question. */
+function bidAhead(state: MatchState, seat: Seat, worlds: number, lean: number, rng: () => number): BotDecision | null {
+  const round = state.round!;
+  const floor = round.floorCard;
+  if (!floor || canCallKasho(state, seat)) return null;
+  const value = (mode: GameMode, suit: Suit | null = null) => contractValue(round, seat, seat, mode, suit, worlds, rng);
+  const ashkal = () => contractValue(round, seat, partnerOf(seat), 'sun', null, worlds, rng, partnerOf(seat));
+  const bestOther = () =>
+    SUITS.filter((s) => s !== floor.suit)
+      .map((suit) => ({ suit, worth: value('hokm', suit) }))
+      .reduce((a, b) => (b.worth > a.worth ? b : a));
+  const choose = (bar: number, choices: [BidActionType, number][], otherwise: BidActionType): BotDecision => {
+    const [action, worth] = choices.reduce((a, b) => (b[1] > a[1] ? b : a));
+    return { kind: 'bid', action: worth + lean / 2 >= bar ? action : otherwise };
+  };
+
+  switch (round.biddingPhase) {
+    case 'r1_fresh':
+    case 'r2_fresh': {
+      const isFirst = round.biddingPhase === 'r1_fresh';
+      const choices: [BidActionType, number][] = [
+        ['sun', value('sun')],
+        isFirst ? ['hokm', value('hokm', floor.suit)] : ['hokm2', bestOther().worth],
+      ];
+      if (canBidAshkal(state, seat)) choices.push(['ashkal', ashkal()]);
+      const bar = isFirst ? WORTH_IT.first : round.r2FreshCount === 3 ? WORTH_IT.last : WORTH_IT.second;
+      return choose(bar, choices, isFirst ? 'pass' : 'wala');
+    }
+    case 'hokm_ask': {
+      const isPartners = round.hokmBidderSeat !== null && teamOf(round.hokmBidderSeat) === teamOf(seat);
+      const worth = value('sun');
+      if (worth + lean / 2 >= WORTH_IT.overHokm + (isPartners ? 6 : 0)) return { kind: 'bid', action: 'sun' };
+      return isPartners ? { kind: 'bid', action: 'pass' } : null;
+    }
+    case 'hokm_confirm':
+      return { kind: 'bid', action: value('sun') > value('hokm', floor.suit) + 2 ? 'to_sun' : 'confirm_hokm' };
+    case 'hokm2_suit': {
+      const best = bestOther();
+      if (round.doubleLevel === 1 && value('sun') > best.worth + 2) return { kind: 'bid', action: 'to_sun' };
+      return { kind: 'bid', action: 'name_suit', suit: best.suit };
+    }
+    default:
+      return null;
+  }
+}
+
+/** From 0 to 1, and the same every time it is asked: somebody who missed a cheat does not see it a moment later. */
+function fate(state: MatchState, seat: Seat, about: string): number {
+  let h = 2166136261;
+  for (const ch of `${state.roomId} ${state.round?.dealNumber} ${seat} ${about}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  h = Math.imul(h ^ (h >>> 15), 2246822507);
+  h = Math.imul(h ^ (h >>> 13), 3266489909);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
 
 export type BotDecision =
   | { kind: 'cut'; cutIndex: number }
@@ -167,12 +267,15 @@ function evaluateHokmHand(cards: Card[], suit: Suit, seat: Seat): number {
 /**
  * Collects all publicly played card IDs so the bot can accurately count masters & remaining trumps.
  */
-function getPlayedCardIds(state: MatchState): Set<string> {
+function getPlayedCardIds(state: MatchState, seat: Seat, memory = 1): Set<string> {
   const played = new Set<string>();
   const round = state.round;
   if (!round) return played;
   for (const ct of round.completedTricks) {
-    for (const p of ct.plays) played.add(p.card.id);
+    const isFresh = ct === round.completedTricks.at(-1);
+    for (const p of ct.plays) {
+      if (isFresh || memory === 1 || fate(state, seat, p.card.id) < memory) played.add(p.card.id);
+    }
   }
   for (const p of round.currentTrick) {
     played.add(p.card.id);
@@ -237,7 +340,8 @@ function countRemainingExternalTrumps(
  */
 export function findExposedViolationForBot(
   state: MatchState,
-  botSeat: Seat
+  botSeat: Seat,
+  notices = 1
 ): QaydClaim | null {
   const round = state.round;
   if (!round || state.settings.ruleMode !== 'qayd' || round.violations.length === 0) {
@@ -248,6 +352,7 @@ export function findExposedViolationForBot(
   for (const v of round.violations) {
     if (teamOf(v.offenderSeat) === botTeam) continue;
     if (v.type === 'WRONG_EKKA' || v.type === 'WRONG_SAWA') continue;
+    if (fate(state, botSeat, `cheat ${v.playedCard.id}`) >= notices) continue;
 
     const laterPlayedByOffender: Card[] = [];
     for (const ct of round.completedTricks) {
@@ -277,13 +382,18 @@ export function findExposedViolationForBot(
   return null;
 }
 
-export function chooseBotAction(state: MatchState, seat: Seat): BotDecision {
+export function chooseBotAction(state: MatchState, seat: Seat, mind?: BotMind, rng: () => number = Math.random): BotDecision {
   const round = state.round;
   if (!round) return { kind: 'none' };
+  const skill = mind ? SKILLS[mind.level] : STAND_IN;
+  const lean = mind ? LEAN[mind.style] : 0;
+  const feel = (about: string) => lean + (skill.misjudge ? skill.misjudge * (2 * fate(state, seat, about) - 1) : 0);
+  const sunHand = (cards: Card[]) => evaluateSunHand(cards, seat) + feel('sun');
+  const hokmHand = (cards: Card[], suit: Suit) => evaluateHokmHand(cards, suit, seat) + feel(suit);
 
   // 1. Deck cutting
   if (state.phase === 'cutting' && round.turnSeat === seat) {
-    return { kind: 'cut', cutIndex: 10 + Math.floor(Math.random() * 13) };
+    return { kind: 'cut', cutIndex: 10 + Math.floor(rng() * 13) };
   }
 
   // 2. Unified Bidding + Doubling State Machine (all on 5-card hands)
@@ -302,12 +412,17 @@ export function chooseBotAction(state: MatchState, seat: Seat): BotDecision {
     const handWithFloor = round.floorCard ? [...hand5, round.floorCard] : [...hand5];
     const bp = round.biddingPhase;
 
+    if (skill.bidWorlds > 0) {
+      const ahead = bidAhead(state, seat, skill.bidWorlds, lean, rng);
+      if (ahead) return ahead;
+    }
+
     // 2a. R1_FRESH (`أول`)
     if (bp === 'r1_fresh') {
       if (canCallKasho(state, seat)) return { kind: 'bid', action: 'kasho' };
-      const sunScore = evaluateSunHand(handWithFloor, seat);
+      const sunScore = sunHand(handWithFloor);
       const hokmScore = round.floorCard
-        ? evaluateHokmHand(handWithFloor, round.floorCard.suit, seat)
+        ? hokmHand(handWithFloor, round.floorCard.suit)
         : 0;
 
       if (sunScore >= 31 && sunScore >= hokmScore - 2) {
@@ -316,7 +431,7 @@ export function chooseBotAction(state: MatchState, seat: Seat): BotDecision {
       if (
         canBidAshkal(state, seat) &&
         round.floorCard &&
-        evaluateSunHand(hand5, seat) >= 27
+        sunHand(hand5) >= 27
       ) {
         return { kind: 'bid', action: 'ashkal' };
       }
@@ -329,11 +444,11 @@ export function chooseBotAction(state: MatchState, seat: Seat): BotDecision {
     // 2b. R2_FRESH (`ثاني`) — Hokm2 is unnamed at bid time
     if (bp === 'r2_fresh') {
       const isLastSpeaker = round.r2FreshCount === 3;
-      const sunScore = evaluateSunHand(handWithFloor, seat);
+      const sunScore = sunHand(handWithFloor);
       const otherSuits = SUITS.filter((s) => s !== round.floorCard?.suit);
       let bestHokm = -99;
       for (const s of otherSuits) {
-        const sc = evaluateHokmHand(handWithFloor, s, seat);
+        const sc = hokmHand(handWithFloor, s);
         if (sc > bestHokm) bestHokm = sc;
       }
 
@@ -346,7 +461,7 @@ export function chooseBotAction(state: MatchState, seat: Seat): BotDecision {
       if (
         canBidAshkal(state, seat) &&
         round.floorCard &&
-        evaluateSunHand(hand5, seat) >= 26
+        sunHand(hand5) >= 26
       ) {
         return { kind: 'bid', action: 'ashkal' };
       }
@@ -361,7 +476,7 @@ export function chooseBotAction(state: MatchState, seat: Seat): BotDecision {
       const passAction: BidActionType = 'pass';
       const hokmBidder = round.hokmBidderSeat;
       const partnerHasHokm = hokmBidder !== null && teamOf(hokmBidder) === teamOf(seat);
-      const sunScore = evaluateSunHand(handWithFloor, seat);
+      const sunScore = sunHand(handWithFloor);
 
       // Sun beats Hokm (higher bar before overriding own partner's Hokm)
       const sunThreshold = partnerHasHokm ? 37 : 31;
@@ -371,7 +486,7 @@ export function chooseBotAction(state: MatchState, seat: Seat): BotDecision {
 
       // Ashkal-eligible seats can call Ashkal while Hokm/Hokm2 is live.
       // Not over a partner's Hokm: over many simulated deals that earned less than passing.
-      if (!partnerHasHokm && canBidAshkal(state, seat) && evaluateSunHand(hand5, seat) >= 28) {
+      if (!partnerHasHokm && canBidAshkal(state, seat) && sunHand(hand5) >= 28) {
         return { kind: 'bid', action: 'ashkal' };
       }
 
@@ -379,8 +494,8 @@ export function chooseBotAction(state: MatchState, seat: Seat): BotDecision {
       if (!partnerHasHokm) {
         const defStrength =
           !round.hokm2Pending && round.floorCard
-            ? evaluateHokmHand(hand5, round.floorCard.suit, seat)
-            : evaluateSunHand(hand5, seat);
+            ? hokmHand(hand5, round.floorCard.suit)
+            : sunHand(hand5);
         if (defStrength >= 34) {
           return { kind: 'bid', action: 'double' };
         }
@@ -392,8 +507,8 @@ export function chooseBotAction(state: MatchState, seat: Seat): BotDecision {
     // 2d. HOKM_CONFIRM (R1 only, exclusive to Hokm bidder — only confirm_hokm or to_sun)
     if (bp === 'hokm_confirm') {
       const currentSuit = round.floorCard?.suit ?? 'spades';
-      const currentHokmScore = evaluateHokmHand(handWithFloor, currentSuit, seat);
-      const sunScore = evaluateSunHand(handWithFloor, seat);
+      const currentHokmScore = hokmHand(handWithFloor, currentSuit);
+      const sunScore = sunHand(handWithFloor);
 
       if (sunScore >= 33 && sunScore >= currentHokmScore + 5) {
         return { kind: 'bid', action: 'to_sun' };
@@ -403,7 +518,7 @@ export function chooseBotAction(state: MatchState, seat: Seat): BotDecision {
 
     // 2e. QABLAK (`قبلك`) — asked when an opponent later in bid order called Sun
     if (bp === 'qablak') {
-      const sunScore = evaluateSunHand(handWithFloor, seat);
+      const sunScore = sunHand(handWithFloor);
       if (sunScore >= 31) {
         return { kind: 'bid', action: 'qablak' };
       }
@@ -419,13 +534,13 @@ export function chooseBotAction(state: MatchState, seat: Seat): BotDecision {
       let bestSuit: Suit = otherSuits[0];
       let bestScore = -99;
       for (const s of otherSuits) {
-        const sc = evaluateHokmHand(handWithFloor, s, seat);
+        const sc = hokmHand(handWithFloor, s);
         if (sc > bestScore) {
           bestScore = sc;
           bestSuit = s;
         }
       }
-      const sunScore = evaluateSunHand(handWithFloor, seat);
+      const sunScore = sunHand(handWithFloor);
       if (round.doubleLevel === 1 && sunScore >= 33 && sunScore >= bestScore + 5) {
         return { kind: 'bid', action: 'to_sun' };
       }
@@ -439,7 +554,7 @@ export function chooseBotAction(state: MatchState, seat: Seat): BotDecision {
       let bestSuit: Suit = otherSuits[0];
       let bestHokmScore = -99;
       for (const s of otherSuits) {
-        const sc = evaluateHokmHand(handWithFloor, s, seat);
+        const sc = hokmHand(handWithFloor, s);
         if (sc > bestHokmScore) {
           bestHokmScore = sc;
           bestSuit = s;
@@ -460,8 +575,8 @@ export function chooseBotAction(state: MatchState, seat: Seat): BotDecision {
       round.trumpSuit ?? (!round.hokm2Pending ? round.floorCard?.suit ?? null : null);
     const strength =
       round.mode === 'hokm' && suitForEval
-        ? evaluateHokmHand(evalHand, suitForEval, seat)
-        : evaluateSunHand(evalHand, seat);
+        ? hokmHand(evalHand, suitForEval)
+        : sunHand(evalHand);
 
     if (bp === 'double_open_choice' || bp === 'four_open_choice') {
       return {
@@ -488,7 +603,7 @@ export function chooseBotAction(state: MatchState, seat: Seat): BotDecision {
   if (state.phase === 'sawa_pending' && round.pendingSawa && round.mode) {
     if (teamOf(round.pendingSawa.seat) !== teamOf(seat)) {
       const isGuaranteed = canClaimSawa(round, round.pendingSawa.seat);
-      if (!isGuaranteed) {
+      if (!isGuaranteed && fate(state, seat, 'wrong sawa') < skill.qayd) {
         return { kind: 'qayd_sawa' };
       }
       return { kind: 'accept_sawa' };
@@ -506,18 +621,19 @@ export function chooseBotAction(state: MatchState, seat: Seat): BotDecision {
     const hand = round.hands[seat];
     if (hand.length === 0) return { kind: 'none' };
 
-    const exposedQayd = findExposedViolationForBot(state, seat);
+    const exposedQayd = findExposedViolationForBot(state, seat, skill.qayd);
     if (exposedQayd) {
       return { kind: 'qayd', claim: exposedQayd };
     }
 
     // Catch exposed Wrong Ekka if an opponent called Ekka on a non-master card and a higher card dropped
     if (state.settings.ruleMode === 'qayd' && round.mode === 'hokm') {
-      const playedIdsNow = getPlayedCardIds(state);
+      const playedIdsNow = getPlayedCardIds(state, seat, skill.memory);
       const exposedEkka = round.violations.find(
         (v) =>
           v.type === 'WRONG_EKKA' &&
           teamOf(v.offenderSeat) !== teamOf(seat) &&
+          fate(state, seat, `ekka ${v.playedCard.id}`) < skill.qayd &&
           (v.requiredCards.some((rc) => playedIdsNow.has(rc.id)) ||
             round.hands[seat].some((hc) => v.requiredCards.some((rc) => rc.id === hc.id)))
       );
@@ -530,7 +646,8 @@ export function chooseBotAction(state: MatchState, seat: Seat): BotDecision {
     if (
       round.currentTrickIndex === 0 &&
       round.availableProjects[seat].length > 0 &&
-      round.declaredProjects[seat].length === 0
+      round.declaredProjects[seat].length === 0 &&
+      (skill.projects === 1 || fate(state, seat, 'projects') < skill.projects)
     ) {
       return { kind: 'declare_projects' };
     }
@@ -539,8 +656,8 @@ export function chooseBotAction(state: MatchState, seat: Seat): BotDecision {
     if (
       round.currentTrick.length === 0 &&
       round.hands[seat].length >= 1 &&
-      round.hands[seat].length <= 4 &&
-      holdsOnlyWinners(hand, getPlayedCardIds(state), round.mode, round.trumpSuit)
+      round.hands[seat].length <= skill.sawa &&
+      holdsOnlyWinners(hand, getPlayedCardIds(state, seat, skill.memory), round.mode, round.trumpSuit)
     ) {
       return { kind: 'sawa' };
     }
@@ -554,12 +671,23 @@ export function chooseBotAction(state: MatchState, seat: Seat): BotDecision {
       round.hokmOpenMode
     );
     if (legalCards.length === 0) return { kind: 'none' };
+    if (skill.slip && rng() < skill.slip) {
+      return { kind: 'play', cardId: legalCards[Math.floor(rng() * legalCards.length)].id };
+    }
 
     const mode = round.mode;
     const trumpSuit = round.trumpSuit;
-    const playedIds = getPlayedCardIds(state);
+    const playedIds = getPlayedCardIds(state, seat, skill.memory);
     const externalTrumps = countRemainingExternalTrumps(hand, playedIds, trumpSuit);
     const onBuyerTeam = teamOf(seat) === round.buyerTeam;
+
+    if (skill.worlds > 0) {
+      const card = bestCard(round, seat, legalCards, skill.worlds, rng);
+      const isEkka =
+        mode === 'hokm' && state.settings.ruleMode === 'qayd' && round.currentTrick.length === 0 &&
+        card.suit !== trumpSuit && card.rank !== 'A' && isLiveMaster(card, playedIds, mode, trumpSuit);
+      return { kind: 'play', cardId: card.id, declareEkka: isEkka };
+    }
 
     // --- CASE A: LEADING THE TRICK ---
     if (round.currentTrick.length === 0) {
@@ -583,7 +711,7 @@ export function chooseBotAction(state: MatchState, seat: Seat): BotDecision {
         return {
           kind: 'play',
           cardId: masterSide.id,
-          declareEkka: mode === 'hokm' && state.settings.ruleMode === 'qayd' && masterSide.rank !== 'A',
+          declareEkka: skill.ekka && mode === 'hokm' && state.settings.ruleMode === 'qayd' && masterSide.rank !== 'A',
         };
       }
 

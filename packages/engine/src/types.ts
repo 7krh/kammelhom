@@ -241,6 +241,11 @@ export interface RoundSummary {
   qaydResult?: QaydResult;
 }
 
+/** From beginner to the best there is. */
+export type BotLevel = 1 | 2 | 3 | 4 | 5;
+/** How easily a computer player buys and doubles. */
+export type BotStyle = 'calm' | 'balanced' | 'bold';
+
 export interface SeatPlayer {
   seat: Seat;
   id: string;
@@ -248,6 +253,9 @@ export interface SeatPlayer {
   avatarUrl?: string;
   voiceActor?: string;
   isBot: boolean;
+  /** Of a computer player with a character. */
+  level?: BotLevel;
+  style?: BotStyle;
   connected: boolean;
   /** Before the match only: nobody sits here yet. `isBot` is true too, so code that looks for people skips it. */
   open?: boolean;

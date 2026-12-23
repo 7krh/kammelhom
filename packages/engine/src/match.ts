@@ -1702,6 +1702,7 @@ function publicPlayer(p: SeatPlayer): SeatPlayer {
     avatarUrl: p.avatarUrl,
     voiceActor: p.voiceActor,
     isBot: p.isBot,
+    level: p.level,
     connected: p.connected,
     open: p.open,
   };

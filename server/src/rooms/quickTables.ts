@@ -2,7 +2,7 @@ import { createMatchState, type Seat, type SeatPlayer } from '@kammelhom/engine'
 import { config } from '../config.js';
 import type { Quick } from '../ranked/quick.js';
 import { QUICK } from '../ranked/quickState.js';
-import { SEATS } from './seats.js';
+import { makeCharacter, SEATS } from './seats.js';
 import type { SharedTables } from './sharedTables.js';
 import { createTable } from './table.js';
 import type { RoomContext } from './types.js';
@@ -18,7 +18,7 @@ export interface QuickTableHost {
 
 const WATCH_EVERY_MS = 1000;
 
-/** Tables of quick play: four seats kept for four players. The match starts when all of them sit. */
+/** Tables of quick play: a seat kept for each player, computers on the others. The match starts when all sit. */
 export class QuickTables {
   private timer: NodeJS.Timeout;
 
@@ -45,7 +45,9 @@ export class QuickTables {
       return true;
     }
     const player = (seat: Seat): SeatPlayer => ({ seat, id: userIds[seat], name: 'لاعب', isBot: false, connected: false });
-    const state = createMatchState(roomId, { 0: player(0), 1: player(1), 2: player(2), 3: player(3) }, {
+    const players = { 0: player(0), 1: player(1), 2: player(2), 3: player(3) };
+    for (const s of SEATS.slice(userIds.length)) players[s] = makeCharacter(s, Object.values(players));
+    const state = createMatchState(roomId, players, {
       ruleMode: 'qayd',
       turnTimeoutSec: 15,
       targetScore: 152,
@@ -65,7 +67,7 @@ export class QuickTables {
     }
   }
 
-  /** One of the four is not there: the others go back to the queue. If it fails, `watch` tries again. */
+  /** One of the players is not there: the others go back to the queue. If it fails, `watch` tries again. */
   async giveUp(ctx: RoomContext): Promise<void> {
     const { quick, state } = ctx;
     const isCurrent = () => this.host.rooms.get(state.roomId) === ctx;
@@ -74,7 +76,7 @@ export class QuickTables {
     try {
       // A server that was frozen for a while may still think the table is here
       if (!(await this.tables.isMine(state.roomId))) return;
-      const staying = SEATS.filter((s) => !quick.left.includes(s));
+      const staying = SEATS.filter((s) => !state.players[s].isBot && !quick.left.includes(s));
       const idsOf = (seats: Seat[]) => seats.map((s) => state.players[s].id);
       await this.quick.putBack(
         state.roomId,

@@ -71,6 +71,20 @@ const open = (p: Player, more: object = {}) =>
 const openIn = (p: Player) => Object.values(p.view!.players).filter((s) => s.open).map((s) => s.seat);
 
 describe('quick play', () => {
+  it('fills the seats nobody took with marked computers of a named level', async () => {
+    QUICK.fillMs = 300;
+    const two = await enterAll(2);
+    await search(...two);
+    await playing(...two);
+    expect(two.map((p) => p.starts[0].seat)).toEqual([0, 1]);
+    const { players } = two[0].view!;
+    expect([players[0].isBot, players[1].isBot]).toEqual([false, false]);
+    for (const seat of [2, 3] as const) {
+      expect(players[seat]).toMatchObject({ isBot: true, level: expect.any(Number), avatarUrl: expect.stringMatching(/^\/assets\/faces\//) });
+    }
+    expect(players[2].name).not.toBe(players[3].name);
+  });
+
   it('seats four guests and starts, counts as a casual match, and brings a player back', async () => {
     const four = await enterAll(4);
     await search(...four.slice(0, 3));

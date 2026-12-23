@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { QuickStatus } from '@kammelhom/engine';
+import { QUICK_FILL_MS, type QuickStatus } from '@kammelhom/engine';
 import { newMatchId } from './matches.js';
 
 /** Quick play as plain data, shared and changed like the ranked queue. First come, first served. */
@@ -25,7 +25,7 @@ export interface QuickEntry {
 export interface Opening {
   roomId: string;
   at: number;
-  /** By seat. */
+  /** By seat, from the first: one to four. */
   players: QuickEntry[];
 }
 
@@ -37,6 +37,8 @@ export interface QuickStart {
 }
 
 export const QUICK = {
+  /** After this long computers take the seats that are still empty. */
+  fillMs: QUICK_FILL_MS,
   /** How long a player without a connection keeps their place. */
   graceMs: 20_000,
   /** Only players seen this recently get a table. */
@@ -108,6 +110,7 @@ export function advanceQuick(q: QuickState, now: number, here: { userId: string;
   const made: Opening[] = [];
   const ready = q.waiting.filter((p) => now - p.seenAt < QUICK.presentMs).sort((a, b) => a.since - b.since);
   while (ready.length >= 4) made.push({ roomId: quickRoomId(now), at: now, players: ready.splice(0, 4) });
+  if (ready.length > 0 && now - ready[0].since >= QUICK.fillMs) made.push({ roomId: quickRoomId(now), at: now, players: ready });
   q.opening.push(...made);
   q.waiting = q.waiting.filter((p) => !made.some((o) => o.players.includes(p)));
   return made;

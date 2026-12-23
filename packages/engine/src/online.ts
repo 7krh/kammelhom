@@ -114,9 +114,11 @@ export type PlayerReportReason = 'cheating' | 'bot' | 'left' | 'abuse';
 //                    queue:ended { reason: 'declined' | 'other_declined' | 'closed'; backInQueue: boolean }
 //                    ranked:start { matchId, roomId, seat: Seat }   ranked:result RankedResult   session:ended {}
 
-// --- Quick play: four real people, no rating, never bots ---
+// --- Quick play: no rating, and computers only where no player was found. They are always marked ---
 
-/** After this long without a table, the game says that nobody is around and offers bots or a table. */
+/** After this long computers take the empty seats. */
+export const QUICK_FILL_MS = 15_000;
+/** If there is still no table after this long, the game says that nobody is around and offers bots or a table. */
 export const QUICK_NOBODY_MS = 45_000;
 /** `searching` counts everyone in quick play, this player too. */
 export interface QuickStatus { waitingSince: number; searching: number }

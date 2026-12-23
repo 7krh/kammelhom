@@ -94,7 +94,7 @@ export const EN: Record<string, string> = {
   'كود الجلسة': 'Table code',
   'جلسة القناة الصوتية': 'Voice channel table',
   'الشروط': 'Terms',
-  'ندوّر لك ثلاثة يلعبون معك': 'Finding three people to play with you',
+  'ندوّر لك لاعبين، وبعد {0} ثانية يكمّل الكمبيوتر': 'Finding players. After {0} seconds bots fill in',
   'ما فيه أحد غيرك الحين': 'Nobody else right now',
   'اثنين في البحث، باقي لاعبين': '2 searching, 2 more needed',
   'ثلاثة في البحث، باقي لاعب واحد': '3 searching, 1 more needed',
@@ -339,6 +339,11 @@ export const EN: Record<string, string> = {
   // --- Names for guests ---
 
   // --- Bots ---
+  'مبتدئ': 'Beginner',
+  'هاوي': 'Casual',
+  'لعّيب': 'Skilled',
+  'محترف': 'Pro',
+  'أسطورة': 'Legend',
   'كمبيوتر 1': 'Bot 1',
   'كمبيوتر 2': 'Bot 2',
   'كمبيوتر 3': 'Bot 3',

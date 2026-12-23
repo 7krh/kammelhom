@@ -7,6 +7,7 @@ import {
   dismissQaydVerdict,
   finalizePendingLastTrick,
   getAllowedBidActions,
+  mindOf,
   openQayd,
   performDeckCut,
   placeBid,
@@ -125,7 +126,7 @@ export class RoomTurns {
       (s) =>
         teamOf(s) !== teamOf(pending.seat) &&
         !present.includes(s) &&
-        chooseBotAction(buildBotView(ctx.state, s), s).kind === 'qayd_sawa'
+        chooseBotAction(buildBotView(ctx.state, s), s, mindOf(ctx.state.players[s])).kind === 'qayd_sawa'
     );
   }
 
@@ -276,7 +277,7 @@ export class RoomTurns {
     seat: Seat
   ): { trickCompleted: boolean; isLastTrick: boolean } {
     const { state } = ctx;
-    const decision = chooseBotAction(buildBotView(state, seat), seat);
+    const decision = chooseBotAction(buildBotView(state, seat), seat, mindOf(state.players[seat]));
 
     if (decision.kind === 'cut') {
       performDeckCut(state, seat, decision.cutIndex);

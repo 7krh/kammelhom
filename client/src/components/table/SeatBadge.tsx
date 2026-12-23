@@ -12,7 +12,7 @@ import { CardBack } from '../cards/PlayingCard';
 import { SEAT_HEIGHT, SEAT_WIDTH } from '../../layout/stageAdapter';
 import { CircularTimer } from './CircularTimer';
 import { SayBubble } from './SayBubble';
-import { nameOf, t } from '../../i18n';
+import { levelName, nameOf, t } from '../../i18n';
 
 interface SeatBadgeProps {
   player: SeatPlayer;
@@ -118,12 +118,11 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
         data-turn={isTurn}
         className="seat-plate absolute bottom-0 left-0 z-10 h-[154px] w-full rounded-[22px] px-2 pb-2 flex flex-col items-center justify-end"
       >
-        <span
-          role="img"
-          aria-label={player.isBot ? t('كمبيوتر') : t('لاعب')}
-          className="opacity-70"
-        >
-          {player.isBot ? <Bot size={28} strokeWidth={2.6} /> : <User size={28} strokeWidth={2.6} />}
+        <span className="opacity-70 flex items-center gap-1.5 text-[24px] leading-[28px] font-bold">
+          <span role="img" aria-label={player.isBot ? t('كمبيوتر') : t('لاعب')}>
+            {player.isBot ? <Bot size={28} strokeWidth={2.6} /> : <User size={28} strokeWidth={2.6} />}
+          </span>
+          {player.level && levelName(player.level)}
         </span>
         <div className="-mx-1 w-[calc(100%+8px)] text-[28px] leading-[44px] font-bold truncate text-center">
           {nameOf(player)}

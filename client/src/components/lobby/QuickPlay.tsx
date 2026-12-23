@@ -1,5 +1,5 @@
 import React from 'react';
-import { QUICK_NOBODY_MS, type QuickStatus } from '@kammelhom/engine';
+import { QUICK_FILL_MS, QUICK_NOBODY_MS, type QuickStatus } from '@kammelhom/engine';
 import { Bot, DoorOpen, Hourglass, Users } from 'lucide-react';
 import type { PublicRoomSummary } from '../../net/useGameSocket';
 import { clock, useNow } from '../../online/text';
@@ -10,7 +10,7 @@ import { LobbyDialog, Places } from './LobbyParts';
 const found = (searching: number, late: boolean) => {
   if (searching >= 3) return t('ثلاثة في البحث، باقي لاعب واحد');
   if (searching === 2) return t('اثنين في البحث، باقي لاعبين');
-  return late ? t('ما فيه أحد غيرك الحين') : t('ندوّر لك ثلاثة يلعبون معك');
+  return late ? t('ما فيه أحد غيرك الحين') : t('ندوّر لك لاعبين، وبعد {0} ثانية يكمّل الكمبيوتر', QUICK_FILL_MS / 1000);
 };
 const isLate = (status: QuickStatus, now: number) => now - status.waitingSince >= QUICK_NOBODY_MS;
 

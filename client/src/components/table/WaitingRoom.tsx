@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import type { RoomMeta } from '../../net/useGameSocket';
 import { Rug } from './Rug';
-import { dir, nameOf, t } from '../../i18n';
+import { dir, levelName, nameOf, t } from '../../i18n';
 import { Avatar, LobbyDialog, RuleOptions } from '../lobby/LobbyParts';
 import { Spinner } from '../lobby/OnlineParts';
 
@@ -61,7 +61,7 @@ const SeatCard: React.FC<{
   const content = (
     <>
       <span key={kind + name} className="animate-pop-in">
-        {kind === 'person' ? (
+        {kind !== 'open' && (kind === 'person' || player.avatarUrl) ? (
           <Avatar name={name} url={player.avatarUrl} className="w-10 h-10 lg:w-14 lg:h-14 text-lg lg:text-2xl" />
         ) : (
           <span className="room-seat-icon w-10 h-10 lg:w-14 lg:h-14 rounded-full flex items-center justify-center">
@@ -73,6 +73,12 @@ const SeatCard: React.FC<{
         {isHost && <Crown role="img" aria-label={t('صاحب الجلسة')} className="w-4 h-4 shrink-0 text-[#8a5a08]" />}
         <bdi className="truncate">{name}</bdi>
       </span>
+      {kind === 'bot' && player.level && (
+        <span className="flex items-center gap-1 text-xs lg:text-sm leading-tight font-semibold">
+          <Bot role="img" aria-label={t('كمبيوتر')} className="w-4 h-4" />
+          {levelName(player.level)}
+        </span>
+      )}
       {kind === 'person' && !player.connected && <span className="text-xs lg:text-sm leading-tight font-semibold">{t('غايب شوي')}</span>}
       {(action ?? note) && (
         <span className={`text-xs lg:text-sm leading-tight font-semibold ${action ? 'underline underline-offset-3' : ''}`}>

@@ -1,4 +1,4 @@
-import { expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
   advanceQuick,
   cancelOpening,
@@ -16,6 +16,10 @@ import { QuickTables } from '../src/rooms/quickTables.js';
 import { SharedTables } from '../src/rooms/sharedTables.js';
 import type { RoomContext } from '../src/rooms/types.js';
 import { MemoryTableStore } from '../src/store/tableStore.js';
+
+const fillMs = QUICK.fillMs;
+beforeEach(() => void (QUICK.fillMs = Infinity));
+afterEach(() => void (QUICK.fillMs = fillMs));
 
 const page = (userId: string, n = 1) => ({ userId, socketId: `${userId}${n}` });
 const enter = (q: QuickState, now: number, ...ids: string[]) =>
@@ -48,6 +52,17 @@ it('makes no table with someone whose connection is gone, but keeps their place 
   advanceQuick(q, 15_000, others);
   advanceQuick(q, late, others);
   expect(waiting(q)).toEqual(['b', 'c', 'd']);
+});
+
+it('lets computers fill a table when nobody else comes', () => {
+  QUICK.fillMs = fillMs;
+  const q = emptyQuick();
+  enter(q, 1000, 'a', 'b');
+  const here = ['a', 'b'].map((id) => page(id));
+  expect(advanceQuick(q, 999 + fillMs, here)).toEqual([]);
+  const [table] = advanceQuick(q, 1000 + fillMs, here);
+  expect(table.players.map((p) => p.userId)).toEqual(['a', 'b']);
+  expect(waiting(q)).toEqual([]);
 });
 
 it('gives a table up when someone leaves while it is made, or no server can make it', () => {

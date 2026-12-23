@@ -1,9 +1,10 @@
 import React, { useEffect, useRef } from 'react';
+import { Bot } from 'lucide-react';
 import { ClientMatchView, Seat, teamOf } from '@kammelhom/engine';
 import { VS_INTRO_MS } from '../../animations/cardMotion';
 import { useMotion } from '../../animations/useMotion';
 import { CardBack } from '../cards/PlayingCard';
-import { dir, nameOf, t } from '../../i18n';
+import { dir, levelName, nameOf, t } from '../../i18n';
 
 interface VsIntroOverlayProps {
   match: ClientMatchView;
@@ -61,6 +62,12 @@ export const VsIntroOverlay: React.FC<VsIntroOverlayProps> = ({
           <div className="text-[34px] leading-tight font-bold text-[var(--night-700)] truncate">
             {nameOf(p)}
           </div>
+          {p.isBot && (
+            <div className="flex items-center gap-1.5 whitespace-nowrap text-[22px] leading-tight font-bold text-[#7a5a2c]">
+              <Bot size={24} className="shrink-0" strokeWidth={2.6} />
+              {p.level ? `${t('كمبيوتر')}: ${levelName(p.level)}` : t('كمبيوتر')}
+            </div>
+          )}
         </div>
       </div>
     );

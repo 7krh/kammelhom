@@ -1,3 +1,4 @@
+import { characterNamed, type BotLevel } from '@kammelhom/engine';
 import { useSyncExternalStore } from 'react';
 import { EN, EN_NAMED, EN_PATTERNS } from './en';
 
@@ -61,9 +62,15 @@ export function toEnglish(ar: string): string | null {
   return null;
 }
 
-/** Bots have Arabic names that we translate; people's names are shown as they wrote them. */
-export const nameOf = (p: { name: string; isBot: boolean } | undefined): string =>
-  p ? (p.isBot ? t(p.name) : p.name) : t('لاعب');
+/** Computer players have names in both languages; people's names are shown as they wrote them. */
+export const nameOf = (p: { name: string; isBot: boolean } | undefined): string => {
+  if (!p) return t('لاعب');
+  if (!p.isBot) return p.name;
+  return (lang === 'en' && characterNamed(p.name)?.nameEn) || t(p.name);
+};
+
+const LEVELS: Record<BotLevel, string> = { 1: 'مبتدئ', 2: 'هاوي', 3: 'لعّيب', 4: 'محترف', 5: 'أسطورة' };
+export const levelName = (level: BotLevel): string => t(LEVELS[level]);
 
 /** Shows `ar` in the chosen language. `{0}`, `{1}`… are filled with `values`. */
 export function t(ar: string, ...values: Array<string | number>): string {

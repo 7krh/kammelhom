@@ -46,6 +46,7 @@ import {
   ensureDistinctBotVoices,
   keepHost,
   makeBot,
+  makeCharacter,
   makeOpenSeat,
   openSeats,
   SEATS,
@@ -435,8 +436,8 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
         ack({ ok: false, error: 'السيرفر ممتلئ حالياً، حاول بعد قليل' });
         return;
       }
-      const empty = playsBots ? makeBot : makeOpenSeat;
-      const players: Record<Seat, SeatPlayer> = { 0: empty(0), 1: empty(1), 2: empty(2), 3: empty(3) };
+      const players: Record<Seat, SeatPlayer> = { 0: makeOpenSeat(0), 1: makeOpenSeat(1), 2: makeOpenSeat(2), 3: makeOpenSeat(3) };
+      if (playsBots) for (const s of SEATS) players[s] = makeCharacter(s, Object.values(players));
       const state = createMatchState(roomId, players, {
         ruleMode: req.settings.ruleMode ?? prefs?.defaultRuleMode ?? 'qayd',
         turnTimeoutSec: req.settings.turnTimeoutSec ?? prefs?.defaultTurnTimeoutSec ?? 15,
@@ -518,7 +519,7 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
     this.cluster.seated(user.id, roomId, socket.id);
 
     this.pushSystemChat(ctx, `انضم ${name} إلى الجلسة`);
-    const allSit = SEATS.every((s) => ctx.socketBySeat[s]);
+    const allSit = SEATS.every((s) => ctx.state.players[s].isBot || ctx.socketBySeat[s]);
     if (playsBots || (ctx.quick && ctx.state.phase === 'waiting' && allSit)) {
       startMatch(ctx.state, ctx.shuffle.rng);
       this.countStart(ctx);
@@ -570,7 +571,7 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
       this.pushSystemChat(ctx, `غادر ${player.name} الجلسة`);
     }
     delete ctx.away[seat];
-    ctx.state.players[seat] = to === 'bot' ? makeBot(seat) : makeOpenSeat(seat);
+    ctx.state.players[seat] = to === 'bot' ? makeCharacter(seat, Object.values(ctx.state.players)) : makeOpenSeat(seat);
     ensureDistinctBotVoices(ctx);
     this.broadcastAll(ctx);
     this.broadcastRoomList();
@@ -589,7 +590,12 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
       // Leaving a ranked table after the match is no leaving
       const counts = isRanked(ctx) ? isPlaying(ctx) : ctx.state.phase !== 'waiting';
       if (counts) ctx.leftSeats.set(player.id, seat);
-      ctx.state.players[seat] = ctx.state.phase === 'waiting' ? makeOpenSeat(seat) : makeBot(seat);
+      ctx.state.players[seat] =
+        ctx.state.phase === 'waiting'
+          ? makeOpenSeat(seat)
+          : ctx.contest // where it counts, everyone gets the same stand-in
+            ? makeBot(seat)
+            : makeCharacter(seat, Object.values(ctx.state.players));
       delete ctx.afkUntilBySeat[seat];
       ctx.autoPlaySeats.delete(seat);
       if (!isRanked(ctx)) delete ctx.away[seat];
