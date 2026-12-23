@@ -89,6 +89,12 @@ export function stopWaiting(q: QueueState, userId: string): boolean {
   return true;
 }
 
+/** The connection is gone. The place stays for a while, but there is no match until the player is back. */
+export function lostConnection(q: QueueState, userId: string, now: number): void {
+  const entry = q.waiting.find((p) => p.userId === userId);
+  if (entry) entry.seenAt = Math.min(entry.seenAt, now - QUEUE.presentMs);
+}
+
 /** The match exists: tell its players where to go. False if the offer was given up in the meantime. */
 export function started(q: QueueState, offerId: string, roomId: string, now: number): boolean {
   const offer = q.offers.find((o) => o.id === offerId);

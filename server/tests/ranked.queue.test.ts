@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { Connection } from '../src/net/connection.js';
 import { Matches, type MatchItem } from '../src/ranked/matches.js';
 import { Queue } from '../src/ranked/queue.js';
+import { QUEUE } from '../src/ranked/queueState.js';
 import { Seasons } from '../src/ranked/seasons.js';
 import { MemoryDb } from '../src/store/memoryDb.js';
 import { MemoryQueueStore } from '../src/store/queueStore.js';
@@ -54,6 +55,19 @@ it.each([
   expect(opened).toEqual([matchId]);
   expect(await db.get<MatchItem>({ pk: `MATCH#${matchId}`, sk: 'MATCH' })).toMatchObject({ status: 'active' });
 }, 10_000);
+
+it('frees the players when no server could open their table', async () => {
+  const { matches, server } = setup();
+  const { startWithinMs } = QUEUE;
+  QUEUE.startWithinMs = 1500;
+  const { queue } = server(ids, async () => false);
+  const start = vi.spyOn(matches, 'start');
+  await joinAll(queue);
+  await vi.waitFor(() => expect(start).toHaveBeenCalled(), { timeout: 4000 });
+  const [matchId] = start.mock.calls[0];
+  await vi.waitFor(async () => expect((await matches.get(matchId))!.status).toBe('void'), { timeout: 6000 });
+  QUEUE.startWithinMs = startWithinMs;
+}, 15_000);
 
 it('keeps the others waiting when one of the four turns out to be in a match', async () => {
   const { db, server } = setup();

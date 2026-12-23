@@ -110,7 +110,7 @@ A season lasts three months. The next one starts without a rank, and with the sk
 |---|---|
 | Connection drops | The seat is kept, and a bot plays turns that run out |
 | Away for 120 seconds in a row, or 240 in total | Counts as leaving |
-| Who left | Always gets a loss that costs 15 points more, and a break from ranked that grows each time |
+| Who left | Always gets a loss that costs 15 points more, and may search again at once |
 | Their partner | A win counts, a loss does not |
 | Their seat | A computer player of the same level, by the hidden skill, plays on. Its own points do not change |
 

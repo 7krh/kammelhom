@@ -1,5 +1,6 @@
 import { RANK_LINES, rankAt, type OnlineFailure, type RankedMe, type RankedOverview, type Season } from '@kammelhom/engine';
 import { config } from '../config.js';
+import type { Connection } from '../net/connection.js';
 import type { Accounts } from '../store/accounts.js';
 import type { Db } from '../store/db.js';
 import type { QueueStore } from '../store/queueStore.js';
@@ -72,6 +73,11 @@ export class Ranked {
   /** False when a match is starting already. */
   stopWaiting(userId: string): Promise<boolean> {
     return this.queue.stopWaiting(userId);
+  }
+
+  /** A connection of this server closed. */
+  lost(socket: Connection): void {
+    this.queue.lost(socket);
   }
 
   isQueued(userId: string): Promise<boolean> {

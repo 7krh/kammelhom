@@ -196,6 +196,12 @@ export class Matches {
     return isNew ? match : this.get(matchId);
   }
 
+  /** Someone who left for good may play elsewhere. Their loss is saved when the match ends. */
+  async release(userId: string, matchId: string): Promise<void> {
+    const active = await this.db.get<Item & { matchId: string }>(activeKey(userId));
+    if (active?.matchId === matchId) await this.db.write({ remove: activeKey(userId), expect: active.v! });
+  }
+
   /** Matches nobody has finished yet, and when their server last showed a sign of life. */
   async unfinished(): Promise<{ matchId: string; aliveAt: number }[]> {
     const found: { matchId: string; aliveAt: number }[] = [];
@@ -233,9 +239,10 @@ export class Matches {
     const now = Date.now();
     const { matchId, seasonId } = match;
     const ids = match.players.map((p) => p.userId);
-    const [ratings, standings] = await Promise.all([
+    const [ratings, standings, actives] = await Promise.all([
       Promise.all(ids.map((id) => this.rating(id, seasonId))),
       Promise.all(ids.map((id) => (isComputer(id) ? null : this.db.get<Standing>(standingKey(id))))),
+      Promise.all(ids.map((id) => (isComputer(id) ? null : this.db.get<Item & { matchId: string }>(activeKey(id))))),
     ]);
     const writes: Write[] = [];
 
@@ -282,10 +289,10 @@ export class Matches {
         quality,
         placement: isUnranked || undefined,
       };
-      writes.push(
-        { put: { pk: userPk(userId), sk: `PLAYED#${matchId}`, ...played } as PlayedItem },
-        { remove: activeKey(userId) }
-      );
+      writes.push({ put: { pk: userPk(userId), sk: `PLAYED#${matchId}`, ...played } as PlayedItem });
+      // Someone who left can be in their next match already
+      const active = actives[seat];
+      if (active?.matchId === matchId) writes.push({ remove: activeKey(userId), expect: active.v! });
       const standing = standings[seat];
       let next = standing ?? newStanding(userId);
       if (end.winner) next = { ...next, partners: [ids[partner], ...next.partners].slice(0, 3) };

@@ -14,6 +14,11 @@ const SIDEWAYS: [number, number][] = [
   [844, 390],
   [932, 430],
 ];
+/** What Discord leaves of a computer's screen, and the browser of a small laptop. */
+const STRIPS: [number, number][] = [
+  [1596, 728],
+  [1366, 650],
+];
 
 describe('selectLayoutMode', () => {
   it.each([
@@ -24,7 +29,8 @@ describe('selectLayoutMode', () => {
     [1280, 800, 'tablet'],
     [1920, 1080, 'tablet'],
     [600, 480, 'tablet'],
-    ...SIDEWAYS.map(([w, h]) => [w, h, 'landscape'] as const),
+    [1280, 720, 'tablet'],
+    ...[...SIDEWAYS, ...STRIPS].map(([w, h]) => [w, h, 'landscape'] as const),
   ] as const)('%ix%i is %s', (w, h, mode) => {
     expect(selectLayoutMode(w, h)).toBe(mode);
   });
@@ -55,7 +61,7 @@ describe('the portrait and desktop stages', () => {
   });
 });
 
-describe.each(SIDEWAYS)('a phone held sideways, %ix%i', (w, h) => {
+describe.each([...SIDEWAYS, ...STRIPS])('a short window, %ix%i', (w, h) => {
   const stage = computeStageMetrics(w, h);
   const region = getStageRegion(stage);
 

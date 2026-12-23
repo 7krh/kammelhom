@@ -52,8 +52,9 @@ export function registerLobbyHandlers(on: Listen, socket: Connection, rooms: Roo
 
   on('room:join', parseJoin, (req, ack) => void rooms.findAndJoin(socket, req, ack), 'join');
 
-  on('room:leave', nothing, (_, ack) => {
+  on('room:leave', nothing, async (_, ack) => {
     rooms.leave(socket, true);
+    await rooms.released(user.id);
     ack({ ok: true });
   });
 

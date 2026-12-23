@@ -23,8 +23,12 @@ export const REFERENCE_STAGES: Record<LayoutMode, { width: number; height: numbe
   landscape: { width: 1420, height: 800 },
 };
 
-/** Wide windows shorter than this get the sideways-phone stage. */
-const LANDSCAPE_BELOW = 500;
+/**
+ * Short windows get the sideways stage: a phone held sideways, and the wide strip that Discord or a small
+ * laptop leaves, where the tall stage would be tiny.
+ */
+const isLandscape = (width: number, height: number): boolean =>
+  (height < 500 && width / height > 1.4) || (height < 800 && width / height > 1.9);
 
 /**
  * Selects Phone Portrait, Desktop/Tablet or a phone held sideways from the container's
@@ -33,7 +37,7 @@ const LANDSCAPE_BELOW = 500;
 export function selectLayoutMode(width: number, height: number): LayoutMode {
   if (width <= 0 || height <= 0) return 'tablet';
   if (width / height < 1.05) return 'phone';
-  return height < LANDSCAPE_BELOW && width / height > 1.4 ? 'landscape' : 'tablet';
+  return isLandscape(width, height) ? 'landscape' : 'tablet';
 }
 
 /** The phone stage grows with the screen between these heights, so tall phones have no empty bars. */

@@ -9,6 +9,7 @@ import {
   failed,
   isIdle,
   join,
+  lostConnection,
   QUEUE,
   started,
   stopWaiting,
@@ -61,6 +62,12 @@ export class Queue extends SharedQueue<QueueState> {
     return this.change((q) => stopWaiting(q, userId));
   }
 
+  /** A connection of this server closed. With another one the player is seen again at the next look. */
+  lost(socket: Connection): void {
+    if ((this.told.get(socket)?.status ?? 'null') === 'null') return;
+    this.change((q) => lostConnection(q, userOf(socket).id, Date.now())).catch((err: Error) => console.error('[ranked]', err.message));
+  }
+
   async has(userId: string): Promise<boolean> {
     return statusFor((await this.read()).q, userId) !== null;
   }
@@ -72,11 +79,16 @@ export class Queue extends SharedQueue<QueueState> {
     if (!isIdle(q)) {
       const now = Date.now();
       const here = new Set(this.host.localPlayers().map((s) => userOf(s).id));
+      const before = q.offers;
       const found = advance(q, now, here, q.waiting.length === 0 || (await this.isOpen()));
       const next = JSON.stringify(q);
       if (next !== text) {
         // Somebody else changed it: their news come with the next look
         if (!(await this.save(next, version))) return;
+      }
+      // Given up, though its match may be saved already: without this its players would count as playing
+      for (const { id } of before.filter((o) => !q.offers.includes(o))) {
+        await this.matches.finish(id, { winner: null, left: [], score: [0, 0], seed: '' });
       }
       for (const offer of q.offers) {
         const isMine = found.includes(offer);

@@ -103,6 +103,7 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
   private metaDue = new Set<RoomContext>();
   private tables: SharedTables;
   private cluster: Cluster;
+  private releasing = new Map<string, Promise<void>>();
   readonly ranked: Ranked;
   readonly contests: Contests;
   readonly quick: Quick;
@@ -150,6 +151,7 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
     socket.on('disconnect', () => {
       this.connections.delete(socket.id);
       this.quick.lost(socket);
+      this.ranked.lost(socket);
       this.cluster.leaveRoute(socket, false);
       this.leave(socket, false);
     });
@@ -613,6 +615,7 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
       // Leaving a ranked table after the match is no leaving
       const counts = isRanked(ctx) ? isPlaying(ctx) : ctx.state.phase !== 'waiting';
       if (counts) ctx.leftSeats.set(player.id, seat);
+      if (counts && ctx.contest?.kind === 'ranked') this.release(player.id, ctx.contest.matchId);
       if (ctx.quick && isPlaying(ctx)) this.recordFriendly(ctx, seat, player.id, false, true);
       ctx.state.players[seat] =
         ctx.state.phase === 'waiting'
@@ -632,6 +635,19 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
     const isPointless = noCardPlayed(ctx) || countHumanPlayers(ctx) === 0;
     if (forGood && isRanked(ctx) && isPlaying(ctx) && isPointless) this.endWithoutWinner(ctx);
     this.afterLeaving(ctx);
+  }
+
+  private release(userId: string, matchId: string): void {
+    const done = this.ranked.matches
+      .release(userId, matchId)
+      .catch((err: Error) => console.error('[ranked]', err.message))
+      .finally(() => this.releasing.delete(userId));
+    this.releasing.set(userId, done);
+  }
+
+  /** After leaving a ranked match: when the player may look for the next one. */
+  released(userId: string): Promise<void> | undefined {
+    return this.releasing.get(userId);
   }
 
   private afterLeaving(ctx: RoomContext): void {

@@ -642,7 +642,8 @@ export const GameTable: React.FC<GameTableProps> = ({
                     <RoundSummaryModal
                       match={match}
                       contest={meta.contest}
-                      rankedResult={rankedResult}
+                      // The one of a match I left can arrive during the next
+                      rankedResult={meta.contest?.kind === 'ranked' && rankedResult?.matchId === meta.contest.matchId ? rankedResult : null}
                       onNextRound={onNextRound}
                       onRematch={onStartGame}
                       onLeave={onLeave}

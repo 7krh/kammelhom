@@ -75,6 +75,18 @@ describe('the ranked queue', () => {
     expect(await ask((await enter('new', 0)).socket, 'queue:join', {})).toEqual({ ok: true });
   });
 
+  it('finds no match for someone who closed the game', async () => {
+    QUEUE.fillMs = 1500;
+    const a = await enter('a');
+    await ask(a.socket, 'queue:join', {});
+    await vi.waitFor(() => expect(a.status).toBeTruthy(), { timeout: 3000 });
+    a.socket.disconnect();
+    await sleep(3000);
+    expect(await server.roomManager.ranked.matches.activeMatch('a')).toBeNull();
+    const back = await again(a);
+    await vi.waitFor(() => expect(back.start).toBeTruthy(), { timeout: 5000 });
+  }, 15_000);
+
   it('shows the wait, survives a new connection, and can be left for free', async () => {
     const a = await enter('a');
     expect(await ask(a.socket, 'queue:join', {})).toEqual({ ok: true });
@@ -144,7 +156,11 @@ describe('a ranked table', () => {
     for (const who of [p0, stranger]) {
       expect(await ask(who.socket, 'room:join', { roomId: p0.start!.roomId })).toMatchObject({ ok: false, code: 'NOT_ALLOWED' });
     }
-    expect(await ask(p0.socket, 'queue:join', {})).toMatchObject({ code: 'IN_MATCH' });
+    // They may play elsewhere at once, and the end of this match does not end that
+    expect(await ask(p0.socket, 'queue:join', {})).toEqual({ ok: true });
+    await ask(p0.socket, 'queue:leave');
+    const { matches } = server.roomManager.ranked;
+    await db.write({ put: { pk: `USER#${p0.id}`, sk: 'ACTIVE', matchId: 'next' } as never });
     expect(await ask(p1.socket, 'player:report', { seat: 0, reason: 'left' })).toEqual({ ok: true });
     expect(await ask(p1.socket, 'player:report', { seat: 1, reason: 'left' })).toMatchObject({ code: 'NOT_ALLOWED' });
     const reports = await db.queryIndex('REPORTS');
@@ -153,7 +169,8 @@ describe('a ranked table', () => {
     finishNow(server.roomManager, roomOf(p0), 160, 20); // the bot won for them
     await vi.waitFor(() => expect(outcomes(players)).toEqual(['left', 'loss', 'win', 'loss']));
     expect((await matchOf(p0))!.players[0].userId).toBe(p0.id); // not the computer player who took over
-    expect(await ask(p0.socket, 'queue:join', {})).toEqual({ ok: true }); // no break for leaving
+    expect(await matches.activeMatch(p0.id)).toBe('next');
+    expect(await matches.activeMatch(p1.id)).toBeNull();
   });
 
   it('is void when someone leaves before the first card, and only they lose', async () => {
