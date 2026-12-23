@@ -4,6 +4,7 @@ import { newMatchId, Matches, type MatchEnd, type MatchItem } from '../src/ranke
 import { ComputerMatches } from '../src/ranked/computerMatches.js';
 import { computerRating } from '../src/ranked/computers.js';
 import type { Four } from '../src/ranked/matchmaker.js';
+import { newRating } from '../src/ranked/points.js';
 import { Seasons } from '../src/ranked/seasons.js';
 import type { Item, Write } from '../src/store/db.js';
 import { MemoryDb } from '../src/store/memoryDb.js';
@@ -189,5 +190,16 @@ describe('leaderboard', () => {
     expect(board.map((r) => r.points)).toEqual([...board.map((r) => r.points)].sort((x, y) => y - x));
     expect(board.find((r) => r.userId === 'a')).toMatchObject({ games: 41, wins: 26 });
     expect(board.find((r) => r.userId === 'a')!.points).toBeGreaterThan(1400);
+  });
+
+  it('puts a person above a computer player with the same points', async () => {
+    const { db, matches } = setup();
+    const season = (await matches.seasons.current())!;
+    const rival = `bot:${CHARACTERS[0].id}`;
+    const { points } = computerRating(rival);
+    await db.write({ put: { pk: 'USER#a', sk: 'RATING#0000', gpk: 'LADDER#0', gsk: String(1_000_000 + points).padStart(8, '0'), ...newRating(), userId: 'a', seasonId: 0, points, games: 9, ratingVersion: 2 } as Item });
+    const same = (await matches.board(season)).filter((r) => r.points === points).map((r) => r.userId);
+    expect(same[0]).toBe('a');
+    expect(same).toContain(rival);
   });
 });

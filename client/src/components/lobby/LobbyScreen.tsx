@@ -1,17 +1,17 @@
 import React, { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Me, OnlineFailure, QueueStatus, QuickStatus } from '@kammelhom/engine';
-import type { JoinAnswer, JoinParams, PublicRoomSummary, UserAccount, UserPreferences } from '../../net/useGameSocket';
+import type { JoinAnswer, JoinParams, PublicRoomSummary, UserAccount } from '../../net/useGameSocket';
 import { dir, t } from '../../i18n';
 import { HomePage } from './HomePage';
 import { LobbyHeader } from './LobbyHeader';
 import { LobbyFooter, type SiteApp } from './LobbyFooter';
 import { LobbyDialog, type TableRules } from './LobbyParts';
 import { canSit } from './OpenTables';
+import type { SettingsSection } from './AccountSettingsModal';
 import { OpenTableDialog } from './OpenTableDialog';
 import { PasswordDialog } from './PasswordDialog';
 
 // Loaded when opened, so the menu itself stays small
-const AccountSettingsModal = lazy(() => import('./AccountSettingsModal'));
 const RankedScreen = lazy(() => import('../ranked/RankedScreen'));
 const LeaguesScreen = lazy(() => import('../leagues/LeaguesScreen'));
 const SignInDialog = lazy(() => import('../account/SignIn'));
@@ -55,7 +55,9 @@ interface LobbyScreenProps {
   /** A table from a link that was opened. */
   invite: string | null;
   onInviteUsed: () => void;
-  onUpdatePrefs: (patch: Partial<UserPreferences>) => void;
+  /** The settings are open in front of the menu. */
+  settingsOpen: boolean;
+  onSettings: (section: SettingsSection) => void;
   onJoinRoom: (params: JoinParams, quiet?: boolean) => Promise<JoinAnswer>;
 }
 
@@ -86,10 +88,10 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   onWatchLeague,
   invite,
   onInviteUsed,
-  onUpdatePrefs,
+  settingsOpen,
+  onSettings,
   onJoinRoom,
 }) => {
-  const [settingsTab, setSettingsTab] = useState<'account' | 'settings' | null>(null);
   const [signingIn, setSigningIn] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [learning, setLearning] = useState(false);
@@ -153,7 +155,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   const scroller = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => void scroller.current!.scrollTo(0, 0), [page]); // every page opens at its top
 
-  const windowOpen = Boolean(settingsTab || signingIn || devSignIn || reporting || learning || opening || locked || inviteProblem);
+  const windowOpen = Boolean(settingsOpen || signingIn || devSignIn || reporting || learning || opening || locked || inviteProblem);
 
   return (
     <div
@@ -169,8 +171,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
         stats={account?.stats}
         dev={dev}
         onSignIn={signIn}
-        onAccount={() => setSettingsTab('account')}
-        onSettings={() => setSettingsTab('settings')}
+        onAccount={() => onSettings('account')}
+        onSettings={() => onSettings('sound')}
         onReport={() => setReporting(true)}
         onHowTo={() => setLearning(true)}
       />
@@ -239,23 +241,6 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       )}
 
       <Suspense>
-        {settingsTab && (
-          <AccountSettingsModal
-            tab={settingsTab}
-            me={me}
-            inDiscord={inDiscord}
-            onReloadMe={onReloadMe}
-            onReport={() => {
-              setSettingsTab(null);
-              setReporting(true);
-            }}
-            account={account}
-            fallbackName={displayName}
-            fallbackAvatarUrl={avatarUrl}
-            onUpdatePrefs={onUpdatePrefs}
-            onClose={() => setSettingsTab(null)}
-          />
-        )}
         {canSignIn && (signingIn || devSignIn) && (
           <SignInDialog
             available={me!.available}

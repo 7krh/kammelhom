@@ -13,15 +13,17 @@ The dev site has no sign-in of its own: see [one-sign-in.md](one-sign-in.md).
 
 ## Entering ranked
 
-Ranked is solo: one queue, 152 points, 15-second turns, no spectators and no free chat. A player needs an account and 3 finished
-friendly matches, not counting ones they left.
+Ranked is solo: one queue, 152 points, 15-second turns, no spectators and no free chat. It is open to everyone who
+is signed in.
 
 ## Computer players
 
-After 30 seconds in the queue, computer players take the empty seats. They are 150 characters with five levels, always shown with a
+After 30 seconds in the queue, the others who wait get the seats first, up to three of them, the nearest strength first and
+whatever the gap. Computer players take only the seats that are still empty. They are 150 characters with five levels, always shown with a
 computer icon. They stand in the leaderboard and win and lose points like everyone, but their hidden skill is fixed: it was measured in
 thousands of matches between the levels (`npm run sim:bots`). Of 60 possible tables the queue takes a fair one. Nothing about them is
-stored except their points. The leaderboard shows the best 100 of people and computer players together.
+stored except their points. The leaderboard shows the best 100 of people and computer players together. With equal
+points, people stand above computer players.
 
 They also meet each other: every 8 minutes one server plays a whole match between four of them, with the same rules, and saves the new
 points. At the start of a season it is every 10 seconds, until each has played 5.
@@ -109,6 +111,19 @@ A season lasts three months. The next one starts without a rank, and with the sk
 | Away for 120 seconds in a row, or 240 in total | Counts as leaving |
 | Who left | Always gets a loss that costs 15 points more, and a break from ranked that grows each time |
 | Their partner | A win counts, a loss does not |
+| Their seat | A computer player of the same level, by the hidden skill, plays on. Its own points do not change |
+
+This also holds for quick play and friendly tables. While a player is only away, the computer moves at their level too. In
+seasons that players made, every leaver gets the same steady stand-in, so nobody gains from who left.
+
+## Joining a running quick match
+
+Someone who searches quick play alone for 2 seconds gets the seat of a computer in a running quick match, if one is open just then:
+between two rounds or before the first bid, and while no team has more than two thirds of the target. The match of the nearest
+strength is taken, never one they left. Several who search together get a new table. Without an open seat, computers fill a new
+table as before.
+
+A win counts. A loss counts only for those who joined before the first round ended. Leaving is always a loss.
 
 ## Results count once
 

@@ -10,4 +10,5 @@ export * from './bot.js';
 export { pointsLost } from './botSearch.js';
 export * from './characters.js';
 export * from './emotes.js';
+export * from './preferences.js';
 export * from './online.js';

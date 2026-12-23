@@ -4,7 +4,7 @@ import { fail, handle, playerOf } from '../auth/http.js';
 import { cleanText } from '../net/parse.js';
 import { limitByAddress } from '../net/rateLimit.js';
 import type { Accounts } from '../store/accounts.js';
-import { computerOf } from './computers.js';
+import { computerOf, isComputer } from './computers.js';
 import type { BoardLine } from './matches.js';
 import type { Ranked } from './ranked.js';
 
@@ -60,8 +60,9 @@ export function createRankedRouter(ranked: Ranked, accounts: Accounts): Router {
       const all = await matches.board(season);
       const from = numberIn(req.query.after) ?? 0;
       const me = playerOf(req)?.id;
-      // Equal points share a place
-      const placeOf = (r: BoardLine) => all.findIndex((other) => other.points === r.points) + 1;
+      // Equal points share a place, but people stand above computer players
+      const placeOf = (r: BoardLine) =>
+        all.findIndex((other) => other.points === r.points && isComputer(other.userId) === isComputer(r.userId)) + 1;
       const rows = await Promise.all(
         all.slice(from, Math.min(from + PAGE, LISTED)).map(async (r): Promise<BoardRow> => {
           const computer = computerOf(r.userId);

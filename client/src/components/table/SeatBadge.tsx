@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Bot, User } from 'lucide-react';
 import {
   Callout,
@@ -12,6 +12,8 @@ import { CardBack } from '../cards/PlayingCard';
 import { SEAT_HEIGHT, SEAT_WIDTH } from '../../layout/stageAdapter';
 import { CircularTimer } from './CircularTimer';
 import { SayBubble } from './SayBubble';
+import { Said } from '../social/Said';
+import type { Said as SaidNow } from '../social/useSocial';
 import { levelName, nameOf, t } from '../../i18n';
 
 interface SeatBadgeProps {
@@ -30,7 +32,14 @@ interface SeatBadgeProps {
   doubleLevel: DoubleLevel;
   cardCount: number;
   callout?: Callout;
+  said?: SaidNow;
+  /** The trick on the table is theirs. */
+  wonTrick?: boolean;
 }
+
+/** How long it says who just sat down. */
+const NEW_PLAYER_MS = 3000;
+
 
 /**
  * Opponent seat: a large fan of card backs, the avatar with its countdown over it, the nameplate,
@@ -52,10 +61,24 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
   doubleLevel,
   cardCount,
   callout,
+  said,
+  wonTrick = false,
 }) => {
   const visibleBacks = Math.min(cardCount, 8);
   const displaySuit = trumpSuit ?? (isTentativeHokm ? tentativeSuit : null);
   const isRedTrump = displaySuit === 'hearts' || displaySuit === 'diamonds';
+  const who = `${player.isBot ? 'computer' : 'person'}-${player.id}-${player.name}`;
+  const satBefore = useRef(who);
+  const isNew = satBefore.current !== who;
+  const [newcomer, setNewcomer] = useState(false);
+  useEffect(() => {
+    if (!isNew) return;
+    setNewcomer(true);
+    const id = window.setTimeout(() => setNewcomer(false), NEW_PLAYER_MS);
+    return () => window.clearTimeout(id);
+  }, [who]);
+  const isAway = !player.isBot && !player.connected;
+
   const showContractPill = Boolean(isBuyer && mode) || isTentativeHokm;
 
   return (
@@ -85,6 +108,7 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
 
       {/* Avatar, with the countdown over it during the player's turn */}
       <div className="absolute left-1/2 top-[112px] z-20 -translate-x-1/2">
+        <div key={who} className={`${isNew ? 'seat-new-face' : ''} ${wonTrick ? 'seat-nod' : ''}`}>
         <div
           className={[
             'relative w-[126px] h-[126px] rounded-full border-4 border-[var(--line)] overflow-hidden flex items-center justify-center transition-transform duration-200',
@@ -96,7 +120,7 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
             <img
               src={player.avatarUrl}
               alt={player.name}
-              className="w-full h-full object-cover"
+              className={`w-full h-full object-cover ${isAway ? 'opacity-40' : ''}`}
             />
           ) : (
             <span className="text-[50px] font-black">
@@ -111,18 +135,20 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
             />
           )}
         </div>
+        </div>
       </div>
 
       {/* Nameplate */}
       <div
+        key={who}
         data-turn={isTurn}
-        className="seat-plate absolute bottom-0 left-0 z-10 h-[154px] w-full rounded-[22px] px-2 pb-2 flex flex-col items-center justify-end"
+        className={`${isNew ? 'seat-new-plate' : ''} ${isAway ? 'seat-away' : ''} seat-plate absolute bottom-0 left-0 z-10 h-[154px] w-full rounded-[22px] px-2 pb-2 flex flex-col items-center justify-end`}
       >
         <span className="opacity-70 flex items-center gap-1.5 text-[24px] leading-[28px] font-bold">
           <span role="img" aria-label={player.isBot ? t('كمبيوتر') : t('لاعب')}>
             {player.isBot ? <Bot size={28} strokeWidth={2.6} /> : <User size={28} strokeWidth={2.6} />}
           </span>
-          {player.level && levelName(player.level)}
+          {isAway ? t('غير متصل') : player.level && levelName(player.level)}
         </span>
         <div className="-mx-1 w-[calc(100%+8px)] text-[28px] leading-[44px] font-bold truncate text-center">
           {nameOf(player)}
@@ -170,7 +196,14 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
           {t('الموزع')}
         </div>
       )}
+      {newcomer && (
+        <div role="status" className="animate-tab-drop rounded-b-[16px] border-4 border-[var(--line)] bg-[#eab43c] px-1 text-center text-[25px] font-bold leading-[42px] text-[#2c1e04] whitespace-nowrap">
+          {player.isBot ? t('دخل كمبيوتر') : t('دخل لاعب')}
+        </div>
+      )}
       </div>
+
+      <Said said={said} call={callout} place={position} />
 
       {/* What the player says, beside the avatar and toward the table */}
       {callout && (

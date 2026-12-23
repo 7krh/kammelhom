@@ -1,4 +1,14 @@
-import { faceOf, pickCharacter, type BotLevel, type Character, type Seat, type SeatPlayer } from '@kammelhom/engine';
+import {
+  faceOf,
+  mindOf,
+  pickCharacter,
+  type BotLevel,
+  type BotMind,
+  type Character,
+  type Seat,
+  type SeatPlayer,
+} from '@kammelhom/engine';
+import { levelNear } from '../ranked/rating.js';
 import { VALID_VOICE_ACTORS, type VoiceActorId } from '../store/accounts.js';
 import type { RoomContext } from './types.js';
 
@@ -23,7 +33,12 @@ export function makeCharacter(seat: Seat, table: readonly SeatPlayer[], near?: B
   const usual = levels.length ? levels.reduce((a, b) => a + b, 0) / levels.length : oneOf([1, 2, 2, 3, 3, 3, 4]);
   // Leaning to the middle, so a table is mixed and not all legends
   const level = (near ?? Math.round(usual + (3 - usual) / 4)) + oneOf([-1, 0, 0, 1]);
-  return seatCharacter(seat, pickCharacter(Math.min(5, Math.max(1, level)) as BotLevel, others.map((p) => p.name)));
+  return characterOfLevel(Math.min(5, Math.max(1, level)) as BotLevel, seat, table);
+}
+
+/** A computer player of exactly this level, who is not at the table yet. */
+export function characterOfLevel(level: BotLevel, seat: Seat, table: readonly SeatPlayer[]): SeatPlayer {
+  return seatCharacter(seat, pickCharacter(level, table.filter((p) => p.seat !== seat).map((p) => p.name)));
 }
 
 export const seatCharacter = (seat: Seat, character: Character): SeatPlayer => ({
@@ -33,6 +48,28 @@ export const seatCharacter = (seat: Seat, character: Character): SeatPlayer => (
   level: character.level,
   style: character.style,
 });
+
+/** The computer level of a person at this table. Not in leagues, where the same stand-in plays for everyone. */
+const levelOf = (ctx: RoomContext, userId: string): BotLevel | undefined => {
+  const mu = ctx.contest?.kind === 'league' ? undefined : ctx.strength[userId];
+  return mu === undefined ? undefined : levelNear(mu);
+};
+
+/** Takes the seat of a person who left during a match, as good as they were. */
+export function makeStandIn(ctx: RoomContext, seat: Seat): SeatPlayer {
+  if (ctx.contest?.kind === 'league') return makeBot(seat);
+  const table = Object.values(ctx.state.players);
+  const level = levelOf(ctx, ctx.state.players[seat].id);
+  return level ? characterOfLevel(level, seat, table) : makeCharacter(seat, table);
+}
+
+/** How a seat thinks when the computer moves for it: a computer player, or a person who is away. */
+export function mindAt(ctx: RoomContext, seat: Seat): BotMind | undefined {
+  const player = ctx.state.players[seat];
+  if (player.isBot) return mindOf(player);
+  const level = levelOf(ctx, player.id);
+  return level && { level, style: 'balanced' };
+}
 
 export const makeOpenSeat = (seat: Seat): SeatPlayer => ({ ...makeBot(seat), open: true });
 

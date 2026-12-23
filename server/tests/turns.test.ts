@@ -1,7 +1,7 @@
 import { createMatchState, startMatch, type Phase } from '@kammelhom/engine';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MatchShuffle } from '../src/fair/shuffle.js';
-import { makeBot } from '../src/rooms/seats.js';
+import { makeBot, mindAt } from '../src/rooms/seats.js';
 import { RoomTurns } from '../src/rooms/turns.js';
 import type { RoomContext } from '../src/rooms/types.js';
 
@@ -37,7 +37,7 @@ describe('turn clock', () => {
     const state = createMatchState('T', { 0: makeBot(0), 1: makeBot(1), 2: makeBot(2), 3: makeBot(3) });
     startMatch(state);
     const ctx = {
-      state, shuffle: new MatchShuffle(), trickReveal: null, decision: {}, afkUntilBySeat: {}, autoPlaySeats: new Set(), sawaTappedSeats: new Set(),
+      state, shuffle: new MatchShuffle(), trickReveal: null, decision: {}, afkUntilBySeat: {}, autoPlaySeats: new Set(), sawaTappedSeats: new Set(), strength: {},
     } as unknown as RoomContext;
     const out = { broadcastAll: vi.fn(), broadcastMeta: vi.fn(), broadcastRoomList: vi.fn(), recordStatsIfMatchOver: vi.fn(), broadcastResult: vi.fn(), closeBroken: vi.fn() };
     return { ctx, state, out, round: state.round!, turns: new RoomTurns(out) };
@@ -62,6 +62,16 @@ describe('turn clock', () => {
       if (!ctx.afkUntilBySeat[late]) turns.resume(ctx);
     }
     expect(ctx.afkUntilBySeat[late]).toBeDefined();
+  });
+
+  it('moves for an absent player about as well as they would, but the same for everyone in a league', () => {
+    const { ctx, state } = table();
+    Object.assign(state.players[1], { id: 'x', isBot: false, connected: false });
+    expect(mindAt(ctx, 1)).toBeUndefined();
+    ctx.strength.x = 800;
+    expect(mindAt(ctx, 1)).toMatchObject({ level: 2 });
+    ctx.contest = { kind: 'league', leagueId: 'l', name: 'l' };
+    expect(mindAt(ctx, 1)).toBeUndefined();
   });
 
   it("challenges a wrong Sawa for opponents who aren't there", () => {

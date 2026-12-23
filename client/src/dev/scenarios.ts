@@ -1,5 +1,7 @@
 import {
   BidActionType,
+  EMOTES,
+  Emote,
   MatchState,
   Seat,
   SeatPlayer,
@@ -7,6 +9,7 @@ import {
   canClaimSawa,
   chooseBotAction,
   claimSawa,
+  createClientView,
   createMatchState,
   declareProjects,
   finalizePendingLastTrick,
@@ -152,6 +155,13 @@ const quiet = () => lastOf(1, find((s) => played(s) === 5));
 const press = (at: number, sound: PressSound): [number, () => void] => [at, () => soundEngine.playPress(sound)];
 const lift = (at: number): [number, () => void] => [at, () => soundEngine.playCardSelect()];
 
+/** A sound without a moment of its own, over a quiet table. */
+const alone = (id: string, label: string, play: () => void, seconds = 1): Scenario => ({
+  id, label, group: id.startsWith('emote') ? 'Emotes' : 'Small sounds', slots: [id], record: quiet, presses: [[0, play], [seconds, () => {}]],
+});
+const emote = (kind: Emote['sound'], label: string) =>
+  alone(`emote-${kind}`, label, () => soundEngine.playEmote(EMOTES.find((e) => e.sound === kind)!.id));
+
 export const SCENARIOS: Scenario[] = [
   { id: 'start', group: 'Bidding', label: 'Match starts, first deal', slots: ['deal', 'floor-flip'],
     record: () => ({ snaps: [clone(newMatch())] }) },
@@ -181,10 +191,11 @@ export const SCENARIOS: Scenario[] = [
   { id: 'select', group: 'Cards', label: 'You look through your cards', slots: ['card-select'], record: quiet, presses: [0, 0.5, 1, 1.25, 1.5, 1.75].map(lift) },
   { id: 'select-play', group: 'Cards', label: 'You lift a card and play it at once', slots: ['card-select', 'cards'], record: quiet,
     presses: [0, 1.5, 3].flatMap((at) => [lift(at), [at + 0.15, () => soundEngine.playCardLanding(true)] as [number, () => void]]) },
-  { id: 'turn', group: 'Cards', label: 'Your turn', slots: CARDS,
+  { id: 'turn', group: 'Cards', label: 'Your turn, and time runs out', slots: ['my-turn', 'time-low'],
     record: () => ({ ...lastOf(2, find((s) => played(s) > 5 && s.phase === 'playing' && s.round!.turnSeat === 0 && s.round!.currentTrick.length > 0)), myTurnSec: 7 }) },
-  { id: 'project', group: 'Cards', label: 'Someone calls a project', slots: CARDS, record: () => lastOf(3, find(said('project'))) },
-  { id: 'baloot', group: 'Cards', label: 'بلوت', slots: CARDS, record: () => lastOf(3, find(said('baloot'))) },
+  { id: 'project', group: 'Cards', label: 'Projects called, then laid open', slots: ['project', ...CARDS],
+    record: () => lastOf(7, find((s) => played(s) === 8 && Object.values(createClientView(s, 0).round!.placedProjectsBySeat).some((x) => x?.length))) },
+  { id: 'baloot', group: 'Cards', label: 'بلوت', slots: ['baloot', ...CARDS], record: () => lastOf(3, find(said('baloot'))) },
   { id: 'ekka', group: 'Cards', label: 'إكة', slots: CARDS, record: () => lastOf(3, find(said('ekka'))) },
   { id: 'sawa', group: 'Cards', label: 'سوا', slots: ['sawa', 'collect', 'round-win'],
     record: () => {
@@ -214,4 +225,15 @@ export const SCENARIOS: Scenario[] = [
     record: quiet, presses: Array.from({ length: 16 }, (_, i) => press(i * 0.18, i < 8 ? 'tap' : 'switch')) },
   { id: 'chat', group: 'Other', label: 'A chat message arrives', slots: ['chat-ping', 'ui-tap'],
     record: () => ({ ...lastOf(1, find((s) => played(s) === 5)), chat: true }) },
+  { id: 'count', group: 'Small sounds', label: 'Points count up', slots: ['count-tick'], record: quiet,
+    presses: Array.from({ length: 20 }, (_, i): [number, () => void] => [i * 0.07, () => soundEngine.playCount(i)]) },
+  { id: 'quick-play', group: 'Small sounds', label: 'Quick play fills up, then starts', slots: ['seat-taken', 'match-found'], record: quiet,
+    presses: [...[0, 0.8, 1.6].map((at): [number, () => void] => [at, () => soundEngine.playSeatTaken()]), [2.4, () => soundEngine.playMatchFound()]] },
+  alone('player-join', 'Somebody sits down', () => soundEngine.playJoin()),
+  alone('player-leave', 'Somebody leaves', () => soundEngine.playLeave()),
+  alone('message-pop', 'My message appears', () => soundEngine.playMessagePop()),
+  alone('rank-reveal', 'The rank appears', () => soundEngine.playReveal(), 2),
+  emote('cheer', 'Clapping'), emote('fire', 'Fire'), emote('laugh', 'Laughing'), emote('wow', 'Wow'), emote('sad', 'Sad'),
+  emote('grumble', 'Cross'), emote('think', 'Thinking'), emote('hurry', 'Hurry up'), emote('coffee', 'Coffee'), emote('love', 'Heart'),
+  emote('win', 'Congratulations'), emote('friendly', 'Hello, fair play'),
 ];

@@ -45,7 +45,6 @@ addEnglish({
   'موقوف عن اللعب التنافسي مؤقتاً': "You can't play ranked for now",
   'اللعب التنافسي مقفل الحين': 'Ranked is closed right now',
   'حسابك ممنوع من اللعب التنافسي': 'Your account is banned from ranked',
-  'كمّل كم صكة عادية أول، وبعدها يفتح لك التنافسي': 'Finish a few casual matches first, then ranked opens for you',
   'عندك صكة ما خلصت، كمّلها أول': 'You have an unfinished match. Finish it first.',
   'ما لقيناه، تأكد من الكود': "We couldn't find it. Check the code.",
   'ما عندك صلاحية لهذا': "You aren't allowed to do this",

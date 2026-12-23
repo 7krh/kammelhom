@@ -1,8 +1,8 @@
 import {
-  HYPE_EMOTE,
-  QUICK_EMOTES,
+  emoteOf,
   type BidActionType,
   type DoubleActionType,
+  type Emote,
   type HokmOpenMode,
   type MatchSettings,
   type PlayerReportReason,
@@ -54,8 +54,7 @@ export const parseText =
   (v) =>
     cleanText(v, max) || null;
 
-export const parseEmote: Parser<string> = (v) =>
-  typeof v === 'string' && (v === HYPE_EMOTE || QUICK_EMOTES.includes(v)) ? v : null;
+export const parseEmote: Parser<Emote> = (v) => emoteOf(v) ?? null;
 
 /** Keeps only settings a player may choose, and only valid values. */
 export const parseSettings: Parser<Partial<MatchSettings>> = (v) => {

@@ -4,6 +4,7 @@ import {
   cancelOpening,
   emptyQuick,
   joinQuick,
+  joinRunning,
   leaveQuick,
   lostConnection,
   putBack,
@@ -68,6 +69,39 @@ it('lets computers fill a table when nobody else comes', () => {
   expect(quickStatusFor(q, 'c')).toMatchObject({ fillMs: 5000 });
   expect(advanceQuick(q, 5999, [page('c')])).toEqual([]);
   expect(advanceQuick(q, 6000, [page('c')])).toHaveLength(1);
+});
+
+it('gives a late player everyone who waits, before any computer', () => {
+  QUICK.fillMs = fillMs;
+  const q = emptyQuick();
+  enter(q, 1000, 'a');
+  enter(q, 900 + fillMs, 'b', 'c');
+  q.waiting[1].skill = { mu: 2500, sigma: 90 };
+  const [table, ...more] = advanceQuick(q, 1000 + fillMs, [page('a')]);
+  expect([table.players.map((p) => p.userId).sort(), more]).toEqual([['a', 'b', 'c'], []]);
+});
+
+it('sends one who searches alone to the running match of the nearest strength', () => {
+  QUICK.fillMs = fillMs;
+  const tables = [
+    { roomId: 'left', mu: 900, closedTo: ['a'] },
+    { roomId: 'near', mu: 1000, closedTo: [] },
+    { roomId: 'nearer', mu: 850, closedTo: [] },
+    { roomId: 'far', mu: 1900, closedTo: [] },
+  ];
+  const q = emptyQuick();
+  enter(q, 1000, 'a');
+  joinRunning(q, tables, 999 + QUICK.aloneMs);
+  joinRunning(q, tables.slice(3), 1000 + QUICK.aloneMs);
+  expect(waiting(q)).toEqual(['a']);
+  const two = structuredClone(q);
+  enter(two, 1500, 'b');
+  joinRunning(two, tables, 4000); // they get a table together
+  expect(waiting(two)).toEqual(['a', 'b']);
+  joinRunning(q, tables, 1000 + QUICK.aloneMs);
+  expect([waiting(q), q.starts.map((s) => [s.roomId, s.player.userId])]).toEqual([[], [['nearer', 'a']]]);
+  putBack(q, 'nearer', ['a'], [], 5000);
+  expect(q.waiting).toMatchObject([{ userId: 'a', since: 1000 }]);
 });
 
 it('puts players of the same strength together, in even teams, and widens the search with time', () => {

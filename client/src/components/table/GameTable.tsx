@@ -14,10 +14,11 @@ import {
   RankedResult,
   Seat,
   Suit,
+  teamOf,
 } from '@kammelhom/engine';
 import { hearOwnCard } from '../../audio/gameAudio';
-import { soundEngine } from '../../audio/sounds';
 import { computeTableControlsState } from '../../gameplay/controlsState';
+import { turnSeatOf } from '../../gameplay/turn';
 import {
   ProjectSelectionCounts,
   createEmptyProjectCounts,
@@ -26,8 +27,10 @@ import {
 } from '../../gameplay/projectSelection';
 import { CatchDispatchPayload } from '../../gameplay/qaydState';
 import { ReferenceStage } from '../../layout/ReferenceStage';
+import { useCalm } from '../../animations/useMotion';
 import { SEAT_HEIGHT, getStageRegion, pilePoint } from '../../layout/stageAdapter';
 import { RoomMeta, UserPreferences } from '../../net/useGameSocket';
+import { toggleMuted, useMuted } from '../settings/useMuted';
 import { AfkModal } from '../modals/AfkModal';
 import { Leaving } from '../modals/Leaving';
 import { QaydInspectModal } from '../modals/QaydModal';
@@ -35,15 +38,18 @@ import { RoundSummaryModal } from '../modals/RoundSummaryModal';
 import { ScoreboardModal } from '../modals/ScoreboardModal';
 import { BottomDock } from './BottomDock';
 import { CelebrationOverlay } from './CelebrationOverlay';
+import { ContractStamp } from './ContractStamp';
 import { ProjectThrows } from './ProjectThrows';
 import { Rug } from './Rug';
 import { SawaThrow, useSawaShow } from './SawaThrow';
 import { LeaveMatchDialog, ReportPlayerDialog } from './RankedTable';
 import { SeatBadge } from './SeatBadge';
+import { SeatCheer } from './SeatCheer';
 import { PhoneChatSheet, TableTopbar } from './SidePanel';
 import { TrickArea } from './TrickArea';
 import { VsIntroOverlay } from './VsIntroOverlay';
 import { WaitingRoom } from './WaitingRoom';
+import { useSocial } from '../social/useSocial';
 import { WonPiles, tricksWon } from './WonPiles';
 import { t } from '../../i18n';
 
@@ -59,6 +65,7 @@ interface GameTableProps {
   inDiscord: boolean;
   preferences?: UserPreferences;
   onUpdatePrefs?: (patch: Partial<UserPreferences>) => void;
+  onSettings?: () => void;
   onUpdateSettings: (settings: Partial<MatchSettings>) => void;
   onSetSeat?: (seat: Seat, to: 'open' | 'bot') => Promise<{ ok: boolean }>;
   onSwitchSeat: (seat: Seat) => void;
@@ -86,7 +93,7 @@ interface GameTableProps {
   onToggleAutoPlay?: () => void;
   onReturnFromAfk: () => void;
   onSendChat: (text: string) => void;
-  onSendEmote: (text: string) => void;
+  onSendEmote: (id: string) => void;
   onLeave: () => void;
   onNotify: (msg: string) => void;
   /** Null until the match has been counted. */
@@ -101,6 +108,7 @@ export const GameTable: React.FC<GameTableProps> = ({
   inDiscord,
   preferences,
   onUpdatePrefs,
+  onSettings = () => {},
   onUpdateSettings,
   onSetSeat = async () => ({ ok: false }),
   onSwitchSeat,
@@ -128,10 +136,9 @@ export const GameTable: React.FC<GameTableProps> = ({
 }) => {
   const [showScoreboard, setShowScoreboard] = useState(false);
   const [showChatDrawer, setShowChatDrawer] = useState(false);
-  const [unreadChatCount, setUnreadChatCount] = useState(0);
-  const lastSeenChatLenRef = useRef(meta.chat.length);
+  const { said, unread: unreadChatCount } = useSocial(match, meta, connected, showChatDrawer);
   const [open, setOpen] = useState<'leave' | 'problem' | 'player' | null>(null);
-  const [muted, setMuted] = useState(soundEngine.muted);
+  const muted = useMuted();
   const [showVsIntro, setShowVsIntro] = useState(false);
   const [catchPanelOpen, setCatchPanelOpen] = useState(false);
   /** One-shot manual Ekka declaration for Free Hokm lead plays. */
@@ -141,22 +148,6 @@ export const GameTable: React.FC<GameTableProps> = ({
   );
   const [thrownCard, setThrownCard] = useState<Card | null>(null);
   const shownVsMatchRef = useRef<string>('');
-
-  useEffect(() => {
-    if (showChatDrawer) {
-      setUnreadChatCount(0);
-      lastSeenChatLenRef.current = meta.chat.length;
-      return;
-    }
-    if (meta.chat.length > lastSeenChatLenRef.current) {
-      const added = meta.chat.slice(lastSeenChatLenRef.current);
-      const nonSystem = added.filter((m) => !m.isSystem).length;
-      if (nonSystem > 0) {
-        setUnreadChatCount((c) => c + nonSystem);
-      }
-    }
-    lastSeenChatLenRef.current = meta.chat.length;
-  }, [meta.chat, showChatDrawer]);
 
   // Show the VS entrance once per match start
   useEffect(() => {
@@ -212,32 +203,22 @@ export const GameTable: React.FC<GameTableProps> = ({
     const map: Partial<Record<Seat, Callout>> = {};
     const now = Date.now();
     for (const c of match.callouts) {
-      if (now - c.createdAt < 4500) {
+      if (!c.emote && now - c.createdAt < 4500) {
         map[c.seat] = c;
       }
     }
     return map;
   }, [match.callouts]);
 
-  const activeTurnSeat =
-    round === null
-      ? null
-      : match.phase === 'doubling'
-        ? (round.doubleTurnSeat ?? round.turnSeat)
-        : match.phase === 'playing' ||
-            match.phase === 'bidding_r1' ||
-            match.phase === 'bidding_hokm_confirm' ||
-            match.phase === 'bidding_r2' ||
-            match.phase === 'cutting'
-          ? round.turnSeat
-          : null;
+  const activeTurnSeat = turnSeatOf(match);
+  const calm = useCalm();
+  const trickWinner = meta.trickReveal && !meta.trickReveal.sweeping ? meta.trickReveal.winnerSeat : null;
 
-  const toggleMute = () => {
-    const next = !muted;
-    setMuted(next);
-    soundEngine.muted = next;
-    if (next) soundEngine.cancelAll();
-  };
+  const summary = round?.summary;
+  const isRoundOver = !sawaShow && (match.phase === 'round_over' || match.phase === 'match_over');
+  const roundKey = `${match.roomId}-${round?.dealNumber}`;
+  const [kabootSeen, setKabootSeen] = useState('');
+  const showKaboot = isRoundOver && summary?.outcome === 'kaboot' && kabootSeen !== roundKey;
 
   const isRanked = meta.contest?.kind === 'ranked';
   const inMatch = match.phase !== 'waiting' && match.phase !== 'match_over';
@@ -347,9 +328,10 @@ export const GameTable: React.FC<GameTableProps> = ({
           inDiscord={inDiscord}
           muted={muted}
           unreadChatCount={unreadChatCount}
-          onToggleMute={toggleMute}
+          said={said}
+          onToggleMute={toggleMuted}
           onOpenChat={() => setShowChatDrawer(true)}
-          onReport={() => setOpen('problem')}
+          onSettings={onSettings}
           onLeave={onLeave}
           onNotify={onNotify}
           onUpdateSettings={onUpdateSettings}
@@ -375,6 +357,7 @@ export const GameTable: React.FC<GameTableProps> = ({
               <div
                 data-testid="game-reference-stage"
                 data-layout-mode={stage.mode}
+                data-calm={calm || undefined}
                 className="kammelhom-stage relative w-full h-full overflow-x-visible overflow-y-clip"
               >
                 {/* Unified compact topbar (both Desktop & Phone — no permanent sidebar) */}
@@ -387,8 +370,8 @@ export const GameTable: React.FC<GameTableProps> = ({
                     connected={connected}
                     muted={muted}
                     unreadChatCount={unreadChatCount}
-                    onToggleMute={toggleMute}
-                    onReport={() => setOpen('problem')}
+                    onToggleMute={toggleMuted}
+                    onSettings={onSettings}
                     onOpenScoreboard={() => setShowScoreboard(true)}
                     onOpenDrawer={() => setShowChatDrawer(true)}
                     onLeave={handleLeave}
@@ -432,6 +415,8 @@ export const GameTable: React.FC<GameTableProps> = ({
                     doubleLevel={round?.doubleLevel ?? 1}
                     cardCount={cardsHeld(seatTop)}
                     callout={latestCalloutBySeat[seatTop]}
+                    said={said[seatTop]}
+                    wonTrick={trickWinner === seatTop}
                   />
                 </div>
 
@@ -460,6 +445,8 @@ export const GameTable: React.FC<GameTableProps> = ({
                     doubleLevel={round?.doubleLevel ?? 1}
                     cardCount={cardsHeld(seatLeft)}
                     callout={latestCalloutBySeat[seatLeft]}
+                    said={said[seatLeft]}
+                    wonTrick={trickWinner === seatLeft}
                   />
                 </div>
 
@@ -488,6 +475,8 @@ export const GameTable: React.FC<GameTableProps> = ({
                     doubleLevel={round?.doubleLevel ?? 1}
                     cardCount={cardsHeld(seatRight)}
                     callout={latestCalloutBySeat[seatRight]}
+                    said={said[seatRight]}
+                    wonTrick={trickWinner === seatRight}
                   />
                 </div>
 
@@ -565,6 +554,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                     handCardW={region.handCardW}
                     handCardH={region.handCardH}
                     isMyTurn={activeTurnSeat === viewer}
+                    wonTrick={trickWinner === viewer}
                     isSpectator={Boolean(meta.isSpectator)}
                     trickRevealActive={Boolean(meta.trickReveal)}
                     turnDeadlineAt={activeTurnSeat === viewer ? meta.turnDeadlineAt : null}
@@ -581,6 +571,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                     selectedProjectCounts={selectedProjectCounts}
                     onSelectProjectType={handleSelectProjectType}
                     myCallout={latestCalloutBySeat[viewer]}
+                    mySaid={said[viewer]}
                     onCut={onCut}
                     onBid={onBid}
                     onPlayCard={handlePlayCard}
@@ -595,14 +586,32 @@ export const GameTable: React.FC<GameTableProps> = ({
                 </div>
 
                 {/* Dead-centered overlays & modals */}
-                {showVsIntro && (
-                  <VsIntroOverlay
-                    match={match}
-                    onComplete={() => setShowVsIntro(false)}
+                <ContractStamp match={match} region={region} getRelativePosition={getRelativePosition} />
+                {([0, 1, 2, 3] as Seat[]).map((seat) => (
+                  <SeatCheer
+                    key={seat}
+                    callout={latestCalloutBySeat[seat]}
+                    position={getRelativePosition(seat)}
+                    region={region}
+                    trump={round?.trumpSuit ?? null}
+                  />
+                ))}
+
+                <Leaving>
+                  {showVsIntro && (
+                    <VsIntroOverlay
+                      match={match}
+                      onComplete={() => setShowVsIntro(false)}
+                    />
+                  )}
+                </Leaving>
+
+                {showKaboot && summary && (
+                  <CelebrationOverlay
+                    won={(teamOf(viewer) === 'us') === (summary.pointsUs > summary.pointsThem)}
+                    onDone={() => setKabootSeen(roundKey)}
                   />
                 )}
-
-                {!sawaShow && <CelebrationOverlay match={match} />}
 
                 <Leaving>
                   {showScoreboard && (
@@ -626,7 +635,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                 />
 
                 <Leaving>
-                  {!sawaShow && (match.phase === 'round_over' || match.phase === 'match_over') && (
+                  {isRoundOver && !showKaboot && (
                     <RoundSummaryModal
                       match={match}
                       contest={meta.contest}
@@ -648,13 +657,15 @@ export const GameTable: React.FC<GameTableProps> = ({
         open={showChatDrawer}
         roomId={match.roomId}
         chat={meta.chat}
+        players={match.players}
+        me={meta.isSpectator ? undefined : viewer}
         spectators={meta.spectators}
         contest={meta.contest}
         emotesOnly={isRanked && inMatch}
         onShare={handleShare}
         onSendChat={onSendChat}
-        onSendEmote={(text) => {
-          onSendEmote(text);
+        onSendEmote={(id) => {
+          onSendEmote(id);
           setShowChatDrawer(false);
         }}
         onReportProblem={() => showFromDrawer('problem')}

@@ -7,6 +7,7 @@ import {
   decideQueuedCard,
   keepPlayable,
   tapCard,
+  tapOnce,
   throwCard,
 } from '../preClick';
 
@@ -153,4 +154,13 @@ describe('two taps', () => {
     expect(keepPlayable(sel, ['A-spades', 'K-hearts'])).toBe(sel);
     expect(keepPlayable(sel, ['K-hearts'])).toEqual(none);
   });
+});
+
+it('with one tap: plays or queues at once, and a second tap takes a queued card back', () => {
+  const card = early('K-hearts');
+  expect(tapOnce(NOTHING_SELECTED, card, 'play')).toEqual({ next: NOTHING_SELECTED, play: true });
+  const queued = tapOnce(NOTHING_SELECTED, card, 'queue');
+  expect(queued).toEqual({ next: { liftedId: null, queued: card }, play: false });
+  expect(tapOnce(queued.next, card, 'queue')).toEqual({ next: NOTHING_SELECTED, play: false });
+  expect(tapOnce(NOTHING_SELECTED, card, 'none').next.liftedId).toBe('K-hearts');
 });

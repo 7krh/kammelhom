@@ -127,6 +127,7 @@ export class Contests {
     const contest: Contest = { kind: 'ranked', matchId };
     const ctx = createTable({ state, hostName: '', isPrivate: true, password: null, contest });
     ctx.starters = humansBySeat(ctx);
+    for (const { userId, mu } of match.players) if (!isComputer(userId)) ctx.strength[userId] = mu;
     ensureDistinctBotVoices(ctx);
     ctx.emptySince = Date.now();
     startMatch(state, ctx.shuffle.rng);

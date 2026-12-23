@@ -1,0 +1,77 @@
+/* The settings window: a list of sections beside the settings, or above them on an upright phone */
+.settings-panel { height: min(640px, 100%); }
+.settings-panel > .lobby-scroll { flex: 1; padding: 0; display: flex; flex-direction: column; }
+.settings-panel > .lobby-scroll > :last-child { flex: 1 0 auto; }
+
+.settings-nav {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  padding: 6px;
+  background: var(--night-900);
+  border-bottom: 2px solid var(--line);
+}
+.settings-nav .lobby-choice { border-color: transparent; }
+.settings-nav .lobby-choice[aria-pressed='false'] { background: transparent; }
+
+@media (min-width: 640px) {
+  .settings-panel > .lobby-scroll { display: grid; grid-template-columns: 172px minmax(0, 1fr); background: linear-gradient(var(--night-900) 0 0) 0 0 / 172px 100% no-repeat; }
+  .settings-panel:dir(ltr) > .lobby-scroll { background-position: left; }
+  .settings-panel:dir(rtl) > .lobby-scroll { background-position: right; }
+  .settings-nav { grid-auto-flow: row; align-self: start; padding: 10px; border: 0; }
+}
+
+/* At the table the match stays in sight. Upright, the player's own cards do too. */
+dialog:has(> .settings-at-table) { background: rgba(20, 13, 8, 0.4); }
+@media (max-width: 639px) {
+  dialog:has(> .settings-at-table) { align-items: flex-start; }
+  .settings-at-table { height: min(560px, 70%); }
+}
+@media (min-width: 640px) and (max-height: 500px) {
+  dialog:has(> .settings-at-table) { justify-content: flex-end; }
+}
+
+/* Loudness: a groove filled with gold, and a woven diamond to hold */
+.volume {
+  --knob: 28px;
+  position: relative;
+  height: 44px;
+  cursor: pointer;
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+}
+.volume input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
+.volume-groove {
+  position: absolute;
+  inset: 14px 0;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  background: var(--night-900);
+  overflow: hidden;
+}
+/* The knob stays inside the groove, so its middle runs from half a knob to half a knob before the end */
+.volume-fill, .volume-knob { --at: calc(var(--knob) / 2 + (100% - var(--knob)) * var(--level) / 100); }
+.volume-fill { width: var(--at); height: 100%; background: #e3ac36; }
+.volume[data-level='0'] .volume-fill { width: 0; }
+.volume-knob { position: absolute; top: 50%; inset-inline-start: var(--at); }
+.volume-knob svg { display: block; width: 40px; height: 40px; margin: -20px; overflow: visible; }
+.volume input:focus-visible ~ .volume-knob svg { outline: 3px solid #fbbf24; border-radius: 12px; }
+.volume-off { opacity: 0.5; }
+
+/* A rug to choose */
+.rug-choice {
+  border: 2px solid var(--line);
+  border-radius: 16px;
+  background: var(--night-500);
+  color: var(--night-ink);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.rug-choice[aria-pressed='true'] { background: #f8ebcf; color: var(--night-700); }
+.rug-choice:active { transform: scale(0.97); }
+.rug-choice:focus-visible { outline: 3px solid #fbbf24; outline-offset: 2px; }

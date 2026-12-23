@@ -70,6 +70,9 @@ const phrase = (steps: number[], gap: number, from = 0, ring = gap, last = 0.7) 
 /** Wooden knock. */
 const knock = (t: number, r: number, g = 1): Layer => n('click_3', t, r, g);
 
+/** A small cup, with the glassy top rounded off. */
+const soft = (x: string, t: number, r: number, g = 1): Layer => ['ui/' + x, t, r, g, undefined, [0, 4500]];
+
 const UP = [1, 1.26, 1.5], UP4 = [1, 1.26, 1.5, 2], DOWN = [1, 0.84, 0.67];
 
 export const SOUND_SLOTS: SoundSlot[] = [
@@ -223,5 +226,95 @@ export const SOUND_SLOTS: SoundSlot[] = [
     ['Strings down', [...qanun(7, 0, 0.9, 0.3), ...qanun(4, 0.15, 0.8, 0.3), ...qanun(0, 0.32, 0.75, 0.6)], 0.11],
     ['Before', [u('minimize_006')], 0.3885],
     ['Notes down', notes(DOWN, 0.18)],
+  ]),
+  one('my-turn', 'Your turn', [
+    ['Two low strings', [...qanun(0, 0, 0.6, 0.12), ...qanun(5, 0.11, 0.9, 0.3)], 0.08],
+    ['One string', qanun(5, 0, 1, 0.35), 0.08],
+    ['Two knocks', [knock(0, 0.9, 0.7), knock(0.1, 1.15)], 0.08],
+  ]),
+  one('time-low', 'Time is running out (one of three knocks)', [
+    ['Wood', [knock(0, 0.85)], 0.1], ['Higher wood', [knock(0, 1.2)], 0.1], ['Drum edge', [tak(0)], 0.1],
+  ]),
+  one('match-found', 'Match found', [
+    ['Drum and strings', [dum(0, 0.7, 1.15), tak(0.14, 0.7), ...phrase([0, 4, 7, 12], 0.09, 0.26, 0.09, 0.5), dum(0.53, 0.7, 1.15)], 0.16],
+    ['Strings only', phrase([0, 4, 7, 12], 0.1, 0, 0.1, 0.5), 0.14],
+    ['Drum call', [dum(0, 0.8, 1.15), tak(0.14), tak(0.21), dum(0.32, 0.9, 1.15)], 0.16],
+  ]),
+  one('seat-taken', 'Quick play: one more player', [
+    ['Knock and string', [knock(0, 1.1), ...qanun(7, 0.012, 0.6, 0.15)], 0.1], ['Knock', [knock(0, 1.1)], 0.1], ['String', qanun(7, 0, 1, 0.2), 0.1],
+  ]),
+  one('player-join', 'Somebody sits down', [
+    ['Knock, then up', [knock(0, 1, 0.8), ...qanun(4, 0.07, 0.7, 0.1), ...qanun(7, 0.17, 0.9, 0.3)], 0.1],
+    ['Two strings up', [...qanun(0, 0, 0.7, 0.1), ...qanun(7, 0.1, 1, 0.3)], 0.1],
+  ]),
+  one('player-leave', 'Somebody leaves', [
+    ['Down, then a knock', [...qanun(7, 0, 0.8, 0.1), ...qanun(4, 0.1, 0.7, 0.16), knock(0.24, 0.8, 0.6)], 0.09],
+    ['Two strings down', [...qanun(7, 0, 0.9, 0.1), ...qanun(0, 0.1, 0.7, 0.3)], 0.09],
+  ]),
+  one('message-pop', 'My message appears', [
+    ['Knock and high string', [knock(0, 1.5, 0.7), ...qanun(12, 0.01, 0.7, 0.1)], 0.1], ['Soft drop', [drop(1.15)], 0.1], ['Knock', [knock(0, 1.5)], 0.1],
+  ]),
+  one('count-tick', 'Points counting up (one tick)', [
+    ['Light wood', [knock(0, 1.7)], 0.09], ['Short string', qanun(7, 0, 1, 0.05), 0.09],
+  ]),
+  one('rank-reveal', 'The rank appears', [
+    ['Drum roll and chord', [dum(0, 0.6, 1.15), tak(0.12, 0.6), tak(0.2, 0.7), ...phrase([0, 4, 5, 7], 0.09, 0.28, 0.09, 0.09), ...qanun(0, 0.66, 0.6, 0.8), ...qanun(7, 0.68, 0.7, 0.8), ...qanun(12, 0.7, 1, 0.8), dum(0.66, 0.8, 1.15)], 0.17],
+    ['Slow strings', phrase([0, 7, 12, 16], 0.16, 0, 0.3, 0.8), 0.14],
+  ]),
+  one('project', 'Projects are laid open', [
+    ['Rolled chord', [...qanun(0, 0, 0.7, 0.35), ...qanun(4, 0.045, 0.8, 0.35), ...qanun(7, 0.09, 1, 0.35)], 0.12],
+    ['Two strings and a tap', [...qanun(4, 0, 0.8, 0.1), ...qanun(7, 0.1, 1, 0.3), tak(0.1, 0.5)], 0.12],
+  ]),
+  one('baloot', 'بلوت', [
+    ['Tap and high chord', [dum(0, 0.6, 1.15), tak(0.12, 0.6), ...qanun(7, 0.22, 0.7, 0.4), ...qanun(12, 0.25, 0.9, 0.4), ...qanun(16, 0.28, 0.8, 0.4)], 0.14],
+    ['Strings up', phrase([4, 7, 12], 0.08, 0, 0.2, 0.4), 0.13],
+  ]),
+  one('emote-cheer', 'Emote: clapping', [
+    ['Claps on the drum', [tak(0), tak(0.15, 0.8), tak(0.3), tak(0.375, 0.7), tak(0.45, 1.1)], 0.13],
+    ['Claps and a string', [tak(0), tak(0.14, 0.8), tak(0.28), ...qanun(12, 0.28, 0.8, 0.3)], 0.13],
+  ]),
+  one('emote-fire', 'Emote: fire', [
+    ['Fast run', [...phrase([7, 8, 10, 12], 0.055, 0, 0.055, 0.25), dum(0.165, 0.7, 1.15)], 0.13],
+    ['Drum roll', [tak(0, 0.5), tak(0.06, 0.6), tak(0.12, 0.8), tak(0.18), dum(0.25, 1, 1.15)], 0.13],
+  ]),
+  one('emote-laugh', 'Emote: laughing', [
+    ['Skipping strings', [...qanun(12, 0, 0.9, 0.05), ...qanun(10, 0.1, 0.9, 0.05), ...qanun(12, 0.2, 1, 0.05), ...qanun(10, 0.3, 0.9, 0.05), ...qanun(7, 0.4, 0.9, 0.15)], 0.12],
+    ['Skipping wood', [knock(0, 1.5), knock(0.1, 1.3), knock(0.2, 1.5), knock(0.3, 1.3), knock(0.4, 1.1)], 0.11],
+  ]),
+  one('emote-wow', 'Emote: wow', [
+    ['Up and over', [...qanun(0, 0, 0.7, 0.1), ...qanun(7, 0.1, 0.8, 0.12), ...qanun(12, 0.22, 1, 0.16), ...qanun(10, 0.4, 0.7, 0.3)], 0.12],
+    ['Wide jump', [...qanun(0, 0, 0.8, 0.14), ...qanun(12, 0.15, 1, 0.4)], 0.12],
+  ]),
+  one('emote-sad', 'Emote: sad', [
+    ['Slow steps down', [...qanun(5, 0, 0.9, 0.14), ...qanun(4, 0.18, 0.8, 0.16), ...qanun(0, 0.38, 0.75, 0.4)], 0.11],
+    ['One half step', [...qanun(1, 0, 0.9, 0.16), ...qanun(0, 0.2, 0.8, 0.4)], 0.11],
+  ]),
+  one('emote-grumble', 'Emote: cross', [
+    ['Low strings and drum', [dum(0, 0.6, 0.9), ...qanun(1, 0, 0.9, 0.07), ...qanun(0, 0.12, 0.9, 0.07), ...qanun(1, 0.24, 0.9, 0.07), ...qanun(0, 0.36, 0.9, 0.2), dum(0.36, 0.7, 0.9)], 0.12],
+    ['Two heavy taps', [dum(0, 0.8, 0.9), dum(0.17, 1, 0.8)], 0.13],
+  ]),
+  one('emote-think', 'Emote: thinking', [
+    ['Fingers on wood', [knock(0, 0.85, 0.7), knock(0.13, 0.95, 0.8), knock(0.26, 1.1), ...qanun(5, 0.45, 0.6, 0.25)], 0.1],
+    ['Wood only', [knock(0, 0.85, 0.7), knock(0.13, 0.95, 0.8), knock(0.26, 1.1)], 0.1],
+  ]),
+  one('emote-hurry', 'Emote: hurry up', [
+    ['Quick knocks', [knock(0, 1.1), knock(0.09, 1.1, 0.8), knock(0.24, 1.3), knock(0.33, 1.3, 0.8)], 0.1],
+    ['Quick drum', [tak(0), tak(0.09, 0.8), tak(0.24), tak(0.33, 0.8)], 0.12],
+  ]),
+  one('emote-coffee', 'Emote: coffee', [
+    ['Cups touch', [soft('glass_001', 0, 1), soft('glass_001', 0.17, 1.25, 0.8)], 0.1],
+    ['Cup and string', [soft('glass_001', 0, 1), ...qanun(7, 0.16, 0.8, 0.3)], 0.1],
+  ]),
+  one('emote-love', 'Emote: heart', [
+    ['Three gentle strings', [...qanun(7, 0, 0.7, 0.3), ...qanun(12, 0.13, 0.8, 0.3), ...qanun(16, 0.26, 0.8, 0.35)], 0.1],
+    ['Heartbeat', [dum(0, 0.7, 1.15), dum(0.16, 0.9, 1.15), ...qanun(12, 0.3, 0.5, 0.3)], 0.12],
+  ]),
+  one('emote-win', 'Emote: congratulations', [
+    ['Small celebration', [dum(0, 0.6, 1.15), tak(0.1, 0.6), ...phrase([4, 7, 12], 0.08, 0.1, 0.2, 0.4), tak(0.34, 0.5)], 0.14],
+    ['Strings up', phrase([7, 12, 16], 0.08, 0, 0.2, 0.4), 0.12],
+  ]),
+  one('emote-friendly', 'Emote: hello, fair play', [
+    ['Knock and two strings', [knock(0, 0.95, 0.6), ...qanun(0, 0.02, 0.8, 0.13), ...qanun(4, 0.14, 0.9, 0.3)], 0.11],
+    ['One warm string', qanun(4, 0, 1, 0.35), 0.11],
   ]),
 ];

@@ -6,7 +6,7 @@ export type SignInMethod = 'discord' | 'google' | 'email' | 'password';
 
 /** Fixed codes, so the game can explain them in either language. */
 export type OnlineError =
-  | 'SIGN_IN_REQUIRED' | 'COOLDOWN' | 'RANKED_CLOSED' | 'RANKED_BANNED' | 'NEEDS_CASUAL_MATCHES' | 'IN_MATCH'
+  | 'SIGN_IN_REQUIRED' | 'COOLDOWN' | 'RANKED_CLOSED' | 'RANKED_BANNED' | 'IN_MATCH'
   | 'NOT_FOUND' | 'NOT_ALLOWED' | 'FULL' | 'ENDED' | 'INVALID' | 'LIMIT' | 'USED_BY_OTHER' | 'LAST_METHOD'
   | 'WRONG_CODE' | 'WRONG_PASSWORD' | 'NAME_TAKEN' | 'NOT_CONFIGURED' | 'UNAVAILABLE';
 /** Every answer below is `T & { ok: true }` or this. */

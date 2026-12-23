@@ -80,8 +80,13 @@ export interface RoomContext {
   hostAvatarUrl?: string;
   /** Accounts the host took out. They may not come back. */
   removed: string[];
-  /** Set at quick play tables. `left`: seats whose player left before the match. `skills`: of all four, by seat. */
-  quick: { openedAt: number; left: Seat[]; closing: boolean; skills?: Skill[] } | null;
+  /**
+   * Set at quick play tables. `left`: seats whose player left before the match. `skills`: of all four, by seat.
+   * `late`: accounts that joined after the first round.
+   */
+  quick: { openedAt: number; left: Seat[]; closing: boolean; skills?: Skill[]; late?: string[] } | null;
+  /** The hidden skill (`mu`) of the people who sat here, by account, where it is known. */
+  strength: Record<string, number>;
   isPrivate: boolean;
   password: string | null;
   passwordTries: TokenBucket;

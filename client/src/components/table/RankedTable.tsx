@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { QUICK_EMOTES } from '@kammelhom/engine';
 import type { ClientMatchView, OnlineFailure, PlayerReportReason, Seat } from '@kammelhom/engine';
 import { nameOf, t } from '../../i18n';
 import { Choice, LobbyDialog } from '../lobby/LobbyParts';
+import { EmotePicker } from '../social/EmotePicker';
 import { LABEL, Problem, Spinner, useAction } from '../lobby/OnlineParts';
 
 /** Leaving a ranked or quick play match counts as a defeat, so it is asked first. */
@@ -30,21 +30,10 @@ export const LeaveMatchDialog: React.FC<{ ranked: boolean; onLeave: () => void; 
 );
 
 /** In place of free chat while a ranked match runs: partners could tell each other their cards. */
-export const EmotesOnly: React.FC<{ onSend: (text: string) => void }> = ({ onSend }) => (
-  <div className="p-3 short:py-2 bg-[var(--night-800)] flex flex-col gap-2.5 short:gap-1.5" data-testid="emotes-only">
-    <p className="text-sm font-semibold">{t('الكتابة تفتح بعد نهاية الصكة')}</p>
-    <div className="grid grid-cols-2 gap-2.5 short:gap-1.5 mb-1">
-      {QUICK_EMOTES.map((em) => (
-        <button
-          key={em}
-          type="button"
-          onClick={() => onSend(em)}
-          className="btn-sand min-h-11 px-1.5 rounded-xl text-sm font-bold cursor-pointer"
-        >
-          {t(em)}
-        </button>
-      ))}
-    </div>
+export const EmotesOnly: React.FC<{ onSend: (id: string) => void }> = ({ onSend }) => (
+  <div className="shrink-0 max-h-[70%] overflow-y-auto pt-3 short:pt-2 bg-[var(--night-800)]" data-testid="emotes-only">
+    <p className="px-3 text-sm font-semibold">{t('الكتابة تفتح بعد نهاية الصكة')}</p>
+    <EmotePicker onSend={onSend} />
   </div>
 );
 

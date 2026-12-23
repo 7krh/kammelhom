@@ -1,4 +1,5 @@
 import { t } from '../i18n';
+import { settings } from '../settings';
 import { soundEngine, type PressSound } from './sounds';
 
 /**
@@ -60,7 +61,7 @@ export function installPressFeedback(): void {
     const touch = e.pointerType === 'touch';
     const answer = () => {
       soundEngine.playPress(sound);
-      if (touch) navigator.vibrate?.(10);
+      if (touch && settings().vibration) navigator.vibrate?.(10);
     };
     // Two presses answer on the release instead: the first on an iPhone, where sound is still locked,
     // and one that may only be pushing a list along.

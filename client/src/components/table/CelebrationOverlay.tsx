@@ -1,77 +1,29 @@
-import React, { useEffect, useState } from 'react';
-import { ClientMatchView, teamOf } from '@kammelhom/engine';
+import React, { useEffect } from 'react';
+import { Burst } from '../../animations/Burst';
 import { useMotion } from '../../animations/useMotion';
-import { t } from '../../i18n';
+import { dir, t } from '../../i18n';
 
-interface CelebrationOverlayProps {
-  match: ClientMatchView;
-}
+const SHOW_MS = 1050;
 
-export const CelebrationOverlay: React.FC<CelebrationOverlayProps> = ({
-  match,
-}) => {
-  const [dismissedRound, setDismissedRound] = useState<number>(-1);
-  const summary = match.round?.summary;
-  const roundNum = summary?.roundNumber ?? -1;
-
-  const isKaboot =
-    (match.phase === 'round_over' || match.phase === 'match_over') &&
-    summary?.outcome === 'kaboot' &&
-    dismissedRound !== roundNum;
-
-  const myTeam = teamOf(match.viewerSeat);
-  const weWonKaboot =
-    isKaboot && summary
-      ? myTeam === 'us'
-        ? summary.pointsUs > summary.pointsThem
-        : summary.pointsThem > summary.pointsUs
-      : false;
-
-  const wordRef = useMotion(weWonKaboot ? 'kabootWin' : 'kabootLoss', isKaboot);
-  const sunRaysRef = useMotion<HTMLImageElement>('rays', isKaboot && weWonKaboot);
+/** كبوت: one team took every trick. The scores come right after, or at once with a tap. */
+export const CelebrationOverlay: React.FC<{ won: boolean; onDone: () => void }> = ({ won, onDone }) => {
+  const wordRef = useMotion(won ? 'kabootWin' : 'kabootLoss');
 
   useEffect(() => {
-    if (!isKaboot) return;
-    const id = window.setTimeout(() => setDismissedRound(roundNum), 1650);
+    const id = window.setTimeout(onDone, SHOW_MS);
     return () => window.clearTimeout(id);
-  }, [isKaboot, roundNum]);
-
-  if (!isKaboot) return null;
+  }, []);
 
   return (
     <div
-      onClick={() => setDismissedRound(roundNum)}
-      className="absolute inset-y-0 -inset-x-[2000px] z-50 flex items-center justify-center bg-black/40 cursor-pointer"
+      data-testid="kaboot-overlay"
+      onClick={onDone}
+      className="animate-fade-in absolute inset-y-0 -inset-x-[2000px] z-50 flex items-center justify-center bg-black/55 cursor-pointer"
     >
-      <div className="relative flex items-center justify-center w-[760px] h-[500px]">
-        {weWonKaboot && (
-          <>
-            <img
-              ref={sunRaysRef}
-              src="assets/fx/win-burst.webp"
-              alt=""
-              draggable={false}
-              className="absolute inset-0 w-full h-full object-contain"
-            />
-            <img
-              src="assets/fx/star-glow.webp"
-              alt=""
-              draggable={false}
-              className="absolute top-6 right-12 w-28 h-28 object-contain animate-ping"
-            />
-            <img
-              src="assets/fx/star-glow.webp"
-              alt=""
-              draggable={false}
-              className="absolute bottom-8 left-12 w-24 h-24 object-contain animate-pulse"
-            />
-          </>
-        )}
-
-        <div
-          ref={wordRef}
-          className={`shout relative z-10 text-[190px] ${weWonKaboot ? '' : 'shout-loss'}`}
-        >
+      <div className={`kaboot-band ${won ? 'kaboot-band-won' : ''}`} />
+      <div className="relative">
+        {won && <Burst count={16} from={190} to={520} size={64} delayMs={260} />}
+        <div ref={wordRef} dir={dir()} className={`shout relative text-[210px] ${won ? '' : 'shout-loss'}`}>
           {t('كبوت!')}
         </div>
       </div>

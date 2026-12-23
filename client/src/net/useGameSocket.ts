@@ -20,6 +20,7 @@ import {
   RankedResult,
   Seat,
   Suit,
+  TablePreferences,
   TrickPlay,
   teamOf,
 } from '@kammelhom/engine';
@@ -27,6 +28,8 @@ import { serverUrl } from '../discord/sdk';
 import { createGameAudio } from '../audio/gameAudio';
 import { soundEngine } from '../audio/sounds';
 import type { VoiceActorId } from '../audio/voiceActors';
+import { applySettings } from '../settings';
+import { isHidden } from '../components/social/hidden';
 import { shouldPing } from './chat';
 
 export interface ChatMessage {
@@ -63,7 +66,7 @@ export interface PublicRoomSummary {
   contest?: Contest;
 }
 
-export interface UserPreferences {
+export interface UserPreferences extends Partial<TablePreferences> {
   voiceActor: VoiceActorId;
   sfxEnabled: boolean;
   voiceEnabled: boolean;
@@ -274,7 +277,10 @@ export function useGameSocket(session: string | null, discordInstanceId?: string
     });
 
     socket.on('queue:status', setQueue);
-    socket.on('queue:offer', setOffer);
+    socket.on('queue:offer', (next: QueueOffer | null) => {
+      if (next) soundEngine.playMatchFound();
+      setOffer(next);
+    });
     socket.on('queue:ended', ({ reason, backInQueue }: { reason: keyof typeof QUEUE_ENDED; backInQueue: boolean }) => {
       showToast(reason === 'other_declined' && !backInQueue ? QUEUE_ENDED.declined : QUEUE_ENDED[reason]);
     });
@@ -291,6 +297,7 @@ export function useGameSocket(session: string | null, discordInstanceId?: string
     });
     // The server has seated this player already
     socket.on('quick:start', () => {
+      soundEngine.playMatchFound();
       quickSinceRef.current = null;
       setQuick(null);
     });
@@ -309,7 +316,10 @@ export function useGameSocket(session: string | null, discordInstanceId?: string
     socket.on('room:meta', (incomingMeta: RoomMeta) => {
       const newest = incomingMeta.chat.at(-1);
       const mySeat = incomingMeta.isSpectator ? undefined : mySeatRef.current;
-      if (shouldPing(newest, lastChatIdRef.current, mySeat)) soundEngine.playChatPing();
+      if (newest && isHidden(newest.seat, newest.senderName)) {
+        // Silent too
+      } else if (shouldPing(newest, lastChatIdRef.current, mySeat)) soundEngine.playChatPing();
+      else if (mySeat !== undefined && shouldPing(newest, lastChatIdRef.current, undefined)) soundEngine.playMessagePop();
       lastChatIdRef.current = newest?.id ?? null;
       audioRef.current.onMeta(incomingMeta);
       showHeld();
@@ -357,6 +367,7 @@ export function useGameSocket(session: string | null, discordInstanceId?: string
       if (res.ok && res.account) {
         setAccount(res.account);
         setActiveRoomId(res.activeRoomId ?? null);
+        applySettings(res.account.preferences);
         soundEngine.sfxEnabled = res.account.preferences.sfxEnabled;
         soundEngine.voiceEnabled = res.account.preferences.voiceEnabled;
       }
@@ -367,6 +378,7 @@ export function useGameSocket(session: string | null, discordInstanceId?: string
 
   const updatePreferences = useCallback(
     async (patch: Partial<UserPreferences>) => {
+      applySettings(patch);
       const res = await emitWithAck<{ ok: boolean; account?: UserAccount }>(
         'account:update_prefs',
         patch
@@ -534,8 +546,8 @@ export function useGameSocket(session: string | null, discordInstanceId?: string
     [emitWithAck]
   );
 
-  const sendEmote = useCallback((text: string) => {
-    socketRef.current?.emit('emote:send', text);
+  const sendEmote = useCallback((id: string) => {
+    socketRef.current?.emit('emote:send', id);
   }, []);
 
   /** Null once the search has started. */

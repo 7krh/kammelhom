@@ -90,7 +90,7 @@ export function getCardOrigin(cardId: string): CardPose | null {
 }
 
 /** The VS screen covers the table this long. */
-export const VS_INTRO_MS = 1550;
+export const VS_INTRO_MS = 1350;
 /** Dealing lets the last word of the bidding finish; the first deal of a match waits for the VS screen. */
 const BREATH_MS = 420;
 export const dealStartMs = (dealNumber: number): number => (dealNumber === 1 ? VS_INTRO_MS : BREATH_MS);

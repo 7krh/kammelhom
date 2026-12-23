@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { QUICK_NOBODY_MS, type QuickStatus } from '@kammelhom/engine';
 import { Bot, DoorOpen, Hourglass, Users } from 'lucide-react';
 import type { PublicRoomSummary } from '../../net/useGameSocket';
+import { soundEngine } from '../../audio/sounds';
 import { clock, useNow } from '../../online/text';
 import { t } from '../../i18n';
 import { LobbyDialog, Places } from './LobbyParts';
@@ -25,6 +26,11 @@ export const QuickWaiting: React.FC<{ status: QuickStatus; connected: boolean; o
   const people = Math.min(status.searching, 4);
   const time = status.fillMs ? Math.min(1, (now - status.waitingSince) / status.fillMs) : 0;
   const seats = people + Math.floor((4 - people) * time);
+  const seatsBefore = useRef(seats);
+  useEffect(() => {
+    if (seats > seatsBefore.current) soundEngine.playSeatTaken();
+    seatsBefore.current = seats;
+  }, [seats]);
   return (
     <div
       data-testid="quick-waiting"

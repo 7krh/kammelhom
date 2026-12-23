@@ -1,16 +1,18 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
 import {
   ClientMatchView,
   Contest,
   SUIT_SYMBOLS,
+  type Seat,
+  type SeatPlayer,
   teamOf,
 } from '@kammelhom/engine';
 import {
-  ArrowUp,
   Flag,
   LogOut,
   MessageSquare,
   MessageSquareWarning,
+  Settings,
   Share2,
   Trophy,
   Volume2,
@@ -19,6 +21,9 @@ import {
 } from 'lucide-react';
 import { ChatMessage, SpectatorInfo } from '../../net/useGameSocket';
 import { dir, t } from '../../i18n';
+import { ChatComposer } from '../social/ChatComposer';
+import { ChatList } from '../social/ChatList';
+import { ChatPeople } from '../social/ChatPeople';
 import { Leaving } from '../modals/Leaving';
 import { useDialog } from '../modals/useDialog';
 import { EmotesOnly } from './RankedTable';
@@ -32,7 +37,7 @@ interface TableTopbarProps {
   muted: boolean;
   unreadChatCount: number;
   onToggleMute: () => void;
-  onReport: () => void;
+  onSettings: () => void;
   onOpenScoreboard: () => void;
   onOpenDrawer: () => void;
   onLeave: () => void;
@@ -45,11 +50,13 @@ const TopbarButton: React.FC<{
   label: string;
   onClick: () => void;
   testId?: string;
+  sound?: 'open';
   children: React.ReactNode;
-}> = ({ label, onClick, testId, children }) => (
+}> = ({ label, onClick, testId, sound, children }) => (
   <button
     type="button"
     data-testid={testId}
+    data-sound={sound}
     onClick={onClick}
     className="btn-sand relative -mt-1.5 h-[136px] w-[138px] land:h-[146px] land:w-[190px] rounded-2xl flex flex-col items-center justify-center cursor-pointer"
   >
@@ -73,7 +80,7 @@ export const TableTopbar: React.FC<TableTopbarProps> = ({
   muted,
   unreadChatCount,
   onToggleMute,
-  onReport,
+  onSettings,
   onOpenScoreboard,
   onOpenDrawer,
   onLeave,
@@ -194,8 +201,8 @@ export const TableTopbar: React.FC<TableTopbarProps> = ({
         </button>
 
         <div dir={dir()} className="flex flex-row-reverse gap-4">
-          <TopbarButton label={t('بلاغ')} testId="topbar-report" onClick={onReport}>
-            <MessageSquareWarning className="h-14 w-14" />
+          <TopbarButton label={t('إعدادات')} testId="topbar-settings" sound="open" onClick={onSettings}>
+            <Settings className="h-14 w-14" />
           </TopbarButton>
           <TopbarButton label={t('دردشة')} testId="phone-chat-btn" onClick={onOpenDrawer}>
             <MessageSquare className="h-14 w-14" />
@@ -215,13 +222,16 @@ interface PhoneChatSheetProps {
   open: boolean;
   roomId: string;
   chat: ChatMessage[];
+  players: Record<Seat, SeatPlayer>;
+  /** Absent for spectators. */
+  me?: Seat;
   spectators: SpectatorInfo[];
   contest?: Contest;
   /** Emotes instead of writing, during a ranked match. */
   emotesOnly: boolean;
   onShare: () => void;
   onSendChat: (text: string) => void;
-  onSendEmote: (text: string) => void;
+  onSendEmote: (id: string) => void;
   onReportProblem: () => void;
   /** Absent when there is nobody to report. */
   onReportPlayer?: () => void;
@@ -236,6 +246,8 @@ export const PhoneChatSheet: React.FC<PhoneChatSheetProps> = ({
   open,
   roomId,
   chat,
+  players,
+  me,
   spectators,
   contest,
   emotesOnly,
@@ -246,25 +258,7 @@ export const PhoneChatSheet: React.FC<PhoneChatSheetProps> = ({
   onReportPlayer,
   onClose,
 }) => {
-  const [input, setInput] = useState('');
-  const listRef = useRef<HTMLDivElement | null>(null);
   const dialog = useDialog(open, onClose);
-
-  useEffect(() => {
-    if (!open) return;
-    const el = listRef.current;
-    if (el) {
-      el.scrollTop = el.scrollHeight;
-    }
-  }, [open, chat.length]);
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const clean = input.trim();
-    if (!clean) return;
-    onSendChat(clean);
-    setInput('');
-  };
 
   return (
     <Leaving>{open && (
@@ -278,14 +272,14 @@ export const PhoneChatSheet: React.FC<PhoneChatSheetProps> = ({
         {...dialog}
         aria-label={t('الدردشة')}
         onClick={(e) => e.stopPropagation()}
-        className="animate-drawer w-[86vw] max-w-sm h-full bg-[var(--night-700)] border-e-3 border-[var(--line)] flex flex-col text-[var(--night-ink)] outline-none"
+        className="animate-drawer w-[88vw] max-w-sm short:max-w-xl h-full bg-[var(--night-700)] border-e-3 border-[var(--line)] flex flex-col text-[var(--night-ink)] outline-none"
         style={{
           paddingTop: 'env(safe-area-inset-top, 0px)',
           paddingBottom: 'env(safe-area-inset-bottom, 0px)',
         }}
       >
         {/* Header */}
-        <div className="ps-4 pe-3 py-3 bg-[var(--night-800)] flex items-center justify-between gap-2">
+        <div className="shrink-0 ps-4 pe-3 py-3 short:py-1.5 bg-[var(--night-800)] flex items-center justify-between gap-2">
           <div>
             <div className="text-base font-bold text-white">{t('الدردشة')}</div>
             <div className="text-sm font-semibold">
@@ -322,7 +316,8 @@ export const PhoneChatSheet: React.FC<PhoneChatSheetProps> = ({
           </div>
         </div>
 
-        <div className="px-2 flex border-b-2 border-[var(--line)] text-sm font-bold">
+        <div className="shrink-0 short:flex short:overflow-x-auto short:border-b-2 border-[var(--line)]">
+        <div className="shrink-0 px-2 flex border-b-2 short:border-b-0 border-[var(--line)] text-sm font-bold">
           <button
             type="button"
             data-testid="table-report"
@@ -345,75 +340,13 @@ export const PhoneChatSheet: React.FC<PhoneChatSheetProps> = ({
           )}
         </div>
 
-        {/* Spectators strip if any */}
-        {spectators.length > 0 && (
-          <div className="px-4 py-2 bg-black/20 flex items-center gap-2 overflow-x-auto text-sm font-semibold">
-            <span className="shrink-0">{t('المشاهدون:')}</span>
-            {spectators.map((sp) => (
-              <span key={sp.id} className="bg-black/30 rounded-full px-2.5 py-0.5 shrink-0">
-                {sp.name}
-              </span>
-            ))}
-          </div>
-        )}
-
-        {/* Messages */}
-        <div
-          ref={listRef}
-          data-testid="phone-chat-list"
-          className="flex-1 overflow-y-auto p-3.5 flex flex-col gap-2 text-base"
-        >
-          {chat.length === 0 ? (
-            <div className="text-center my-auto text-base font-semibold">
-              {t('لا توجد رسائل بعد')}
-            </div>
-          ) : (
-            chat.map((m) => (
-              <div
-                key={m.id}
-                dir={m.isSystem ? undefined : 'auto'}
-                className={
-                  m.isSystem
-                    ? 'animate-fade-in text-sm text-center opacity-80 py-1 px-3'
-                    : 'animate-fade-in bg-[var(--night-500)] border-2 border-[var(--line)] rounded-xl px-3.5 py-2 leading-relaxed break-words'
-                }
-              >
-                {!m.isSystem && (
-                  <span className="font-bold text-[#ffd56b] me-1.5">{m.seat === undefined ? t(m.senderName) : m.senderName}:</span>
-                )}
-                <span>{m.isSystem ? t(m.text) : m.text}</span>
-              </div>
-            ))
-          )}
+        <ChatPeople players={players} spectators={spectators} me={me} />
         </div>
-
-        {/* Input */}
+        <ChatList chat={chat} players={players} spectators={spectators} me={me} />
         {emotesOnly ? (
           <EmotesOnly onSend={onSendEmote} />
         ) : (
-          <form
-            onSubmit={handleSubmit}
-            className="p-3 bg-[var(--night-800)] flex items-center gap-2"
-          >
-            <input
-              type="text"
-              data-testid="phone-chat-input"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder={t('اكتب رسالتك...')}
-              maxLength={140}
-              className="flex-1 min-w-0 h-11 rounded-xl bg-[var(--night-900)] border-2 border-[var(--line)] focus:border-[#eab43c] outline-none px-3 text-base text-white placeholder:text-[#a8967a] select-text"
-            />
-            <button
-              type="submit"
-              data-testid="phone-chat-send"
-              disabled={!input.trim()}
-              className="btn-gold w-11 h-11 rounded-xl flex items-center justify-center cursor-pointer shrink-0"
-              aria-label={t('إرسال')}
-            >
-              <ArrowUp className="w-5 h-5" />
-            </button>
-          </form>
+          <ChatComposer onSendChat={onSendChat} onSendEmote={me === undefined ? undefined : onSendEmote} />
         )}
       </div>
     </div>

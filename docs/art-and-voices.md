@@ -45,7 +45,11 @@ Voice clips stay out of the repository, so do not add them to a pull request. A 
 
 ## Sounds
 
-The card sounds are finished and stay as they are. For the others, `npm run sounds` plays each one. Send WAV files.
+The card sounds are finished and stay as they are, and nothing else plays over them. For the others, `npm run sounds`
+plays each one in its moment, with other versions to choose from. Send WAV files (mono, 44.1 kHz, 16 bit).
+
+New sounds should sound like one family: warm, short and soft, made of wood, a plucked string in Hijaz and a hand drum.
+No beeps. The recipes are in `client/src/dev/soundSlots.ts`.
 
 ## Whose work is it?
 

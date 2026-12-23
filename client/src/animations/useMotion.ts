@@ -1,4 +1,14 @@
 import { useEffect, useRef } from 'react';
+import { settings, useSettings } from '../settings';
+
+/** The player, or their device, asked for no big effects. */
+export const isCalm = (): boolean =>
+  settings().motion === 'calm' || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+export function useCalm(): boolean {
+  useSettings();
+  return isCalm();
+}
 
 interface Motion {
   ms: number;
@@ -21,7 +31,7 @@ const MOTIONS = {
     ],
   },
   kabootWin: {
-    ms: 1300,
+    ms: 1000,
     easing: SPRING,
     frames: [
       { opacity: 0, transform: 'translateY(90px) scale(0.5)' },
@@ -31,29 +41,13 @@ const MOTIONS = {
     ],
   },
   kabootLoss: {
-    ms: 1200,
+    ms: 1000,
     easing: 'ease-in',
     frames: [
       { opacity: 0, transform: 'translateY(-120px)' },
       { opacity: 1, transform: 'translateY(0) rotate(0deg)', offset: 0.35 },
       { opacity: 1, transform: 'translateY(6px) rotate(-4deg)', offset: 0.6 },
       { opacity: 0.9, transform: 'translateY(10px) rotate(-4deg)' },
-    ],
-  },
-  rays: {
-    ms: 1000,
-    easing: 'ease-out',
-    frames: [
-      { opacity: 0, transform: 'scale(0.3)' },
-      { opacity: 0.9, transform: 'scale(1.05)' },
-    ],
-  },
-  resultIn: {
-    ms: 600,
-    easing: SPRING,
-    frames: [
-      { opacity: 0, transform: 'translateY(28px) scale(0.8)' },
-      { opacity: 1, transform: 'none' },
     ],
   },
 } satisfies Record<string, Motion>;
@@ -72,7 +66,7 @@ export function useMotion<T extends HTMLElement = HTMLDivElement>(
     const el = ref.current;
     if (!el || !active || typeof el.animate !== 'function') return;
     const m: Motion = MOTIONS[name];
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduced = isCalm();
     if (reduced && m.loop) return;
     const anim = el.animate(m.frames, {
       duration: reduced ? 1 : m.ms / speed,

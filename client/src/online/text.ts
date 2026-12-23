@@ -85,8 +85,6 @@ export function explain({ code, retryAt, tooFast }: Failure): string {
       return t('اللعب التنافسي مقفل الحين');
     case 'RANKED_BANNED':
       return t('حسابك ممنوع من اللعب التنافسي');
-    case 'NEEDS_CASUAL_MATCHES':
-      return t('كمّل كم صكة عادية أول، وبعدها يفتح لك التنافسي');
     case 'IN_MATCH':
       return t('عندك صكة ما خلصت، كمّلها أول');
     case 'NOT_FOUND':

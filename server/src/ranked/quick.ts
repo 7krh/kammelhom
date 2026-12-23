@@ -9,6 +9,7 @@ import {
   emptyQuick,
   isQuickIdle,
   joinQuick,
+  joinRunning,
   leaveQuick,
   lostConnection,
   movedTo,
@@ -17,6 +18,7 @@ import {
   quickStatusFor,
   skillOf,
   type Opening,
+  type OpenTable,
   type QuickStart,
   type QuickState,
 } from './quickState.js';
@@ -100,6 +102,17 @@ export class Quick extends SharedQueue<QuickState> {
   async putBack(roomId: string, present: string[], absent: string[]): Promise<void> {
     await this.change((q) => putBack(q, roomId, present, absent, Date.now()));
     this.look();
+  }
+
+  /** Matches of this server with a seat for one more player. */
+  async offerSeats(tables: OpenTable[]): Promise<void> {
+    await this.change((q) => joinRunning(q, tables, Date.now()));
+  }
+
+  /** The strength of a player this table was found for, or null for anyone else. */
+  async invited(userId: string, roomId: string): Promise<Skill | null> {
+    const start = (await this.read()).q.starts.find((s) => s.roomId === roomId && s.player.userId === userId);
+    return start ? skillOf(start.player) : null;
   }
 
   protected async lookOnce(): Promise<void> {

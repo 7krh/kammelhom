@@ -113,6 +113,7 @@ export function registerGameHandlers(on: Listen, socket: Connection, rooms: Room
     ctx.contestRecorded = false;
     ctx.starters = ctx.contest ? humansBySeat(ctx) : {};
     ctx.leftSeats.clear();
+    if (ctx.quick) ctx.quick.late = [];
     ctx.state.settings.enableDeckCut = false;
     // Each match gets its own secret seed; the previous one has been revealed.
     if (ctx.state.phase === 'match_over') ctx.shuffle = new MatchShuffle();

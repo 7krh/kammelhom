@@ -40,12 +40,23 @@ export interface QuickStart {
   player: QuickEntry;
 }
 
+/** A running match where a computer would give its seat to a person now. */
+export interface OpenTable {
+  roomId: string;
+  /** How strong the people there are. */
+  mu: number;
+  /** Accounts that sit there or left. */
+  closedTo: string[];
+}
+
 export const QUICK = {
   /** How far apart players may be at first, and how much more every second. After `fillMs` it does not matter. */
   range: 250,
   rangePerSec: 40,
   /** After this long computers take the seats that are still empty. */
   fillMs: QUICK_FILL_MS,
+  /** Whoever searches alone this long may get a seat in a running match. */
+  aloneMs: 2000,
   /** How long a player without a connection keeps their place. */
   graceMs: 20_000,
   /** Only players seen this recently get a table. */
@@ -104,6 +115,13 @@ export function lostConnection(q: QuickState, userId: string, socketId: string, 
 export const skillOf = (p: QuickEntry): Skill => p.skill ?? QUICK_START;
 
 const fillAfter = (p: QuickEntry): number => QUICK.fillMs * (p.patience ?? 1);
+const isLate = (p: QuickEntry, now: number): boolean => now - p.since >= fillAfter(p);
+const rangeOf = (p: QuickEntry, now: number): number =>
+  isLate(p, now) ? Infinity : QUICK.range + (QUICK.rangePerSec * (now - p.since)) / 1000;
+
+/** Those who are there and wait, longest wait first. */
+const readyIn = (q: QuickState, now: number): QuickEntry[] =>
+  q.waiting.filter((p) => now - p.seenAt < QUICK.presentMs).sort((a, b) => a.since - b.since);
 
 /** Partners sit opposite each other: of the three ways to pair four players, the most even one. */
 function evenTeams([a, b, c, d]: QuickEntry[]): QuickEntry[] {
@@ -116,11 +134,9 @@ function evenTeams([a, b, c, d]: QuickEntry[]): QuickEntry[] {
 function nextTable(ready: QuickEntry[], now: number): QuickEntry[] | null {
   for (const first of ready) {
     const gap = (p: QuickEntry) => Math.abs(skillOf(p).mu - skillOf(first).mu);
-    const waited = now - first.since;
-    const isLate = waited >= fillAfter(first);
-    const range = isLate ? Infinity : QUICK.range + (QUICK.rangePerSec * waited) / 1000;
+    const range = rangeOf(first, now);
     const others = ready.filter((p) => p !== first && gap(p) <= range).sort((a, b) => gap(a) - gap(b)).slice(0, 3);
-    if (others.length < 3 && !isLate) continue;
+    if (others.length < 3 && !isLate(first, now)) continue;
     const table = [first, ...others];
     for (const p of table) ready.splice(ready.indexOf(p), 1);
     return table.length === 4 ? evenTeams(table) : table;
@@ -142,11 +158,27 @@ export function advanceQuick(q: QuickState, now: number, here: { userId: string;
   q.waiting = q.waiting.filter((p) => now - p.seenAt < QUICK.graceMs);
 
   const made: Opening[] = [];
-  const ready = q.waiting.filter((p) => now - p.seenAt < QUICK.presentMs).sort((a, b) => a.since - b.since);
+  const ready = readyIn(q, now);
   for (let players; (players = nextTable(ready, now)); ) made.push({ roomId: quickRoomId(now), at: now, players });
   q.opening.push(...made);
   q.waiting = q.waiting.filter((p) => !made.some((o) => o.players.includes(p)));
   return made;
+}
+
+/**
+ * Sends whoever searches alone to the running match nearest to their strength. Several players get a new table
+ * together, and so does one who waited long enough. If the seat is taken by then, they wait again.
+ */
+export function joinRunning(q: QuickState, tables: OpenTable[], now: number): void {
+  const [player, ...others] = readyIn(q, now);
+  if (!player || others.length > 0 || now - player.since < QUICK.aloneMs || isLate(player, now)) return;
+  const gap = (t: OpenTable) => Math.abs(t.mu - skillOf(player).mu);
+  const [table] = tables
+    .filter((t) => !t.closedTo.includes(player.userId) && gap(t) <= rangeOf(player, now))
+    .sort((a, b) => gap(a) - gap(b));
+  if (!table) return;
+  q.waiting = q.waiting.filter((p) => p !== player);
+  q.starts.push({ id: randomUUID(), roomId: table.roomId, at: now, player });
 }
 
 /** The table exists: its players may sit down. False if it was given up in the meantime. */

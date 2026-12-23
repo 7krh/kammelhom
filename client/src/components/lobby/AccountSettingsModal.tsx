@@ -1,19 +1,41 @@
 import React, { Suspense, lazy, useState } from 'react';
-import type { Me } from '@kammelhom/engine';
-import { Check, MessageSquareWarning, Volume2 } from 'lucide-react';
-import { BALOOT_VOICE_ACTORS, VoiceActorId } from '../../audio/voiceActors';
+import { DEFAULT_TABLE_PREFERENCES, type Me } from '@kammelhom/engine';
+import { CircleUserRound, MessageSquareWarning, Palette, RotateCcw, Smile, Spade, Volume2 } from 'lucide-react';
 import { soundEngine } from '../../audio/sounds';
 import { UserAccount, UserPreferences } from '../../net/useGameSocket';
 import { t } from '../../i18n';
+import { LookSettings } from '../settings/LookSettings';
+import { PlaySettings } from '../settings/PlaySettings';
+import { SocialSettings } from '../settings/SocialSettings';
+import { SoundSettings } from '../settings/SoundSettings';
 import { Avatar, Choice, LobbyDialog, SiteLinks } from './LobbyParts';
+import '../../styles/settings.css';
 
 const AccountPanel = lazy(() => import('../account/AccountPanel'));
 
-const voiceName = (voice: VoiceActorId) => t('صوت {0}', BALOOT_VOICE_ACTORS.indexOf(voice) + 1);
+const SECTIONS = [
+  ['sound', 'الصوت', Volume2],
+  ['play', 'اللعب', Spade],
+  ['look', 'الشكل', Palette],
+  ['social', 'التعابير', Smile],
+  ['account', 'الحساب', CircleUserRound],
+] as const;
+export type SettingsSection = (typeof SECTIONS)[number][0];
+
+/** Everything on these pages except the player's voice. */
+const DEFAULTS: Partial<UserPreferences> = {
+  ...DEFAULT_TABLE_PREFERENCES,
+  sfxEnabled: true,
+  voiceEnabled: true,
+  biddingPredetermination: true,
+  sawaConfirmation: true,
+};
 
 interface AccountSettingsModalProps {
-  /** Which half to show first. */
-  tab: 'account' | 'settings';
+  section: SettingsSection;
+  onSection: (section: SettingsSection) => void;
+  /** Set at the table, where the account is out of reach. */
+  table?: { myTurn: boolean };
   me: Me | null;
   inDiscord: boolean;
   onReloadMe: () => void;
@@ -25,33 +47,11 @@ interface AccountSettingsModalProps {
   onClose: () => void;
 }
 
-const heading = 'text-sm font-bold text-[#d9c7a4] mb-1.5';
-
-const Switch: React.FC<{
-  testId: string;
-  label: string;
-  on: boolean;
-  onChange: (on: boolean) => void;
-}> = ({ testId, label, on, onChange }) => (
-  <button
-    type="button"
-    role="switch"
-    aria-checked={on}
-    data-testid={testId}
-    onClick={() => onChange(!on)}
-    className="lobby-switch w-full h-12 flex items-center justify-between rounded-lg text-base font-bold cursor-pointer border-b border-[var(--night-400)] last:border-0"
-  >
-    {label}
-    <span
-      className={`w-13 h-8 p-[3px] rounded-full border-2 border-[var(--line)] transition-colors ${on ? 'bg-[#e3ac36]' : 'bg-[var(--night-900)]'}`}
-    >
-      <span className={`block w-[22px] h-[22px] rounded-full transition-[translate,background-color] duration-200 ease-out ${on ? 'bg-[#f8ebcf] translate-x-5 rtl:-translate-x-5' : 'bg-[#a8977d]'}`} />
-    </span>
-  </button>
-);
-
+/** The one settings window, for the menu and for the table. */
 const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
-  tab: firstTab,
+  section,
+  onSection,
+  table,
   me,
   inDiscord,
   onReloadMe,
@@ -62,18 +62,28 @@ const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
   onUpdatePrefs,
   onClose,
 }) => {
-  const [tab, setTab] = useState(firstTab);
-  const displayName = me?.name || t(account?.displayName || fallbackName || 'لاعب');
-  const avatarUrl = me?.avatarUrl || account?.avatarUrl || fallbackAvatarUrl;
-  const prefs: UserPreferences = account?.preferences ?? {
+  const [resetting, setResetting] = useState(false);
+  /** Changed here, before the server has answered. */
+  const [changed, setChanged] = useState<Partial<UserPreferences>>({});
+  const prefs: UserPreferences = {
     voiceActor: 'voice-1',
     sfxEnabled: true,
     voiceEnabled: true,
     defaultRuleMode: 'qayd',
     defaultTurnTimeoutSec: 15,
+    ...account?.preferences,
+    ...changed,
   };
-  const stats = account?.stats ?? { played: 0, wins: 0, losses: 0 };
+  const save = (patch: Partial<UserPreferences>) => {
+    setChanged((before) => ({ ...before, ...patch }));
+    if (patch.sfxEnabled !== undefined) soundEngine.sfxEnabled = patch.sfxEnabled;
+    if (patch.voiceEnabled !== undefined) soundEngine.voiceEnabled = patch.voiceEnabled;
+    onUpdatePrefs(patch);
+  };
 
+  const displayName = me?.name || t(account?.displayName || fallbackName || 'لاعب');
+  const avatarUrl = me?.avatarUrl || account?.avatarUrl || fallbackAvatarUrl;
+  const stats = account?.stats ?? { played: 0, wins: 0, losses: 0 };
   const statCells = [
     [t('لعب'), stats.played],
     [t('فوز'), stats.wins],
@@ -82,132 +92,122 @@ const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
 
   return (
     <LobbyDialog
-      title={t('الحساب والإعدادات')}
+      title={
+        <>
+          {t('الإعدادات')}
+          {table?.myTurn && (
+            <span role="status" data-testid="settings-my-turn" className="animate-pop-in ms-1 px-2.5 py-0.5 rounded-lg border-2 border-[var(--line)] bg-[#e3ac36] text-sm text-[#2c1e04]">
+              {t('دورك الحين')}
+            </span>
+          )}
+        </>
+      }
       testId="account-settings-modal"
       backdropTestId="account-settings-backdrop"
-      maxWidth="max-w-md"
+      maxWidth={`settings-panel max-w-2xl ${table ? 'settings-at-table short:max-w-xl' : ''}`}
       onClose={onClose}
     >
-      <div className="flex flex-col gap-5">
-        <div className="flex items-center gap-3">
-          <Avatar name={displayName} url={avatarUrl} className="w-14 h-14 text-xl" />
-          <div className="flex-1 min-w-0 text-base font-bold truncate">{displayName}</div>
-          <dl className="flex gap-4 text-center shrink-0">
-            {statCells.map(([label, value]) => (
-              <div key={label} className="flex flex-col-reverse">
-                <dt className="text-xs font-semibold text-[#d9c7a4]">{label}</dt>
-                <dd className="text-lg font-bold leading-tight">{value}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-
-        <div className="lobby-tabs">
-          <Choice data-testid="settings-tab" selected={tab === 'settings'} onClick={() => setTab('settings')}>
-            {t('الإعدادات')}
+      <nav className="settings-nav" aria-label={t('الإعدادات')}>
+        {SECTIONS.filter(([id]) => id !== 'account' || !table).map(([id, label, Icon]) => (
+          <Choice
+            key={id}
+            data-testid={id === 'account' ? 'account-tab' : `settings-${id}`}
+            selected={section === id}
+            onClick={(e) => {
+              e.currentTarget.closest('.lobby-scroll')!.scrollTop = 0;
+              setResetting(false);
+              onSection(id);
+            }}
+            className="max-sm:flex-col max-sm:gap-0.5 max-sm:py-1.5 max-sm:text-xs sm:justify-start sm:gap-2.5 sm:px-3 sm:text-base"
+          >
+            <Icon className="w-5 h-5 shrink-0" />
+            {t(label)}
           </Choice>
-          <Choice data-testid="account-tab" selected={tab === 'account'} onClick={() => setTab('account')}>
-            {t('الحساب')}
-          </Choice>
-        </div>
+        ))}
+      </nav>
 
-        {tab === 'account' ? (
-          me ? (
-            <Suspense fallback={<p className="py-8 text-center font-semibold">{t('جاري التحميل...')}</p>}>
-              <AccountPanel me={me} inDiscord={inDiscord} onChanged={onReloadMe} />
-            </Suspense>
-          ) : (
-            <div role="alert" className="py-6 flex flex-col items-center gap-4 text-center font-semibold">
-              {t('ما قدرنا نجيب بيانات حسابك')}
-              <button type="button" onClick={onReloadMe} className="btn-sand h-11 px-5 rounded-xl text-sm font-bold cursor-pointer">
-                {t('حاول مرة ثانية')}
-              </button>
-            </div>
-          )
-        ) : (
+      <div key={section} className="lobby-in min-w-0 p-4 sm:p-5 flex flex-col gap-5">
+        {section === 'sound' && <SoundSettings prefs={prefs} onSave={save} />}
+        {section === 'play' && <PlaySettings prefs={prefs} onSave={save} />}
+        {section === 'look' && <LookSettings onSave={save} />}
+        {section === 'social' && <SocialSettings prefs={prefs} onSave={save} />}
+
+        {section === 'account' ? (
           <>
-            <div role="group" aria-label={t('صوتك في اللعب')}>
-              <h3 className={heading}>{t('صوتك في اللعب')}</h3>
-              <div className="grid grid-cols-2 gap-2">
-                {BALOOT_VOICE_ACTORS.map((actor) => {
-                  const selected = prefs.voiceActor === actor;
-                  return (
-                    <div
-                      key={actor}
-                      data-selected={selected}
-                      className="lobby-choice flex items-center rounded-xl text-sm font-bold"
-                    >
-                      <button
-                        type="button"
-                        data-testid={`voice-select-${actor}`}
-                        aria-pressed={selected}
-                        onClick={() => {
-                          onUpdatePrefs({ voiceActor: actor });
-                          soundEngine.previewVoice(actor);
-                        }}
-                        className="lobby-switch flex-1 h-11 ps-3 rounded-xl flex items-center gap-2 cursor-pointer"
-                      >
-                        {selected && <Check className="w-4 h-4" />}
-                        {voiceName(actor)}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => soundEngine.previewVoice(actor)}
-                        className="lobby-switch w-11 h-11 rounded-xl flex items-center justify-center cursor-pointer shrink-0"
-                        aria-label={`${t('اسمع')} ${voiceName(actor)}`}
-                      >
-                        <Volume2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  );
-                })}
+            <div className="flex items-center gap-3">
+              <Avatar name={displayName} url={avatarUrl} className="w-14 h-14 text-xl" />
+              <div className="flex-1 min-w-0 text-base font-bold truncate">{displayName}</div>
+              <dl className="flex gap-4 text-center shrink-0">
+                {statCells.map(([label, value]) => (
+                  <div key={label} className="flex flex-col-reverse">
+                    <dt className="text-xs font-semibold text-[#d9c7a4]">{label}</dt>
+                    <dd className="text-lg font-bold leading-tight">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+            {me ? (
+              <Suspense fallback={<p className="py-8 text-center font-semibold">{t('جاري التحميل...')}</p>}>
+                <AccountPanel me={me} inDiscord={inDiscord} onChanged={onReloadMe} />
+              </Suspense>
+            ) : (
+              <div role="alert" className="py-6 flex flex-col items-center gap-4 text-center font-semibold">
+                {t('ما قدرنا نجيب بيانات حسابك')}
+                <button type="button" onClick={onReloadMe} className="btn-sand h-11 px-5 rounded-xl text-sm font-bold cursor-pointer">
+                  {t('حاول مرة ثانية')}
+                </button>
               </div>
-            </div>
-
-            <div>
-              <h3 className={heading}>{t('الصوتيات')}</h3>
-              <Switch
-                testId="pref-sfx-toggle"
-                label={t('المؤثرات')}
-                on={prefs.sfxEnabled}
-                onChange={(sfxEnabled) => onUpdatePrefs({ sfxEnabled })}
-              />
-              <Switch
-                testId="pref-voice-toggle"
-                label={t('الأصوات')}
-                on={prefs.voiceEnabled}
-                onChange={(voiceEnabled) => onUpdatePrefs({ voiceEnabled })}
-              />
-            </div>
-
-            <div>
-              <h3 className={heading}>{t('خيارات اللعب')}</h3>
-              <Switch
-                testId="pref-bidding-predet-toggle"
-                label={t('شراء مسبق')}
-                on={prefs.biddingPredetermination ?? false}
-                onChange={(biddingPredetermination) => onUpdatePrefs({ biddingPredetermination })}
-              />
-              <Switch
-                testId="pref-sawa-confirm-toggle"
-                label={t('تأكيد السوا')}
-                on={prefs.sawaConfirmation ?? true}
-                onChange={(sawaConfirmation) => onUpdatePrefs({ sawaConfirmation })}
-              />
-            </div>
-
-            <button
-              type="button"
-              data-testid="settings-report"
-              onClick={onReport}
-              className="btn-sand h-12 mb-1 rounded-xl text-base font-bold flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <MessageSquareWarning className="w-5 h-5" />
-              {t('بلاغ أو اقتراح')}
-            </button>
+            )}
+            {!inDiscord && <SiteLinks className="-my-2 text-[#d9c7a4]" />}
           </>
+        ) : (
+          <div className="mt-auto pt-3 border-t-2 border-[var(--line)]">
+            {resetting ? (
+              <div role="group" aria-labelledby="reset-question" className="flex flex-col gap-3">
+                <p id="reset-question" className="text-base font-bold leading-snug">
+                  {t('ترجع كل الإعدادات مثل أول؟ حسابك وصوتك ما يتغيرون.')}
+                </p>
+                <div className="grid grid-cols-2 gap-2.5 mb-1">
+                  <button type="button" autoFocus onClick={() => setResetting(false)} className="btn-sand h-12 rounded-xl text-base font-bold cursor-pointer">
+                    {t('إلغاء')}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="settings-reset-yes"
+                    onClick={() => {
+                      save(DEFAULTS);
+                      setResetting(false);
+                    }}
+                    className="btn-gold h-12 rounded-xl text-base font-bold cursor-pointer"
+                  >
+                    {t('رجّعها')}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="-mx-2 flex flex-wrap justify-between text-sm font-bold">
+                <button
+                  type="button"
+                  data-testid="settings-report"
+                  onClick={onReport}
+                  className="lobby-quiet min-h-11 px-2 rounded-lg flex items-center gap-1.5 cursor-pointer"
+                >
+                  <MessageSquareWarning className="w-4 h-4 shrink-0" />
+                  {t('بلاغ أو اقتراح')}
+                </button>
+                <button
+                  type="button"
+                  data-testid="settings-reset"
+                  onClick={() => setResetting(true)}
+                  className="lobby-quiet min-h-11 px-2 rounded-lg flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RotateCcw className="w-4 h-4 shrink-0" />
+                  {t('الإعدادات الأصلية')}
+                </button>
+              </div>
+            )}
+          </div>
         )}
-        {!inDiscord && <SiteLinks className="-my-2 text-[#d9c7a4]" />}
       </div>
     </LobbyDialog>
   );

@@ -1,15 +1,19 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { preloadCoreCardAssets } from './components/cards/cardAssets';
+import { preloadCoreCardAssets, rugUrl } from './components/cards/cardAssets';
 import { DiscordIdentity, initDiscordIdentity, isDevInDiscord, realGameInDiscord } from './discord/sdk';
 import { useGameSocket } from './net/useGameSocket';
+import type { SettingsSection } from './components/lobby/AccountSettingsModal';
 import { DiscordOnlyGate } from './components/lobby/DiscordOnlyGate';
 import { LobbyDialog } from './components/lobby/LobbyParts';
 import { LobbyScreen, type LobbyPage } from './components/lobby/LobbyScreen';
 import { ErrorBoundary } from './components/report/ErrorBoundary';
 import type { GameTable as GameTableType } from './components/table/GameTable';
+import { turnSeatOf } from './gameplay/turn';
 import { dir, t, useLang } from './i18n';
 import { setApiToken, useMe } from './online/api';
 
+const AccountSettingsModal = lazy(() => import('./components/lobby/AccountSettingsModal'));
+const ReportDialog = lazy(() => import('./components/report/ReportDialog'));
 const OfferDialog = lazy(() => import('./components/ranked/QueueLayer').then((m) => ({ default: m.OfferDialog })));
 const ResultDialog = lazy(() => import('./components/ranked/QueueLayer').then((m) => ({ default: m.ResultDialog })));
 
@@ -54,6 +58,9 @@ const Game: React.FC = () => {
   const { me, reload: reloadMe } = useMe(Boolean(identity && !identity.discordOnlyBlocked));
   const [invite, setInvite] = useState(() => sessionStorage.getItem(INVITE));
   const [page, setPage] = useState<LobbyPage>('home');
+  /** Kept outside the menu and the table, so it stays open when the language changes. */
+  const [settingsAt, setSettingsAt] = useState<SettingsSection | null>(null);
+  const [reporting, setReporting] = useState(false);
   const [devSignIn, setDevSignIn] = useState(signInResult === 'needed');
   const [usedByOther, setUsedByOther] = useState(signInResult === 'USED_BY_OTHER');
 
@@ -83,6 +90,7 @@ const Game: React.FC = () => {
   // The table is a separate file, so the menu opens sooner. It loads right away, before anyone clicks.
   const [GameTable, setGameTable] = useState<typeof GameTableType | null>(null);
   const playing = Boolean(game.match);
+  useEffect(() => setSettingsAt(null), [playing]);
   useEffect(() => {
     if (GameTable) return;
     let failures = 0;
@@ -118,7 +126,7 @@ const Game: React.FC = () => {
     if (!game.connected) return;
     const rug = new Image();
     rug.onload = rug.onerror = preloadCoreCardAssets;
-    rug.src = 'assets/table/sadu-flat.webp';
+    rug.src = rugUrl();
   }, [game.connected]);
 
   // Automatically sync Discord account & saved voice/audio preferences upon connection
@@ -233,18 +241,20 @@ const Game: React.FC = () => {
             sessionStorage.removeItem(INVITE);
             setInvite(null);
           }}
-          onUpdatePrefs={game.updatePreferences}
+          settingsOpen={settingsAt !== null || reporting}
+          onSettings={setSettingsAt}
           onJoinRoom={game.joinRoom}
         />
       ) : (
+        // No key for the language: a new table would deal its cards again
         <GameTable
-          key={lang}
           match={game.match}
           meta={game.meta}
           connected={game.connected}
           inDiscord={identity.inDiscord}
           preferences={game.account?.preferences}
           onUpdatePrefs={game.updatePreferences}
+          onSettings={() => setSettingsAt('sound')}
           onUpdateSettings={game.updateSettings}
           onSetSeat={game.setSeat}
           onSwitchSeat={game.switchSeat}
@@ -278,6 +288,35 @@ const Game: React.FC = () => {
       )}
 
       <Suspense>
+        {settingsAt && (
+          <AccountSettingsModal
+            section={game.match && settingsAt === 'account' ? 'sound' : settingsAt}
+            onSection={setSettingsAt}
+            table={
+              game.match
+                ? { myTurn: !game.meta.isSpectator && turnSeatOf(game.match) === game.match.viewerSeat }
+                : undefined
+            }
+            me={me}
+            inDiscord={identity.inDiscord}
+            onReloadMe={reloadMe}
+            onReport={() => {
+              setSettingsAt(null);
+              setReporting(true);
+            }}
+            account={game.account}
+            fallbackName={identity.username}
+            fallbackAvatarUrl={identity.avatarUrl}
+            onUpdatePrefs={game.updatePreferences}
+            onClose={() => setSettingsAt(null)}
+          />
+        )}
+        {reporting && (
+          <ReportDialog
+            screen={game.match ? `table/${game.match.phase}` : `menu/${page}`}
+            onClose={() => setReporting(false)}
+          />
+        )}
         {game.offer && (
           <OfferDialog
             key={game.offer.offerId}

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
-import type { MatchKind, SignInMethod } from '@kammelhom/engine';
+import { validTablePreferences, type MatchKind, type SignInMethod, type TablePreferences } from '@kammelhom/engine';
 import type { Leagues } from '../leagues/leagues.js';
 import type { Skill } from '../ranked/rating.js';
 import { DayStats, dayName } from './stats.js';
@@ -19,7 +19,7 @@ export const VALID_VOICE_ACTORS = [
 
 export type VoiceActorId = (typeof VALID_VOICE_ACTORS)[number];
 
-export interface UserPreferences {
+export interface UserPreferences extends Partial<TablePreferences> {
   voiceActor: VoiceActorId;
   sfxEnabled: boolean;
   voiceEnabled: boolean;
@@ -116,7 +116,7 @@ function isValidTimeout(v: unknown): v is 0 | 10 | 15 | 30 {
 
 /** Keeps only known settings with valid values. */
 function validPreferences(patch: Partial<UserPreferences>): Partial<UserPreferences> {
-  const out: Partial<UserPreferences> = {};
+  const out: Partial<UserPreferences> = validTablePreferences(patch as Record<string, unknown>);
   if (isValidVoiceActor(patch.voiceActor)) out.voiceActor = patch.voiceActor;
   if (patch.defaultRuleMode === 'qayd' || patch.defaultRuleMode === 'guided') {
     out.defaultRuleMode = patch.defaultRuleMode;

@@ -7,7 +7,6 @@ import {
   dismissQaydVerdict,
   finalizePendingLastTrick,
   getAllowedBidActions,
-  mindOf,
   openQayd,
   performDeckCut,
   placeBid,
@@ -22,6 +21,7 @@ import {
   type Seat,
 } from '@kammelhom/engine';
 import { CONTEST, isRanked, missedTurn } from './contestRules.js';
+import { mindAt } from './seats.js';
 import type { RoomContext } from './types.js';
 import { buildBotView } from './views.js';
 
@@ -126,7 +126,7 @@ export class RoomTurns {
       (s) =>
         teamOf(s) !== teamOf(pending.seat) &&
         !present.includes(s) &&
-        chooseBotAction(buildBotView(ctx.state, s), s, mindOf(ctx.state.players[s])).kind === 'qayd_sawa'
+        chooseBotAction(buildBotView(ctx.state, s), s, mindAt(ctx, s)).kind === 'qayd_sawa'
     );
   }
 
@@ -277,7 +277,7 @@ export class RoomTurns {
     seat: Seat
   ): { trickCompleted: boolean; isLastTrick: boolean } {
     const { state } = ctx;
-    const decision = chooseBotAction(buildBotView(state, seat), seat, mindOf(state.players[seat]));
+    const decision = chooseBotAction(buildBotView(state, seat), seat, mindAt(ctx, seat));
 
     if (decision.kind === 'cut') {
       performDeckCut(state, seat, decision.cutIndex);

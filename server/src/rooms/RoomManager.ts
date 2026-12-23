@@ -21,7 +21,7 @@ import type { QueueHost } from '../ranked/queue.js';
 import { Quick, type QuickHost } from '../ranked/quick.js';
 import { Ranked } from '../ranked/ranked.js';
 import { QUICK_START, rate, type Skill } from '../ranked/rating.js';
-import { type Accounts, isValidVoiceActor, type UserPreferences, type VoiceActorId } from '../store/accounts.js';
+import { type Accounts, isValidVoiceActor, type Profile, type VoiceActorId } from '../store/accounts.js';
 import type { Db } from '../store/db.js';
 import { MemoryQueueStore } from '../store/queueStore.js';
 import { MemoryTableStore } from '../store/tableStore.js';
@@ -42,14 +42,14 @@ import {
 import { Contests, type ContestHost, type LeagueTable } from './contests.js';
 import { registerGameHandlers } from './gameHandlers.js';
 import { registerLobbyHandlers } from './lobbyHandlers.js';
-import { QuickTables, type QuickTableHost } from './quickTables.js';
+import { QuickTables, seatToTake, type QuickTableHost } from './quickTables.js';
 import {
   countHumanPlayers,
   ensureDistinctBotVoices,
   keepHost,
-  makeBot,
   makeCharacter,
   makeOpenSeat,
+  makeStandIn,
   openSeats,
   SEATS,
   seatOfUser,
@@ -81,6 +81,12 @@ const JOIN_ANSWER_MS = 1000;
 const LISTED_ROOMS = 30;
 /** How long a table waits for its players to reconnect. */
 const EMPTY_ROOM_MS = 5 * 60 * 1000;
+
+/** A seat in a running quick match, for a player the queue sent there. */
+interface TakenSeat {
+  seat: Seat;
+  skill: Skill;
+}
 
 /** Owns the open rooms: who sits where, joining, leaving and sending each player their own view. */
 export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestHost, QuickHost, QuickTableHost {
@@ -369,8 +375,10 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
       }
       const ctx = this.rooms.get(req.roomId);
       const seatIsGone = !ctx || seatOfUser(ctx, userOf(socket).id) === undefined;
-      if (req.rejoin && seatIsGone) {
-        ack({ ok: false, error: 'انتهت الجلسة أثناء انقطاع الاتصال' });
+      const skill = ctx?.quick && seatIsGone ? await this.quick.invited(userOf(socket).id, req.roomId) : null;
+      const ended = { ok: false, error: 'انتهت الجلسة أثناء انقطاع الاتصال' };
+      if (req.rejoin && seatIsGone && !skill) {
+        ack(ended);
         return;
       }
       const league = await this.contests.admit(userOf(socket).id, req);
@@ -379,7 +387,12 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
         return;
       }
       if (!socket.connected) return;
-      this.join(socket, req, ack, prefs, league);
+      const seat = skill ? seatToTake(ctx!, userOf(socket).id, skill) : undefined;
+      if (req.rejoin && skill && seat === undefined) {
+        ack(ended);
+        return;
+      }
+      this.join(socket, req, ack, account, league, seat === undefined ? null : { seat, skill: skill! });
       if (this.getRoomForSocket(socket.id)?.state.roomId === req.roomId) {
         this.cluster.leaveRoute(socket, true);
         this.leaveQuickPlay(socket, req.roomId);
@@ -401,10 +414,12 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
     socket: Connection,
     req: JoinRequest,
     ack: Ack,
-    prefs?: UserPreferences,
-    league: LeagueTable | null = null
+    account: Profile | null,
+    league: LeagueTable | null,
+    taken: TakenSeat | null
   ): void {
     const user = userOf(socket);
+    const prefs = account?.preferences;
     const { roomId } = req;
     const name = user.name || req.playerName || 'لاعب';
     const voiceActor: VoiceActorId = isValidVoiceActor(req.voiceActor)
@@ -484,8 +499,9 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
       const isFree = (s: Seat) => ctx.state.players[s][isRoom ? 'open' : 'isBot'] === true;
       const inMatch = ctx.state.phase !== 'waiting' && ctx.state.phase !== 'match_over';
       const left = inMatch ? ctx.leftSeats.get(user.id) : undefined;
+      if (ctx.quick && inMatch) seat = taken?.seat;
       // They have seen that hand: a second seat would show them another one
-      seat = left === undefined ? SEATS.find(isFree) : isFree(left) && !ctx.quick ? left : undefined;
+      else seat = left === undefined ? SEATS.find(isFree) : isFree(left) ? left : undefined;
     }
     ctx.emptySince = null;
 
@@ -511,6 +527,12 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
       isBot: false,
       connected: true,
     };
+    if (taken && ctx.quick) {
+      if (ctx.quick.skills) ctx.quick.skills[seat] = taken.skill;
+      if (ctx.state.history.length > 0) (ctx.quick.late ??= []).push(user.id);
+    }
+    const known = taken?.skill ?? account?.quickSkill;
+    if (known) ctx.strength[user.id] ??= known.mu;
     keepHost(ctx);
     ensureDistinctBotVoices(ctx);
     delete ctx.afkUntilBySeat[seat];
@@ -596,9 +618,7 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
       ctx.state.players[seat] =
         ctx.state.phase === 'waiting'
           ? makeOpenSeat(seat)
-          : ctx.contest // where it counts, everyone gets the same stand-in
-            ? makeBot(seat)
-            : makeCharacter(seat, Object.values(ctx.state.players));
+          : makeStandIn(ctx, seat);
       delete ctx.afkUntilBySeat[seat];
       ctx.autoPlaySeats.delete(seat);
       if (!isRanked(ctx)) delete ctx.away[seat];
@@ -714,9 +734,10 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
     for (const s of SEATS) {
       const p = ctx.state.players[s];
       const won = teamOf(s) === ctx.state.winnerTeam;
-      // Whoever was left alone by their partner does not pay for it
-      const wasLeft = ctx.quick !== null && [...ctx.leftSeats.values()].includes(partnerOf(s));
-      if (!p.isBot && (won || !wasLeft)) this.recordFriendly(ctx, s, p.id, won);
+      // Whoever was left alone by their partner, or joined after the first round, does not pay for it
+      const isSpared =
+        ctx.quick !== null && ([...ctx.leftSeats.values()].includes(partnerOf(s)) || ctx.quick.late?.includes(p.id));
+      if (!p.isBot && (won || !isSpared)) this.recordFriendly(ctx, s, p.id, won);
     }
   }
 

@@ -72,7 +72,7 @@ describe('the ranked queue', () => {
     })).json()) as { session: string }).session, 'guest');
     sockets.push(guest);
     expect(await ask(guest.socket, 'queue:join', {})).toEqual({ ok: false, code: 'SIGN_IN_REQUIRED' });
-    expect(await ask((await enter('new', 2)).socket, 'queue:join', {})).toEqual({ ok: false, code: 'NEEDS_CASUAL_MATCHES' });
+    expect(await ask((await enter('new', 0)).socket, 'queue:join', {})).toEqual({ ok: true });
 
     const late = await enter('late');
     const until = await server.roomManager.ranked.matches.declined('late');
@@ -129,7 +129,9 @@ describe('a ranked table', () => {
     p.socket.emit('room:switch_seat', 1);
     expect(await ask(p.socket, 'chat:send', 'معي إكة')).toMatchObject({ ok: false });
     p.socket.emit('emote:send', 'كفو! 👏');
-    await vi.waitFor(() => expect(p.view!.callouts.some((c) => c.text.startsWith('كفو'))).toBe(true));
+    await vi.waitFor(() => expect(p.view!.callouts).toMatchObject([{ emote: 'clap' }]));
+    p.socket.emit('emote:send', 'coffee');
+    await vi.waitFor(() => expect(p.view!.callouts).toMatchObject([{ emote: 'coffee', text: 'تقهوى' }]));
     expect([ctx.shuffle.commitment, ctx.autoPlaySeats.size, ctx.state.settings.targetScore]).toEqual([commitment, 0, 152]);
 
     // Another table would mean abandoning this one, so it is refused
@@ -153,8 +155,10 @@ describe('a ranked table', () => {
     const players = await four();
     const [p0, p1] = players;
     pretendPlayed(p0);
+    roomOf(p0).strength[p0.id] = 1380;
     await ask(p0.socket, 'room:leave');
-    await vi.waitFor(() => expect(p1.view!.players[0].isBot).toBe(true));
+    // A computer player as good as they were, and not one of those at the table
+    await vi.waitFor(() => expect(p1.view!.players[0]).toMatchObject({ isBot: true, level: 5, avatarUrl: expect.stringMatching(/faces/) }));
     const stranger = await enter('stranger');
     for (const who of [p0, stranger]) {
       expect(await ask(who.socket, 'room:join', { roomId: p0.start!.roomId })).toMatchObject({ ok: false, code: 'NOT_ALLOWED' });
@@ -167,6 +171,7 @@ describe('a ranked table', () => {
 
     finishNow(server.roomManager, roomOf(p0), 160, 20); // the bot won for them
     await vi.waitFor(() => expect(outcomes(players)).toEqual(['left', 'loss', 'win', 'loss']));
+    expect((await matchOf(p0))!.players[0].userId).toBe(p0.id); // not the computer player who took over
     expect(await ask(p0.socket, 'queue:join', {})).toMatchObject({ code: 'COOLDOWN' });
   });
 
@@ -237,6 +242,7 @@ describe('computer players in ranked', () => {
     const computers = SEATS.filter((s) => s !== me);
     for (const s of computers) expect(a.view!.players[s]).toMatchObject({ isBot: true, level: expect.any(Number) });
     expect(ctx.starters).toEqual({ [me]: 'a' });
+    expect(ctx.strength).toEqual({ a: 1000 });
     expect(await ask(a.socket, 'player:report', { seat: computers[0], reason: 'bot' })).toMatchObject({ code: 'NOT_FOUND' });
 
     // My own cards are judged when I play them

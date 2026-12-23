@@ -7,11 +7,21 @@ class FakeContext {
   currentTime = 0;
   destination = {};
   starts: number[] = [];
+  stops = 0;
   constructor() { FakeContext.last = this; }
   resume = () => new Promise<void>(() => {}); // like a browser that waits for a touch
   decodeAudioData = async () => ({ duration: 1, sampleRate: 44100, getChannelData: () => new Float32Array(1) });
-  createGain = () => ({ gain: { value: 1, setValueAtTime() {}, linearRampToValueAtTime() {}, cancelScheduledValues() {} }, connect() {}, disconnect() {} });
-  createBufferSource = () => ({ playbackRate: { value: 1 }, connect() {}, disconnect() {}, stop() {}, start: (at: number) => { this.starts.push(at); } });
+  /** The value every volume control was last told to move to. */
+  gains: { value: number }[] = [];
+  createGain = () => {
+    const gain = {
+      value: 1, setValueAtTime() {}, linearRampToValueAtTime() {}, cancelScheduledValues() {},
+      setTargetAtTime(to: number) { gain.value = to; },
+    };
+    this.gains.push(gain);
+    return { gain, connect() {}, disconnect() {} };
+  };
+  createBufferSource = () => ({ playbackRate: { value: 1 }, connect() {}, disconnect() {}, stop: () => { this.stops++; }, start: (at: number) => { this.starts.push(at); } });
 }
 
 const setup = async (loadMs: number) => {
@@ -77,6 +87,48 @@ describe('sound playback', () => {
     soundEngine.playCardSelect();
     await vi.advanceTimersByTimeAsync(100);
     expect(ctx.starts).toHaveLength(2);
+  });
+
+  it('moves the volume of what is playing, and 100 leaves every sound as it was', async () => {
+    const { applySettings } = await import('../../settings');
+    applySettings({ socialVolume: 100, buttonVolume: 100 });
+    const { ctx } = await setup(10);
+    expect(ctx.gains.every((g) => g.value === 1)).toBe(true);
+    applySettings({ masterVolume: 50 });
+    expect(ctx.gains[0].value).toBe(0.25);
+  });
+
+  it('keeps small sounds off the cards', async () => {
+    const { soundEngine, ctx } = await setup(10);
+    await vi.advanceTimersByTimeAsync(100);
+    soundEngine.playEmote('clap');
+    soundEngine.playCollect(0.2);
+    expect(ctx.stops).toBe(1); // gone before the cards move
+
+    await vi.advanceTimersByTimeAsync(1000);
+    ctx.currentTime = 1; // the cards end at 1.2: each recording is 1 second here
+    soundEngine.playEmote('nobody-knows-this');
+    expect(ctx.starts).toEqual([0, 0.2, 1.2]);
+  });
+
+  it('reminds me of my turn only if I wait, and warns before the time is up', async () => {
+    const { soundEngine, ctx } = await setup(10);
+    await vi.advanceTimersByTimeAsync(100);
+    soundEngine.playMyTurn();
+    await vi.advanceTimersByTimeAsync(300);
+    soundEngine.playCardSelect();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(ctx.starts).toHaveLength(1); // the lifted card only
+
+    soundEngine.playMyTurn();
+    soundEngine.armTimeLow(10_000);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(ctx.starts).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(4100);
+    expect(ctx.starts.slice(2)).toEqual([0, 2, 4]);
+    const before = ctx.stops;
+    soundEngine.endMyTurn();
+    expect(ctx.stops - before).toBeGreaterThanOrEqual(3);
   });
 
   it('says a double project twice, one after the other', async () => {

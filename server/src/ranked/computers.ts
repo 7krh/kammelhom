@@ -1,6 +1,6 @@
 import { CHARACTERS, type BotLevel, type Character } from '@kammelhom/engine';
 import type { Four, Waiting } from './matchmaker.js';
-import { fitness, rangeAfter } from './matchmaker.js';
+import { fitness } from './matchmaker.js';
 import { newRating, type Rating } from './points.js';
 import { skillOfLevel } from './rating.js';
 
@@ -24,17 +24,17 @@ export function computerRating(userId: string): Rating {
 }
 
 /**
- * A table for someone who waited long enough: with up to two others of about their strength, and computer
- * players in the other seats. Of many tables that are possible it takes a fair one.
+ * A table for someone who waited long enough: with up to three others who wait, the nearest strength first, and
+ * computer players only on the seats nobody waits for. Of many tables that are possible it takes a fair one.
  */
 export function fillTable(anchor: Waiting, others: Waiting[], now: number, taken: ReadonlySet<string>, random: () => number): Four {
   const gap = (p: Waiting) => Math.abs(p.mu - anchor.mu);
   const people = [
     anchor,
     ...others
-      .filter((p) => p !== anchor && gap(p) <= rangeAfter(Math.max(now - anchor.since, now - p.since)))
+      .filter((p) => p !== anchor)
       .sort((a, b) => gap(a) - gap(b))
-      .slice(0, 2),
+      .slice(0, 3),
   ];
   const usual = people.reduce((sum, p) => sum + p.mu, 0) / people.length;
   const pool = COMPUTER_IDS.filter((id) => !taken.has(id))

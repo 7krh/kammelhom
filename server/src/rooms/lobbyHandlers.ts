@@ -126,12 +126,14 @@ export function registerLobbyHandlers(on: Listen, socket: Connection, rooms: Roo
   on(
     'emote:send',
     parseEmote,
-    (text) => {
+    ({ id, text }) => {
       const { ctx, seat } = rooms.requireSeated(socket.id);
       if (!ctx || seat === undefined) return;
+      // One emote for each player, so a burst cannot push the game calls out
+      const others = ctx.state.callouts.filter((c) => !c.emote || c.seat !== seat);
       ctx.state.callouts = [
-        ...ctx.state.callouts.slice(-11),
-        { id: randomUUID(), seat, text, kind: 'info', createdAt: Date.now() },
+        ...others.slice(-11),
+        { id: randomUUID(), seat, text, emote: id, kind: 'info', createdAt: Date.now() },
       ];
       rooms.broadcastAll(ctx);
     },

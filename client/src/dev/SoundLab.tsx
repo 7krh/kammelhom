@@ -253,4 +253,5 @@ function SoundLab() {
 
 preloadCoreCardAssets();
 installPressFeedback();
+soundEngine.muted = false; // the game on this computer may be muted
 createRoot(document.getElementById('root')!).render(<SoundLab />);

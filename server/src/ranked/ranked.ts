@@ -52,8 +52,6 @@ export class Ranked {
     ]);
     if (standing.bannedUntil > now) return { ok: false, code: 'RANKED_BANNED', retryAt: standing.bannedUntil };
     if (active) return { ok: false, code: 'IN_MATCH' };
-    const { played, left = 0 } = account.stats;
-    if (played - left < config.rankedCasualMatches) return { ok: false, code: 'NEEDS_CASUAL_MATCHES' };
     if (standing.cooldownUntil > now) return { ok: false, code: 'COOLDOWN', retryAt: standing.cooldownUntil };
     if (!opening.season) return { ok: false, code: 'RANKED_CLOSED', retryAt: opening.opensAt ?? undefined };
     return null;

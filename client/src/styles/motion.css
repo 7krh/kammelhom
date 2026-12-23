@@ -1,0 +1,189 @@
+/* Movement at the table. Everything here runs once and only moves, scales or fades. */
+
+.rug[data-rug='green'] { border-image-source: url('/assets/table/sadu-flat-green.webp'); }
+.rug[data-rug='blue'] { border-image-source: url('/assets/table/sadu-flat-blue.webp'); }
+.rug[data-rug='green'] .rug-field { background-image: url('/assets/table/sadu-flat-green.webp'); }
+.rug[data-rug='blue'] .rug-field { background-image: url('/assets/table/sadu-flat-blue.webp'); }
+
+/* Diamonds from the rug */
+.burst > span { position: absolute; width: 0; height: 0; }
+.burst > span::before,
+.diamond-rain > span {
+  content: '';
+  position: absolute;
+  width: var(--size);
+  height: var(--size);
+  background: var(--color);
+  border: max(2px, calc(var(--size) * 0.1)) solid var(--line);
+  opacity: 0;
+}
+.burst > span::before {
+  left: calc(var(--size) / -2);
+  top: calc(var(--size) / -2);
+  animation: burstOut 620ms cubic-bezier(0.15, 0.7, 0.35, 1);
+  animation-delay: inherit;
+}
+@keyframes burstOut {
+  0% { opacity: 0; transform: translateY(var(--from)) rotate(45deg) scale(0.4); }
+  15% { opacity: 1; }
+  60% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(var(--to)) rotate(45deg) scale(0.9); }
+}
+.diamond-rain > span { top: -60px; animation: diamondFall 1500ms linear; }
+@keyframes diamondFall {
+  0% { opacity: 1; transform: rotate(45deg); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(var(--fall)) rotate(var(--spin)); }
+}
+
+/* My turn: the strip on the dock opens from its middle, the buttons and the hand come up */
+.kammelhom-stage .dock-turn { box-shadow: none; }
+.dock-turn::before,
+.dock-hurry::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.dock-turn::before {
+  box-shadow: inset 0 12px 0 #eab43c, inset 0 16px 0 var(--line);
+  animation: turnStrip 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.dock-hurry::after {
+  box-shadow: inset 0 12px 0 var(--accent-light), inset 0 16px 0 var(--line);
+  animation: hurry 1s ease-in-out 5;
+}
+@keyframes turnStrip { from { transform: scaleX(0.2); opacity: 0; } }
+@keyframes hurry { 50% { opacity: 0.15; } }
+.hand-fan { transition: transform 240ms cubic-bezier(0.3, 1.4, 0.5, 1); }
+.hand-fan-turn { transform: translateY(-20px); }
+.seat-plate[data-turn='true'] { animation: plateTurn 300ms ease-out; }
+@keyframes plateTurn { 40% { transform: scale(1.08); } }
+.kammelhom-stage [data-live='true'] > button { animation: buttonsLive 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+@keyframes buttonsLive { from { transform: translateY(18px); } }
+.timer-beat { animation: timerBeat 260ms cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes timerBeat { from { transform: scale(1.5); } }
+
+/* A buy or a double on the rug */
+.contract-stamp {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 14px 46px 20px;
+  border: 9px solid var(--line);
+  border-radius: 26px;
+  outline: 5px solid var(--line);
+  outline-offset: -24px;
+  background: #f8ebcf;
+  color: var(--night-700);
+  font-size: 104px;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.contract-stamp[data-look='double'] { background: var(--night-600); color: #ffd56b; outline-color: #5a4b3c; }
+.contract-stamp[data-look='qahwa'] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 36px 64px 26px;
+  background: #eab43c;
+  color: #2c1e04;
+  font-size: 150px;
+  line-height: 1.2;
+}
+.dallah-pot { transform-origin: 56px 100px; animation: dallahTilt 1100ms ease-in-out 420ms backwards; transform: rotate(13deg); }
+@keyframes dallahTilt { from { transform: rotate(0deg); } 45%, to { transform: rotate(13deg); } }
+.dallah-stream { transform-origin: 126px 52px; animation: dallahPour 700ms ease-in 850ms both; }
+@keyframes dallahPour { from { transform: scaleY(0); } 30%, 80% { transform: none; opacity: 1; } to { opacity: 0; } }
+
+/* Around a player */
+.baloot-card { left: -52px; top: -77px; transform-origin: 50% 120%; rotate: var(--turn); animation: balootCard 1600ms ease-out both; }
+@keyframes balootCard {
+  0% { opacity: 0; transform: translateY(70px) scale(0.5); }
+  14% { opacity: 1; transform: translateY(-10px) scale(1.08); }
+  22%, 82% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(30px) scale(0.8); }
+}
+/* Waits for the last card to land */
+.seat-nod { animation: seatNod 360ms ease-out 400ms; }
+@keyframes seatNod { 35% { transform: translateY(-20px) scale(1.1); } 70% { transform: translateY(3px); } }
+.seat-new-plate { animation: newPlate 420ms cubic-bezier(0.22, 1, 0.36, 1); }
+.seat-new-face { animation: newFace 420ms cubic-bezier(0.3, 1.5, 0.5, 1); }
+@keyframes newPlate { from { transform: perspective(600px) rotateX(-90deg); } }
+@keyframes newFace { from { transform: scale(0); } }
+.kammelhom-stage .seat-away { background: #cdb68a; }
+
+/* Before the match: them from above, us from below */
+.vs-band { border: solid var(--line); border-width: 8px 0; padding: 40px 0; }
+.vs-band-them { padding-bottom: 96px; border-bottom-width: 4px; animation: vsThem 1350ms both; }
+.vs-band-us { padding-top: 96px; border-top-width: 4px; animation: vsUs 1350ms both; }
+[data-layout-mode='landscape'] .vs-band { padding: 22px 0; }
+[data-layout-mode='landscape'] .vs-band-them { padding-bottom: 50px; }
+[data-layout-mode='landscape'] .vs-band-us { padding-top: 50px; }
+@keyframes vsThem {
+  0% { transform: translateY(-1300px); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+  24%, 86% { transform: none; animation-timing-function: ease-in; }
+  100% { transform: translateY(-1300px); }
+}
+@keyframes vsUs {
+  0% { transform: translateY(1300px); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+  24%, 86% { transform: none; animation-timing-function: ease-in; }
+  100% { transform: translateY(1300px); }
+}
+.vs-face { animation: vsFace 300ms cubic-bezier(0.3, 1.4, 0.5, 1) backwards; }
+@keyframes vsFace { from { opacity: 0; transform: scale(0.6); } }
+.vs-tile { position: absolute; inset: 18px; rotate: 45deg; border: 8px solid var(--line); background: #f8ebcf; outline: 6px solid var(--accent); outline-offset: -24px; }
+
+/* كبوت */
+.kaboot-band { position: absolute; left: 0; right: 0; height: 330px; border: solid var(--line); border-width: 9px 0; background: var(--night-600); animation: bandIn 260ms cubic-bezier(0.22, 1, 0.36, 1); }
+.kaboot-band-won { background: var(--accent-mid); }
+@keyframes bandIn { from { transform: scaleY(0); } }
+
+/* The scores */
+.score-row { animation: scoreRow 220ms ease-out backwards; }
+@keyframes scoreRow { from { opacity: 0; transform: translateY(12px); } }
+.score-won { background: #eab43c; }
+.verdict {
+  display: inline-block;
+  padding: 0 26px;
+  border: 5px solid var(--line);
+  border-radius: 14px;
+  background: var(--accent-mid);
+  color: #f8ebcf;
+  rotate: -3deg;
+  animation: verdictIn 320ms cubic-bezier(0.5, 0, 0.7, 1) 260ms backwards;
+}
+.verdict[data-good='true'] { background: #eab43c; color: #2c1e04; }
+.verdict[data-big] { padding: 0 44px; font-size: 1.5em; }
+@keyframes verdictIn { from { opacity: 0; transform: scale(2.4); } 70% { opacity: 1; transform: scale(0.92); } }
+
+/* The end of the match */
+.match-won { animation: matchWon 460ms cubic-bezier(0.3, 1.4, 0.5, 1) backwards; }
+@keyframes matchWon { from { opacity: 0; transform: translateY(140px) scale(0.85); } }
+.match-lost { animation: matchLost 520ms ease-out backwards; }
+@keyframes matchLost { from { opacity: 0; transform: translateY(-40px); } }
+.match-prize { animation: prizeIn 420ms cubic-bezier(0.3, 1.6, 0.5, 1) 260ms backwards; }
+@keyframes prizeIn { from { opacity: 0; transform: translateY(-90px) scale(1.6); } }
+
+/* A new rank: up it lands from above, down it settles quietly */
+.rank-drop { animation: rankDrop 480ms cubic-bezier(0.5, 0, 0.7, 1); }
+@keyframes rankDrop {
+  0% { opacity: 0; transform: translateY(-160px) scale(2.2) rotate(-14deg); }
+  50% { opacity: 1; transform: scale(0.88); }
+  72% { transform: scale(1.08); }
+}
+.rank-sink { animation: rankSink 420ms ease-out; }
+@keyframes rankSink { from { opacity: 0; transform: translateY(-30px); } }
+.rank-name { animation: scoreRow 300ms ease-out 380ms backwards; }
+
+/* Calm, or skipped with a tap: the same end without the way there */
+[data-calm] .burst,
+[data-calm] .diamond-rain { display: none; }
+[data-skip] :not([data-keep], [data-keep] *),
+[data-calm] :is(.animate-pop-in, .animate-shelf, .animate-btn-in, .animate-tab-drop, .seat-nod, .seat-new-plate, .seat-new-face, .seat-plate, .timer-beat, .vs-face, .vs-band, .kaboot-band, .score-row, .verdict, .match-won, .match-lost, .match-prize, .rank-drop, .rank-sink, .rank-name, .dallah-pot, .dallah-stream, .dock-turn, [data-live='true'] > button),
+[data-calm] .dock-turn::before { animation: none; }
+[data-calm] .baloot-card { animation-name: balootCalm; }
+@keyframes balootCalm { 0%, 100% { opacity: 0; } 14%, 82% { opacity: 1; } }
+[data-calm] .dock-hurry::after { animation: none; }
+[data-calm] .hand-fan { transition: none; }

@@ -302,6 +302,21 @@ describe('queue', () => {
     expect(q.notices.map((n) => n.userId).sort()).toEqual(['a', 'b']);
   });
 
+  it('gives the seats to everyone who waits before computer players, whatever their strength', () => {
+    const table = (...mus: number[]) => {
+      const q = emptyQueue();
+      mus.forEach((mu, i) => join(q, { ...waiting(`p${i}`, mu, 0), since: T0 + i, seenAt: T0 }));
+      const here = new Set(mus.map((_, i) => `p${i}`));
+      advance(q, T0 + 15_000, here, true);
+      advance(q, T0 + QUEUE.fillMs, here, true);
+      expect(q.offers).toHaveLength(1);
+      return { left: q.waiting.map((p) => p.userId), people: q.offers[0].players.filter((p) => !isComputer(p.userId)).map((p) => p.userId).sort() };
+    };
+    expect(table(1000, 2400)).toEqual({ people: ['p0', 'p1'], left: [] });
+    expect(table(1000, 2400, 1900, 100)).toEqual({ people: ['p0', 'p1', 'p2', 'p3'], left: [] });
+    expect(table(1000, 2400, 1900, 100, 1500)).toEqual({ people: ['p0', 'p2', 'p3', 'p4'], left: ['p1'] });
+  });
+
   it('sends everyone home when ranked closes', () => {
     const q = queued();
     advance(q, T0, none, false);

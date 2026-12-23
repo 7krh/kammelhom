@@ -3,13 +3,11 @@ import {
   BidActionType,
   Callout,
   ClientMatchView,
-  HYPE_EMOTE,
   ProjectType,
-  QUICK_EMOTES,
   SUIT_SYMBOLS,
   Suit,
 } from '@kammelhom/engine';
-import { Flame, Smile } from 'lucide-react';
+import { Smile } from 'lucide-react';
 import { soundEngine } from '../../audio/sounds';
 import {
   BiddingButtonItem,
@@ -28,6 +26,7 @@ import {
   decideQueuedCard,
   keepPlayable,
   tapCard,
+  tapOnce,
   throwCard,
 } from '../../gameplay/preClick';
 import { CatchDispatchPayload } from '../../gameplay/qaydState';
@@ -40,10 +39,14 @@ import {
 import { HandCard } from './HandCard';
 import { Leaving } from '../modals/Leaving';
 import { QaydCatchTray } from '../modals/QaydModal';
-import { CircularTimer } from './CircularTimer';
+import { CircularTimer, useLastSeconds } from './CircularTimer';
 import { ProjectDeclarationPanel } from './ProjectDeclarationPanel';
 import { SayBubble } from './SayBubble';
+import { EmotePicker, EmoteRest, QuickEmote } from '../social/EmotePicker';
+import { Said } from '../social/Said';
+import type { Said as SaidNow } from '../social/useSocial';
 import { LANDSCAPE_DOCK_SIDE, LayoutMode } from '../../layout/stageAdapter';
+import { useSettings } from '../../settings';
 import { dir, t } from '../../i18n';
 
 interface BottomDockProps {
@@ -58,6 +61,8 @@ interface BottomDockProps {
   handCardW: number;
   handCardH: number;
   isMyTurn: boolean;
+  /** The trick on the table is mine. */
+  wonTrick: boolean;
   isSpectator?: boolean;
   trickRevealActive: boolean;
   turnDeadlineAt: number | null;
@@ -76,6 +81,7 @@ interface BottomDockProps {
   selectedProjectCounts: ProjectSelectionCounts;
   onSelectProjectType: (type: ProjectType) => void;
   myCallout?: Callout;
+  mySaid?: SaidNow;
   onCut: (cutIndex: number) => void;
   onBid: (action: BidActionType, suit?: Suit) => void;
   onPlayCard: (cardId: string) => void;
@@ -84,7 +90,7 @@ interface BottomDockProps {
   onCatchAction: (payload: CatchDispatchPayload) => void;
   catchPanelOpen: boolean;
   onCloseCatchPanel: () => void;
-  onSendEmote: (text: string) => void;
+  onSendEmote: (id: string) => void;
   onNotify: (msg: string) => void;
 }
 
@@ -111,6 +117,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   handCardW,
   handCardH,
   isMyTurn,
+  wonTrick,
   isSpectator = false,
   trickRevealActive,
   turnDeadlineAt,
@@ -125,6 +132,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   selectedProjectCounts,
   onSelectProjectType,
   myCallout,
+  mySaid,
   onCut,
   onBid,
   onPlayCard,
@@ -228,6 +236,16 @@ export const BottomDock: React.FC<BottomDockProps> = ({
     return () => window.removeEventListener('pointerdown', onDown, true);
   }, [selection.liftedId]);
 
+  // A tap anywhere else closes the emotes
+  useEffect(() => {
+    if (!showEmotes) return;
+    const onDown = (e: PointerEvent) => {
+      if (!(e.target as Element | null)?.closest?.('[data-emotes]')) setShowEmotes(false);
+    };
+    window.addEventListener('pointerdown', onDown, true);
+    return () => window.removeEventListener('pointerdown', onDown, true);
+  }, [showEmotes]);
+
   // Escape closes whichever tray is open
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -330,7 +348,9 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   const shelfPlace: React.CSSProperties = isLandscape
     ? { bottom: 0, left: LANDSCAPE_DOCK_SIDE, right: LANDSCAPE_DOCK_SIDE }
     : { bottom: dockHeight - 34, left: 0, right: 0, paddingBottom: isPhone ? 60 : 48 };
-  const surface = `dock-surface ${isMyTurn ? 'dock-turn' : ''}`;
+  const tapPlays = useSettings().cardTaps === 1;
+  const lastSeconds = useLastSeconds(turnDeadlineAt);
+  const surface = `dock-surface ${isMyTurn ? 'dock-turn' : ''} ${isMyTurn && lastSeconds ? 'dock-hurry' : ''}`;
   const rowHeight = isPhone ? 116 : 98;
   const bidFontSize = [0, 42, 42, 42, 35, 30][Math.min(5, bidButtons.length)] - (isPhone ? 0 : 4);
   const playFontSize = (isFreeHokm ? 35 : 40) - (isPhone ? 0 : 4);
@@ -449,7 +469,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
         <div
           dir="ltr"
           data-testid="player-hand"
-          className="relative z-10 w-full"
+          className={`hand-fan relative z-10 w-full ${controls.hand.canPlayCardNow ? 'hand-fan-turn' : ''}`}
           style={{ height: handCardH, marginBottom: -handOverlap }}
         >
           {myHand.map((card, idx) => {
@@ -481,7 +501,8 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                       : 'none'
                 }
                 sent={isSent}
-                onTap={() => handleCard(card.id, tapCard)}
+                onTap={() => handleCard(card.id, tapPlays ? tapOnce : tapCard)}
+                tapPlays={tapPlays}
                 onThrow={() => handleCard(card.id, throwCard)}
               />
             );
@@ -624,6 +645,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
 
           {/* The player's avatar, with the countdown over it during their turn */}
           <div className="relative shrink-0 z-30 land:-order-1" style={{ marginTop: isPhone ? -76 : -44 }}>
+            <div className={wonTrick ? 'seat-nod' : ''}>
             <div
               className={[
                 'relative rounded-full border-5 border-[var(--line)] team-us overflow-hidden flex items-center justify-center transition-transform duration-200',
@@ -644,9 +666,12 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                 />
               )}
             </div>
+            </div>
+            <Said said={mySaid} call={myCallout} place="me" />
           </div>
 
-          <div className="flex items-center gap-3 min-w-0 land:w-full land:flex-1">
+          <div className="relative land:static flex items-center gap-3 min-w-0 land:w-full land:flex-1">
+            <Said said={mySaid} call={myCallout} place="my-words" />
             {myCallout && (
               <div key={myCallout.id} className="animate-pop-in min-w-0 land:absolute land:bottom-full land:left-4 land:mb-14">
                 <SayBubble
@@ -656,14 +681,10 @@ export const BottomDock: React.FC<BottomDockProps> = ({
               </div>
             )}
             {!isSpectator && (
-              <button
-                type="button"
-                onClick={() => onSendEmote(HYPE_EMOTE)}
+              <QuickEmote
+                onSend={onSendEmote}
                 className="btn-sand relative after:absolute after:-inset-x-4 after:-top-8 after:-bottom-3 ms-auto w-[108px] h-[64px] land:w-full land:h-full rounded-xl flex items-center justify-center cursor-pointer shrink-0"
-                title={t('حماس')}
-              >
-                <Flame className="w-9 h-9 land:w-11 land:h-11" />
-              </button>
+              />
             )}
           </div>
         </div>
@@ -783,20 +804,17 @@ export const BottomDock: React.FC<BottomDockProps> = ({
               style={{ fontSize: isLandscape ? 32 : playFontSize }}
             >
               <Leaving>{showEmotes && (
-                <div style={{ marginBottom: isLandscape ? 28 : isPhone ? 154 : 98 }} className="tray animate-pop-in absolute bottom-full end-0 land:right-0 land:left-auto p-4 grid grid-cols-2 gap-x-3 gap-y-4 w-[600px] z-50">
-                  {QUICK_EMOTES.map((em) => (
-                    <button
-                      key={em}
-                      type="button"
-                      onClick={() => {
-                        onSendEmote(em);
-                        setShowEmotes(false);
-                      }}
-                      className="btn-sand px-3 h-[108px] land:h-[92px] rounded-2xl text-[32px] font-bold whitespace-nowrap cursor-pointer"
-                    >
-                      {t(em)}
-                    </button>
-                  ))}
+                <div
+                  data-emotes
+                  style={{ marginBottom: isLandscape ? 28 : isPhone ? 154 : 98, fontSize: isPhone ? 43 : isLandscape ? 34 : 28 }}
+                  className="tray animate-pop-in absolute bottom-full end-0 land:right-0 land:left-auto w-[22.6em] land:w-[41em] z-50"
+                >
+                  <EmotePicker
+                    onSend={(id) => {
+                      onSendEmote(id);
+                      setShowEmotes(false);
+                    }}
+                  />
                 </div>
               )}</Leaving>
 
@@ -872,14 +890,18 @@ export const BottomDock: React.FC<BottomDockProps> = ({
               {/* 5. Emotes Circle */}
               <button
                 type="button"
+                data-emotes
+                data-testid="btn-emotes"
+                aria-expanded={showEmotes}
                 onClick={() => setShowEmotes((v) => !v)}
-                className={`btn-sand flex flex-col items-center justify-center cursor-pointer ${isLandscape ? 'rounded-2xl' : 'btn-round aspect-square h-full rounded-full shrink-0'}`}
+                className={`btn-sand relative flex flex-col items-center justify-center cursor-pointer ${isLandscape ? 'rounded-2xl' : 'btn-round aspect-square h-full rounded-full shrink-0'}`}
                 title={t('تعابير')}
               >
                 <Smile className="w-10 h-10" />
                 <span className="text-[24px] font-bold leading-none mt-1">
                   {t('تعابير')}
                 </span>
+                <EmoteRest />
               </button>
             </div>
           )}

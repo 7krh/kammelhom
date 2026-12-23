@@ -594,34 +594,6 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
 @keyframes tabDrop { from { transform: translateY(-46px); } }
 .animate-tab-drop { animation: tabDrop 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
 
-/* VS screen player card entrances */
-@keyframes vsEnterRight {
-  0% { opacity: 0; transform: translateX(140px) scale(0.9); }
-  75% { opacity: 1; transform: translateX(-10px) scale(1.02); }
-  100% { opacity: 1; transform: translateX(0) scale(1); }
-}
-@keyframes vsEnterLeft {
-  0% { opacity: 0; transform: translateX(-140px) scale(0.9); }
-  75% { opacity: 1; transform: translateX(10px) scale(1.02); }
-  100% { opacity: 1; transform: translateX(0) scale(1); }
-}
-.animate-vs-enter-right {
-  opacity: 0;
-  animation: vsEnterRight 0.46s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-.animate-vs-enter-left {
-  opacity: 0;
-  animation: vsEnterLeft 0.46s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-@keyframes spinSlow {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-.animate-spin-slow {
-  animation: spinSlow 9s linear infinite;
-}
-
 /* A window, tray or drawer on its way out (see modals/Leaving) */
 @keyframes fadeOut { to { opacity: 0; } }
 @keyframes sinkOut { to { opacity: 0; transform: translateY(24px) scale(0.98); } }
@@ -639,9 +611,6 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
   .animate-drawer,
   .animate-sawa-slide,
   .animate-shelf,
-  .animate-vs-enter-right,
-  .animate-vs-enter-left,
-  .animate-spin-slow,
   .animate-ping,
   .animate-pulse,
   [data-leaving] * {

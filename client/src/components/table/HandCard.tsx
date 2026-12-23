@@ -32,6 +32,8 @@ interface HandCardProps {
   /** Lies on the table already; keeps its place here in case the server says no. */
   sent: boolean;
   onTap: () => void;
+  /** One tap plays it: the press only raises it, and letting go is the tap. */
+  tapPlays: boolean;
   /** Dragged up and let go. True if the card went to the table. */
   onThrow: () => boolean;
 }
@@ -51,6 +53,7 @@ export const HandCard: React.FC<HandCardProps> = ({
   state,
   sent,
   onTap,
+  tapPlays,
   onThrow,
 }) => {
   const slotRef = useRef<HTMLDivElement | null>(null);
@@ -127,10 +130,15 @@ export const HandCard: React.FC<HandCardProps> = ({
       x: e.clientX,
       y: e.clientY,
       scale: stageScaleOf(e.currentTarget),
-      done: state === 'none',
+      done: state === 'none' && !tapPlays,
       drag: null,
     };
-    if (state === 'none') onTap();
+    if (state !== 'none') return;
+    if (!tapPlays) onTap();
+    else if (bodyRef.current) {
+      bodyRef.current.style.transition = MOVE;
+      bodyRef.current.style.transform = `translate(0px, ${-height * LIFT}px)`;
+    }
   };
 
   const onPointerMove = (e: React.PointerEvent) => {
@@ -164,6 +172,7 @@ export const HandCard: React.FC<HandCardProps> = ({
     const released = e.type === 'pointerup' && canClick;
     if (!p.drag) {
       if (released && !p.done) onTap();
+      if (tapPlays) rest();
       return;
     }
     const thrown = released && (p.y - e.clientY) / p.scale > DRAG_PLAY_DISTANCE && onThrow();

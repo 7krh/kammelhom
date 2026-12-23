@@ -70,6 +70,16 @@ export function tapCard(
   return throwCard(sel, card, secondTap);
 }
 
+/** For players who want one tap to play or queue a card. A second tap takes a queued one back. */
+export function tapOnce(
+  sel: HandSelection,
+  card: QueuedCard,
+  tap: SecondTap
+): { next: HandSelection; play: boolean } {
+  if (sel.queued?.cardId === card.cardId) return { next: NOTHING_SELECTED, play: false };
+  return tap === 'none' ? tapCard(sel, card, tap) : throwCard(sel, card, tap);
+}
+
 /** Thrown upwards: the same as the second tap, whatever was raised before. */
 export function throwCard(
   sel: HandSelection,

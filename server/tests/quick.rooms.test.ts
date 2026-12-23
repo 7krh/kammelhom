@@ -4,7 +4,7 @@ import type { Socket } from 'socket.io-client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createKammelhomServer, type KammelhomServerInstance } from '../src/app.js';
 import { Leagues } from '../src/leagues/leagues.js';
-import { QUICK } from '../src/ranked/quickState.js';
+import { joinRunning, QUICK } from '../src/ranked/quickState.js';
 import { QUICK_START } from '../src/ranked/rating.js';
 import { CONTEST, WAITING_ROOM } from '../src/rooms/contestRules.js';
 import type { PublicRoomSummary, RoomMetaPayload } from '../src/rooms/types.js';
@@ -123,6 +123,62 @@ describe('quick play', () => {
       expect(lost!.quickSkill!.mu).toBeLessThan(QUICK_START.mu);
     });
     expect(await ask(four[0].socket, 'game:start')).toMatchObject({ ok: false }); // never with a bot
+  });
+
+  /** One person in a match with computers, at the end of a round with this score. */
+  const running = async (us: number, phase: 'round_over' | 'qayd_verdict' = 'round_over') => {
+    QUICK.fillMs = 200;
+    const first = await enter();
+    await search(first);
+    await playing(first);
+    QUICK.fillMs = 60_000;
+    Object.assign(roomOf(first).state, { phase, scoreUs: us, scoreThem: 20 });
+    return { first, ctx: roomOf(first) };
+  };
+
+  it('sends someone who searches alone to a running match, and spares them a defeat they did not start', async () => {
+    QUICK.aloneMs = 300;
+    const recorded = vi.spyOn(server.roomManager.accounts, 'recordCasual');
+    const { first, ctx } = await running(60, 'qayd_verdict');
+    ctx.state.history.push({} as never);
+    const second = await enter();
+    await search(second);
+    await vi.waitFor(() => expect(second.starts).toEqual([{ roomId: ctx.state.roomId, seat: expect.any(Number) }]), { timeout: 4000 });
+    const { seat } = second.starts[0];
+    expect(first.view!.players[seat]).toMatchObject({ isBot: false, connected: true });
+    expect(seat).not.toBe(first.starts[0].seat);
+    expect(server.roomManager.rooms.size).toBe(1);
+
+    const id = ctx.state.players[seat].id;
+    ctx.strength[id] = 605;
+    finishNow(server.roomManager, ctx, seat % 2 ? 160 : 20, seat % 2 ? 20 : 160);
+    expect(recorded.mock.calls.filter((c) => c[0] === id)).toEqual([]);
+
+    // Leaving is still a defeat, and nobody comes back that way
+    Object.assign(ctx.state, { phase: 'round_over', scoreUs: 0, scoreThem: 0 });
+    await ask(second.socket, 'room:leave');
+    expect(recorded.mock.calls.filter((c) => c[0] === id)).toEqual([[id, false, expect.objectContaining({ left: true })]]);
+    expect(ctx.state.players[seat]).toMatchObject({ isBot: true, level: 1 });
+    await search(second);
+    await sleep(2500);
+    expect([second.starts.length, second.status]).toEqual([1, expect.anything()]);
+  });
+
+  it('gives no seat in the middle of a round or in a match that is nearly decided', async () => {
+    QUICK.aloneMs = 0;
+    const { ctx } = await running(110);
+    const second = await enter();
+    await search(second);
+    await sleep(1500);
+    Object.assign(ctx.state, { phase: 'playing', scoreUs: 60 });
+    await sleep(1500);
+    expect(second.starts).toEqual([]);
+    // Found just before the round went on: the search goes on too
+    await (server.roomManager.quick as any).change((q: any) =>
+      joinRunning(q, [{ roomId: ctx.state.roomId, mu: 900, closedTo: [] }], Date.now()));
+    await sleep(300);
+    expect([second.starts, second.status]).toEqual([[], expect.objectContaining({ searching: 1 })]);
+    expect(await ask(second.socket, 'room:join', { roomId: ctx.state.roomId })).toMatchObject({ spectator: true });
   });
 
   it('counts closing the page as leaving after a while, but not a short lost connection', async () => {

@@ -70,6 +70,7 @@ export function triggerAcceptedVoiceForCallout(c: Callout, view: ClientMatchView
     }
   } else if (c.kind === 'baloot') {
     soundEngine.playVoice(c.seat, 'baloot');
+    soundEngine.playBaloot();
   } else if (c.kind === 'ekka') {
     soundEngine.playVoice(c.seat, 'ekkah');
   } else if (c.kind === 'sawa') {
@@ -91,6 +92,18 @@ export function hearOwnCard(cardId: string): void {
 
 interface AudioMeta {
   trickReveal: { sweeping: boolean } | null;
+  turnDeadlineAt?: number | null;
+  afkUntilBySeat?: Partial<Record<Seat, number>>;
+  autoPlaySeats?: Seat[];
+  isSpectator?: boolean;
+}
+
+const TURN_PHASES: readonly Phase[] = ['cutting', 'bidding_r1', 'bidding_hokm_confirm', 'bidding_r2', 'doubling', 'playing'];
+
+function isViewerTurn(v: ClientMatchView): boolean {
+  const r = v.round;
+  if (!r || !TURN_PHASES.includes(v.phase)) return false;
+  return (v.phase === 'doubling' ? (r.doubleTurnSeat ?? r.turnSeat) : r.turnSeat) === v.viewerSeat;
 }
 
 /**
@@ -103,6 +116,21 @@ export function createGameAudio() {
   let biddingPhase: BiddingPhase | null = null;
   let seenCallouts = new Set<string>();
   let wasSweeping = false;
+  let viewerSeat: Seat = 0;
+  let viewerTurn = false;
+  let remindedTurn = false;
+  let armedFor: number | null = null;
+  let people: Set<string> | null = null;
+  let shownProjects = 0;
+
+  const playPeople = (v: ClientMatchView): void => {
+    const now = new Set(Object.values(v.players).filter((p) => p && !p.isBot && p.connected).map((p) => p.id));
+    if (people && v.phase !== 'match_over') {
+      if ([...now].some((id) => !people!.has(id))) soundEngine.playJoin();
+      else if ([...people].some((id) => !now.has(id))) soundEngine.playLeave();
+    }
+    people = now;
+  };
 
   /** Returns how long the round's result waits for its last cards, in seconds. */
   const playNewCards = (v: ClientMatchView): number => {
@@ -131,6 +159,12 @@ export function createGameAudio() {
       biddingPhase = null;
       seenCallouts = new Set();
       wasSweeping = false;
+      viewerTurn = false;
+      remindedTurn = false;
+      armedFor = null;
+      people = null;
+      shownProjects = 0;
+      soundEngine.endMyTurn();
     },
 
     /** Call for every `game:state`, before `onMeta`. */
@@ -144,6 +178,13 @@ export function createGameAudio() {
         seenCallouts.add(c.id);
         if (Date.now() - c.createdAt < 4000) triggerAcceptedVoiceForCallout(c, v);
       }
+
+      playPeople(v);
+      const projects = Object.values(v.round?.placedProjectsBySeat ?? {}).filter((list) => list?.length).length;
+      if (projects > shownProjects && !joining) soundEngine.playProject();
+      shownProjects = projects;
+      viewerSeat = v.viewerSeat;
+      viewerTurn = isViewerTurn(v);
 
       const nextBidding = v.round?.biddingPhase ?? null;
       if (nextBidding === 'r2_fresh' && biddingPhase !== 'r2_fresh' && v.round && !joining) {
@@ -164,16 +205,26 @@ export function createGameAudio() {
           }
         } else if (v.phase === 'match_over' && v.winnerTeam) {
           soundEngine.playMatchResult(v.winnerTeam === myTeam);
+          if (v.winnerTeam === myTeam) soundEngine.vibrate('win');
         }
         phase = v.phase;
       }
     },
 
-    /** Call for every `room:meta`. Cards being gathered are heard here; nothing else plays over cards. */
+    /** Call for every `room:meta`. Cards being gathered are heard here, and whose turn it is. */
     onMeta(meta: AudioMeta): void {
       const sweeping = Boolean(meta.trickReveal?.sweeping);
       if (sweeping && !wasSweeping) soundEngine.playCollect();
       wasSweeping = sweeping;
+
+      const away = meta.autoPlaySeats?.includes(viewerSeat) || (meta.afkUntilBySeat?.[viewerSeat] ?? 0) > Date.now();
+      const myTurn = viewerTurn && !meta.trickReveal && !meta.isSpectator && !away;
+      if (myTurn && !remindedTurn) soundEngine.playMyTurn();
+      else if (!myTurn && remindedTurn) soundEngine.endMyTurn();
+      remindedTurn = myTurn;
+      const deadline = myTurn ? (meta.turnDeadlineAt ?? null) : null;
+      if (deadline && deadline !== armedFor) soundEngine.armTimeLow(deadline - Date.now());
+      armedFor = deadline;
     },
   };
 }

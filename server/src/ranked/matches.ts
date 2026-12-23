@@ -402,7 +402,8 @@ export class Matches {
     const resting = COMPUTER_IDS.filter((id) => !known.has(id)).map((userId) => ({ userId, ...computerRating(userId) }));
     return [...listed, ...resting]
       .map((r) => ({ userId: r.userId, points: pointsAt(r, now), games: r.games, wins: r.wins }))
-      .sort((a, b) => b.points - a.points)
+      // With equal points, people stand above computer players
+      .sort((a, b) => b.points - a.points || Number(isComputer(a.userId)) - Number(isComputer(b.userId)))
       .slice(0, BOARD_SIZE);
   }
 

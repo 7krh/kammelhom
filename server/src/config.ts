@@ -69,8 +69,6 @@ export const config = {
   rankedHours: process.env.RANKED_HOURS || '',
   /** All ranked matches use one rule mode: `qayd` or `guided`. */
   rankedRules: process.env.RANKED_RULES === 'guided' ? ('guided' as const) : ('qayd' as const),
-  /** Friendly matches a player finishes before ranked opens for them. */
-  rankedCasualMatches: Number(process.env.RANKED_CASUAL_MATCHES || 3),
   /** Length of a season that started by itself. */
   seasonMonths: Number(process.env.SEASON_MONTHS || 3),
   discordClientId: setting('DISCORD_CLIENT_ID'),

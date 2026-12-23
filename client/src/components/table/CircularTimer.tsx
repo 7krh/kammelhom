@@ -1,5 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react';
 
+const LAST_SECONDS = 5;
+
+/** True for the last five seconds before the deadline. */
+export function useLastSeconds(deadlineAt: number | null): boolean {
+  const [last, setLast] = useState(false);
+  useEffect(() => {
+    setLast(false);
+    if (!deadlineAt) return;
+    const id = window.setTimeout(() => setLast(true), Math.max(0, deadlineAt - LAST_SECONDS * 1000 - Date.now()));
+    return () => window.clearTimeout(id);
+  }, [deadlineAt]);
+  return last && deadlineAt !== null;
+}
+
 interface CircularTimerProps {
   deadlineAt: number | null;
   totalSec: number;
@@ -22,9 +36,14 @@ export const CircularTimer: React.FC<CircularTimerProps> = ({
   // The number re-renders once a second; the browser runs the ring by itself.
   useEffect(() => {
     if (!deadlineAt) return;
-    setSecondsLeft(secondsUntil());
-    const id = window.setInterval(() => setSecondsLeft(secondsUntil()), 120);
-    return () => window.clearInterval(id);
+    let id = 0;
+    const tick = () => {
+      setSecondsLeft(secondsUntil());
+      const left = deadlineAt - Date.now();
+      if (left > 0) id = window.setTimeout(tick, (left % 1000) + 5);
+    };
+    tick();
+    return () => window.clearTimeout(id);
   }, [deadlineAt]);
 
   useEffect(() => {
@@ -40,11 +59,11 @@ export const CircularTimer: React.FC<CircularTimerProps> = ({
 
   if (!deadlineAt) return null;
 
-  const almostOut = secondsLeft <= 4;
+  const almostOut = secondsLeft <= LAST_SECONDS;
 
   return (
     <div
-      className="absolute inset-0 flex items-center justify-center rounded-full bg-[var(--night-800)]/95 z-30 pointer-events-none"
+      className={`absolute inset-0 flex items-center justify-center rounded-full z-30 pointer-events-none ${almostOut ? 'bg-[var(--accent)]' : 'bg-[var(--night-800)]/95'}`}
       style={{ width: size, height: size }}
     >
       <svg width={size} height={size} className="-rotate-90 absolute inset-0">
@@ -62,7 +81,7 @@ export const CircularTimer: React.FC<CircularTimerProps> = ({
           cy={size / 2}
           r={radius}
           fill="none"
-          stroke={almostOut ? '#fff1c9' : '#eab43c'}
+          stroke={almostOut ? '#f8ebcf' : '#eab43c'}
           strokeWidth={stroke}
           strokeDasharray={circumference}
           strokeLinecap="round"
@@ -70,8 +89,8 @@ export const CircularTimer: React.FC<CircularTimerProps> = ({
       </svg>
       <span
         key={almostOut ? secondsLeft : 'calm'}
-        className={`font-bold leading-none ${almostOut ? 'animate-pop-in text-[#ffd56b]' : 'text-white'}`}
-        style={{ fontSize: `${Math.round(size * (almostOut ? 0.48 : 0.4))}px` }}
+        className={`font-bold leading-none ${almostOut ? 'timer-beat text-white' : 'text-white'}`}
+        style={{ fontSize: `${Math.round(size * (almostOut ? 0.54 : 0.4))}px` }}
       >
         {secondsLeft}
       </span>

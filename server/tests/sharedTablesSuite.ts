@@ -3,7 +3,7 @@ import type { ClientMatchView } from '@kammelhom/engine';
 import type { Socket } from 'socket.io-client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { emptyQueue } from '../src/ranked/queueState.js';
-import { emptyQuick } from '../src/ranked/quickState.js';
+import { emptyQuick, QUICK } from '../src/ranked/quickState.js';
 import type { Db } from '../src/store/db.js';
 import { MemoryDb } from '../src/store/memoryDb.js';
 import type { MatchItem } from '../src/ranked/matches.js';
@@ -357,6 +357,25 @@ export function sharedTablesSuite(name: string, newLinks: () => () => SharedLink
       expect([a.runs(roomId), b.runs(roomId), a.seated(roomId) ?? b.seated(roomId)].filter(Boolean)).toEqual([4]);
       const people = Object.values(players[0].view!.players);
       expect(people.every((p) => !p.isBot && p.connected)).toBe(true);
+    });
+
+    it('seats a player of another server in a running quick match', { timeout: 20_000 }, async () => {
+      const { a, b, players } = await startQuick();
+      const [first, second] = [players.find((p) => p.url === a.url)!, players.find((p) => p.url === b.url)!];
+      const usual = { ...QUICK };
+      cleanups.push(() => Object.assign(QUICK, usual));
+      Object.assign(QUICK, { fillMs: 200, aloneMs: 300 });
+      await ask(first.socket, 'quick:join', {});
+      await vi.waitFor(() => expect(first.view?.round).toBeTruthy(), { timeout: 5000 });
+      QUICK.fillMs = 60_000;
+      const { roomId } = first.starts[0];
+      const ctx = (a.server.roomManager.rooms.get(roomId) ?? b.server.roomManager.rooms.get(roomId))!;
+      ctx.state.phase = 'round_over';
+      await ask(second.socket, 'quick:join', {});
+      await vi.waitFor(() => expect(second.starts).toEqual([{ roomId, seat: expect.any(Number) }]), { timeout: 5000 });
+      const { seat } = second.starts[0];
+      expect(first.view!.players[seat as 1]).toMatchObject({ isBot: false, connected: true });
+      await vi.waitFor(() => expect(second.view?.viewerSeat).toBe(seat));
     });
 
     it('still makes the quick match when the server that found it dies', { timeout: 30_000 }, async () => {

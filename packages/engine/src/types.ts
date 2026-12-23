@@ -194,6 +194,8 @@ export interface Callout {
   seat: Seat;
   text: string;
   kind: 'bid' | 'double' | 'project' | 'baloot' | 'ekka' | 'qayd' | 'sawa' | 'kaboot' | 'info';
+  /** The id of an emote. `text` says the same in words. */
+  emote?: string;
   createdAt: number;
 }
 

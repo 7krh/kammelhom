@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { QueueOffer, QueueStatus, RankedResult } from '@kammelhom/engine';
-import { soundEngine } from '../../audio/sounds';
 import { clock, count, useNow } from '../../online/text';
 import { t } from '../../i18n';
 import { LobbyDialog, Places } from '../lobby/LobbyParts';
@@ -49,7 +48,6 @@ export const OfferDialog: React.FC<{ offer: QueueOffer; onAnswer: (accept: boole
   const length = useRef(left);
   const acceptRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    soundEngine.playChatPing();
     acceptRef.current?.focus();
   }, []);
 

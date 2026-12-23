@@ -7,7 +7,7 @@ import {
   Link,
   LogOut,
   MessageSquare,
-  MessageSquareWarning,
+  Settings,
   Play,
   Plus,
   Share2,
@@ -19,6 +19,8 @@ import { Rug } from './Rug';
 import { dir, levelName, nameOf, t } from '../../i18n';
 import { Avatar, LobbyDialog, RuleOptions } from '../lobby/LobbyParts';
 import { Spinner } from '../lobby/OnlineParts';
+import { Said } from '../social/Said';
+import type { Said as SaidNow, SaidBySeat } from '../social/useSocial';
 
 interface WaitingRoomProps {
   match: ClientMatchView;
@@ -28,9 +30,10 @@ interface WaitingRoomProps {
   inDiscord: boolean;
   muted: boolean;
   unreadChatCount: number;
+  said: SaidBySeat;
   onToggleMute: () => void;
   onOpenChat: () => void;
-  onReport: () => void;
+  onSettings?: () => void;
   onLeave: () => void;
   onNotify: (text: string) => void;
   onUpdateSettings: (settings: Partial<MatchSettings>) => void;
@@ -54,8 +57,9 @@ const SeatCard: React.FC<{
   isHost: boolean;
   /** What pressing the seat does. Absent when it does nothing for this player. */
   action?: string;
+  said?: SaidNow;
   onPress: () => void;
-}> = ({ player, place, note, isHost, action, onPress }) => {
+}> = ({ player, place, note, isHost, action, said, onPress }) => {
   const kind = player.open ? 'open' : player.isBot ? 'bot' : 'person';
   const name = player.open ? t('فاضي') : nameOf(player);
   const content = (
@@ -85,6 +89,7 @@ const SeatCard: React.FC<{
           {action ?? note}
         </span>
       )}
+      <Said said={said} place={`room-${place as 0 | 1 | 2 | 3}`} />
     </>
   );
   const props = {
@@ -116,9 +121,10 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
   inDiscord,
   muted,
   unreadChatCount,
+  said,
   onToggleMute,
   onOpenChat,
-  onReport,
+  onSettings,
   onLeave,
   onNotify,
   onUpdateSettings,
@@ -199,9 +205,8 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
             )}
           </h1>
           <div className="flex items-center gap-1.5 sm:gap-2">
-            <button type="button" data-testid="room-report" onClick={onReport} aria-label={t('بلاغ أو اقتراح')} className={`${topButton} sm:px-3`}>
-              <MessageSquareWarning className="w-5 h-5" />
-              <span className="max-sm:hidden">{t('بلاغ أو اقتراح')}</span>
+            <button type="button" data-testid="room-settings" onClick={onSettings} aria-label={t('الإعدادات')} className={topButton}>
+              <Settings className="w-5 h-5" />
             </button>
             <button type="button" onClick={onToggleMute} aria-label={t('الصوت')} aria-pressed={!muted} className={topButton}>
               {muted ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
@@ -235,6 +240,7 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
                 note={seat === mine ? t('أنت') : place === 2 && mine !== null && !players[seat].open ? t('خويك') : undefined}
                 isHost={seat === meta.hostSeat && !players[seat].isBot}
                 action={actionFor(seat)}
+                said={said[seat]}
                 onPress={() => {
                   if (!isHost) onSwitchSeat(seat);
                   else if (players[seat].isBot && !players[seat].open) void onSetSeat(seat, 'open');

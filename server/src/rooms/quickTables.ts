@@ -19,6 +19,32 @@ export interface QuickTableHost {
 
 const WATCH_EVERY_MS = 1000;
 
+/**
+ * The seats of computers in a running quick match that a person may take now: only while the match is open, and
+ * only between two rounds or before the first bid, when nobody has used the new cards.
+ */
+function seatsToTake({ quick, state, seatBySocket }: RoomContext): Seat[] {
+  const isBetween =
+    state.phase === 'round_over' ||
+    state.phase === 'qayd_verdict' ||
+    (state.phase === 'bidding_r1' && state.round?.bids.length === 0);
+  const isOpen = Math.max(state.scoreUs, state.scoreThem) <= (state.settings.targetScore * 2) / 3;
+  if (!quick || !isBetween || !isOpen || seatBySocket.size === 0) return [];
+  return SEATS.filter((s) => state.players[s].isBot);
+}
+
+const closedTo = ({ state, leftSeats }: RoomContext): string[] => [
+  ...leftSeats.keys(),
+  ...SEATS.map((s) => state.players[s].id),
+];
+
+/** The seat for someone who joins a running match: of the computer nearest to their strength. */
+export function seatToTake(ctx: RoomContext, userId: string, skill: Skill): Seat | undefined {
+  if (closedTo(ctx).includes(userId)) return undefined;
+  const gap = (s: Seat) => Math.abs((ctx.quick?.skills?.[s] ?? QUICK_START).mu - skill.mu);
+  return seatsToTake(ctx).sort((a, b) => gap(a) - gap(b))[0];
+}
+
 /** Tables of quick play: a seat kept for each player, computers on the others. The match starts when all sit. */
 export class QuickTables {
   private timer: NodeJS.Timeout;
@@ -64,6 +90,7 @@ export class QuickTables {
     });
     const ctx = createTable({ state, hostName: '', isPrivate: true, password: null });
     ctx.quick = { openedAt: Date.now(), left: [], closing: false, skills };
+    userIds.forEach((id, i) => (ctx.strength[id] = skills[i].mu));
     ctx.emptySince = Date.now();
     this.host.addRoom(ctx);
     await this.tables.open(ctx);
@@ -74,6 +101,14 @@ export class QuickTables {
     for (const ctx of [...this.host.rooms.values()]) {
       if (ctx.quick && Date.now() - ctx.quick.openedAt > QUICK.seatMs) void this.giveUp(ctx);
     }
+    const open = [...this.host.rooms.values()].filter((ctx) => seatsToTake(ctx).length > 0);
+    if (open.length === 0) return;
+    const tables = open.map((ctx) => {
+      const people = SEATS.filter((s) => !ctx.state.players[s].isBot);
+      const mu = people.reduce<number>((sum, s) => sum + (ctx.quick!.skills?.[s] ?? QUICK_START).mu, 0) / people.length;
+      return { roomId: ctx.state.roomId, mu, closedTo: closedTo(ctx) };
+    });
+    this.quick.offerSeats(tables).catch((err: Error) => console.error('[quick] no seats offered:', err.message));
   }
 
   /** One of the players is not there: the others go back to the queue. If it fails, `watch` tries again. */

@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React from 'react';
 import type { Me } from '@kammelhom/engine';
 import { BookOpen, LogIn, MessageSquareWarning, Settings, Undo2, Volume2, VolumeX } from 'lucide-react';
-import { soundEngine } from '../../audio/sounds';
 import { setLang, t, useLang } from '../../i18n';
 import type { UserAccount } from '../../net/useGameSocket';
+import { toggleMuted, useMuted } from '../settings/useMuted';
 import { Avatar } from './LobbyParts';
 
 interface LobbyHeaderProps {
@@ -36,14 +36,7 @@ export const LobbyHeader: React.FC<LobbyHeaderProps> = ({
   onHowTo,
 }) => {
   const lang = useLang();
-  const [muted, setMuted] = useState(soundEngine.muted);
-
-  const toggleMute = () => {
-    const next = !muted;
-    setMuted(next);
-    soundEngine.muted = next;
-    if (next) soundEngine.cancelAll();
-  };
+  const muted = useMuted();
 
   return (
     <header className="topbar-surface shrink-0 py-2 short:py-1.5">
@@ -144,7 +137,7 @@ export const LobbyHeader: React.FC<LobbyHeaderProps> = ({
             <Settings className="w-5 h-5" />
             <span className="hidden lg:inline">{t('الإعدادات')}</span>
           </button>
-          <button type="button" onClick={toggleMute} className={button} aria-label={t('الصوت')} aria-pressed={!muted}>
+          <button type="button" onClick={toggleMuted} className={button} aria-label={t('الصوت')} aria-pressed={!muted}>
             {muted ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
           </button>
         </div>
