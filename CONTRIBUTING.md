@@ -48,6 +48,12 @@ Discord, Google and email sign-in are off until you add your own keys. Copy `.en
 - **Both languages** for new text, and a look at a phone (390×844) and a computer (1280×800) for new screens.
 - **Only your own work,** or work whose license allows it, listed in [CREDITS.md](CREDITS.md). Nothing from other Baloot apps.
 
+## Tell players about it
+
+If players will notice your change, add it to the first note in `server/src/discord/updates.ts`. If that note is already
+released, put a new one above it, with a new `id`, a title and 3 to 6 short points in Arabic and English. After the release
+the game posts it once in the updates channel on Discord. Editing a note that was posted changes nothing there.
+
 ## After you send it
 
 The checks run by themselves, and a maintainer reviews it. Once merged, it goes to a private test site first and then to

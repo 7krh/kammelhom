@@ -50,7 +50,7 @@ resource "aws_ssm_parameter" "session_secret" {
 
 # Empty places for keys from other companies. The owner fills them in on AWS; Terraform never sees them
 resource "aws_ssm_parameter" "given" {
-  for_each         = toset(["DISCORD_CLIENT_SECRET", "GOOGLE_CLIENT_SECRET", "GITHUB_ISSUES_TOKEN"])
+  for_each         = toset(["DISCORD_CLIENT_SECRET", "DISCORD_BOT_TOKEN", "GOOGLE_CLIENT_SECRET", "GITHUB_ISSUES_TOKEN"])
   name             = "/${var.name}/${each.key}"
   type             = "SecureString"
   value_wo         = "unset"
