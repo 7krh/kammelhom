@@ -23,7 +23,7 @@ export const LobbyFooter: React.FC<{ app: SiteApp }> = ({ app }) => {
       <div className="w-full max-w-6xl mx-auto px-3 sm:px-5 lg:px-8 py-3 flex flex-col lg:flex-row items-center justify-between gap-x-6 gap-y-1">
         <p className="text-center lg:text-start leading-snug">
           <span className="text-lg font-bold">{t('كمّلهم')}</span>{' '}
-          <span className="ms-1.5 text-sm font-semibold text-[#d9c7a4]">{t('بلوت سعودي مجاني، بدون إعلانات')}</span>
+          <span className="ms-1.5 text-sm font-semibold text-[#d9c7a4]">{t('بلوت مجاني، بدون إعلانات')}</span>
         </p>
         <nav aria-label={t('روابط')} className="flex flex-wrap items-center justify-center text-sm font-bold">
           {app.discordClientId && (

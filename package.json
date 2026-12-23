@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "license": "AGPL-3.0-only",
-  "description": "كملهم — Saudi Baloot Discord Activity & Web Multiplayer",
+  "description": "كملهم — Baloot Discord Activity & Web Multiplayer",
   "workspaces": [
     "packages/engine",
     "server",
