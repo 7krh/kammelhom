@@ -147,7 +147,7 @@ function qayd(right: boolean) {
 
 const allPass = prefer('pass', 'wala');
 const CARDS = ['cards', 'collect'];
-const BIDDING = ['deal', 'floor-flip', 'ui-click'];
+const BIDDING = ['deal', 'floor-flip', 'ui-tap'];
 const quiet = () => lastOf(1, find((s) => played(s) === 5));
 const press = (at: number, sound: PressSound): [number, () => void] => [at, () => soundEngine.playPress(sound)];
 const lift = (at: number): [number, () => void] => [at, () => soundEngine.playCardSelect()];
@@ -208,10 +208,10 @@ export const SCENARIOS: Scenario[] = [
   { id: 'match-win', group: 'Results', label: 'You win the match', slots: ['match-win', 'round-win'], record: () => matchEnd(true) },
   { id: 'match-lose', group: 'Results', label: 'You lose the match', slots: ['match-lose', 'round-lose'], record: () => matchEnd(false) },
 
-  { id: 'buttons', group: 'Other', label: 'Buttons: tap, main, switch, open, close', slots: ['ui-click', 'ui-main', 'ui-switch', 'ui-open', 'ui-close'],
+  { id: 'buttons', group: 'Other', label: 'Buttons: tap, main, switch, open, close', slots: ['ui-tap', 'ui-main', 'ui-switch', 'ui-open', 'ui-close'],
     record: quiet, presses: (['tap', 'main', 'switch', 'open', 'close'] as const).map((k, i) => press(i * 0.7, k)) },
-  { id: 'buttons-fast', group: 'Other', label: 'Many quick presses', slots: ['ui-click', 'ui-switch'],
+  { id: 'buttons-fast', group: 'Other', label: 'Many quick presses', slots: ['ui-tap', 'ui-switch'],
     record: quiet, presses: Array.from({ length: 16 }, (_, i) => press(i * 0.18, i < 8 ? 'tap' : 'switch')) },
-  { id: 'chat', group: 'Other', label: 'A chat message arrives', slots: ['chat-ping', 'ui-click'],
+  { id: 'chat', group: 'Other', label: 'A chat message arrives', slots: ['chat-ping', 'ui-tap'],
     record: () => ({ ...lastOf(1, find((s) => played(s) === 5)), chat: true }) },
 ];

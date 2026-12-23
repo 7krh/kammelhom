@@ -13,7 +13,7 @@ const sfx = (name: string) => `assets/audio/${name}.wav`;
 
 export const SFX = {
   cardPick: sfx('card-pick'),
-  uiClick: sfx('ui-click'),
+  uiClick: sfx('ui-tap'),
   uiMain: sfx('ui-main'),
   uiSwitch: sfx('ui-switch'),
   uiOpen: sfx('ui-open'),

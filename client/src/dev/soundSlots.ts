@@ -98,7 +98,7 @@ export const SOUND_SLOTS: SoundSlot[] = [
     ['Fan and place', [c('card-fan-1'), c('card-place-1', 0.45), c('card-place-3', 0.58)]], ['Big fan', [c('card-fan-2')]], ['Fan and chime', [c('card-fan-1'), u('confirmation_002', 0.4, 1, 0.6)]],
   ]),
   // One soft drop at different speeds. The loudness of each is set so they are equal on a phone speaker.
-  one('ui-click', 'Button: normal tap', [
+  one('ui-tap', 'Button: normal tap', [
     ['Soft drop', [drop(1)], 0.1],
     ['Before', [table(1.3)], 0.12],
     ['Wood', [knock(0, 1.2)], 0.1],
