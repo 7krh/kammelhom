@@ -113,9 +113,6 @@ export const parseQuickJoin: Parser<{ playerName: string }> = (v) => ({
 export const parseSetSeat: Parser<{ seat: Seat; to: 'open' | 'bot' }> = (v) =>
   isObject(v) && isSeat(v.seat) && (v.to === 'open' || v.to === 'bot') ? { seat: v.seat, to: v.to } : null;
 
-export const parseAnswer: Parser<{ offerId: string; accept: boolean }> = (v) =>
-  isObject(v) && shortString(v.offerId) && typeof v.accept === 'boolean' ? { offerId: v.offerId, accept: v.accept } : null;
-
 const REPORT_REASONS: readonly unknown[] = ['cheating', 'bot', 'left', 'abuse'] satisfies PlayerReportReason[];
 
 export const parsePlayerReport: Parser<{ seat: Seat; reason: PlayerReportReason }> = (v) =>

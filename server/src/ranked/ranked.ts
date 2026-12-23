@@ -52,7 +52,6 @@ export class Ranked {
     ]);
     if (standing.bannedUntil > now) return { ok: false, code: 'RANKED_BANNED', retryAt: standing.bannedUntil };
     if (active) return { ok: false, code: 'IN_MATCH' };
-    if (standing.cooldownUntil > now) return { ok: false, code: 'COOLDOWN', retryAt: standing.cooldownUntil };
     if (!opening.season) return { ok: false, code: 'RANKED_CLOSED', retryAt: opening.opensAt ?? undefined };
     return null;
   }
@@ -70,21 +69,13 @@ export class Ranked {
     return { ok: true };
   }
 
-  leaveQueue(userId: string): Promise<void> {
-    return this.queue.leave(userId);
-  }
-
-  /** Leaves the queue without a penalty. False when a match was already offered. */
+  /** False when a match is starting already. */
   stopWaiting(userId: string): Promise<boolean> {
     return this.queue.stopWaiting(userId);
   }
 
   isQueued(userId: string): Promise<boolean> {
     return this.queue.has(userId);
-  }
-
-  async answerOffer(userId: string, offerId: string, accept: boolean): Promise<{ ok: true } | OnlineFailure> {
-    return (await this.queue.answer(userId, offerId, accept)) ? { ok: true } : { ok: false, code: 'ENDED' };
   }
 
   /** Another server changed the queue. */

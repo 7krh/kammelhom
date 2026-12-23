@@ -14,7 +14,6 @@ import {
   PlayerReportReason,
   ProjectType,
   QaydClaim,
-  QueueOffer,
   QueueStatus,
   QuickStatus,
   RankedResult,
@@ -148,8 +147,7 @@ export interface JoinAnswer {
 const META_WAIT_MS = 400;
 
 const QUEUE_ENDED = {
-  declined: 'طلعت من البحث',
-  other_declined: 'أحد اللاعبين ما قبل، ورجعناك للبحث',
+  removed: 'طلعت من البحث',
   closed: 'أقفل اللعب التنافسي',
 };
 
@@ -187,7 +185,6 @@ export function useGameSocket(session: string | null, discordInstanceId?: string
   const [quick, setQuick] = useState<QuickStatus | null>(null);
   /** When the search began, by this device's clock if it began here: it may differ from the server's. */
   const quickSinceRef = useRef<number | null>(null);
-  const [offer, setOffer] = useState<QueueOffer | null>(null);
   const [rankedResult, setRankedResult] = useState<RankedResult | null>(null);
 
   const audioRef = useRef(createGameAudio());
@@ -247,7 +244,6 @@ export function useGameSocket(session: string | null, discordInstanceId?: string
       // The server tells a new connection what still holds
       setQueue(null);
       setQuick(null);
-      setOffer(null);
       refreshRooms();
     });
     socket.on('disconnect', (reason) => {
@@ -277,14 +273,9 @@ export function useGameSocket(session: string | null, discordInstanceId?: string
     });
 
     socket.on('queue:status', setQueue);
-    socket.on('queue:offer', (next: QueueOffer | null) => {
-      if (next) soundEngine.playMatchFound();
-      setOffer(next);
-    });
-    socket.on('queue:ended', ({ reason, backInQueue }: { reason: keyof typeof QUEUE_ENDED; backInQueue: boolean }) => {
-      showToast(reason === 'other_declined' && !backInQueue ? QUEUE_ENDED.declined : QUEUE_ENDED[reason]);
-    });
+    socket.on('queue:ended', ({ reason }: { reason: keyof typeof QUEUE_ENDED }) => showToast(QUEUE_ENDED[reason]));
     socket.on('ranked:start', ({ roomId }: { roomId: string }) => {
+      soundEngine.playMatchFound();
       setRankedResult(null);
       void joinRoom({ roomId, playerName: '' });
     });
@@ -571,11 +562,6 @@ export function useGameSocket(session: string | null, discordInstanceId?: string
     return { ...res, code: res.code ?? 'UNAVAILABLE' };
   }, [emitWithAck]);
 
-  const answerOffer = useCallback((offerId: string, accept: boolean) => {
-    socketRef.current?.emit('queue:answer', { offerId, accept });
-    if (!accept) setOffer(null);
-  }, []);
-
   const reportPlayer = useCallback(
     (seat: Seat, reason: PlayerReportReason) =>
       emitWithAck<{ ok: true } | OnlineFailure>('player:report', { seat, reason }),
@@ -610,12 +596,10 @@ export function useGameSocket(session: string | null, discordInstanceId?: string
     quick,
     joinQuick,
     leaveQuick,
-    offer,
     rankedResult,
     clearRankedResult,
     joinQueue,
     leaveQueue,
-    answerOffer,
     reportPlayer,
     syncAccount,
     updatePreferences,

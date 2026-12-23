@@ -100,21 +100,6 @@ describe('recording a ranked result', () => {
     expect(await matches.activeMatch('a')).toBeNull();
   });
 
-  it('makes cooldowns longer each time', async () => {
-    const { matches, start } = setup();
-    const minutes: number[] = [];
-    for (let i = 0; i < 5; i++) {
-      const match = await matches.finish((await start()).matchId, end({ left: [0] }));
-      minutes.push(((await matches.standing('a')).cooldownUntil - match!.endedAt!) / 60_000);
-    }
-    expect(minutes).toEqual([5, 30, 120, 1440, 1440]);
-    const day = Date.parse('2026-12-22T12:00:00Z');
-    const declines = [];
-    for (let i = 0; i < 4; i++) declines.push(((await matches.declined('z', day)) - day) / 60_000);
-    expect(declines).toEqual([1, 5, 15, 15]);
-    expect((await matches.declined('z', day + 86_400_000)) - day - 86_400_000).toBe(60_000);
-  });
-
   it('remembers the last three partners', async () => {
     const { matches, start } = setup();
     for (const p of ['p1', 'p2', 'p3', 'p4']) {

@@ -73,11 +73,6 @@ describe('the ranked queue', () => {
     sockets.push(guest);
     expect(await ask(guest.socket, 'queue:join', {})).toEqual({ ok: false, code: 'SIGN_IN_REQUIRED' });
     expect(await ask((await enter('new', 0)).socket, 'queue:join', {})).toEqual({ ok: true });
-
-    const late = await enter('late');
-    const until = await server.roomManager.ranked.matches.declined('late');
-    expect(await ask(late.socket, 'queue:join', {})).toEqual({ ok: false, code: 'COOLDOWN', retryAt: until });
-    expect(await get<RankedOverview>('/ranked', late)).toMatchObject({ cannotPlay: { code: 'COOLDOWN', retryAt: until } });
   });
 
   it('shows the wait, survives a new connection, and can be left for free', async () => {
@@ -91,20 +86,6 @@ describe('the ranked queue', () => {
     await ask(back.socket, 'queue:leave');
     await vi.waitFor(() => expect(back.status).toBeNull());
     expect(await ask(back.socket, 'queue:join', {})).toEqual({ ok: true });
-  });
-
-  it('punishes only the one who declines', async () => {
-    const all = await Promise.all(['a', 'b', 'c', 'd'].map((id) => enter(id)));
-    for (const c of all) await ask(c.socket, 'queue:join', {});
-    await vi.waitFor(() => all.forEach((c) => expect(c.offer).toBeTruthy()), { timeout: 5000 });
-    expect(JSON.stringify(all.map((c) => [c.offer, c.status]))).not.toContain('name-of');
-    const since = all[1].status!.waitingSince;
-    await ask(all[0].socket, 'queue:answer', { offerId: all[0].offer!.offerId, accept: false });
-    await vi.waitFor(() => all.forEach((c) => expect(c.news).toHaveLength(1)));
-    expect(all[0].news[0][1]).toEqual({ reason: 'declined', backInQueue: false });
-    expect(all[1].news[0][1]).toEqual({ reason: 'other_declined', backInQueue: true });
-    expect(all[1]).toMatchObject({ offer: null, status: { waitingSince: since } });
-    expect(await ask(all[0].socket, 'queue:join', {})).toMatchObject({ code: 'COOLDOWN' });
   });
 });
 
@@ -172,7 +153,7 @@ describe('a ranked table', () => {
     finishNow(server.roomManager, roomOf(p0), 160, 20); // the bot won for them
     await vi.waitFor(() => expect(outcomes(players)).toEqual(['left', 'loss', 'win', 'loss']));
     expect((await matchOf(p0))!.players[0].userId).toBe(p0.id); // not the computer player who took over
-    expect(await ask(p0.socket, 'queue:join', {})).toMatchObject({ code: 'COOLDOWN' });
+    expect(await ask(p0.socket, 'queue:join', {})).toEqual({ ok: true }); // no break for leaving
   });
 
   it('is void when someone leaves before the first card, and only they lose', async () => {
@@ -233,8 +214,6 @@ describe('computer players in ranked', () => {
     QUEUE.fillMs = 200;
     const a = await enter('a');
     await ask(a.socket, 'queue:join', {});
-    await vi.waitFor(() => expect(a.offer).toMatchObject({ accepted: 3 }), { timeout: 5000 });
-    await ask(a.socket, 'queue:answer', { offerId: a.offer!.offerId, accept: true });
     await vi.waitFor(() => expect(a.start).toBeTruthy(), { timeout: 5000 });
     await sit(a);
     const ctx = roomOf(a);
@@ -274,13 +253,11 @@ describe('computer players in ranked', () => {
     QUEUE.fillMs = 200;
     const a = await enter('a');
     await ask(a.socket, 'queue:join', {});
-    await vi.waitFor(() => expect(a.offer).toMatchObject({ accepted: 3 }), { timeout: 5000 });
-    await ask(a.socket, 'queue:answer', { offerId: a.offer!.offerId, accept: true });
     await vi.waitFor(() => expect(a.start).toBeTruthy(), { timeout: 5000 });
     await sit(a);
     await ask(a.socket, 'room:leave');
     await vi.waitFor(async () =>
-      expect(await get('/ranked', a)).toMatchObject({ me: { games: 1, wins: 0, placementsLeft: 4 }, cannotPlay: { code: 'COOLDOWN' } }));
+      expect(await get('/ranked', a)).toMatchObject({ me: { games: 1, wins: 0, placementsLeft: 4 }, cannotPlay: null }));
   });
 });
 

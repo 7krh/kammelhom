@@ -6,7 +6,6 @@ import type { Connection } from '../net/connection.js';
 import type { Listen } from '../net/listen.js';
 import {
   nothing,
-  parseAnswer,
   parseEmote,
   parseJoin,
   parsePlayerReport,
@@ -154,12 +153,8 @@ export function registerLobbyHandlers(on: Listen, socket: Connection, rooms: Roo
   );
 
   on('queue:leave', nothing, async (_, ack) => {
-    await rooms.ranked.leaveQueue(user.id);
+    await rooms.ranked.stopWaiting(user.id);
     ack({ ok: true });
-  });
-
-  on('queue:answer', parseAnswer, async ({ offerId, accept }, ack) => {
-    ack(await rooms.ranked.answerOffer(user.id, offerId, accept));
   });
 
   on('quick:join', parseQuickJoin, async ({ playerName }, ack) => ack(await rooms.quick.join(socket, playerName)), 'join');

@@ -75,8 +75,6 @@ export function explain({ code, retryAt, tooFast }: Failure): string {
   switch (code) {
     case 'SIGN_IN_REQUIRED':
       return t('سجّل دخولك أول');
-    case 'COOLDOWN':
-      return wait ? t('موقوف عن اللعب التنافسي مؤقتاً، ارجع بعد {0}', wait) : t('موقوف عن اللعب التنافسي مؤقتاً');
     case 'RANKED_CLOSED':
       return t('اللعب التنافسي مقفل الحين');
     case 'RANKED_BANNED':

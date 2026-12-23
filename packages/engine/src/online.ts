@@ -6,7 +6,7 @@ export type SignInMethod = 'discord' | 'google' | 'email' | 'password';
 
 /** Fixed codes, so the game can explain them in either language. */
 export type OnlineError =
-  | 'SIGN_IN_REQUIRED' | 'COOLDOWN' | 'RANKED_CLOSED' | 'RANKED_BANNED' | 'IN_MATCH'
+  | 'SIGN_IN_REQUIRED' | 'RANKED_CLOSED' | 'RANKED_BANNED' | 'IN_MATCH'
   | 'NOT_FOUND' | 'NOT_ALLOWED' | 'FULL' | 'ENDED' | 'INVALID' | 'LIMIT' | 'USED_BY_OTHER' | 'LAST_METHOD'
   | 'WRONG_CODE' | 'WRONG_PASSWORD' | 'NAME_TAKEN' | 'NOT_CONFIGURED' | 'UNAVAILABLE';
 /** Every answer below is `T & { ok: true }` or this. */
@@ -120,7 +120,6 @@ export interface PlayedMatch { id: string; endedAt: number; outcome: 'win' | 'lo
 /** After this long in the ranked queue computer players take the empty seats. */
 export const RANKED_FILL_MS = 15_000;
 export interface QueueStatus { waitingSince: number; searching: number }
-export interface QueueOffer { offerId: string; expiresAt: number; accepted: number }
 export interface RankedResult { matchId: string; outcome: PlayedMatch['outcome']; pointsBefore: number; pointsAfter: number; rankBefore: RankId | null; rankAfter: RankId | null; placementsLeft: number; parts?: PointPart[]; quality?: number; partnerLeft?: boolean }
 /** What moved the points. The parts add up to the change. */
 export interface PointPart {
@@ -128,10 +127,10 @@ export interface PointPart {
   points: number;
 }
 
-// Client to server:  queue:join {}   queue:leave {}   queue:answer { offerId, accept }   player:report { seat, reason }
+// Client to server:  queue:join {}   queue:leave {}   player:report { seat, reason }
 export type PlayerReportReason = 'cheating' | 'bot' | 'left' | 'abuse';
-// Server to client:  queue:status QueueStatus | null   queue:offer QueueOffer | null
-//                    queue:ended { reason: 'declined' | 'other_declined' | 'closed'; backInQueue: boolean }
+// Server to client:  queue:status QueueStatus | null
+//                    queue:ended { reason: 'removed' | 'closed' }
 //                    ranked:start { matchId, roomId, seat: Seat }   ranked:result RankedResult   session:ended {}
 
 // --- Quick play: no rating, and computers only where no player was found. They are always marked ---

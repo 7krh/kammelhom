@@ -230,7 +230,6 @@ export const EN: Record<string, string> = {
   'طريقة الدخول اللي اخترتها لها حساب ثاني في اللعبة، والحسابات ما تندمج. إذا تبي ذاك الحساب، سجّل خروجك وادخل بها. وإذا تبيها هنا، ادخل ذاك الحساب وأزلها منه أول.': "The sign-in you chose already has its own account here, and accounts can't be merged. To use that account, sign out and sign in with it. To have it here instead, remove it from that account first.",
   'فهمت': 'Got it',
   'طلعت من البحث': 'You left the search',
-  'أحد اللاعبين ما قبل، ورجعناك للبحث': "Someone didn't accept. You are back in the search.",
   'أقفل اللعب التنافسي': 'Ranked has closed',
   'كل اللاعبين في الجلسة لازم يكونون في الدوري، والدوري شغال': 'Everyone at the table must be in the league, and the league must be running',
   'صار خطأ في اللعبة': 'The game ran into a problem',

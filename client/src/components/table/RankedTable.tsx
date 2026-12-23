@@ -18,7 +18,7 @@ export const LeaveMatchDialog: React.FC<LeaveMatchDialogProps> = ({ ranked, defe
     <div className="flex flex-col gap-4 text-base font-semibold leading-relaxed">
       <p>
         {ranked
-          ? t('بتنحسب عليك خسارة حتى لو فاز فريقك، وتوقف عن التنافسي فترة، وما تقدر ترجع للصكة.')
+          ? t('بتنحسب عليك خسارة حتى لو فاز فريقك، وما تقدر ترجع للصكة.')
           : defeat
             ? t('بتنحسب عليك خسارة، والكمبيوتر يكمّل مكانك.')
             : t('صكتك ضد الكمبيوتر بتنتهي، وما تقدر ترجع لها.')}

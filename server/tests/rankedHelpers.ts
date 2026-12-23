@@ -1,5 +1,5 @@
 import type { Socket } from 'socket.io-client';
-import type { ClientMatchView, QueueOffer, QueueStatus, RankedResult, Seat } from '@kammelhom/engine';
+import type { ClientMatchView, QueueStatus, RankedResult, Seat } from '@kammelhom/engine';
 import { expect, vi } from 'vitest';
 import { Sessions } from '../src/auth/sessions.js';
 import { Leagues } from '../src/leagues/leagues.js';
@@ -22,7 +22,6 @@ export interface Contestant {
   session: string;
   socket: Socket;
   status: QueueStatus | null;
-  offer: QueueOffer | null;
   /** Every other message, newest last. */
   news: [event: string, data: any][];
   start?: { matchId: string; roomId: string; seat: Seat };
@@ -33,9 +32,8 @@ export interface Contestant {
 
 export async function connectAs(url: string, session: string, id: string): Promise<Contestant> {
   const socket = createClient(url, session);
-  const c: Contestant = { id, session, socket, status: null, offer: null, news: [], results: [], view: null, meta: null };
+  const c: Contestant = { id, session, socket, status: null, news: [], results: [], view: null, meta: null };
   socket.on('queue:status', (s) => (c.status = s));
-  socket.on('queue:offer', (o) => (c.offer = o));
   socket.on('queue:ended', (d) => c.news.push(['queue:ended', d]));
   socket.on('room:replaced', () => c.news.push(['room:replaced', null]));
   socket.on('ranked:start', (d) => (c.start = d));
@@ -46,13 +44,9 @@ export async function connectAs(url: string, session: string, id: string): Promi
   return c;
 }
 
-/** Four players queue, accept and sit down. Returned by seat. */
+/** Four players queue and sit down. Returned by seat. */
 export async function playRanked(four: Contestant[]): Promise<Contestant[]> {
   for (const c of four) expect(await ask(c.socket, 'queue:join', {})).toEqual({ ok: true });
-  await vi.waitFor(() => four.forEach((c) => expect(c.offer).toBeTruthy()), { timeout: 8000 });
-  for (const c of four) {
-    expect(await ask(c.socket, 'queue:answer', { offerId: c.offer!.offerId, accept: true })).toEqual({ ok: true });
-  }
   await vi.waitFor(() => four.forEach((c) => expect(c.start).toBeTruthy()), { timeout: 8000 });
   for (const c of four) await sit(c);
   return [...four].sort((a, b) => a.start!.seat - b.start!.seat);

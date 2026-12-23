@@ -282,7 +282,7 @@ const RankedScreen: React.FC<RankedScreenProps> = ({
 
   const season = data?.season ?? null;
   const reason = refused ?? data?.cannotPlay ?? null;
-  // A cooldown that ran out while the page is open no longer stops anyone
+  // A reason that ran out while the page is open no longer stops anyone
   const blocked = reason && !(reason.retryAt && reason.retryAt <= now) ? reason : null;
   // Pressing again may work: the server, not the page, decides these
   const stops = blocked && !(refused && ['UNAVAILABLE', 'LIMIT', 'IN_MATCH'].includes(refused.code));

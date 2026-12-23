@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { CHARACTERS, rankAt, stepAt } from '@kammelhom/engine';
 import { opensAt, parseHours } from '../src/ranked/hours.js';
 import { findTables, rangeAfter, type Waiting } from '../src/ranked/matchmaker.js';
-import { advance, answer, emptyQueue, join, leave, QUEUE, started, viewFor, type QueueState } from '../src/ranked/queueState.js';
+import { advance, emptyQueue, failed, join, QUEUE, started, statusFor, stopWaiting, type QueueState } from '../src/ranked/queueState.js';
 import { computerRating, isComputer } from '../src/ranked/computers.js';
 import { afterMatch, newRating, noTally, pointsAt, pointsFor, softReset, type MatchNews, type Rating } from '../src/ranked/points.js';
 import { rate, winChance, type Skill } from '../src/ranked/rating.js';
@@ -225,53 +225,42 @@ describe('queue', () => {
   const offered = () => {
     const q = queued();
     advance(q, T0, none, true);
-    expect(q).toMatchObject({ waiting: [], offers: [{ accepted: [] }] });
+    expect(q).toMatchObject({ waiting: [], offers: [{}] });
     return { q, id: q.offers[0].id };
   };
   const endings = (q: QueueState) => Object.fromEntries(q.notices.map((n) => [n.userId, n.data]));
 
-  it('starts when all four accept, and tells nobody a name before', () => {
+  it('starts at once, and tells nobody a name before', () => {
     const { q, id } = offered();
-    expect(viewFor(q, 'a')).toEqual({
-      status: { waitingSince: T0 - 10_000, searching: 4 },
-      offer: { offerId: id, expiresAt: T0 + QUEUE.acceptMs, accepted: 0 },
-    });
-    for (const p of four) expect(answer(q, id, p, true, T0 + 1)).toBe('accepted');
-    expect(answer(q, id, 'a', false, T0 + 2)).toBe('gone'); // too late to step back
+    expect(statusFor(q, 'a')).toEqual({ waitingSince: T0 - 10_000, searching: 4 });
+    expect(stopWaiting(q, 'a')).toBe(false); // too late to step back
     expect(started(q, id, 'ROOM', T0 + 3)).toBe(true);
     expect(started(q, id, 'ROOM', T0 + 3)).toBe(true); // another server, same moment
     expect(q.notices.map((n) => n.event)).toEqual(Array(4).fill('ranked:start'));
-    expect(viewFor(q, 'a')).toEqual({ status: null, offer: null });
+    expect(statusFor(q, 'a')).toBeNull();
   });
 
-  it('keeps the waiting time of the others when one declines', () => {
+  it('keeps the waiting time of the others when one cannot play', () => {
     const { q, id } = offered();
-    answer(q, id, 'a', true, T0 + 1);
-    expect(answer(q, id, 'b', false, T0 + 2)).toBe('declined');
+    failed(q, id, ['b'], T0 + 2);
     expect(q.waiting.map((p) => [p.userId, p.since]).sort()).toEqual([['a', T0 - 10_000], ['c', T0 - 12_000], ['d', T0 - 13_000]]);
-    expect(endings(q)).toMatchObject({ a: { reason: 'other_declined', backInQueue: true }, b: { reason: 'declined', backInQueue: false } });
-    expect(answer(q, id, 'c', true, T0 + 3)).toBe('gone');
+    expect(endings(q)).toEqual({ b: { reason: 'removed' } });
   });
 
-  it('treats silence and leaving as declining', () => {
-    QUEUE.fillMs = Infinity;
+  it('gives a match back to the queue if no server starts it', () => {
     const { q, id } = offered();
-    for (const p of ['a', 'b', 'c']) answer(q, id, p, true, T0 + 1);
-    expect(advance(q, T0 + QUEUE.acceptMs - 1, none, true)).toEqual([]);
-    expect(advance(q, T0 + QUEUE.acceptMs, none, true)).toEqual(['d']);
-    expect(q.waiting).toHaveLength(3);
-    const other = offered();
-    expect(leave(other.q, 'c', T0 + 1)).toBe(true);
-    expect(leave(queued(), 'c', T0 + 1)).toBe(false);
-  });
-
-  it('gives an accepted match back to the queue if no server starts it', () => {
-    const { q, id } = offered();
-    for (const p of four) answer(q, id, p, true, T0 + 1);
-    advance(q, T0 + QUEUE.acceptMs + QUEUE.startWithinMs, none, false);
+    advance(q, T0 + QUEUE.startWithinMs, none, true);
     expect(q.offers).toHaveLength(1);
-    expect(advance(q, T0 + QUEUE.acceptMs + QUEUE.startWithinMs + 1, none, false)).toEqual([]);
+    q.matchAt = Infinity;
+    expect(advance(q, T0 + QUEUE.startWithinMs + 1, none, true)).toEqual([]);
+    expect(q.waiting).toHaveLength(4);
     expect(started(q, id, 'ROOM', T0 + 40_000)).toBe(false);
+  });
+
+  it('gives no match to someone whose connection is gone', () => {
+    const q = queued();
+    expect(advance(q, T0 + QUEUE.presentMs, new Set(['a']), true)[0].players.filter((p) => !isComputer(p.userId))).toHaveLength(1);
+    expect(q.waiting).toHaveLength(3);
   });
 
   it('has one entry per account, and drops it 20 seconds after the connection', () => {
@@ -287,23 +276,22 @@ describe('queue', () => {
     expect(q.waiting.map((p) => p.userId)).toEqual(['a']);
   });
 
-  it('fills a table with computer players after 15 seconds, and they always accept', () => {
+  it('fills a table with computer players after 15 seconds', () => {
     const q = emptyQueue();
     join(q, { ...waiting('a', 1000, 0), seenAt: T0 });
     advance(q, T0 + QUEUE.fillMs - 1, new Set(['a']), true);
     expect(q.offers).toEqual([]);
     join(q, { ...waiting('b', 1050, -20), seenAt: T0 + 20_000 });
     advance(q, T0 + QUEUE.fillMs, new Set(['a', 'b']), true);
-    const [{ id, players, accepted }] = q.offers;
+    const [{ id, players }] = q.offers;
     expect(players.filter((p) => !isComputer(p.userId)).map((p) => p.userId).sort()).toEqual(['a', 'b']);
     expect(new Set(players.map((p) => p.userId)).size).toBe(4);
-    expect(accepted).toHaveLength(2);
-    expect(viewFor(q, 'a')).toMatchObject({ status: { searching: 2 }, offer: { accepted: 2 } });
+    expect(statusFor(q, 'a')).toMatchObject({ searching: 2 });
     const chance = winChance([players[0], players[2]], [players[1], players[3]]);
     expect(Math.abs(chance - 0.5)).toBeLessThan(0.1);
-    answer(q, id, 'a', false, T0 + QUEUE.fillMs + 1);
+    failed(q, id, ['a'], T0 + QUEUE.fillMs + 1);
     expect(q.waiting.map((p) => p.userId)).toEqual(['b']);
-    expect(q.notices.map((n) => n.userId).sort()).toEqual(['a', 'b']);
+    expect(q.notices.map((n) => n.userId)).toEqual(['a']);
   });
 
   it('fills the table of a less patient player sooner', () => {
@@ -334,7 +322,7 @@ describe('queue', () => {
     const q = queued();
     advance(q, T0, none, false);
     expect(q.waiting).toEqual([]);
-    expect(endings(q).a).toEqual({ reason: 'closed', backInQueue: false });
+    expect(endings(q).a).toEqual({ reason: 'closed' });
   });
 });
 

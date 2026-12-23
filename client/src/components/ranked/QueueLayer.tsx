@@ -1,8 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
-import type { QueueOffer, QueueStatus, RankedResult } from '@kammelhom/engine';
+import React from 'react';
+import type { QueueStatus, RankedResult } from '@kammelhom/engine';
 import { clock, count, useNow } from '../../online/text';
 import { t } from '../../i18n';
-import { LobbyDialog, Places } from '../lobby/LobbyParts';
+import { LobbyDialog } from '../lobby/LobbyParts';
 import { Spinner } from '../lobby/OnlineParts';
 import { RankedOutcome } from './RankedOutcome';
 
@@ -38,66 +38,6 @@ export const QueueBar: React.FC<{ status: QueueStatus; connected: boolean; onLea
         </button>
       </div>
     </div>
-  );
-};
-
-/** A match was found: everyone has to say yes. */
-export const OfferDialog: React.FC<{ offer: QueueOffer; onAnswer: (accept: boolean) => void }> = ({ offer, onAnswer }) => {
-  const [accepted, setAccepted] = useState(false);
-  const left = Math.max(0, Math.ceil((offer.expiresAt - useNow()) / 1000));
-  const length = useRef(left);
-  const acceptRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    acceptRef.current?.focus();
-  }, []);
-
-  return (
-    <LobbyDialog title={t('لقينا لك صكة!')} testId="queue-offer" maxWidth="max-w-sm">
-      <div className="flex flex-col gap-4 short:gap-2.5 text-center">
-        <Places accepted={offer.accepted} className="h-36 short:h-20 mx-auto" />
-        <div role="status" className="text-base font-bold">
-          {t('قبل {0} من 4', offer.accepted)}
-        </div>
-        <div className="h-2.5 shrink-0 rounded-full bg-[var(--night-900)] overflow-hidden" aria-hidden="true">
-          <div
-            className="h-full rounded-full bg-[#e3ac36] ltr:origin-left rtl:origin-right transition-transform duration-1000 ease-linear motion-reduce:transition-none"
-            style={{ transform: `scaleX(${length.current ? left / length.current : 0})` }}
-          />
-        </div>
-        {accepted ? (
-          <p className="min-h-16 mb-1 flex items-center justify-center gap-2 text-base font-semibold text-[#d9c7a4]">
-            <Spinner />
-            {t('بانتظار البقية')}
-          </p>
-        ) : (
-          <>
-            <div className="flex flex-col short:flex-row-reverse gap-3">
-              <button
-                ref={acceptRef}
-                type="button"
-                data-testid="queue-accept"
-                onClick={() => {
-                  setAccepted(true);
-                  onAnswer(true);
-                }}
-                className="btn-go h-16 short:h-12 short:flex-1 shrink-0 rounded-2xl text-2xl font-bold cursor-pointer"
-              >
-                {t('قبول')} <span className="tabular-nums">({left})</span>
-              </button>
-              <button
-                type="button"
-                data-testid="queue-decline"
-                onClick={() => onAnswer(false)}
-                className="btn-night h-12 px-6 shrink-0 rounded-xl text-base font-bold cursor-pointer"
-              >
-                {t('رفض')}
-              </button>
-            </div>
-            <p className="text-sm font-semibold text-[#d9c7a4]">{t('إذا رفضت أو ما رديت، توقف عن البحث فترة قصيرة.')}</p>
-          </>
-        )}
-      </div>
-    </LobbyDialog>
   );
 };
 

@@ -5,16 +5,14 @@ import { isComputer } from './computers.js';
 import type { Matches } from './matches.js';
 import {
   advance,
-  answer,
   emptyQueue,
   failed,
-  isAccepted,
   isIdle,
   join,
-  leave,
+  QUEUE,
   started,
   stopWaiting,
-  viewFor,
+  statusFor,
   type Offer,
   type QueueState,
 } from './queueState.js';
@@ -26,12 +24,9 @@ export interface QueueHost {
   localPlayers(): Connection[];
   /** The other servers should look at the queue now. If the message is lost, they look a second later. */
   queueChanged(): void;
-  /** Makes the table of an accepted match. Safe to repeat. False means: not yet, try again. */
+  /** Makes the table of a match. Safe to repeat. False means: not yet, try again. */
   openRankedTable(matchId: string): Promise<boolean>;
 }
-
-/** The server of the last player to accept starts the match. After this long any other one may. */
-const START_ALONE_MS = 3000;
 
 export const rankedRoomId = (matchId: string): string => `RANKED-${matchId}`;
 
@@ -39,7 +34,6 @@ export const rankedRoomId = (matchId: string): string => `RANKED-${matchId}`;
 interface Told {
   since: number;
   status: string;
-  offer: string;
   notices: Set<string>;
 }
 
@@ -62,30 +56,13 @@ export class Queue extends SharedQueue<QueueState> {
     await this.change((q) => join(q, { ...entry, since: now, seenAt: now, patience: (1 + 2 * Math.random()) / 3 }));
   }
 
-  async leave(userId: string): Promise<void> {
-    if (await this.change((q) => leave(q, userId, Date.now()))) await this.matches.declined(userId);
-  }
-
-  /** False when the offer is over. */
-  async answer(userId: string, offerId: string, accept: boolean): Promise<boolean> {
-    let ready: Offer | undefined;
-    const result = await this.change((q) => {
-      const outcome = answer(q, offerId, userId, accept, Date.now());
-      ready = q.offers.find((o) => o.id === offerId && isAccepted(o));
-      return outcome;
-    });
-    if (result === 'declined') await this.matches.declined(userId);
-    if (ready) void this.start(ready);
-    return result !== 'gone';
-  }
-
-  /** Leaves without a penalty. False when a match was already offered. */
+  /** False when a match is starting already. */
   stopWaiting(userId: string): Promise<boolean> {
     return this.change((q) => stopWaiting(q, userId));
   }
 
   async has(userId: string): Promise<boolean> {
-    return viewFor((await this.read()).q, userId).status !== null;
+    return statusFor((await this.read()).q, userId) !== null;
   }
 
   // --- Looking ---
@@ -95,15 +72,15 @@ export class Queue extends SharedQueue<QueueState> {
     if (!isIdle(q)) {
       const now = Date.now();
       const here = new Set(this.host.localPlayers().map((s) => userOf(s).id));
-      const silent = advance(q, now, here, q.waiting.length === 0 || (await this.isOpen()));
+      const found = advance(q, now, here, q.waiting.length === 0 || (await this.isOpen()));
       const next = JSON.stringify(q);
       if (next !== text) {
         // Somebody else changed it: their news come with the next look
         if (!(await this.save(next, version))) return;
       }
-      for (const userId of silent) await this.matches.declined(userId, now);
       for (const offer of q.offers) {
-        if (offer.acceptedAt && now - offer.acceptedAt > START_ALONE_MS) void this.start(offer);
+        const isMine = found.includes(offer);
+        if (isMine || now > offer.expiresAt - QUEUE.startWithinMs + QUEUE.startAloneMs) void this.start(offer);
       }
     }
     this.tell(q);
@@ -144,20 +121,18 @@ export class Queue extends SharedQueue<QueueState> {
     for (const socket of this.host.localPlayers()) {
       const userId = userOf(socket).id;
       let told = this.told.get(socket);
-      if (!told) this.told.set(socket, (told = { since: Date.now(), status: 'null', offer: 'null', notices: new Set() }));
+      if (!told) this.told.set(socket, (told = { since: Date.now(), status: 'null', notices: new Set() }));
 
-      const { status, offer } = viewFor(q, userId);
+      const status = statusFor(q, userId);
       for (const n of q.notices) {
         if (n.userId !== userId || told.notices.has(n.id)) continue;
         told.notices.add(n.id);
         // A page opened just now still has to find its match, but not old news
         if (n.event === 'ranked:start' || n.at >= told.since) socket.emit(n.event, n.data);
       }
-      const [statusText, offerText] = [JSON.stringify(status), JSON.stringify(offer)];
+      const statusText = JSON.stringify(status);
       if (statusText !== told.status) socket.emit('queue:status', status);
-      if (offerText !== told.offer) socket.emit('queue:offer', offer);
       told.status = statusText;
-      told.offer = offerText;
     }
   }
 }

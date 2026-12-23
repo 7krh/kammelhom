@@ -114,26 +114,26 @@
 @keyframes newFace { from { transform: scale(0); } }
 .kammelhom-stage .seat-away { background: #cdb68a; }
 
-/* Before the match: them from above, us from below */
-.vs-band { border: solid var(--line); border-width: 8px 0; padding: 40px 0; }
-.vs-band-them { padding-bottom: 96px; border-bottom-width: 4px; animation: vsThem 1350ms both; }
-.vs-band-us { padding-top: 96px; border-top-width: 4px; animation: vsUs 1350ms both; }
-[data-layout-mode='landscape'] .vs-band { padding: 22px 0; }
-[data-layout-mode='landscape'] .vs-band-them { padding-bottom: 50px; }
-[data-layout-mode='landscape'] .vs-band-us { padding-top: 50px; }
-@keyframes vsThem {
-  0% { transform: translateY(-1300px); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
-  24%, 86% { transform: none; animation-timing-function: ease-in; }
-  100% { transform: translateY(-1300px); }
+/* Before the match: our cards come in from the right, theirs from the left */
+.vs-intro { animation: vsFade 1350ms ease-in both; }
+@keyframes vsFade { 0% { opacity: 0; } 10%, 88% { opacity: 1; } 100% { opacity: 0; } }
+.vs-plate { animation: vsPlate 460ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.vs-plate-us { --from: 700px; }
+.vs-plate-them { --from: -700px; }
+@keyframes vsPlate { 0% { opacity: 0; transform: translateX(var(--from)); } 75% { opacity: 1; transform: translateX(calc(var(--from) * -0.015)); } }
+.vs-name { animation: vsName 260ms cubic-bezier(0.3, 1.4, 0.5, 1) 260ms backwards; }
+@keyframes vsName { from { opacity: 0; transform: scale(0.6); } }
+.vs-rays {
+  position: absolute;
+  left: calc(50% - 230px);
+  top: calc(50% - 230px);
+  width: 460px;
+  height: 460px;
+  background: repeating-conic-gradient(#eab43c 0 11deg, transparent 11deg 30deg);
+  mask-image: radial-gradient(circle, #000 25%, transparent 68%);
+  animation: vsRays 9s linear infinite;
 }
-@keyframes vsUs {
-  0% { transform: translateY(1300px); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
-  24%, 86% { transform: none; animation-timing-function: ease-in; }
-  100% { transform: translateY(1300px); }
-}
-.vs-face { animation: vsFace 300ms cubic-bezier(0.3, 1.4, 0.5, 1) backwards; }
-@keyframes vsFace { from { opacity: 0; transform: scale(0.6); } }
-.vs-tile { position: absolute; inset: 18px; rotate: 45deg; border: 8px solid var(--line); background: #f8ebcf; outline: 6px solid var(--accent); outline-offset: -24px; }
+@keyframes vsRays { to { transform: rotate(360deg); } }
 
 /* كبوت */
 .kaboot-band { position: absolute; left: 0; right: 0; height: 330px; border: solid var(--line); border-width: 9px 0; background: var(--night-600); animation: bandIn 260ms cubic-bezier(0.22, 1, 0.36, 1); }
@@ -181,7 +181,7 @@
 [data-calm] .burst,
 [data-calm] .diamond-rain { display: none; }
 [data-skip] :not([data-keep], [data-keep] *),
-[data-calm] :is(.animate-pop-in, .animate-shelf, .animate-btn-in, .animate-tab-drop, .seat-nod, .seat-new-plate, .seat-new-face, .seat-plate, .timer-beat, .vs-face, .vs-band, .kaboot-band, .score-row, .verdict, .match-won, .match-lost, .match-prize, .rank-drop, .rank-sink, .rank-name, .dallah-pot, .dallah-stream, .dock-turn, [data-live='true'] > button),
+[data-calm] :is(.animate-pop-in, .animate-shelf, .animate-btn-in, .animate-tab-drop, .seat-nod, .seat-new-plate, .seat-new-face, .seat-plate, .timer-beat, .vs-intro, .vs-plate, .vs-name, .vs-rays, .kaboot-band, .score-row, .verdict, .match-won, .match-lost, .match-prize, .rank-drop, .rank-sink, .rank-name, .dallah-pot, .dallah-stream, .dock-turn, [data-live='true'] > button),
 [data-calm] .dock-turn::before { animation: none; }
 [data-calm] .baloot-card { animation-name: balootCalm; }
 @keyframes balootCalm { 0%, 100% { opacity: 0; } 14%, 82% { opacity: 1; } }

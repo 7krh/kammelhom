@@ -15,7 +15,6 @@ import {
 import { userPk } from '../store/accounts.js';
 import { inSeconds, update, type Db, type Item, type Key, type Page, type Write } from '../store/db.js';
 import { COMPUTER_IDS, computerOf, computerRating, isComputer } from './computers.js';
-import { riyadhDay } from './hours.js';
 import type { Four } from './matchmaker.js';
 import {
   afterMatch,
@@ -86,10 +85,8 @@ interface PairItem extends Item {
 /** What follows a player from match to match. */
 interface Standing extends Item {
   partners: string[];
-  cooldownUntil: number;
   /** When they left a match, for the last seven days. */
   leaves: number[];
-  declines: { day: number; count: number };
   /** Set by hand after a review. */
   bannedUntil: number;
 }
@@ -107,8 +104,6 @@ export interface MatchEnd {
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
-const LEAVE_COOLDOWNS = [5, 30, 120, 24 * 60];
-const DECLINE_COOLDOWNS = [1, 5, 15];
 const REPORT_KEPT_MS = 365 * DAY;
 const BOARD_SIZE = 1000;
 const BOARD_FRESH_MS = 15_000;
@@ -126,14 +121,11 @@ const boardOf = (seasonId: number) => `LADDER#${seasonId}`;
 /** Sort keys are text: same length and never negative, so 950 comes before 1000. */
 const sortable = (n: number) => String(n + 1_000_000).padStart(8, '0');
 const expecting = (item: Item | null): 'new' | number => item?.v ?? 'new';
-const step = (list: number[], n: number) => list[Math.min(n, list.length - 1)] * MINUTE;
 
 const newStanding = (userId: string): Standing => ({
   ...standingKey(userId),
   partners: [],
-  cooldownUntil: 0,
   leaves: [],
-  declines: { day: 0, count: 0 },
   bannedUntil: 0,
 });
 
@@ -141,7 +133,7 @@ const newStanding = (userId: string): Standing => ({
 export const newMatchId = (now = Date.now()): string =>
   (now.toString(36).padStart(9, '0') + randomBytes(5).toString('hex')).toUpperCase();
 
-/** Everything about ranked play that must last: ratings, matches, history, pairs and cooldowns. */
+/** Everything about ranked play that must last: ratings, matches, history and pairs. */
 export class Matches {
   private boards = new Map<number, { readAt: number; rows: Promise<BoardLine[]> }>();
 
@@ -174,18 +166,6 @@ export class Matches {
       .filter((r) => order.indexOf(r.seasonId) < order.indexOf(seasonId))
       .sort((a, b) => order.indexOf(b.seasonId) - order.indexOf(a.seasonId))[0];
     return { rating: last ? softReset(current(last)) : newRating(), item: null };
-  }
-
-  /** Turning down a match costs a short wait, longer each time that day. Returns when it ends. */
-  async declined(userId: string, now = Date.now()): Promise<number> {
-    const saved = await update<Standing>(this.db, standingKey(userId), (current) => {
-      const s = current ?? newStanding(userId);
-      const day = riyadhDay(now);
-      const count = s.declines.day === day ? s.declines.count : 0;
-      const until = now + step(DECLINE_COOLDOWNS, count);
-      return { ...s, declines: { day, count: count + 1 }, cooldownUntil: Math.max(s.cooldownUntil, until) };
-    });
-    return saved!.cooldownUntil;
   }
 
   // --- Matches ---
@@ -311,8 +291,7 @@ export class Matches {
       if (end.winner) next = { ...next, partners: [ids[partner], ...next.partners].slice(0, 3) };
       if (outcome === 'left') {
         const leaves = next.leaves.filter((at) => at > now - 7 * DAY);
-        const until = now + step(LEAVE_COOLDOWNS, leaves.length);
-        next = { ...next, leaves: [...leaves, now], cooldownUntil: Math.max(next.cooldownUntil, until) };
+        next = { ...next, leaves: [...leaves, now] };
       }
       writes.push({ put: next, expect: expecting(standing) });
       return row;

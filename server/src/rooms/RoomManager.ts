@@ -69,7 +69,6 @@ const ANSWERED_HERE = new Set([
   'room:join',
   'queue:join',
   'queue:leave',
-  'queue:answer',
   'quick:join',
   'quick:leave',
 ]);

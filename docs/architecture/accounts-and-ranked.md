@@ -44,7 +44,7 @@ Every second, starting with the player who has waited longest:
    has waited 90 seconds.
 6. Seats and the first dealer are random.
 
-Names stay hidden until everyone accepts, so nobody can decline to pick a partner. Declining gives a short break from the queue.
+The match starts at once, without asking anyone first. Names stay hidden until then.
 
 ## Rating
 

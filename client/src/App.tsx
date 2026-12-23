@@ -15,7 +15,6 @@ import { setApiToken, useMe } from './online/api';
 
 const AccountSettingsModal = lazy(() => import('./components/lobby/AccountSettingsModal'));
 const ReportDialog = lazy(() => import('./components/report/ReportDialog'));
-const OfferDialog = lazy(() => import('./components/ranked/QueueLayer').then((m) => ({ default: m.OfferDialog })));
 const ResultDialog = lazy(() => import('./components/ranked/QueueLayer').then((m) => ({ default: m.ResultDialog })));
 
 /** The table a player was at when the page reloaded for its missing file. Kept until the file loads. */
@@ -324,13 +323,6 @@ const Game: React.FC = () => {
           <ReportDialog
             screen={game.match ? `table/${game.match.phase}` : `menu/${page}`}
             onClose={() => setReporting(false)}
-          />
-        )}
-        {game.offer && (
-          <OfferDialog
-            key={game.offer.offerId}
-            offer={game.offer}
-            onAnswer={(accept) => game.answerOffer(game.offer!.offerId, accept)}
           />
         )}
         {game.rankedResult && !game.match && (

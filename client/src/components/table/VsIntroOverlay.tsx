@@ -3,6 +3,7 @@ import { Bot } from 'lucide-react';
 import { ClientMatchView, Seat, teamOf } from '@kammelhom/engine';
 import { VS_INTRO_MS } from '../../animations/cardMotion';
 import { useMotion } from '../../animations/useMotion';
+import { CardBack } from '../cards/PlayingCard';
 import { dir, levelName, nameOf, t } from '../../i18n';
 
 interface VsIntroOverlayProps {
@@ -31,34 +32,45 @@ export const VsIntroOverlay: React.FC<VsIntroOverlayProps> = ({
   }, []);
 
   // A plain function, not a component: a component made here would restart on every update
-  const face = (seat: Seat, side: 'us' | 'them', delayMs: number) => {
+  const plate = (seat: Seat, side: 'us' | 'them', delayMs: number) => {
     const p = match.players[seat];
     return (
-      <div key={seat} dir={dir()} className="vs-face w-[330px] text-center" style={{ animationDelay: `${delayMs}ms` }}>
-        <div
-          className={`mx-auto flex h-[190px] w-[190px] items-center justify-center overflow-hidden rounded-full border-6 border-[var(--line)] land:h-[150px] land:w-[150px] ${side === 'us' ? 'bg-[#f8ebcf] text-[var(--night-700)]' : 'bg-[var(--night-400)] text-[var(--night-ink)]'}`}
-        >
-          {p.avatarUrl ? (
-            <img src={p.avatarUrl} alt="" className="h-full w-full object-cover" />
-          ) : (
-            <span className="text-[84px] font-bold">{nameOf(p).slice(0, 1)}</span>
-          )}
+      <div
+        key={seat}
+        dir={dir()}
+        className={`vs-plate vs-plate-${side} seat-plate relative flex w-[470px] items-center gap-5 rounded-[28px] border-6 px-6 py-5`}
+        style={{ animationDelay: `${delayMs}ms` }}
+      >
+        <div className="relative h-[128px] w-[128px] shrink-0">
+          <CardBack className="absolute -top-1 -start-3 -rotate-12 rounded-lg" style={{ width: '84px', height: '124px' }} />
+          <div
+            className={`absolute inset-0 flex items-center justify-center overflow-hidden rounded-full border-5 border-[var(--line)] ${side === 'us' ? 'team-us' : 'team-them'}`}
+          >
+            {p.avatarUrl ? (
+              <img src={p.avatarUrl} alt="" className="h-full w-full object-cover" />
+            ) : (
+              <span className="text-[60px] font-bold">{nameOf(p).slice(0, 1)}</span>
+            )}
+          </div>
         </div>
-        <div className="mt-2 truncate text-[42px] leading-[58px] font-bold">{nameOf(p)}</div>
-        <div className="flex h-[38px] items-center justify-center gap-2 text-[29px] font-bold opacity-85">
+        <div className="min-w-0 flex-1 text-start">
+          <div dir="auto" className="truncate text-[42px] leading-[58px] font-bold">{nameOf(p)}</div>
           {p.isBot && (
-            <>
-              <Bot size={30} strokeWidth={2.6} />
+            <div className="flex items-center gap-2 text-[29px] leading-[38px] font-bold text-[#7a5a2c]">
+              <Bot size={30} strokeWidth={2.6} className="shrink-0" />
               {p.level ? levelName(p.level) : t('كمبيوتر')}
-            </>
+            </div>
           )}
         </div>
       </div>
     );
   };
-  const band = (side: 'us' | 'them', seats: Seat[]) => (
-    <div className={`vs-band vs-band-${side} ${side === 'us' ? 'team-us' : 'team-them'}`}>
-      <div className="flex items-center justify-center gap-10 land:gap-24">{seats.map((s, i) => face(s, side, 130 + i * 60))}</div>
+  const team = (side: 'us' | 'them', seats: Seat[]) => (
+    <div className="relative z-10 flex flex-col items-center gap-3">
+      <div className={`vs-name rounded-xl border-5 border-[var(--line)] px-7 text-[32px] leading-[50px] font-bold ${side === 'us' ? 'team-us' : 'team-them'}`}>
+        {side === 'us' ? t('فريقنا (لنا)') : t('الخصم (لهم)')}
+      </div>
+      <div className="flex items-center justify-center gap-6">{seats.map((s, i) => plate(s, side, i * 90))}</div>
     </div>
   );
 
@@ -66,17 +78,15 @@ export const VsIntroOverlay: React.FC<VsIntroOverlayProps> = ({
     <div
       data-testid="vs-intro-overlay"
       onClick={() => onCompleteRef.current()}
-      className="absolute inset-y-0 -inset-x-[2000px] z-50 flex flex-col items-stretch justify-center bg-black/55 cursor-pointer"
+      className="vs-intro absolute inset-y-0 -inset-x-[2000px] z-50 flex flex-col items-center justify-center gap-4 bg-black/60 cursor-pointer land:gap-0"
       title={t('اضغط للتخطي')}
     >
-      {band('them', themSeats)}
-      <div className="relative z-10 h-0">
-        <div ref={vsTextRef} className="absolute left-1/2 top-0 -ms-[105px] -mt-[105px] flex h-[210px] w-[210px] items-center justify-center">
-          <span className="vs-tile" />
-          <span className="relative text-[88px] leading-none font-bold text-[var(--night-700)]">{t('ضد')}</span>
-        </div>
+      {team('us', usSeats)}
+      <div ref={vsTextRef} className="relative flex h-[300px] w-[300px] shrink-0 items-center justify-center land:h-[190px]">
+        <span className="vs-rays" />
+        <span className="shout relative text-[150px] land:text-[120px]">{t('ضد')}</span>
       </div>
-      {band('us', usSeats)}
+      {team('them', themSeats)}
     </div>
   );
 };
