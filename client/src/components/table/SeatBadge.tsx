@@ -2,14 +2,13 @@ import React from 'react';
 import { Bot, User } from 'lucide-react';
 import {
   Callout,
-  Card,
   DoubleLevel,
   GameMode,
   SUIT_SYMBOLS,
   SeatPlayer,
   Suit,
 } from '@kammelhom/engine';
-import { CardBack, PlayingCard } from '../cards/PlayingCard';
+import { CardBack } from '../cards/PlayingCard';
 import { SEAT_HEIGHT, SEAT_WIDTH } from '../../layout/stageAdapter';
 import { CircularTimer } from './CircularTimer';
 import { SayBubble } from './SayBubble';
@@ -30,8 +29,6 @@ interface SeatBadgeProps {
   tentativeSuit?: Suit | null;
   doubleLevel: DoubleLevel;
   cardCount: number;
-  /** Revealed remaining cards around the seat during Free-mode `sawa_pending` */
-  sawaRevealedHand?: Card[];
   callout?: Callout;
 }
 
@@ -57,7 +54,6 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
   tentativeSuit = null,
   doubleLevel,
   cardCount,
-  sawaRevealedHand = [],
   callout,
 }) => {
   const visibleBacks = Math.min(cardCount, 8);
@@ -180,33 +176,6 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
         </div>
       )}
       </div>
-
-      {/* Revealed Face-Up Remaining Cards during Free-mode Sawa */}
-      {sawaRevealedHand.length > 0 && (
-        <div
-          dir="ltr"
-          data-testid={`sawa-revealed-${position}`}
-          className={`animate-pop-in absolute z-40 pointer-events-none flex items-center justify-center`}
-          style={{
-            top: position === 'top' ? SEAT_HEIGHT + 4 : 160,
-            left: position === 'left' ? '210px' : position === 'top' ? '50%' : undefined,
-            right: position === 'right' ? '210px' : undefined,
-            transform: position === 'top' ? 'translateX(-50%)' : 'none',
-          }}
-        >
-          {sawaRevealedHand.map((c, idx) => (
-            <div
-              key={c.id}
-              style={{
-                marginLeft: idx === 0 ? 0 : '-58px',
-                transform: `rotate(${(idx - (sawaRevealedHand.length - 1) / 2) * 5}deg)`,
-              }}
-            >
-              <PlayingCard card={c} style={{ width: '116px', height: '172px' }} />
-            </div>
-          ))}
-        </div>
-      )}
 
       {/* What the player says, above the avatar. Side seats grow toward the table, never off the screen. */}
       {callout && (

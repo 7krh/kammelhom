@@ -4,6 +4,8 @@ interface Motion {
   ms: number;
   loop?: boolean;
   easing?: string;
+  /** Says something, so it also plays with reduced motion. */
+  always?: boolean;
   frames: Keyframe[];
 }
 
@@ -35,6 +37,18 @@ const MOTIONS = {
       { opacity: 0, transform: 'scale(1.9) rotate(-10deg)' },
       { opacity: 1, transform: 'scale(0.94) rotate(2deg)', offset: 0.6 },
       { opacity: 1, transform: 'none' },
+    ],
+  },
+  /** Called on the rug as the cards land, then out of the way so they can be read. */
+  sawaWord: {
+    ms: 1150,
+    always: true,
+    frames: [
+      { opacity: 0, transform: 'scale(1.9) rotate(-9deg)', easing: 'cubic-bezier(0.5, 0, 0.9, 0.6)' },
+      { opacity: 1, transform: 'scale(0.93) rotate(-4deg)', offset: 0.13, easing: 'ease-out' },
+      { opacity: 1, transform: 'scale(1) rotate(-4deg)', offset: 0.22 },
+      { opacity: 1, transform: 'scale(1) rotate(-4deg)', offset: 0.78, easing: 'ease-in' },
+      { opacity: 0, transform: 'scale(1.12) rotate(-4deg)' },
     ],
   },
   kabootWin: {
@@ -89,7 +103,7 @@ export function useMotion<T extends HTMLElement = HTMLDivElement>(
     const el = ref.current;
     if (!el || !active || typeof el.animate !== 'function') return;
     const m: Motion = MOTIONS[name];
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduced = !m.always && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reduced && m.loop) return;
     const anim = el.animate(m.frames, {
       duration: reduced ? 1 : m.ms / speed,

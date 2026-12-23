@@ -11,7 +11,7 @@ import {
 } from './deck.js';
 import { canBidAshkal, canCallKasho } from './match.js';
 import { detectProjects } from './projects.js';
-import { canClaimSawa } from './scoring.js';
+import { canClaimSawa } from './sawa.js';
 import { getCurrentTrickWinner, getLegalCards } from './tricks.js';
 import {
   BidActionType,
@@ -578,7 +578,7 @@ export function chooseBotAction(state: MatchState, seat: Seat): BotDecision {
       }
 
       // 2. Lead a live master non-trump card (A, or 10/K whose higher cards dropped)
-      // In Free Hokm, announce Ekka ("أكة!") when leading a true live master non-trump
+      // In Free Hokm, announce Ekka ("إكة!") when leading a true live master non-trump other than an Ace
       const masterSide = legalCards.find(
         (c) => c.suit !== trumpSuit && isLiveMaster(c, playedIds, mode, trumpSuit)
       );
@@ -586,7 +586,7 @@ export function chooseBotAction(state: MatchState, seat: Seat): BotDecision {
         return {
           kind: 'play',
           cardId: masterSide.id,
-          declareEkka: mode === 'hokm' && state.settings.ruleMode === 'qayd',
+          declareEkka: mode === 'hokm' && state.settings.ruleMode === 'qayd' && masterSide.rank !== 'A',
         };
       }
 

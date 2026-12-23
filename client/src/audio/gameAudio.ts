@@ -7,6 +7,7 @@ import {
   TrickPlay,
   teamOf,
 } from '@kammelhom/engine';
+import { SAWA_LOOK_MS } from '../animations/cardMotion';
 import { soundEngine } from './sounds';
 
 /**
@@ -60,10 +61,13 @@ export function triggerAcceptedVoiceForCallout(c: Callout, view: ClientMatchView
       soundEngine.playVoice(c.seat, 'double');
     }
   } else if (c.kind === 'project') {
-    if (t.includes('أربعمية')) soundEngine.playVoice(c.seat, '400');
-    else if (t.includes('مية')) soundEngine.playVoice(c.seat, '100');
-    else if (t.includes('خمسين')) soundEngine.playVoice(c.seat, '50');
-    else if (t.includes('سرا')) soundEngine.playVoice(c.seat, 'sira');
+    // One clip per project: `سرا + سرا!` is said twice
+    for (const label of t.split('+')) {
+      if (label.includes('أربعمية')) soundEngine.playVoice(c.seat, '400');
+      else if (label.includes('مية')) soundEngine.playVoice(c.seat, '100');
+      else if (label.includes('خمسين')) soundEngine.playVoice(c.seat, '50');
+      else if (label.includes('سرا')) soundEngine.playVoice(c.seat, 'sira');
+    }
   } else if (c.kind === 'baloot') {
     soundEngine.playVoice(c.seat, 'baloot');
   } else if (c.kind === 'ekka') {
@@ -92,18 +96,21 @@ export function createGameAudio() {
   let seenCallouts = new Set<string>();
   let wasSweeping = false;
 
-  /** Returns true when Sawa took the remaining cards in one go. */
-  const playNewCards = (v: ClientMatchView): boolean => {
+  /** Returns how long the round's result waits for its last cards, in seconds. */
+  const playNewCards = (v: ClientMatchView): number => {
     const r = v.round;
-    if (!r) return false;
+    if (!r) return 0.4;
     const key = `${v.roomId}:${r.roundNumber}:${r.dealNumber}`;
     const plays: TrickPlay[] = [...r.completedTricks.flatMap((t) => t.plays), ...r.currentTrick];
     // First sight of a round sets the baseline: never replay old cards.
     const added = round.key === key ? plays.slice(round.total) : [];
     round = { key, total: plays.length };
     if (added.length === 1) soundEngine.playCardLanding(added[0].seat === v.viewerSeat);
-    else if (added.length > 1) soundEngine.playCollect();
-    return added.length > 1;
+    if (added.length <= 1) return 0.4;
+    // Sawa took the rest in one go. In Limited mode its cards are thrown only now, and gathered after a look
+    const look = phase === 'playing' ? SAWA_LOOK_MS / 1000 : 0;
+    soundEngine.playCollect(look);
+    return look + 0.6;
   };
 
   return {
@@ -118,7 +125,7 @@ export function createGameAudio() {
     /** Call for every `game:state`, before `onMeta`. */
     onState(v: ClientMatchView): void {
       soundEngine.syncSeatActors(v.roomId, v.players);
-      const resultDelay = playNewCards(v) ? 0.6 : 0.4; // after the last cards are gathered
+      const resultDelay = playNewCards(v);
       const joining = phase === null; // what happened before we came is not announced again
 
       for (const c of v.callouts) {

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  createCard,
   createMatchState,
   createZeroProjectCounts,
   type ClientMatchView,
@@ -289,6 +290,16 @@ describe('5. Separated Standard vs. Special/Fire Sawa State', () => {
     expect(ready.canUseStandardSawa).toBe(true);
     expect(ready.canUseSpecialSawa).toBe(false);
     expect(ready.specialSawaSupported).toBe(false);
+  });
+
+  it('blocks Sawa with more than 4 cards in Limited mode only', () => {
+    const withHand = (ruleMode: 'qayd' | 'guided') => {
+      const match = makeMockMatch({ ruleMode, turnSeat: 0, currentTrickLen: 0, canClaimSawaNow: ruleMode === 'qayd' });
+      match.round!.myHand = (['7', '8', '9', '10', 'J', 'Q', 'K', 'A'] as const).map((r) => createCard('spades', r));
+      return computeSawaState(match);
+    };
+    expect(withHand('qayd')).toMatchObject({ canUseStandardSawa: true, tooManyCardsBlocked: false, blockedMessageAr: null });
+    expect(withHand('guided')).toMatchObject({ canUseStandardSawa: false, tooManyCardsBlocked: true });
   });
 
   it('keeps unsupported or unaffordable Special/Fire Sawa disabled instead of falling back', () => {

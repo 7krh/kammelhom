@@ -567,6 +567,7 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
     const sawaState = setupPlayingQaydState();
     sawaState.round!.turnSeat = 0;
     sawaState.round!.currentTrickLead = 0;
+    sawaState.round!.currentTrickIndex = 6;
     // Seat 0 holds 7-spades, 8-hearts -> not guaranteed
     const sawaCall = claimSawa(sawaState, 0);
     expect(sawaCall.ok).toBe(true);
@@ -579,7 +580,7 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
     expect(sawaState.scoreThem).toBe(26);
   });
 
-  it('rejects Sawa with more than 4 cards and allows it with 4 cards', () => {
+  it('allows Sawa with any number of cards in Free mode and 4 at most in Limited mode', () => {
     const state = setupPlayingQaydState();
     state.round!.turnSeat = 0;
     state.round!.currentTrickLead = 0;
@@ -590,14 +591,9 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
       createCard('hearts', 'A'),
       createCard('hearts', '10'),
     ];
-    const tooMany = claimSawa(state, 0);
-    expect(tooMany.ok).toBe(false);
-    expect(tooMany.error).toContain('4');
-
-    // With 4 cards the same lead is allowed to call Sawa (no mathematical hint in free mode).
-    state.round!.hands[0] = state.round!.hands[0].slice(0, 4);
-    const ok = claimSawa(state, 0);
-    expect(ok.ok).toBe(true);
+    // No mathematical hint in free mode
+    expect(createClientView(state, 0).round!.canClaimSawaNow).toBe(true);
+    expect(claimSawa(state, 0)).toEqual({ ok: true, pending: true });
 
     // Guided mode: Sawa with <=4 cards only when guaranteed; bot respects <=4
     const gState = createMatchState('guided-sawa', makePlayers(), {
@@ -617,7 +613,8 @@ describe('Qayd System (نظام القيد — صحيح وباطل)', () => {
       3: [createCard('spades', '9'), createCard('hearts', '9'), createCard('diamonds', '9'), createCard('clubs', 'Q'), createCard('clubs', 'K')],
     };
     expect(chooseBotAction(gState, 0).kind).toBe('play');
-    expect(claimSawa(gState, 0).ok).toBe(false);
+    expect(createClientView(gState, 0).round!.canClaimSawaNow).toBe(false);
+    expect(claimSawa(gState, 0)).toEqual({ ok: false, error: SAWA_MAX_CARDS_ERROR_AR });
 
     // 4 non-guaranteed cards in guided mode -> rejected
     gState.round!.hands[0] = [createCard('spades', '7'), createCard('hearts', '7'), createCard('diamonds', '7'), createCard('clubs', '7')];

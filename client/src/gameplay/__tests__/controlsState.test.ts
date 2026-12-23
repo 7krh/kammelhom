@@ -107,6 +107,16 @@ describe('Acceptance #13 & #14 & #19: Audio and Voice Actor Lock', () => {
       );
       expect(playVoiceSpy).toHaveBeenCalledWith(2, expectedClip);
     }
+    // One clip per project, in order; `أكبر!` has none
+    const projectClips = (text: string) => {
+      playVoiceSpy.mockClear();
+      triggerAcceptedVoiceForCallout({ id: text, seat: 2, text, kind: 'project', createdAt: Date.now() }, view);
+      return playVoiceSpy.mock.calls.map((call) => call[1]);
+    };
+    expect(projectClips('سرا + سرا!')).toEqual(['sira', 'sira']);
+    expect(projectClips('مية + سرا!')).toEqual(['100', 'sira']);
+    expect(projectClips('أربعمية + خمسين!')).toEqual(['400', '50']);
+    expect(projectClips('أكبر!')).toEqual([]);
     // The buyer already said `حكم`: confirming it must not say it again
     playVoiceSpy.mockClear();
     triggerAcceptedVoiceForCallout(
@@ -460,14 +470,14 @@ describe('Acceptance #16: Full 8-Trick (All 32 Card Plays) Per-Card Control Mask
           expect(ctrl.playing.projectsButton.visible).toBe(expectProjects);
           expect(ctrl.playing.projectsButton.enabled).toBe(expectProjects);
 
-          // 4. Sawa button: leading seat only; >4 cards shows blockedMessageAr & canSubmitNow=false
+          // 4. Sawa button: leading seat only; in Guided >4 cards shows blockedMessageAr & canSubmitNow=false
           const isLead = seat === activeSeat && stepInTrick === 0;
           const handLen = view.round!.myHand.length;
-          if (isLead && handLen > 4) {
+          if (isLead && handLen > 4 && ruleMode === 'guided') {
             expect(ctrl.playing.sawaButton.enabled).toBe(true);
             expect(ctrl.playing.sawaButton.canSubmitNow).toBe(false);
             expect(ctrl.playing.sawaButton.blockedMessageAr).toBe(SAWA_MAX_CARDS_ERROR_AR);
-          } else if (isLead && handLen <= 4 && ruleMode === 'qayd') {
+          } else if (isLead && ruleMode === 'qayd') {
             expect(ctrl.playing.sawaButton.enabled).toBe(true);
             expect(ctrl.playing.sawaButton.canSubmitNow).toBe(true);
             expect(ctrl.playing.sawaButton.blockedMessageAr).toBeNull();
@@ -476,14 +486,15 @@ describe('Acceptance #16: Full 8-Trick (All 32 Card Plays) Per-Card Control Mask
             expect(ctrl.playing.sawaButton.canSubmitNow).toBe(false);
           }
 
-          // 5. Ekka (Hokm): Guided is fully automatic (no button); Free has the manual button only, enabled on lead
+          // 5. Ekka (Hokm): Guided is fully automatic (no button); Free has the manual button only, enabled on lead unless only plain Aces are left
           const hasCards = handLen > 0;
           if (hasCards) {
             if (ruleMode === 'guided') {
               expect(ctrl.playing.manualEkka.visible).toBe(false);
             } else {
               expect(ctrl.playing.manualEkka.visible).toBe(true);
-              expect(ctrl.playing.manualEkka.enabled).toBe(isLead);
+              const hasEkkaCard = view.round!.myHand.some((c) => c.rank !== 'A' || c.suit === round.trumpSuit);
+              expect(ctrl.playing.manualEkka.enabled).toBe(isLead && hasEkkaCard);
             }
           }
 
@@ -651,9 +662,9 @@ describe('Acceptance #17 & #18: Predetermination Safety, Sawa >4 Non-Emit, and A
     expect(normalCtrl.bidding.buttons.map((b) => b.action)).toContain('ashkal');
   });
 
-  it('Sawa with >4 cards produces exact localized error without emitting game:sawa', () => {
+  it('Sawa with >4 cards is blocked with the exact localized error in Limited mode only', () => {
     const state = createMatchState('sawa-ekka-check', makeHumanSeatPlayers(), {
-      ruleMode: 'qayd',
+      ruleMode: 'guided',
       enableDeckCut: false,
     });
     startMatch(state, makeRng(444));
@@ -680,6 +691,14 @@ describe('Acceptance #17 & #18: Predetermination Safety, Sawa >4 Non-Emit, and A
     }
     expect(notifiedMsg).toBe(SAWA_MAX_CARDS_ERROR_AR);
     expect(emittedSawa).toBe(0);
+
+    // Free mode: any number of cards
+    state.settings.ruleMode = 'qayd';
+    expect(computeTableControlsState(createClientView(state, 1)).playing.sawaButton).toMatchObject({
+      enabled: true,
+      canSubmitNow: true,
+      blockedMessageAr: null,
+    });
 
     // Static guard: BottomDock & GameTable must never route play controls to `toggle_auto_play`
     const dockSrc = fs.readFileSync(

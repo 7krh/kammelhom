@@ -102,7 +102,7 @@ const CardFlight: React.FC<{
     if (!el) return;
     let dx = seatOffset.x - slot.cssX;
     let dy = seatOffset.y - slot.cssY;
-    const origin = isOwn ? getCardOrigin(cardId) : null;
+    const origin = getCardOrigin(cardId);
     if (origin) {
       const scale = stageScaleOf(el) * playgroundScale;
       const here = centerOf(el);
@@ -402,7 +402,7 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
                     card={play.card}
                     isTrump={isTrump(play.card.suit)}
                     faceDown={isSweeping}
-                    flipOnEnter={isOpponentPlay && !isSweeping}
+                    flipOnEnter={isOpponentPlay && !isSweeping && !getCardOrigin(play.card.id)}
                     glow={isWinnerCard && !isSweeping ? 'winner' : 'none'}
                     className="shadow-[0_8px_18px_rgba(0,0,0,0.42)]"
                     style={{ width: cardW, height: cardH }}

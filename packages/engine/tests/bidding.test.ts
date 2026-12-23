@@ -171,17 +171,67 @@ describe('إكة and hidden information', () => {
     placeBid(state, 1, 'hokm');
     for (const s of [2, 3, 0] as Seat[]) placeBid(state, s, 'pass');
     placeBid(state, 1, 'confirm_hokm');
-    state.round!.hands[1] = [createCard('spades', 'A'), createCard('clubs', '7')];
+    state.round!.hands[1] = [createCard('spades', 'A'), createCard('spades', '10'), createCard('clubs', '7')];
+    return state;
+  };
+  const ekkaCalls = (state: MatchState) => state.callouts.filter((c) => c.kind === 'ekka').length;
+  /** The Ace of spades went in an earlier trick. */
+  const acePlayed = (state: MatchState) => {
+    const r = state.round!;
+    r.hands[1].shift();
+    r.completedTricks.push({ index: 0, leadSeat: 1, plays: [{ seat: 1, card: createCard('spades', 'A') }], winnerSeat: 1, abnat: 11 });
+    r.currentTrickIndex = 1;
     return state;
   };
 
   it('is automatic in Limited and never automatic in Free', () => {
-    const guided = hokm('guided');
-    expect(playCard(guided, 1, 'A-spades').ok).toBe(true);
-    expect(guided.callouts.some((c) => c.kind === 'ekka')).toBe(true);
-    const free = hokm('qayd');
-    expect(playCard(free, 1, 'A-spades', { autoEkka: true } as never).ok).toBe(true);
-    expect(free.callouts.some((c) => c.kind === 'ekka')).toBe(false);
+    const guided = acePlayed(hokm('guided'));
+    expect(playCard(guided, 1, '10-spades').ok).toBe(true);
+    expect(ekkaCalls(guided)).toBe(1);
+    const free = acePlayed(hokm('qayd'));
+    expect(playCard(free, 1, '10-spades', { autoEkka: true } as never).ok).toBe(true);
+    expect(ekkaCalls(free)).toBe(0);
+  });
+
+  it('is never said on a plain Ace, in either mode', () => {
+    for (const mode of ['guided', 'qayd'] as const) {
+      const state = hokm(mode);
+      expect(playCard(state, 1, 'A-spades', { declareEkka: true }).ok).toBe(true);
+      expect(ekkaCalls(state)).toBe(0);
+      expect(state.round!.currentTrick[0].declaredEkka).toBe(false);
+      expect(state.round!.violations).toEqual([]);
+    }
+  });
+
+  it('is still wrong on a trump, the Ace included', () => {
+    const state = hokm('qayd');
+    state.round!.hands[1] = [createCard('hearts', 'A')];
+    expect(playCard(state, 1, 'A-hearts', { declareEkka: true }).ok).toBe(true);
+    expect(ekkaCalls(state)).toBe(1);
+    expect(state.round!.violations.map((v) => v.type)).toEqual(['WRONG_EKKA']);
+  });
+
+  it('is offered only to a hand with something to announce', () => {
+    const state = hokm('qayd');
+    const offered = () => createClientView(state, 1).round!.canDeclareEkkaNow;
+    expect(offered()).toBe(true);
+    state.round!.hands[1] = [createCard('spades', 'A'), createCard('clubs', 'A')];
+    expect(offered()).toBe(false);
+    state.round!.hands[1].push(createCard('hearts', 'A')); // trump
+    expect(offered()).toBe(true);
+  });
+
+  it('is declared by a bot on a good 10, not on an Ace', () => {
+    const state = hokm('qayd');
+    state.round!.hands[1] = [createCard('spades', 'A'), createCard('clubs', '7')];
+    expect(chooseBotAction(state, 1)).toEqual({ kind: 'play', cardId: 'A-spades', declareEkka: false });
+    acePlayed(state);
+    state.round!.hands[1] = [createCard('spades', '10'), createCard('clubs', '7')];
+    // The trumps are gone too, so the 10 cannot be cut
+    state.round!.completedTricks[0].plays.push(
+      ...(['7', '8', '9', '10', 'J', 'Q', 'K', 'A'] as Rank[]).map((r) => ({ seat: 2 as Seat, card: createCard('hearts', r) }))
+    );
+    expect(chooseBotAction(state, 1)).toEqual({ kind: 'play', cardId: '10-spades', declareEkka: true });
   });
 
   it('hides other seats project cards and the Baloot holder until they are public', () => {

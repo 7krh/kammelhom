@@ -367,8 +367,8 @@ class SoundEngine {
   }
 
   /** A finished trick being gathered and pulled to its winner. */
-  public playCollect(): void {
-    this.scheduleFile(this.pickCollect(), humanise(0.5));
+  public playCollect(delaySec = 0): void {
+    this.scheduleFile(this.pickCollect(), { ...humanise(0.5), delaySec });
   }
 
 

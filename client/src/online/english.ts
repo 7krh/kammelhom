@@ -284,7 +284,6 @@ addEnglish({
   'كبوت: فريق ياخذ كل الأكلات. 25 في الحكم، و44 في الصن.': 'Kaboot: one team takes every trick. 25 in Hokm, 44 in Sun.',
   'أزرار مهمة': 'Important buttons',
   'شفت الخصم لعب غلط؟ قيّد عليه. إذا كنت صح، الجولة لكم. وإذا غلطت، الجولة لهم. في اللعب المحدود ما فيه قيد، لأن اللعبة تمنع الغلط.': 'Did an opponent break a rule? Call it. If you are right, your team wins the round. If you are wrong, they do. Guided games have no Qayd, because the game prevents mistakes.',
-  'متأكد أن كل الأكلات الباقية لك؟ اطلبها وأنت تبدأ الأكلة، وفي يدك 4 ورقات أو أقل.': 'Sure you win every trick that is left? Call it when you lead, with 4 cards or fewer.',
   'في الحكم، تقول إن ورقتك هي أقوى ورقة باقية من لونها.': 'In Hokm, it says your card is the strongest one left in its suit.',
   'جرّب ضد الكمبيوتر': 'Try it against bots',
 

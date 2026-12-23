@@ -524,12 +524,36 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
   box-shadow: 0 0 0 4px #fbbf24, 0 0 28px rgba(251, 191, 36, 0.9);
 }
 
-/* Project cards slide out from under the seat and open like a fan */
-@keyframes projectFan {
-  0% { opacity: 0; transform: var(--fan-from); }
-  25% { opacity: 1; }
+/* Cards thrown on the rug */
+.thrown-shadow {
+  border-radius: 12px;
+  background: rgba(30, 16, 4, 0.5);
+  box-shadow: 0 5px 14px 4px rgba(30, 16, 4, 0.5);
 }
-.project-fan-card { animation: projectFan 0.46s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+@keyframes rugPuff {
+  0% { opacity: 0; transform: scale(0.45); }
+  18% { opacity: 0.85; }
+  100% { opacity: 0; transform: scale(1.12); }
+}
+.rug-puff {
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 240, 205, 0) 48%, rgba(255, 240, 205, 0.6) 74%, rgba(255, 240, 205, 0) 100%);
+  animation: rugPuff 0.5s cubic-bezier(0.15, 0.7, 0.3, 1) both;
+}
+@keyframes tagStamp {
+  0% { opacity: 0; transform: translateX(-50%) scale(1.7); }
+  60% { opacity: 1; transform: translateX(-50%) scale(0.94); }
+  100% { transform: translateX(-50%); }
+}
+.project-tag {
+  background: linear-gradient(#fff7e4, #f3dfb4);
+  border: 3px solid #e3ac36;
+  color: var(--night-700);
+  box-shadow: 0 3px 8px rgba(45, 28, 10, 0.45);
+  transform: translateX(-50%);
+  transition: opacity 120ms;
+  animation: tagStamp 0.26s ease-out backwards;
+}
 
 /* Seat tabs (contract, dealer) drop out from under the nameplate */
 @keyframes tabDrop { from { transform: translateY(-46px); } }

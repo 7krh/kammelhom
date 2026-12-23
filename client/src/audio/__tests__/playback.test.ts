@@ -63,6 +63,15 @@ describe('sound playback', () => {
     expect(ctx.starts).toHaveLength(2);
   });
 
+  it('says a double project twice, one after the other', async () => {
+    const { ctx } = await setup(10);
+    const { triggerAcceptedVoiceForCallout } = await import('../gameAudio');
+    const callout = { id: 'p', seat: 0 as const, text: 'سرا + سرا!', kind: 'project' as const, createdAt: 0 };
+    triggerAcceptedVoiceForCallout(callout, {} as Parameters<typeof triggerAcceptedVoiceForCallout>[1]);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(ctx.starts).toEqual([0.05, 1.1]); // each clip is 1 second here, with a 0.05 s gap
+  });
+
   it('announces a result once, and not again to someone who joins after it', async () => {
     const { soundEngine, createGameAudio } = await setup(10);
     const result = vi.spyOn(soundEngine, 'playRoundResult').mockImplementation(() => {});

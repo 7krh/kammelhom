@@ -1,21 +1,16 @@
 import { PROJECT_LABELS_AR, projectComparisonAbnat, projectGamePoints } from './projects.js';
-import { getCurrentTrickWinner, getLegalCards } from './tricks.js';
 import {
-  Card,
   DoubleLevel,
   GameMode,
   Project,
   ProjectSummaryItem,
   QaydResult,
   RoundOutcome,
-  RoundState,
   RoundSummary,
   Seat,
   Suit,
   Team,
-  TrickPlay,
   opponentTeam,
-  teamOf,
 } from './types.js';
 
 export function doubleMultiplier(level: DoubleLevel): number {
@@ -295,36 +290,4 @@ export function computeRoundSummary(input: ComputeRoundScoreInput): RoundSummary
     outcomeLabelAr,
     qaydResult,
   };
-}
-
-/**
- * Whether the team of `seat`, who leads, wins every remaining trick whatever the others play (سوا).
- * Tries every legal continuation; a Sawa has 4 cards per hand at most, so that is quick.
- */
-export function canClaimSawa(
-  round: Pick<RoundState, 'hands' | 'mode' | 'trumpSuit' | 'hokmOpenMode' | 'trumpBroken'>,
-  seat: Seat
-): boolean {
-  const { mode, trumpSuit, hokmOpenMode } = round;
-  const cards = round.hands[seat].length;
-  if (!mode || cards === 0 || cards > 4) return false;
-
-  const winsAll = (hands: Record<Seat, Card[]>, lead: Seat, plays: TrickPlay[], broken: boolean): boolean => {
-    if (plays.length === 4) {
-      const winner = getCurrentTrickWinner(plays, mode, trumpSuit)!.seat;
-      if (teamOf(winner) !== teamOf(seat)) return false;
-      return hands[winner].length === 0 || winsAll(hands, winner, [], broken);
-    }
-    const s = ((lead + plays.length) % 4) as Seat;
-    const { legalCards } = getLegalCards(hands[s], s, plays, mode, trumpSuit, hokmOpenMode, broken);
-    const wins = (card: Card) =>
-      winsAll(
-        { ...hands, [s]: hands[s].filter((c) => c !== card) },
-        lead,
-        [...plays, { seat: s, card }],
-        broken || (mode === 'hokm' && card.suit === trumpSuit)
-      );
-    return s === seat ? legalCards.some(wins) : legalCards.every(wins);
-  };
-  return winsAll(round.hands, seat, [], round.trumpBroken);
 }

@@ -1,19 +1,15 @@
 import React from 'react';
 import {
   GameMode,
-  Project,
   ProjectType,
-  Seat,
 } from '@kammelhom/engine';
-import { StageRegion } from '../../layout/stageAdapter';
 import {
   MAX_PROJECTS_IN_HAND,
   ProjectSelectionCounts,
   getOrderedProjectTypes,
   getTotalSelectedProjects,
 } from '../../gameplay/projectSelection';
-import { PlayingCard } from '../cards/PlayingCard';
-import { dir, t } from '../../i18n';
+import { t } from '../../i18n';
 
 const TRAY_LABELS: Record<ProjectType, string> = {
   sira: 'سرا',
@@ -93,123 +89,3 @@ export const ProjectDeclarationPanel: React.FC<ProjectDeclarationPanelProps> = (
     </div>
   );
 };
-
-type TablePosition = 'bottom' | 'right' | 'top' | 'left';
-
-const FAN_CARD_W = 104;
-const FAN_CARD_H = 154;
-
-interface FanSlot {
-  x: number;
-  y: number;
-  /** Direction the cards point, in degrees. */
-  rot: number;
-  /** Where the cards slide out from, relative to the fan. */
-  from: { x: number; y: number };
-}
-
-/** A seat's fans lie on the rug in front of it, clear of the trick. Only one team ever reveals projects. */
-function fanSlots(region: StageRegion, position: TablePosition, count: number): FanSlot[] {
-  const { playgroundCenterX: cx, playgroundCenterY: cy } = region;
-  const phone = region.mode === 'phone';
-  const landscape = region.mode === 'landscape';
-  if (position === 'left' || position === 'right') {
-    const side = position === 'left' ? 1 : -1;
-    const x = cx - side * (phone ? 212 : landscape ? 520 : 326);
-    // On phones the trick is as wide as the rug, so the fans go above and below it
-    const ys = phone ? [252, -252] : landscape ? [count > 1 ? 0 : -90, -230] : count > 1 ? [118, -118] : [0];
-    return ys.map((dy) => ({ x, y: cy + dy, rot: side * 90, from: { x: -side * 150, y: 0 } }));
-  }
-  const up = position === 'top' ? -1 : 1;
-  const dx = phone ? 206 : landscape ? (up < 0 ? 240 : 440) : 246;
-  const dy = landscape ? (up < 0 ? region.topSeatTop + 176 - cy : 0) : up * (region.rugHeight / 2 - 84);
-  return [up, -up].map((side) => ({
-    x: cx + side * dx,
-    y: cy + dy,
-    rot: 0,
-    from: { x: -side * 150, y: up * 200 },
-  }));
-}
-
-interface ProjectRevealLayerProps {
-  region: StageRegion;
-  projectsBySeat?: Partial<Record<Seat, Project[]>>;
-  getRelativePosition: (seat: Seat) => TablePosition;
-}
-
-/** Winning projects on the table (Trick 2+): one labelled fan per project, opening from its seat. */
-export const ProjectRevealLayer: React.FC<ProjectRevealLayerProps> = ({
-  region,
-  projectsBySeat,
-  getRelativePosition,
-}) => (
-  <>
-    {([0, 1, 2, 3] as Seat[]).map((seat) => {
-      const projects = projectsBySeat?.[seat];
-      if (!projects?.length) return null;
-      const position = getRelativePosition(seat);
-      const slots = fanSlots(region, position, projects.length);
-      return (
-        <div
-          key={seat}
-          dir="ltr"
-          data-testid={`revealed-projects-${position}`}
-          className="pointer-events-none absolute left-0 top-0 z-[15]"
-        >
-          {projects.map((project, p) => {
-            const slot = slots[p % slots.length];
-            const n = project.cards.length;
-            const spread = n > 4 ? 34 : n > 3 ? 40 : 48;
-            const sideways = slot.rot !== 0;
-            return (
-              <div
-                key={project.id}
-                data-testid="cards-revealer"
-                className="absolute"
-                style={{ left: slot.x, top: slot.y }}
-              >
-                {project.cards.map((card, i) => {
-                  const o = i - (n - 1) / 2;
-                  const step = o * spread;
-                  return (
-                    <div
-                      key={card.id}
-                      className="project-fan-card absolute"
-                      style={
-                        {
-                          left: -FAN_CARD_W / 2,
-                          top: -FAN_CARD_H / 2,
-                          animationDelay: `${i * 70}ms`,
-                          transform: sideways
-                            ? `translate(0px, ${step * Math.sign(slot.rot)}px) rotate(${slot.rot + o * 8}deg)`
-                            : `translate(${step}px, ${o * o * 4}px) rotate(${o * 8}deg)`,
-                          '--fan-from': `translate(${slot.from.x}px, ${slot.from.y}px) rotate(${slot.rot}deg) scale(0.7)`,
-                        } as React.CSSProperties
-                      }
-                    >
-                      <PlayingCard
-                        card={card}
-                        className="shadow-[0_3px_8px_rgba(0,0,0,0.4)]"
-                        style={{ width: FAN_CARD_W, height: FAN_CARD_H }}
-                      />
-                    </div>
-                  );
-                })}
-                <span
-                  dir={dir()}
-                  className="animate-pop-in absolute z-10 whitespace-nowrap rounded-full say px-5 text-[30px] font-bold leading-[42px]"
-                  style={{
-                    translate: '-50% 0',
-                    top: sideways ? -21 : 44,
-                  }}
-                >
-                  {t(TRAY_LABELS[project.type])}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      );
-    })}
-  </>
-);

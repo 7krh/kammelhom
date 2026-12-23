@@ -467,7 +467,7 @@ export function computeTableControlsState(
   const projectsEnabled = projectsVisible;
 
   // Sawa (`سوا`): online seated human, leading a trick (currentTrick empty).
-  // If >4 cards: clickable to display the exact localized error message without emitting `game:sawa`
+  // Limited mode with >4 cards: clickable to display the exact localized error message without emitting `game:sawa`
   const isLeadTurn =
     isPlayingLive &&
     !trickRevealActive &&
@@ -478,12 +478,11 @@ export function computeTableControlsState(
     myHand.length > 0;
 
   const sawaVisible = isPlayingLive && !isOffline;
-  const sawaTooManyCards = isLeadTurn && myHand.length > 4;
+  const sawaTooManyCards = isLeadTurn && isGuidedMode && myHand.length > 4;
   const sawaCanSubmitNow =
     isLeadTurn &&
     !isOffline &&
-    myHand.length >= 1 &&
-    myHand.length <= 4 &&
+    !sawaTooManyCards &&
     Boolean(round?.canClaimSawaNow);
   const sawaEnabled = sawaVisible && (sawaTooManyCards || sawaCanSubmitNow);
   const sawaBlockedMessageAr = sawaTooManyCards ? SAWA_MAX_CARDS_ERROR_AR : null;

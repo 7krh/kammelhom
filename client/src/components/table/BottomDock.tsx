@@ -415,7 +415,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
       style={{ width: `${dockWidth}px` }}
     >
       {/* Player Hand Fan (stable keys — never remounted on turns) */}
-      {myHand.length > 0 && (
+      {myHand.length > 0 && round?.pendingSawa?.seat !== viewer && (
         <div
           dir="ltr"
           data-testid="player-hand"

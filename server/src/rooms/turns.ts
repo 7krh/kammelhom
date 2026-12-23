@@ -99,7 +99,7 @@ export class RoomTurns {
     const playerWatching = this.getConnectedHumanSeats(ctx).some((s) => teamOf(s) !== teamOf(pending.seat));
     const delay =
       this.sawaChallenger(ctx) !== undefined
-        ? 1600 // a bot needs a natural moment to spot the wrong Sawa
+        ? 2800 // the hands land on the table first, then a bot spots the wrong Sawa
         : playerWatching
           ? Math.max(1500, pending.deadlineAt - Date.now())
           : 2600;

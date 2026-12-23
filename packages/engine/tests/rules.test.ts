@@ -1,9 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
+  acceptPendingSawa,
   canClaimSawa,
+  challengePendingSawa,
   chooseBotAction,
+  claimSawa,
   computeRoundSummary,
+  createClientView,
+  createDeck,
   createMatchState,
+  detectProjects,
+  getCurrentTrickWinner,
+  getLegalCards,
+  projectGamePoints,
+  shuffleDeck,
   startMatch,
   sunAbnatToPoints,
   type Card,
@@ -12,6 +22,7 @@ import {
   type Seat,
   type SeatPlayer,
   type Suit,
+  type TrickPlay,
 } from '../src/index.js';
 
 const SUITS: Record<string, Suit> = { S: 'spades', H: 'hearts', D: 'diamonds', C: 'clubs' };
@@ -71,6 +82,133 @@ describe('Sawa', () => {
     const start = performance.now();
     for (let i = 0; i < 20; i++) sawa(deal('AH AD AC AS', 'KH KD KC KS', 'QH QD QC QS', '7H 7D 7C 7S'));
     expect((performance.now() - start) / 20).toBeLessThan(50);
+  });
+
+  it('judges a full hand', () => {
+    const top = deal('AH 10H KH QH JH 9H 8H 7H', 'AS 10S KS QS AD 10D KD QD', 'JS 9S 8S 7S JD 9D 8D 7D', 'AC 10C KC QC JC 9C 8C 7C');
+    expect(sawa(top)).toBe(true);
+    expect(sawa(top, { mode: 'hokm', trumpSuit: 'spades' })).toBe(false); // cut at once
+    expect(sawa(top, { mode: 'hokm', trumpSuit: 'hearts', hokmOpenMode: 'closed' })).toBe(true); // nothing else to lead
+
+    const lowClub = deal('AH 10H KH QH JH 9H 8H 7C', 'AS 10S KS QS AD 10D KD QD', 'JS 9S 8S 7S JD 9D 8D 7D', 'AC 10C KC QC JC 9C 8C 7H');
+    expect(sawa(lowClub)).toBe(false); // seat 3 keeps a club to the end
+  });
+
+  it('agrees with trying every continuation', () => {
+    /** The rule itself, written the plain way. */
+    const bruteForce = (round: Parameters<typeof canClaimSawa>[0]): boolean => {
+      const { mode, trumpSuit, hokmOpenMode } = round;
+      const wins = (hands: Record<Seat, Card[]>, lead: Seat, plays: TrickPlay[], broken: boolean): boolean => {
+        if (plays.length === 4) {
+          const { seat } = getCurrentTrickWinner(plays, mode!, trumpSuit)!;
+          return seat % 2 === 0 && (hands[seat].length === 0 || wins(hands, seat, [], broken));
+        }
+        const s = ((lead + plays.length) % 4) as Seat;
+        const { legalCards } = getLegalCards(hands[s], s, plays, mode!, trumpSuit, hokmOpenMode, broken);
+        const next = (card: Card) =>
+          wins({ ...hands, [s]: hands[s].filter((c) => c !== card) }, lead, [...plays, { seat: s, card }], broken || card.suit === trumpSuit);
+        return s === 0 ? legalCards.some(next) : legalCards.every(next);
+      };
+      return wins(round.hands, 0, [], round.trumpBroken);
+    };
+
+    let seed = 7;
+    const rng = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+    const strong = (c: Card) => ['A', '10', 'K', 'J'].includes(c.rank);
+    const seen = { true: 0, false: 0 };
+    for (let i = 0; i < 1500; i++) {
+      const n = 1 + (i % 3);
+      const deck = shuffleDeck(createDeck(), rng);
+      // Mostly strong callers, or nearly every hand would lose at once
+      if (i % 4) deck.sort((a, b) => Number(strong(b)) - Number(strong(a)));
+      const mine = deck.splice(0, n);
+      const rest = shuffleDeck(deck, rng);
+      const hands = { 0: mine, 1: rest.slice(0, n), 2: rest.slice(n, 2 * n), 3: rest.slice(2 * n, 3 * n) } as Record<Seat, Card[]>;
+      const round = {
+        hands,
+        ...(i % 5 < 2 ? { mode: 'sun', trumpSuit: null } as const : { mode: 'hokm', trumpSuit: 'spades' } as const),
+        hokmOpenMode: i % 5 === 4 ? 'closed' as const : 'open' as const,
+        trumpBroken: rng() < 0.3,
+      };
+      const expected = bruteForce(round);
+      seen[`${expected}`]++;
+      expect(canClaimSawa(round, 0), JSON.stringify(round)).toBe(expected);
+    }
+    expect(Math.min(seen.true, seen.false)).toBeGreaterThan(100);
+  });
+
+  it('stays quick on the slowest full hands found', () => {
+    const start = performance.now();
+    const hokm = { mode: 'hokm', trumpSuit: 'spades' } as const;
+    sawa(deal('10H 9H JS 10C 9S AH 10S QS', 'JD KH 8C 8H KC 7D KD JH', 'AS 10D KS JC AC 7S 8S 9D', '8D QC AD 7C 9C QD 7H QH'), hokm);
+    sawa(deal('8H 10S AD QS AH QC JD 9S', 'KD 7C 7D KC 9D QH 9C KH', 'JH 7S AC JS KS 10H 8S AS', 'JC 7H QD 8D 8C 10D 10C 9H'));
+    expect(performance.now() - start).toBeLessThan(1500); // about 200 ms, with room for a busy machine
+  });
+});
+
+describe('Sawa on the first lead (Free mode)', () => {
+  /** Seat 0 leads the first trick with all 8 cards. */
+  const start = (hands: Record<Seat, Card[]>, more: Partial<RoundState>) => {
+    const player = (seat: Seat): SeatPlayer => ({ seat, id: `p${seat}`, name: 'p', isBot: false, connected: true });
+    const state = createMatchState('T', { 0: player(0), 1: player(1), 2: player(2), 3: player(3) }, { ruleMode: 'qayd', enableDeckCut: false });
+    startMatch(state);
+    const round = state.round!;
+    Object.assign(round, { hands, mode: 'sun', turnSeat: 0, currentTrickLead: 0, buyerSeat: 0, buyerTeam: 'us', ...more });
+    for (const s of [0, 1, 2, 3] as Seat[]) {
+      round.initialHands[s] = [...hands[s]];
+      round.availableProjects[s] = detectProjects(hands[s], round.mode!, s);
+    }
+    state.phase = 'playing';
+    state.callouts = [];
+    return state;
+  };
+  const RUN = ['AH 10H KH QH JH 9H 8H 7H', 'AS 10S KS QS AD 10D KD QD', 'JS 9S 8S 7S JD 9D 8D 7D', 'AC 10C KC QC JC 9C 8C 7C'] as const;
+
+  it('takes all 8 tricks and still counts the projects and the Baloot', () => {
+    const state = start(deal(...RUN), { mode: 'hokm', trumpSuit: 'hearts', balootHolderSeat: 0, dealerSeat: 3 });
+    const before = createClientView(state, 1).round!;
+    expect(before.revealedHands).toEqual({});
+    expect(before.canClaimSawaNow).toBe(false);
+
+    expect(claimSawa(state, 0)).toEqual({ ok: true, pending: true });
+    expect(state.callouts.map((c) => c.kind)).toEqual(['sawa']); // projects are not called out
+    expect(createClientView(state, 1).round!.revealedHands[0]).toHaveLength(8);
+    expect(acceptPendingSawa(state).ok).toBe(true);
+
+    const round = state.round!;
+    expect(round.completedTricks).toHaveLength(8);
+    expect(round.completedTricks.every((t) => t.winnerSeat === 0)).toBe(true);
+    expect(new Set(round.completedTricks.flatMap((t) => t.plays.map((p) => p.card.id))).size).toBe(32);
+    // Seat 0's 100 equals seat 3's and wins by bid order, so the team keeps 100 + 3 Siras: 16.
+    // Kaboot 25 + projects 16 + Baloot 2
+    expect(round.winningProjectsTeam).toBe('us');
+    expect(round.summary).toMatchObject({
+      outcome: 'kaboot', abnatUs: 162, abnatThem: 0, projectPointsUs: 16, balootPointsUs: 2, pointsUs: 43, pointsThem: 0,
+    });
+  });
+
+  it('keeps what a seat already declared', () => {
+    const state = start(deal(...RUN), {});
+    const [first] = state.round!.availableProjects[3];
+    state.round!.declaredProjects[3] = [first];
+    claimSawa(state, 0);
+    expect(state.round!.declaredProjects[3]).toEqual([first]);
+    expect(state.round!.declaredProjects[0]).toEqual(state.round!.availableProjects[0]);
+  });
+
+  it('gives the round and every project to whoever is right about a challenge', () => {
+    const hands = (last: string) =>
+      deal(`AH KH QH 10H AS 10S AD ${last}`, '7S 8S 9S 7D 8D 9D 7C 8C', '7H 8H JH JS QS QD KD JC', `9H KS JD 10D 9C QC KC ${last === 'AC' ? '10C' : 'AC'}`);
+    for (const [last, valid] of [['AC', false], ['10C', true]] as const) {
+      const state = start(hands(last), {});
+      const projects = Object.values(state.round!.availableProjects).flat();
+      expect(projects.length).toBeGreaterThan(0);
+      claimSawa(state, 0);
+      const res = challengePendingSawa(state, 1);
+      expect(res.result).toMatchObject({ valid, violationType: 'WRONG_SAWA' });
+      const points = 26 + projects.reduce((sum, p) => sum + projectGamePoints(p, 'sun'), 0);
+      expect(state.round!.summary).toMatchObject(valid ? { pointsUs: 0, pointsThem: points } : { pointsUs: points, pointsThem: 0 });
+    }
   });
 });
 

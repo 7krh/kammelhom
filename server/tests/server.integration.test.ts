@@ -183,7 +183,7 @@ describe('@kammelhom/server HTTP & Socket.IO integration', () => {
     }
   });
 
-  it('enforces authoritative Qablak, Hokm confirm, Sawa >4 error, and zero bidding leak over Socket.IO', async () => {
+  it('enforces authoritative Qablak, Hokm confirm, Sawa with 8 cards, and zero bidding leak over Socket.IO', async () => {
     const s0: Socket = createClient(baseUrl);
     const s1: Socket = createClient(baseUrl);
     const s2: Socket = createClient(baseUrl);
@@ -264,12 +264,11 @@ describe('@kammelhom/server HTTP & Socket.IO integration', () => {
       expect(latestBySeat[1]!.round!.myHand).toHaveLength(8);
       expect(latestBySeat[1]!.round!.allowedBidding.actions).toEqual([]);
 
-      // Seat 1 leads Trick 1 with 8 cards -> server rejects Sawa >4 with English-digit Arabic message
-      const sawaRes = await new Promise<{ ok: boolean; error?: string }>((r) =>
+      // Seat 1 leads Trick 1 with 8 cards -> free mode lets them call Sawa with all of them
+      const sawaRes = await new Promise<{ ok: boolean; pending?: boolean }>((r) =>
         s1.emit('game:sawa', r)
       );
-      expect(sawaRes.ok).toBe(false);
-      expect(sawaRes.error).toBe('عذراً.. لا يمكنك طلب السوا بأكثر من 4 أوراق.');
+      expect(sawaRes).toMatchObject({ ok: true, pending: true });
     } finally {
       all.forEach((s) => s.disconnect());
     }

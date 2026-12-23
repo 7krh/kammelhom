@@ -349,9 +349,9 @@ export interface ClientRoundView
   placedProjectsBySeat: Partial<Record<Seat, Project[]>>;
   /** Valid bidding/doubling actions for viewerSeat in the current authoritative state (empty if not viewer's turn) */
   allowedBidding: AllowedBiddingView;
-  /** True in Limited mode only when guaranteed; true in Free mode whenever on lead with 1..4 cards (no hints) */
+  /** True in Limited mode only when guaranteed; true in Free mode whenever on lead (no hints) */
   canClaimSawaNow: boolean;
-  /** True in Free Hokm when viewer is leading a trick (can optionally declare Ekka manually). */
+  /** True in Free Hokm when viewer is leading a trick and holds more than plain Aces (can optionally declare Ekka manually). */
   canDeclareEkkaNow: boolean;
   legalCardIds: string[]; // used only in guided mode
 }

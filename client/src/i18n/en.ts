@@ -235,6 +235,8 @@ export const EN: Record<string, string> = {
   'اضغط تأكيد السوا لإتمام السوا بالأوراق الحالية. بإمكانك التراجع بالضغط على إلغاء.':
     'Confirm to call Sawa with the cards you hold now, or cancel to keep playing.',
   'تأكيد السوا': 'Confirm Sawa',
+  'متأكد أن كل الأكلات الباقية لك؟ اطلبها وأنت تبدأ الأكلة. في اللعب الحر بأي عدد من الورق، وفي اللعب المحدود لازم يكون في يدك 4 ورقات أو أقل.':
+    'Sure you win every trick that is left? Call it when you lead. Free mode allows any number of cards; Limited mode allows 4 or fewer.',
   'إلغاء': 'Cancel',
   'لا تكرر هذا التأكيد': "Don't ask again",
   'تغيّر الشراء قبل دورك، اختر من جديد': 'The bidding changed before your turn. Choose again.',

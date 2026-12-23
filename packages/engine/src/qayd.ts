@@ -1,4 +1,5 @@
-import { canClaimSawa, computeRoundSummary } from './scoring.js';
+import { canClaimSawa } from './sawa.js';
+import { computeRoundSummary } from './scoring.js';
 import {
   Callout,
   MatchState,

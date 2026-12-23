@@ -4,13 +4,12 @@ export interface SawaState {
   /**
    * Standard Sawa rules:
    * - Available only when leading a trick (`currentTrick.length === 0`), online, seated human.
-   * - Maximum 4 cards (`1..4`). Clicking with `> 4` cards displays `SAWA_MAX_CARDS_ERROR_AR`
-   *   and must not emit `game:sawa`.
-   * - Guided (`guided`) mode: `canUseStandardSawa` requires `canClaimSawaNow === true`.
-   * - Free (`qayd`) mode: `canUseStandardSawa` is true for any `1..4` card lead (no guarantee hint).
+   * - Guided (`guided`) mode: maximum 4 cards, and `canUseStandardSawa` requires `canClaimSawaNow === true`.
+   *   Clicking with `> 4` cards displays `SAWA_MAX_CARDS_ERROR_AR` and must not emit `game:sawa`.
+   * - Free (`qayd`) mode: `canUseStandardSawa` is true for any lead (no guarantee hint).
    */
   canUseStandardSawa: boolean;
-  /** True when viewer is on lead with >4 cards so clicking shows `blockedMessageAr` instead of sending. */
+  /** True in guided mode when viewer is on lead with >4 cards so clicking shows `blockedMessageAr` instead of sending. */
   tooManyCardsBlocked: boolean;
   blockedMessageAr: string | null;
   specialSawaSupported: boolean;
@@ -48,13 +47,13 @@ export function computeSawaState(
   const handLen = round?.myHand.length ?? 0;
 
   const isLead = canPlayCard && emptyCardsOnFloor && isHumanSeated && !isOffline;
-  const tooManyCardsBlocked = isLead && handLen > 4;
+  const tooManyCardsBlocked = isLead && match.settings.ruleMode === 'guided' && handLen > 4;
   const blockedMessageAr = tooManyCardsBlocked ? SAWA_MAX_CARDS_ERROR_AR : null;
 
   const canUseStandardSawa =
     isLead &&
     handLen >= 1 &&
-    handLen <= 4 &&
+    !tooManyCardsBlocked &&
     Boolean(round?.canClaimSawaNow);
 
   const specialSawaSupported = Boolean(options?.specialSawaSupported);

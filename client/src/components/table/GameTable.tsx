@@ -32,7 +32,8 @@ import { RoundSummaryModal } from '../modals/RoundSummaryModal';
 import { ScoreboardModal } from '../modals/ScoreboardModal';
 import { BottomDock } from './BottomDock';
 import { CelebrationOverlay } from './CelebrationOverlay';
-import { ProjectRevealLayer } from './ProjectDeclarationPanel';
+import { ProjectThrows } from './ProjectThrows';
+import { SawaThrow, useSawaShow } from './SawaThrow';
 import { LeaveRankedDialog, ReportPlayerDialog } from './RankedTable';
 import { SeatBadge } from './SeatBadge';
 import { PhoneChatSheet, TableTopbar } from './SidePanel';
@@ -179,6 +180,10 @@ export const GameTable: React.FC<GameTableProps> = ({
     if (seat === seatTop) return 'top';
     return 'left';
   };
+
+  const sawaShow = useSawaShow(match);
+  /** Cards lying open on the rug are no longer in the hand. */
+  const cardsHeld = (seat: Seat) => (sawaShow?.hands[seat] ? 0 : (round?.handCounts[seat] ?? 0));
 
   const latestCalloutBySeat = useMemo(() => {
     const map: Partial<Record<Seat, Callout>> = {};
@@ -394,10 +399,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                     trumpSuit={round?.trumpSuit ?? null}
                     tentativeSuit={tentativeSuit}
                     doubleLevel={round?.doubleLevel ?? 1}
-                    cardCount={round?.handCounts[seatTop] ?? 0}
-                    sawaRevealedHand={
-                      match.phase === 'sawa_pending' ? round?.revealedHands[seatTop] : undefined
-                    }
+                    cardCount={cardsHeld(seatTop)}
                     callout={latestCalloutBySeat[seatTop]}
                   />
                 </div>
@@ -425,10 +427,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                     trumpSuit={round?.trumpSuit ?? null}
                     tentativeSuit={tentativeSuit}
                     doubleLevel={round?.doubleLevel ?? 1}
-                    cardCount={round?.handCounts[seatLeft] ?? 0}
-                    sawaRevealedHand={
-                      match.phase === 'sawa_pending' ? round?.revealedHands[seatLeft] : undefined
-                    }
+                    cardCount={cardsHeld(seatLeft)}
                     callout={latestCalloutBySeat[seatLeft]}
                   />
                 </div>
@@ -456,10 +455,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                     trumpSuit={round?.trumpSuit ?? null}
                     tentativeSuit={tentativeSuit}
                     doubleLevel={round?.doubleLevel ?? 1}
-                    cardCount={round?.handCounts[seatRight] ?? 0}
-                    sawaRevealedHand={
-                      match.phase === 'sawa_pending' ? round?.revealedHands[seatRight] : undefined
-                    }
+                    cardCount={cardsHeld(seatRight)}
                     callout={latestCalloutBySeat[seatRight]}
                   />
                 </div>
@@ -493,11 +489,22 @@ export const GameTable: React.FC<GameTableProps> = ({
                   />
                 </div>
 
-                <ProjectRevealLayer
+                <ProjectThrows
+                  match={match}
                   region={region}
-                  projectsBySeat={round?.placedProjectsBySeat}
+                  trickOnTable={Boolean(meta.trickReveal)}
                   getRelativePosition={getRelativePosition}
                 />
+
+                {sawaShow && (
+                  <SawaThrow
+                    key={sawaShow.key}
+                    show={sawaShow}
+                    viewerSeat={viewer}
+                    region={region}
+                    getRelativePosition={getRelativePosition}
+                  />
+                )}
 
                 {/* Centered 1080-wide bottom dock + HAND + slim trays */}
                 <div
@@ -554,7 +561,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                   />
                 )}
 
-                <CelebrationOverlay match={match} />
+                {!sawaShow && <CelebrationOverlay match={match} />}
 
                 {showScoreboard && (
                   <ScoreboardModal match={match} onClose={() => setShowScoreboard(false)} />
@@ -573,7 +580,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                   onDismissVerdict={onDismissQaydVerdict}
                 />
 
-                {(match.phase === 'round_over' || match.phase === 'match_over') && (
+                {!sawaShow && (match.phase === 'round_over' || match.phase === 'match_over') && (
                   <RoundSummaryModal
                     match={match}
                     contest={meta.contest}

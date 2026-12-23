@@ -18,7 +18,8 @@ import {
   matchDeclaredCountsToHand,
   resolveDeclaredProjects,
 } from './projects.js';
-import { canClaimSawa, computeRoundSummary } from './scoring.js';
+import { canClaimSawa } from './sawa.js';
+import { computeRoundSummary } from './scoring.js';
 import {
   computeTrickAbnat,
   evaluateCardPlay,
@@ -52,7 +53,9 @@ import {
   teamOf,
 } from './types.js';
 
-/** Sawa >4 cards error (English digits only per project rule). */
+/** Most cards a Sawa may have in Limited (`guided`) mode. Free mode has no limit. */
+const GUIDED_SAWA_MAX_CARDS = 4;
+/** Limited mode Sawa >4 cards error (English digits only per project rule). */
 export const SAWA_MAX_CARDS_ERROR_AR = 'عذراً.. لا يمكنك طلب السوا بأكثر من 4 أوراق.';
 
 export const DEFAULT_MATCH_SETTINGS: MatchSettings = {
@@ -108,6 +111,10 @@ export function getHigherUnplayedNonTrumpCards(card: Card, round: RoundState): C
   }
   return higherUnplayed;
 }
+
+/** A non-trump Ace is the Ekka already, so it is never announced. */
+const isPlainAce = (card: Card, trumpSuit: Suit | null): boolean =>
+  card.rank === 'A' && card.suit !== trumpSuit;
 
 export function createMatchState(
   roomId: string,
@@ -1365,7 +1372,7 @@ function finalizeRound(state: MatchState, forcedOutcome?: 'sawa'): void {
 
 /**
  * Play a card from `seat`'s hand.
- * - In `guided` (محدود) mode: illegal cards are rejected; Auto-Ekka announces "أكة!" automatically on master non-trump leads in Hokm.
+ * - In `guided` (محدود) mode: illegal cards are rejected; Auto-Ekka announces "إكة!" automatically on master non-trump leads below the Ace in Hokm.
  * - In `qayd` (حر) mode: illegal cards are allowed and silently logged in `round.violations`; manual `declareEkka` logs `WRONG_EKKA` if not truly highest remaining
  * - Baloot (K+Q of trump): silent on 1st card, calls "بلوت!" once when both cards are placed
  * - Trick 2: Winning project holders place/reveal their winning projects when they play their Trick-2 card
@@ -1423,11 +1430,12 @@ export function playCard(
 
   // Handle Ekka (إكة) on non-trump lead in Hokm:
   // - Guided mode: Auto-Ekka (`IsEkkaToBeDeclared`) is always on; announces "إكة!" on true live master non-trump leads.
+  // - A non-trump Ace is the Ekka already: neither mode announces it.
   // - Free mode:
   //   - Manual `declareEkka` only: announces "إكة!", and logs `WRONG_EKKA` if not truly highest remaining.
   //   - Neither mode ever connects to AFK/autoplay/bot takeover.
   let declaredEkka = false;
-  if (round.mode === 'hokm' && round.currentTrick.length === 0) {
+  if (round.mode === 'hokm' && round.currentTrick.length === 0 && !isPlainAce(card, round.trumpSuit)) {
     if (state.settings.ruleMode === 'guided') {
       if (card.suit !== round.trumpSuit && getHigherUnplayedNonTrumpCards(card, round).length === 0) {
         declaredEkka = true;
@@ -1602,8 +1610,8 @@ function sweepAndFinalizeSawa(state: MatchState, seat: Seat): void {
 
 /**
  * Claim Sawa (سوا):
- * - In Limited (`guided`) mode: requires guarantee (`canClaimSawa === true`) and finishes immediately.
- * - In Free (`qayd`) mode: player may call Sawa on lead with >=2 cards without hints
+ * - In Limited (`guided`) mode: 4 cards at most, requires guarantee (`canClaimSawa === true`) and finishes immediately.
+ * - In Free (`qayd`) mode: player may call Sawa on lead with any number of cards without hints
  *   All 4 hands are revealed (`sawa_pending`) so opponents can Accept or Qayd (`سوا خطأ`)
  */
 export function claimSawa(
@@ -1620,19 +1628,24 @@ export function claimSawa(
   if (round.hands[seat].length < 1) {
     return { ok: false, error: 'لا توجد أوراق متبقية لطلب سوا' };
   }
-  // Rule:
-  // "عذراً.. لا يمكنك طلب السوا بأكثر من 4 أوراق." — Sawa is illegal with more than 4 cards.
-  if (round.hands[seat].length > 4) {
-    return { ok: false, error: SAWA_MAX_CARDS_ERROR_AR };
-  }
 
   if (state.settings.ruleMode === 'guided') {
+    if (round.hands[seat].length > GUIDED_SAWA_MAX_CARDS) {
+      return { ok: false, error: SAWA_MAX_CARDS_ERROR_AR };
+    }
     if (!canClaimSawa(round, seat)) {
       return { ok: false, error: 'أوراقك المتبقية ليست مضمونة للفوز بكل الأكلات' };
     }
     addCallout(state, seat, 'سوا!', 'sawa');
     sweepAndFinalizeSawa(state, seat);
     return { ok: true, pending: false };
+  }
+
+  // Projects are declared with the first card. A Sawa on the first lead leaves no such card, so they count unasked
+  if (round.currentTrickIndex === 0) {
+    for (const s of [0, 1, 2, 3] as Seat[]) {
+      if (round.declaredProjects[s].length === 0) round.declaredProjects[s] = round.availableProjects[s];
+    }
   }
 
   // Free / Qayd mode: reveal all 4 hands and open opponent Sawa challenge window (`سوا خطأ`)
@@ -1744,9 +1757,9 @@ export function createClientView(state: MatchState, viewerSeat: Seat): ClientMat
     }
 
     // Sawa availability:
-    // - Never with more than 4 cards (message: "عذراً.. لا يمكنك طلب السوا بأكثر من 4 أوراق.").
-    // - Guided (محدود): only when guaranteed
-    // - Free (حر): any time on lead with 1..4 cards (no hint whether it wins)
+    // - Guided (محدود): only when guaranteed, and never with more than 4 cards
+    //   (message: "عذراً.. لا يمكنك طلب السوا بأكثر من 4 أوراق.")
+    // - Free (حر): any time on lead (no hint whether it wins)
     const isOnLead =
       state.phase === 'playing' &&
       !r.awaitingLastTrickFinalize &&
@@ -1757,16 +1770,14 @@ export function createClientView(state: MatchState, viewerSeat: Seat): ClientMat
     const canClaimSawaNow =
       isOnLead &&
       r.hands[viewerSeat].length >= 1 &&
-      r.hands[viewerSeat].length <= 4 &&
-      (state.settings.ruleMode === 'qayd'
-        ? true
-        : canClaimSawa(r, viewerSeat));
+      (state.settings.ruleMode === 'qayd' ||
+        (r.hands[viewerSeat].length <= GUIDED_SAWA_MAX_CARDS && canClaimSawa(r, viewerSeat)));
 
     const canDeclareEkkaNow =
       state.settings.ruleMode === 'qayd' &&
       isOnLead &&
       r.mode === 'hokm' &&
-      r.hands[viewerSeat].length > 0;
+      r.hands[viewerSeat].some((c) => !isPlainAce(c, r.trumpSuit));
 
     // Only expose winning project cards for seats that have actually placed them on Trick 2+
     const placedProjectsBySeat: Partial<Record<Seat, Project[]>> = {};

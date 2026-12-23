@@ -30,6 +30,11 @@ export function rememberCardOrigin(cardId: string): void {
   if (el) origins.set(cardId, { at: Date.now(), center: centerOf(el) });
 }
 
+/** The same for a card another player had lying on the rug. */
+export function rememberTableCard(cardId: string, el: Element): void {
+  origins.set(cardId, { at: Date.now(), center: centerOf(el) });
+}
+
 export function getCardOrigin(cardId: string): Vec | null {
   const hit = origins.get(cardId);
   if (!hit) return null;
@@ -68,6 +73,9 @@ export function firstDealDelayMs(cardIndex: number, seatOrder: number): number {
 export function restDealDelayMs(cardIndex: number, seatOrder: number): number {
   return REST_DEAL_PACKETS_MS[seatOrder] + cardIndex * CARD_GAP;
 }
+
+/** Limited mode ends the round with the Sawa itself: its cards lie on the rug this long before the scores. */
+export const SAWA_LOOK_MS = 2100;
 
 /** How long a played card is in the air before it touches the table. */
 export const FLIGHT_MS = { own: 280, other: 380 };

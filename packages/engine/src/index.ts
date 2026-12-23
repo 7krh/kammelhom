@@ -3,6 +3,7 @@ export * from './deck.js';
 export * from './projects.js';
 export * from './tricks.js';
 export * from './scoring.js';
+export * from './sawa.js';
 export * from './qayd.js';
 export * from './match.js';
 export * from './bot.js';
