@@ -116,7 +116,7 @@
   }
 }
 
-.card-face img {
+.card-face img:not(.card-drawing) {
   image-rendering: -webkit-optimize-contrast;
 }
 

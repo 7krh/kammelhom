@@ -3,6 +3,7 @@ import { Card } from '@kammelhom/engine';
 import {
   CARD_ID_ATTR,
   centerOf,
+  measureThenMove,
   stageScaleOf,
 } from '../../animations/cardMotion';
 import { PlayingCard } from '../cards/PlayingCard';
@@ -75,26 +76,32 @@ export const HandCard: React.FC<HandCardProps> = ({
     const el = dealRef.current;
     const table = document.querySelector('[data-testid="playground-container"]');
     if (!el || !table) return;
-    const scale = stageScaleOf(el);
-    const from = centerOf(table);
-    const to = centerOf(el);
-    const dx = (from.x - to.x) / scale;
-    const dy = (from.y - to.y) / scale;
-    const anim = el.animate(
-      [
-        { transform: `translate(${dx}px, ${dy}px) scale(0.6) rotate(-14deg)`, opacity: 0 },
-        { opacity: 1, offset: 0.12 },
-        { transform: 'none', opacity: 1 },
-      ],
-      {
-        duration: 340,
-        delay: dealDelayMs,
-        fill: 'backwards',
-        easing: 'cubic-bezier(0.22, 0.8, 0.3, 1)',
-      }
-    );
-    deal.current = anim;
-    return () => anim.cancel();
+    const callOff = measureThenMove(() => {
+      const scale = stageScaleOf(el);
+      const from = centerOf(table);
+      const to = centerOf(el);
+      const dx = (from.x - to.x) / scale;
+      const dy = (from.y - to.y) / scale;
+      return () => {
+        deal.current = el.animate(
+          [
+            { transform: `translate(${dx}px, ${dy}px) scale(0.6) rotate(-14deg)`, opacity: 0 },
+            { opacity: 1, offset: 0.12 },
+            { transform: 'none', opacity: 1 },
+          ],
+          {
+            duration: 340,
+            delay: dealDelayMs,
+            fill: 'backwards',
+            easing: 'cubic-bezier(0.22, 0.8, 0.3, 1)',
+          }
+        );
+      };
+    });
+    return () => {
+      callOff();
+      deal.current?.cancel();
+    };
     // The deal flight runs once, when the card first enters the hand.
   }, []);
 

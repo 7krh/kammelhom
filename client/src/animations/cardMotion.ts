@@ -31,6 +31,27 @@ export function stageScaleOf(el: Element): number {
   return stage.getBoundingClientRect().width / stage.offsetWidth || 1;
 }
 
+let waiting: { read: () => () => void; cancelled: boolean }[] = [];
+
+/**
+ * Before the next paint: first every `read`, then everything they return. Cards that each measure and then
+ * move make the browser lay the whole table out again for every card. Returns how to call it off.
+ */
+export function measureThenMove(read: () => () => void): () => void {
+  if (waiting.length === 0) {
+    queueMicrotask(() => {
+      const jobs = waiting.filter((job) => !job.cancelled);
+      waiting = [];
+      for (const move of jobs.map((job) => job.read())) move();
+    });
+  }
+  const job = { read, cancelled: false };
+  waiting.push(job);
+  return () => {
+    job.cancelled = true;
+  };
+}
+
 /** Read from the live styles, so it is right in the middle of a transition or a drag too. */
 function poseOf(el: HTMLElement): CardPose {
   const stage = el.closest('[data-testid="game-reference-stage"]');

@@ -192,6 +192,29 @@ const CardName: React.FC<{ card: Card }> = ({ card }) => (
   </bdi>
 );
 
+/** 0 when the window opens, then 1 and 2: one more after every paint. */
+function useOpeningStep(open: boolean): number {
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    if (!open) return setStep(0);
+    if (step >= 2) return;
+    let timer = 0;
+    const frame = requestAnimationFrame(() => {
+      timer = window.setTimeout(() => setStep(step + 1));
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
+  }, [open, step]);
+  return step;
+}
+
+/** Keeps the place of a card. All cards at once would hold a slow phone up while the window opens. */
+const CardPlace: React.FC<{ size: React.CSSProperties }> = ({ size }) => (
+  <div style={size} className="rounded-[10px] bg-[#f8ebcf]" />
+);
+
 interface QaydInspectModalProps {
   match: ClientMatchView;
   layoutMode: LayoutMode;
@@ -230,6 +253,7 @@ const QaydWindow: React.FC<QaydInspectModalProps> = ({
   const [cheatCard, setCheatCard] = useState<SelectedCheat | null>(null);
   const [proofCardId, setProofCardId] = useState<string | null>(null);
   const dialog = useDialog(isReview || isVerdict, isVerdict ? onDismissVerdict : undefined);
+  const openingStep = useOpeningStep((isReview || isVerdict) && Boolean(round));
 
   useEffect(() => {
     setViolationType(firstType);
@@ -380,6 +404,7 @@ const QaydWindow: React.FC<QaydInspectModalProps> = ({
 
   const isPhone = layoutMode === 'phone';
   const cardSize = isPhone ? { width: '176px', height: '261px' } : { width: '128px', height: '190px' };
+  const handCardSize = isPhone ? { width: '126px', height: '187px' } : { width: '86px', height: '128px' };
   const isSawaVerdictOnly = isVerdict && verdict?.violationType === 'WRONG_SAWA';
 
   return (
@@ -501,17 +526,21 @@ const QaydWindow: React.FC<QaydInspectModalProps> = ({
                           }}
                           className="relative transition-transform duration-150 rounded-[10px]"
                         >
-                          <PlayingCard
-                            card={play.card}
-                            selectable={canClick}
-                            onClick={
-                              canClick
-                                ? () => handleCardInTrickClick(trick.index, play)
-                                : undefined
-                            }
-                            style={cardSize}
-                            className="hover:!translate-y-0"
-                          />
+                          {openingStep >= 1 ? (
+                            <PlayingCard
+                              card={play.card}
+                              selectable={canClick}
+                              onClick={
+                                canClick
+                                  ? () => handleCardInTrickClick(trick.index, play)
+                                  : undefined
+                              }
+                              style={cardSize}
+                              className="hover:!translate-y-0"
+                            />
+                          ) : (
+                            <CardPlace size={cardSize} />
+                          )}
                           {isCheat && <PickedMark />}
                           {isProof && <PickedMark proof />}
                         </div>
@@ -575,17 +604,21 @@ const QaydWindow: React.FC<QaydInspectModalProps> = ({
                               key={card.id}
                               className="relative transition-transform duration-150 rounded-[9px]"
                             >
-                              <PlayingCard
-                                card={card}
-                                selectable={isOffenderHand}
-                                onClick={
-                                  isOffenderHand
-                                    ? () => handleCardInRevealedHandClick(seat, card)
-                                    : undefined
-                                }
-                                style={isPhone ? { width: '126px', height: '187px' } : { width: '86px', height: '128px' }}
-                                className="hover:!translate-y-0"
-                              />
+                              {openingStep >= 2 ? (
+                                <PlayingCard
+                                  card={card}
+                                  selectable={isOffenderHand}
+                                  onClick={
+                                    isOffenderHand
+                                      ? () => handleCardInRevealedHandClick(seat, card)
+                                      : undefined
+                                  }
+                                  style={handCardSize}
+                                  className="hover:!translate-y-0"
+                                />
+                              ) : (
+                                <CardPlace size={handCardSize} />
+                              )}
                               {isProof && <PickedMark proof />}
                             </div>
                           );

@@ -18,6 +18,7 @@ import {
   firstDealDelayMs,
   getCardOrigin,
   restDealDelayMs,
+  measureThenMove,
   stageScaleOf,
 } from '../../animations/cardMotion';
 import { soundEngine } from '../../audio/sounds';
@@ -110,28 +111,36 @@ const CardFlight: React.FC<{
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    let dx = seatOffset.x - slot.cssX;
-    let dy = seatOffset.y - slot.cssY;
-    let startScale = isOwn ? 1.5 : 0.45;
-    let spin = isOwn ? -slot.cssRotDeg : 40;
-    const origin = getCardOrigin(cardId);
-    if (origin) {
-      const scale = stageScaleOf(el) * playgroundScale;
-      const here = centerOf(el);
-      dx = (origin.center.x - here.x) / scale;
-      dy = (origin.center.y - here.y) / scale;
-      startScale = origin.width / (cardW * scale);
-      spin = turn(origin.angle - slot.cssRotDeg);
-    }
-    // One curve from start to rest: quick off the hand, soft onto the table.
-    const anim = el.animate(
-      [
-        { transform: `translate(${dx}px, ${dy}px) scale(${startScale}) rotate(${spin}deg)` },
-        { transform: 'translate(0px, 0px) scale(1) rotate(0deg)' },
-      ],
-      { duration: isOwn ? FLIGHT_MS.own : FLIGHT_MS.other, easing: 'cubic-bezier(0.3, 0.5, 0.25, 1)' }
-    );
-    return () => anim.cancel();
+    let flight: Animation | undefined;
+    const callOff = measureThenMove(() => {
+      let dx = seatOffset.x - slot.cssX;
+      let dy = seatOffset.y - slot.cssY;
+      let startScale = isOwn ? 1.5 : 0.45;
+      let spin = isOwn ? -slot.cssRotDeg : 40;
+      const origin = getCardOrigin(cardId);
+      if (origin) {
+        const scale = stageScaleOf(el) * playgroundScale;
+        const here = centerOf(el);
+        dx = (origin.center.x - here.x) / scale;
+        dy = (origin.center.y - here.y) / scale;
+        startScale = origin.width / (cardW * scale);
+        spin = turn(origin.angle - slot.cssRotDeg);
+      }
+      return () => {
+        // One curve from start to rest: quick off the hand, soft onto the table.
+        flight = el.animate(
+          [
+            { transform: `translate(${dx}px, ${dy}px) scale(${startScale}) rotate(${spin}deg)` },
+            { transform: 'translate(0px, 0px) scale(1) rotate(0deg)' },
+          ],
+          { duration: isOwn ? FLIGHT_MS.own : FLIGHT_MS.other, easing: 'cubic-bezier(0.3, 0.5, 0.25, 1)' }
+        );
+      };
+    });
+    return () => {
+      callOff();
+      flight?.cancel();
+    };
     // One flight per card: it runs when the card lands on the table and never again.
   }, []);
 

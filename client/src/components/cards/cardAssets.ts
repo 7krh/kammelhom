@@ -1,4 +1,5 @@
 import type { Card, Rank, Suit } from '@kammelhom/engine';
+import { cardFaceUrl } from './cardFace';
 
 export const CARD_ASPECT_RATIO = 78 / 116;
 
@@ -43,6 +44,7 @@ export function preloadCoreCardAssets(): void {
     ...[...BALOOT_VALID_SUITS].flatMap((suit) =>
       (['J', 'Q', 'K'] as Rank[]).map((rank) => getCourtArtUrl({ rank, suit }))
     ),
+    ...[...BALOOT_VALID_SUITS].flatMap((suit) => [...BALOOT_VALID_RANKS].map((rank) => cardFaceUrl({ rank, suit }))),
   ];
   for (const url of coreUrls) {
     const img = new Image();

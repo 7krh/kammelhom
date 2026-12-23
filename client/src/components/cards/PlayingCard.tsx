@@ -4,9 +4,6 @@ import { DEFAULT_CARD_BACK } from './cardAssets';
 import { PlayingCardFace } from './PlayingCardFace';
 import { t } from '../../i18n';
 
-/** The drawing is heavy and never changes, so a tap or a new game state does not draw it again. */
-const CardFace = React.memo(PlayingCardFace, (a, b) => a.card.id === b.card.id);
-
 export interface PlayingCardProps {
   card?: Card;
   /** Explicit front artwork URL (defaults to sliced 32-card Baloot WebP face for `card`) */
@@ -100,7 +97,7 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
           turning && !faceDown ? 'animate-card-reveal-flip' : '',
         ].join(' ')}
       >
-        {/* Front Face (the drawn SVG by default, or explicit frontImage override) */}
+        {/* Front Face (the drawn face by default, or explicit frontImage override) */}
         <span className="card-face card-face-front rounded-[inherit] overflow-hidden bg-white shadow-[0_0_0_2px_var(--line),0_4px_6px_rgba(0,0,0,0.35)]">
           {resolvedFront ? (
             <img
@@ -110,7 +107,7 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
               className="w-full h-full object-contain block"
             />
           ) : card ? (
-            <CardFace card={card} />
+            <PlayingCardFace card={card} />
           ) : (
             <img
               src={backImage}
