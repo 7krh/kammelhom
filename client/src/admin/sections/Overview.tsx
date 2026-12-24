@@ -4,6 +4,7 @@ import { useApi } from '../../online/api';
 import { t } from '../../i18n';
 import { Card, Empty, Failed, KIND_NAMES, Loading, Page, Tile, useEvery, useStaff } from '../ui';
 import { DayChart, dayName, type Series } from '../charts';
+import { playerList } from '../playerList';
 import { href } from '../route';
 
 /** Each kind keeps its colour everywhere. */
@@ -91,7 +92,12 @@ const Overview: React.FC = () => {
       ) : (
         <>
           <div className="grid grid-cols-3 gap-2.5">
-            <Tile label={t('متصلين الحين')} value={data.people} />
+            <Tile
+              label={t('متصلين الحين')}
+              value={data.people}
+              href={can('players') ? href('players') : undefined}
+              onOpen={() => void Object.assign(playerList, { show: 'online', name: '' })}
+            />
             <Tile label={t('جلسات شغالة')} value={data.tables} href={can('games') ? href('games') : undefined} />
             <Tile label={t('بلاغات جديدة')} value={`${data.reports}${data.moreReports ? '+' : ''}`} href={can('reports') ? href('reports') : undefined} />
           </div>

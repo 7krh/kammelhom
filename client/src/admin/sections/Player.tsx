@@ -5,14 +5,24 @@ import { count, day, dayAndTime, playerName } from '../../online/text';
 import { t } from '../../i18n';
 import { METHOD_NAMES } from '../../components/account/SignIn';
 import {
-  Avatar, Button, Card, ConfirmBox, Failed, Field, Loading, More, Page, Problem, QUIET, RoleMark, showDone, useAction, useStaff,
+  Avatar, Button, Card, ConfirmBox, DAY, Failed, KIND_NAMES, ROLE_NAMES, Field, Loading, More, Page, Problem, QUIET, RoleMark, showDone, useAction, useStaff,
 } from '../ui';
 import { href } from '../route';
 import { LogLines, nameIn } from './History';
-import { BanForGood, EarlierReports, Facts, TERMS, isBelow, running, untilOf } from './Report';
+import { BanForGood, EarlierReports, Facts, isBelow, running, untilOf } from './Report';
 import '../english/sections';
 
 type Timed = Extract<AdminAction, { until: number }>['action'];
+
+const HOUR = 3_600_000;
+const LENGTHS = [
+  ['ساعة', HOUR],
+  ['يوم', DAY],
+  ['3 أيام', 3 * DAY],
+  ['أسبوع', 7 * DAY],
+  ['شهر', 30 * DAY],
+  ['للأبد', FOREVER],
+] as const;
 
 const PENALTIES: { action: Timed; name: string; key: 'bannedUntil' | 'mutedUntil' | 'rankedBannedUntil' }[] = [
   { action: 'ban', name: 'إيقاف', key: 'bannedUntil' },
@@ -24,14 +34,20 @@ type Act = (what: AdminAction) => ReturnType<typeof api>;
 
 const Actions: React.FC<{ player: AdminPlayer; onChanged: () => void }> = ({ player, onChanged }) => {
   const { busy, error, run } = useAction();
-  const [asking, setAsking] = useState<'forever' | 'rename' | 'signOut' | null>(null);
+  const [asking, setAsking] = useState<'forever' | 'rename' | 'signOut' | 'kick' | 'hidePicture' | null>(null);
   const [name, setName] = useState(player.name);
   const [note, setNote] = useState('');
+  const [reason, setReason] = useState('');
+  const [message, setMessage] = useState('');
   const send: Act = (what) => api('POST', `/admin/players/${encodeURIComponent(player.id)}`, what);
   const act = async (what: AdminAction) => {
     const answer = await run(send(what));
     if (answer) onChanged();
     return answer;
+  };
+  const why = reason.trim() || undefined;
+  const punish = async (action: Timed, until: number) => {
+    if (await act({ action, until, reason: why })) setReason('');
   };
   const close = () => setAsking(null);
   const done = (text: string) => () => {
@@ -42,7 +58,27 @@ const Actions: React.FC<{ player: AdminPlayer; onChanged: () => void }> = ({ pla
   const clean = name.trim();
   return (
     <>
+      {player.playing && (
+        <Card title={t('يلعب الحين: {0}', t(KIND_NAMES[player.playing]))}>
+          <Button onClick={() => setAsking('kick')}>{t('طلّعه من الجلسة')}</Button>
+        </Card>
+      )}
+      <Card title={t('أرسل له رسالة')}>
+        <form
+          className="flex flex-col gap-2"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!(await act({ action: 'tell', text: message.trim() }))) return;
+            setMessage('');
+            showDone(t('انرسلت الرسالة'));
+          }}
+        >
+          <Field label={t('الرسالة')} hint={t('تطلع له في القائمة لين يسكّرها.')} lines={2} maxLength={300} value={message} onChange={setMessage} />
+          <Button type="submit" disabled={busy || !message.trim()} className="self-start">{t('أرسلها')}</Button>
+        </form>
+      </Card>
       <Card title={t('العقوبات')}>
+        <Field label={t('السبب (اختياري)')} hint={t('يشوفه اللاعب مع العقوبة.')} maxLength={200} value={reason} onChange={setReason} />
         {PENALTIES.map(({ action, name: label, key }) => {
           const until = running(player[key]);
           return (
@@ -54,11 +90,11 @@ const Actions: React.FC<{ player: AdminPlayer; onChanged: () => void }> = ({ pla
                 <Button disabled={busy} onClick={() => void act({ action, until: 0 })}>{t('شيله عنه')}</Button>
               ) : (
                 <div className="grid grid-cols-3 gap-2">
-                  {TERMS.map(([term, ms]) => (
+                  {LENGTHS.map(([term, ms]) => (
                     <Button
                       key={term}
                       disabled={busy}
-                      onClick={() => (action === 'ban' && ms === FOREVER ? setAsking('forever') : void act({ action, until: untilOf(ms) }))}
+                      onClick={() => (action === 'ban' && ms === FOREVER ? setAsking('forever') : void punish(action, untilOf(ms)))}
                     >
                       {t(term)}
                     </Button>
@@ -92,13 +128,18 @@ const Actions: React.FC<{ player: AdminPlayer; onChanged: () => void }> = ({ pla
           <Field label={t('ملاحظة')} hint={t('تشوفها الإدارة بس.')} lines={2} maxLength={300} value={note} onChange={setNote} />
           <Button type="submit" disabled={busy || !note.trim()} className="self-start">{t('احفظ الملاحظة')}</Button>
         </form>
+        {player.pictureHidden ? (
+          <Button disabled={busy} onClick={() => void act({ action: 'showPicture' })}>{t('اسمح له بصورة')}</Button>
+        ) : (
+          player.avatarUrl && <Button onClick={() => setAsking('hidePicture')}>{t('شيل صورته')}</Button>
+        )}
         {/* A guest who is signed out can never come back */}
         {!player.guest && <Button onClick={() => setAsking('signOut')}>{t('طلّعه من كل أجهزته')}</Button>}
       </Card>
       {asking === 'forever' && (
         <BanForGood
           name={player.name}
-          request={() => send({ action: 'ban', until: FOREVER })}
+          request={() => send({ action: 'ban', until: FOREVER, reason: why })}
           onDone={done(t('انوقف {0} {1}', nameIn(player.name), t('للأبد')))}
           onClose={close}
         />
@@ -112,6 +153,28 @@ const Actions: React.FC<{ player: AdminPlayer; onChanged: () => void }> = ({ pla
           onClose={close}
         >
           <p>{t('يصير اسمه {0} عند الكل.', nameIn(clean))}</p>
+        </ConfirmBox>
+      )}
+      {asking === 'kick' && (
+        <ConfirmBox
+          title={t('تطليع {0} من الجلسة؟', nameIn(player.name))}
+          verb={t('طلّعه')}
+          request={() => send({ action: 'kick' })}
+          onDone={done(t('طلع {0} من الجلسة', nameIn(player.name)))}
+          onClose={close}
+        >
+          <p>{t('كأنه انسحب: كمبيوتر يلعب مكانه، والتنافسي ينحسب عليه خسارة. ما يقدر يرجع لنفس الجلسة.')}</p>
+        </ConfirmBox>
+      )}
+      {asking === 'hidePicture' && (
+        <ConfirmBox
+          title={t('تشيل صورة {0}؟', nameIn(player.name))}
+          verb={t('شيلها')}
+          request={() => send({ action: 'hidePicture' })}
+          onDone={done(t('انشالت الصورة'))}
+          onClose={close}
+        >
+          <p>{t('يطلع أول حرف من اسمه بدالها، حتى لو غيّر صورته في ديسكورد أو Google.')}</p>
         </ConfirmBox>
       )}
       {asking === 'signOut' && (
@@ -160,10 +223,28 @@ const Matches: React.FC<{ id: string }> = ({ id }) => {
   );
 };
 
+/** Where the owner gives somebody a role. */
+const Role: React.FC<{ player: AdminPlayer }> = ({ player }) => {
+  const onDev = useStaff().site === 'dev';
+  return (
+    <Card title={t('صلاحية الإدارة')}>
+      <p className={QUIET}>
+        {player.role ? t('صلاحيته الحين: {0}', t(ROLE_NAMES[player.role])) : t('لاعب عادي، ما يقدر يفتح لوحة الإدارة.')}
+      </p>
+      {onDev ? (
+        <p className="text-sm font-bold text-[#f0c662]">{t('تعطي الصلاحيات من الموقع الأصلي بس.')}</p>
+      ) : (
+        <Button kind="main" href={href('team', player.id)}>{player.role ? t('غيّر صلاحيته') : t('أعطه صلاحية')}</Button>
+      )}
+    </Card>
+  );
+};
+
 interface Loaded { player: AdminPlayer; log: AdminLogLine[]; reports: EarlierReport[] }
 
 const Player: React.FC<{ id?: string }> = ({ id = '' }) => {
   const me = useStaff();
+  const { can } = me;
   const { data, error, reload } = useApi<Loaded>(`/admin/players/${encodeURIComponent(id)}`);
   const [isOpen, setIsOpen] = useState(false);
   const player = data?.player;
@@ -185,7 +266,7 @@ const Player: React.FC<{ id?: string }> = ({ id = '' }) => {
                 facts={[
                   [t('الدخول'), player.guest ? t('ضيف') : player.methods.map((m) => t(METHOD_NAMES[m])).join(' · ')],
                   [t('أول دخول'), day(player.createdAt)],
-                  [t('آخر دخول'), dayAndTime(player.lastSeenAt)],
+                  [t('آخر دخول'), player.online ? t('متصل الحين') : dayAndTime(player.lastSeenAt)],
                   [t('لعب'), count(player.stats.played, 'match')],
                   [t('فاز'), count(player.stats.wins, 'match')],
                   [t('خسر'), count(player.stats.losses, 'match')],
@@ -199,6 +280,7 @@ const Player: React.FC<{ id?: string }> = ({ id = '' }) => {
                 <code dir="ltr" className="block text-sm font-semibold select-all break-all rtl:text-right">{player.id}</code>
               </div>
             </Card>
+            {can('team') && player.id !== me.id && !player.guest && <Role player={player} />}
             {mayAct ? (
               // The name field starts again from a new name
               <Actions key={player.name} player={player} onChanged={() => void reload()} />

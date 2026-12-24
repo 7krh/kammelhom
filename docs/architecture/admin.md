@@ -30,3 +30,14 @@ account is therefore the real key: keep two-step sign-in on.
 ## Dev
 
 Dev has no team of its own. It learns the role from the real site with the pass, see [one-sign-in.md](one-sign-in.md).
+
+## The dev site switch
+
+On the real site, the owner turns the dev site on and off under Servers. The server starts the job `dev-site.yml` on
+GitHub, which needs `GITHUB_SWITCH_TOKEN`: a fine-grained token for this repository with "Actions: read and write", kept
+in the parameter `/kammelhom-prod/GITHUB_SWITCH_TOKEN` on AWS. Without it the page links to the job instead.
+
+## The list of players
+
+`GET /admin/players` reads everybody (up to 5000), keeps the list for 15 seconds, and filters and sorts it in memory.
+Past that number it needs lists of its own in the database.

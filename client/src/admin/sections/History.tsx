@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { FOREVER, type AdminLogLine, type LogAction, type MatchKind } from '@kammelhom/engine';
+import { FOREVER, type AdminLogLine, type LogAction, type MatchKind, type PlayMode } from '@kammelhom/engine';
 import { usePages } from '../../online/api';
 import { dayAndTime, playerName } from '../../online/text';
 import { t } from '../../i18n';
 import { Empty, Failed, KIND_NAMES, Loading, More, Page, Problem, QUIET, ROLE_NAMES, RoleMark, Row, useStaff } from '../ui';
 import { href } from '../route';
+import { MODE_NAMES } from './Site';
 import '../english/sections';
 
 const ACTIONS: Record<LogAction, string> = {
@@ -21,6 +22,12 @@ const ACTIONS: Record<LogAction, string> = {
   message: 'رسالة للكل',
   pause: 'توقيف اللعب',
   words: 'كلمات ممنوعة',
+  say: 'رسايل للجلسات',
+  tell: 'رسايل للاعبين',
+  devSite: 'موقع التجربة',
+  hidePicture: 'شيل صور',
+  showPicture: 'رجوع صور',
+  kick: 'تطليع من جلسات',
   endGame: 'إنهاء جلسات',
   tool: 'أدوات التجربة',
 };
@@ -58,14 +65,33 @@ function sentence({ action, by, about, until = 0, oldName, text, role }: AdminLo
     case 'message':
       return text ? t('{0} عرض رسالة للكل', who) : t('{0} شال الرسالة اللي للكل', who);
     case 'pause':
-      return until ? t('{0} وقّف اللعب مع الناس', who) : t('{0} رجّع اللعب مع الناس', who);
+      return until ? t('{0} وقّف نوع لعب', who) : t('{0} رجّع نوع لعب', who);
     case 'words':
       return t('{0} عدّل الكلمات الممنوعة', who);
+    case 'say':
+      return t('{0} كتب لجلسة', who);
+    case 'tell':
+      return t('{0} أرسل رسالة إلى {1}', who, whom);
+    case 'hidePicture':
+      return t('{0} شال صورة {1}', who, whom);
+    case 'showPicture':
+      return t('{0} سمح لـ{1} بصورة', who, whom);
+    case 'kick':
+      return t('{0} طلّع {1} من جلسته', who, whom);
     case 'endGame':
       return t('{0} أنهى جلسة', who);
+    case 'devSite':
+      return text === 'wake' ? t('{0} شغّل موقع التجربة', who) : t('{0} طفّى موقع التجربة', who);
     case 'tool':
       return t('{0} استخدم أداة تجربة', who);
   }
+}
+
+/** Some lines hold a code instead of words. */
+function textOf({ action, text = '' }: AdminLogLine): string {
+  if (action === 'devSite') return '';
+  if (action === 'endGame') return t(KIND_NAMES[text as MatchKind]);
+  return action === 'pause' ? t(MODE_NAMES[text as PlayMode] ?? text) : text;
 }
 
 /** `linked`: a line opens the player it is about. */
@@ -78,7 +104,7 @@ export const LogLines: React.FC<{ lines: AdminLogLine[]; linked?: boolean }> = (
           <Row href={linked && l.about?.name && can('players') ? href('players', l.about.id) : undefined} testId="admin-log-line">
             <span className="flex-1 min-w-0 leading-snug break-words">
               <span className="block text-base font-bold">{sentence(l)}</span>
-              {l.text && <span dir="auto" className="block text-sm font-semibold whitespace-pre-line">{l.action === 'endGame' ? t(KIND_NAMES[l.text as MatchKind]) : l.text}</span>}
+              {l.text && <span dir="auto" className="block text-sm font-semibold whitespace-pre-line">{textOf(l)}</span>}
               <span className={`${QUIET} flex flex-wrap items-center gap-2 mt-0.5`}>
                 {dayAndTime(l.at)}
                 {l.byRole && <RoleMark role={l.byRole} />}

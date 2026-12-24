@@ -85,7 +85,7 @@ export function registerGameHandlers(on: Listen, socket: Connection, rooms: Room
     const mayStart = () =>
       (ctx.state.phase === 'waiting' || ctx.state.phase === 'match_over') && !isRanked(ctx) && !owesResult(ctx);
     if (!mayStart()) return ack({ ok: false });
-    if (rooms.site.paused && (ctx.contest || countHumanPlayers(ctx) > 1)) return ack(PAUSED);
+    if (rooms.isPaused(ctx.quick ? 'quick' : 'friends') && (ctx.contest || countHumanPlayers(ctx) > 1)) return ack(PAUSED);
     if (ctx.quick) {
       // The first match starts by itself, and another one needs the four of them
       const allHere = ctx.state.phase === 'match_over' && countHumanPlayers(ctx) === 4;

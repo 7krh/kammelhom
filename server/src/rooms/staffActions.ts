@@ -1,4 +1,5 @@
 import { teamOf, type LiveGame, type MatchKind, type OnlineError, type Seat, type ToolUse } from '@kammelhom/engine';
+import { userOf } from '../auth/sessions.js';
 import { isPlaying, isRanked } from './contestRules.js';
 import type { RoomManager } from './RoomManager.js';
 import { countHumanPlayers, SEATS, seatOfUser } from './seats.js';
@@ -9,8 +10,16 @@ export type StaffQuestion =
   | { what: 'games' }
   | { what: 'health' }
   | { what: 'end'; roomId: string; by: string }
+  | { what: 'say'; roomId: string; text: string }
+  | { what: 'online' }
+  | { what: 'kick'; userId: string }
+  /** Staff wrote something for this player. */
+  | { what: 'told'; userId: string }
   | { what: 'tool'; userId: string; use: ToolUse };
 export type GamesAnswer = LiveGame[];
+export type OnlineAnswer = { id: string; playing?: MatchKind }[];
+export type KickAnswer = { kicked: boolean };
+export type SayAnswer = { said: boolean };
 /** The kind of table that was ended. `ownMatch`: it counts for whoever asked, so somebody else must end it. */
 export type EndAnswer = { ended: MatchKind | null; ownMatch?: true };
 /** `none`: the tester plays at no table of this server. */
@@ -82,6 +91,30 @@ function end(rooms: RoomManager, roomId: string, by: string): EndAnswer {
   return { ended };
 }
 
+function online(rooms: RoomManager): OnlineAnswer {
+  const playing = new Map<string, MatchKind>();
+  for (const ctx of rooms.rooms.values()) {
+    for (const s of SEATS) if (!ctx.state.players[s].isBot) playing.set(ctx.state.players[s].id, kindOf(ctx));
+  }
+  return [...new Set(rooms.localPlayers().map((s) => userOf(s).id))].map((id) => ({ id, playing: playing.get(id) }));
+}
+
+function kick(rooms: RoomManager, userId: string): KickAnswer {
+  const ctx = [...rooms.rooms.values()].find((r) => r.state.phase !== 'match_over' && seatOfUser(r, userId) !== undefined);
+  if (!ctx) return { kicked: false };
+  ctx.removed.push(userId);
+  rooms.putOut(ctx, seatOfUser(ctx, userId)!, 'الإدارة طلعتك من الجلسة');
+  return { kicked: true };
+}
+
+function say(rooms: RoomManager, roomId: string, text: string): SayAnswer {
+  const ctx = rooms.rooms.get(roomId);
+  if (!ctx) return { said: false };
+  rooms.pushSystemChat(ctx, `الإدارة: ${text}`);
+  rooms.broadcastMeta(ctx);
+  return { said: true };
+}
+
 function useTool(rooms: RoomManager, userId: string, use: ToolUse): ToolAnswer {
   const ctx = [...rooms.rooms.values()].find((r) => isPlaying(r) && seatOfUser(r, userId) !== undefined);
   if (!ctx) return 'none';
@@ -121,6 +154,15 @@ export function answerStaff(rooms: RoomManager, question: StaffQuestion): unknow
       return rooms.health();
     case 'end':
       return end(rooms, question.roomId, question.by);
+    case 'say':
+      return say(rooms, question.roomId, question.text);
+    case 'online':
+      return online(rooms);
+    case 'kick':
+      return kick(rooms, question.userId);
+    case 'told':
+      rooms.tellUser(question.userId, 'staff:told', {});
+      return true;
     case 'tool':
       return useTool(rooms, question.userId, question.use);
   }

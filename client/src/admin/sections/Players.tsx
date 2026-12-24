@@ -1,36 +1,62 @@
-import React, { useState } from 'react';
-import { Search } from 'lucide-react';
-import type { AdminPlayer } from '@kammelhom/engine';
-import { api } from '../../online/api';
-import { count, day, playerName } from '../../online/text';
+import React, { useEffect, useState } from 'react';
+import type { AdminPlayer, AdminPlayers, PlayerFilter, PlayerSort } from '@kammelhom/engine';
+import { usePages, useApi } from '../../online/api';
+import { count, day, playerName, span } from '../../online/text';
 import { t } from '../../i18n';
-import { Avatar, Button, Empty, Field, Page, Problem, QUIET, RoleMark, Row, useAction } from '../ui';
+import { Avatar, Empty, Failed, Field, KIND_NAMES, Loading, More, Page, Problem, QUIET, RoleMark, Row, useEvery } from '../ui';
 import { href } from '../route';
+import { playerList } from '../playerList';
 import '../english/sections';
 
-/** Still there after looking at one of them. */
-let last: { name: string; found: AdminPlayer[] | null } = { name: '', found: null };
+const SHOW: [PlayerFilter, string][] = [
+  ['all', 'الكل'],
+  ['online', 'متصلين الحين'],
+  ['members', 'عندهم حساب'],
+  ['guests', 'ضيوف'],
+  ['banned', 'موقوفين'],
+  ['muted', 'ممنوعين من الكتابة'],
+  ['team', 'الإدارة'],
+];
+const SORT: [PlayerSort, string][] = [
+  ['seen', 'آخر دخول'],
+  ['new', 'الأجدد'],
+  ['played', 'الأكثر لعب'],
+  ['name', 'الاسم'],
+];
+const DAY_MS = 86_400_000;
+const playersOf = (page: AdminPlayers) => page.players;
+
+/** What they do now, or when they were last here. */
+function presence(p: AdminPlayer): string {
+  if (p.playing) return t('يلعب الحين: {0}', t(KIND_NAMES[p.playing]));
+  if (p.online) return t('متصل الحين');
+  const ago = Date.now() - p.lastSeenAt;
+  return ago < DAY_MS ? t('دخل قبل {0}', span(ago)) : t('آخر دخول {0}', day(p.lastSeenAt));
+}
 
 const Players: React.FC = () => {
-  const [name, setName] = useState(last.name);
-  const [found, setFound] = useState(last.found);
-  const { busy, error, run } = useAction();
-  const asked = name.trim();
+  const [show, setShow] = useState(playerList.show);
+  const [sort, setSort] = useState(playerList.sort);
+  const [name, setName] = useState(playerList.name);
+  const [asked, setAsked] = useState(name.trim());
+  // Asks once the typing stops
+  useEffect(() => {
+    const id = window.setTimeout(() => setAsked(name.trim()), 350);
+    return () => window.clearTimeout(id);
+  }, [name]);
+  useEffect(() => void Object.assign(playerList, { show, sort, name }), [show, sort, name]);
+
+  const path = `/admin/players?show=${show}&sort=${sort}&name=${encodeURIComponent(asked)}`;
+  const { rows, next, error, loading, load } = usePages<AdminPlayers, AdminPlayer>(path, playersOf);
+  const { data: numbers, reload: recount } = useApi<AdminPlayers>('/admin/players');
+  useEvery(30_000, recount);
+
   return (
-    <Page title={t('اللاعبين')}>
-      <form
-        className="adm-card p-3.5 sm:p-4 flex flex-col gap-3"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          const answer = await run(api<{ players: AdminPlayer[] }>('GET', `/admin/players?name=${encodeURIComponent(asked)}`));
-          if (!answer) return;
-          last = { name: asked, found: answer.players };
-          setFound(answer.players);
-        }}
-      >
-        <div className="flex items-end gap-2">
+    <Page title={t('اللاعبين')} onRefresh={async () => void (await Promise.all([load(), recount()]))}>
+      <div className="adm-card p-3.5 sm:p-4 flex flex-col gap-3">
+        <div className="flex flex-col sm:flex-row gap-3">
           <Field
-            label={t('أول اسم اللاعب، أو رقمه كامل')}
+            label={t('ابحث بأي جزء من الاسم، أو برقم الحساب')}
             className="flex-1"
             type="search"
             autoComplete="off"
@@ -39,26 +65,57 @@ const Players: React.FC = () => {
             value={name}
             onChange={setName}
           />
-          <Button type="submit" kind="main" busy={busy} disabled={!asked} aria-label={t('ابحث')} icon={<Search className="w-5 h-5" />} className="min-h-12" />
+          <label className="flex flex-col gap-1.5 text-sm font-bold text-[#d9c7a4]">
+            {t('الترتيب')}
+            <select
+              value={sort}
+              onChange={(e) => setSort(e.target.value as PlayerSort)}
+              className="lobby-field h-12 rounded-xl px-3.5 text-base font-semibold cursor-pointer"
+            >
+              {SORT.map(([id, label]) => <option key={id} value={id}>{t(label)}</option>)}
+            </select>
+          </label>
         </div>
-        <Problem error={error} />
-      </form>
-      {found && (
-        <div className="adm-card p-2.5 flex flex-col gap-2">
-          {found.length === 0 && <Empty>{t('ما لقينا أحد بهذا الاسم')}</Empty>}
-          {found.map((p) => (
-            <Row key={p.id} testId="admin-found" href={href('players', p.id)}>
-              <Avatar name={playerName(p.name)} url={p.avatarUrl} />
-              <span className="flex-1 min-w-0 leading-snug">
-                <bdi className="block text-base font-bold truncate">{playerName(p.name)}</bdi>
-                <span className={`${QUIET} block`}>
-                  {p.guest ? t('ضيف') : t('عنده حساب')} · {count(p.stats.played, 'match')} · {t('آخر دخول {0}', day(p.lastSeenAt))}
-                </span>
-              </span>
-              {(p.bannedUntil ?? 0) > Date.now() && <span className="adm-mark" data-warn>{t('موقوف')}</span>}
-              {p.role && <RoleMark role={p.role} />}
-            </Row>
+        <div role="group" aria-label={t('مين تبي تشوف؟')} className="flex flex-wrap gap-2">
+          {SHOW.map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={show === id}
+              data-testid={`admin-show-${id}`}
+              onClick={() => setShow(id)}
+              className={`${show === id ? 'btn-sand' : 'btn-night'} min-h-11 px-3.5 rounded-xl text-sm font-bold flex items-center gap-2 cursor-pointer`}
+            >
+              {t(label)}
+              {numbers && <span className="tabular-nums">{numbers.counts[id]}</span>}
+            </button>
           ))}
+        </div>
+      </div>
+      {error && !rows && <Failed error={error} onRetry={() => void load()} />}
+      {!rows && !error && <Loading rows={6} />}
+      {rows && (
+        <div className="adm-card p-2.5 flex flex-col gap-2" aria-busy={loading}>
+          {rows.length === 0 && <Empty>{asked ? t('ما لقينا أحد بهذا الاسم') : t('ما فيه أحد هنا')}</Empty>}
+          <div className="grid gap-2 xl:grid-cols-2">
+            {rows.map((p) => (
+              <Row key={p.id} testId="admin-found" href={href('players', p.id)}>
+                <Avatar name={playerName(p.name)} url={p.avatarUrl} />
+                <span className="flex-1 min-w-0 leading-snug">
+                  <bdi className="block text-base font-bold truncate">{playerName(p.name)}</bdi>
+                  <span className={`${QUIET} block`}>
+                    {p.online && <span className="adm-online" aria-hidden="true" />}
+                    {presence(p)} · {p.guest ? t('ضيف') : t('عنده حساب')} · {count(p.stats.played, 'match')}
+                  </span>
+                </span>
+                {(p.bannedUntil ?? 0) > Date.now() && <span className="adm-mark" data-warn>{t('موقوف')}</span>}
+                {(p.mutedUntil ?? 0) > Date.now() && <span className="adm-mark">{t('ممنوع من الكتابة')}</span>}
+                {p.role && <RoleMark role={p.role} />}
+              </Row>
+            ))}
+          </div>
+          <Problem error={error} />
+          <More next={next} loading={loading} load={load} />
         </div>
       )}
     </Page>

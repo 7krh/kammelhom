@@ -38,6 +38,7 @@ export function createMeRouter(
       methods: profile.methods.map(({ method, label }) => ({ method, label })),
       available,
       stats: profile.stats,
+      told: profile.told,
       adminUrl: heldRole(profile) && `${config.publicUrl}/admin`,
       canOpenDev: isDeveloper(profile) || undefined,
     } satisfies Me & { ok: true });
@@ -53,6 +54,13 @@ export function createMeRouter(
     if (isMuted(user) || isBanned(user)) return fail(res, 'BANNED', Math.max(user.mutedUntil ?? 0, user.bannedUntil ?? 0));
     await accounts.rename(user.id, name);
     await live.changed(user.id);
+    res.json({ ok: true });
+  }));
+
+  router.post('/me/told', handle(async (req, res) => {
+    const user = sessionOf(req)?.user;
+    if (!user) return fail(res, 'SIGN_IN_REQUIRED');
+    await accounts.closeMessage(user.id, String(req.body?.id));
     res.json({ ok: true });
   }));
 

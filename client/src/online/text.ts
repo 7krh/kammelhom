@@ -100,7 +100,7 @@ export function explain({ code, retryAt, tooFast }: Failure): string {
     case 'BANNED':
       return wait && retryAt! < FOREVER ? t('حسابك موقوف، يرجع بعد {0}', wait) : t('حسابك موقوف عن اللعب مع الناس');
     case 'PAUSED':
-      return t('وقّفنا اللعب مع الناس شوي. تقدر تلعب ضد الكمبيوتر.');
+      return t('وقّفنا هذا اللعب شوي. تقدر تلعب ضد الكمبيوتر.');
     case 'FRESH_SIGN_IN':
       return t('هذا يحتاج تسجل دخولك من جديد');
     case 'ALREADY_DONE':

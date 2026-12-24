@@ -151,7 +151,7 @@ const META_WAIT_MS = 400;
 const QUEUE_ENDED = {
   removed: 'طلعت من البحث',
   closed: 'أقفل اللعب التنافسي',
-  paused: 'وقّفنا اللعب مع الناس شوي. تقدر تلعب ضد الكمبيوتر.',
+  paused: 'وقّفنا هذا اللعب شوي. تقدر تلعب ضد الكمبيوتر.',
 };
 
 export const EMPTY_META: RoomMeta = {
@@ -187,6 +187,8 @@ export function useGameSocket(session: string | null, discordInstanceId?: string
   const [queue, setQueue] = useState<QueueStatus | null>(null);
   const [quick, setQuick] = useState<QuickStatus | null>(null);
   const [notice, setNotice] = useState<SiteNotice | null>(null);
+  /** Goes up when staff wrote to this player: their account has it. */
+  const [told, setTold] = useState(0);
   /** When the search began, by this device's clock if it began here: it may differ from the server's. */
   const quickSinceRef = useRef<number | null>(null);
   const [rankedResult, setRankedResult] = useState<RankedResult | null>(null);
@@ -279,6 +281,7 @@ export function useGameSocket(session: string | null, discordInstanceId?: string
     });
 
     socket.on('site:notice', setNotice);
+    socket.on('staff:told', () => setTold((n) => n + 1));
     socket.on('queue:status', setQueue);
     socket.on('queue:ended', ({ reason }: { reason: keyof typeof QUEUE_ENDED }) => showToast(QUEUE_ENDED[reason]));
     socket.on('ranked:start', ({ roomId }: { roomId: string }) => {
@@ -601,6 +604,7 @@ export function useGameSocket(session: string | null, discordInstanceId?: string
     toast,
     showToast,
     notice,
+    told,
     queue,
     quick,
     joinQuick,

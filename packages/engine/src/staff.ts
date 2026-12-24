@@ -9,15 +9,16 @@ export const STAFF_RANKS: readonly StaffRole[] = ['tester', 'moderator', 'admin'
 /**
  * `punish`: decide reports. `players`: find anybody and act on them. `log`: everybody's actions, not only one's own.
  * `tools`: test tools, which exist only on the dev site.
+ * `devSite`: turn the dev site on and off, from the real site.
  */
 export type StaffAction =
-  | 'overview' | 'health' | 'reports' | 'players' | 'games' | 'endGames' | 'seasons' | 'site' | 'log' | 'team' | 'tools';
+  | 'overview' | 'health' | 'reports' | 'players' | 'games' | 'endGames' | 'seasons' | 'site' | 'log' | 'team' | 'tools' | 'devSite';
 
 const ADMIN: readonly StaffAction[] = [
   'overview', 'health', 'reports', 'players', 'games', 'endGames', 'seasons', 'site', 'log', 'tools',
 ];
 const ALLOWED: Record<StaffRole, readonly StaffAction[]> = {
-  owner: [...ADMIN, 'team'],
+  owner: [...ADMIN, 'team', 'devSite'],
   admin: ADMIN,
   moderator: ['overview', 'reports', 'games'],
   tester: ['overview', 'health', 'tools'],
@@ -84,7 +85,14 @@ export type AdminDecision = { action: 'nothing' } | { action: 'ban' | 'mute'; un
 
 // --- Players ---
 
-/** GET /admin/players?name=  { players }   GET /admin/players/:id  { player, log, reports: EarlierReport[] } */
+export type PlayerFilter = 'all' | 'online' | 'members' | 'guests' | 'banned' | 'muted' | 'team';
+export type PlayerSort = 'seen' | 'new' | 'played' | 'name';
+/**
+ * GET /admin/players?show=&sort=&name=&after=  everybody, a page at a time. `name` is any part of it, or a whole account id.
+ * `counts` leaves `name` out.
+ */
+export interface AdminPlayers { players: AdminPlayer[]; next?: number; total: number; counts: Record<PlayerFilter, number> }
+/** GET /admin/players/:id  { player, log, reports: EarlierReport[] } */
 export interface AdminPlayer extends AdminPerson {
   guest: boolean;
   role?: StaffRole;
@@ -94,14 +102,24 @@ export interface AdminPlayer extends AdminPerson {
   lastSeenAt: number;
   bannedUntil?: number;
   mutedUntil?: number;
+  pictureHidden?: boolean;
   rankedBannedUntil?: number;
+  online?: boolean;
+  /** Sits at a table of this kind now. */
+  playing?: MatchKind;
 }
 /** `until`: 0 lifts it, FOREVER never ends. POST /admin/players/:id  { player } */
 export type AdminAction =
-  | { action: 'ban' | 'mute' | 'rankedBan'; until: number }
+  | { action: 'ban' | 'mute' | 'rankedBan'; until: number; /** The player reads it. */ reason?: string }
   | { action: 'rename'; name: string }
   | { action: 'note'; text: string }
-  | { action: 'signOut' };
+  /** Shown to this player in the menu until they close it. */
+  | { action: 'tell'; text: string }
+  /** Also hides the next picture from Discord or Google. `showPicture` allows it again, from the next sign-in. */
+  | { action: 'hidePicture' | 'showPicture' }
+  | { action: 'signOut' }
+  /** Out of the table where they sit now, as if they left. NOT_FOUND if they sit at none. */
+  | { action: 'kick' };
 /** GET /admin/players/:id/matches?after=  ranked matches */
 export interface AdminMatches { matches: PlayedMatch[]; next?: string }
 
@@ -123,6 +141,7 @@ export interface LiveGame {
 }
 /** GET /admin/games. `silent`: servers that did not answer in time. */
 export interface AdminGames { games: LiveGame[]; silent: number }
+// POST /admin/games/:id/say { text }  { ok }  a line in the chat of the table
 // POST /admin/games/:id/end  { ok }  NOT_FOUND if no server runs it. Nobody wins
 
 // --- Seasons ---
@@ -136,14 +155,18 @@ export type AdminSeason = Season | NewSeason;
 export interface SiteState {
   /** Shown to everyone in the game. Null: none. */
   message: SiteMessage | null;
-  /** No new matches with other people. Running ones go on, and the computer can still be played. */
-  paused: boolean;
+  /** Ways to play with others that start no new matches. Running ones go on, and the computer can always be played. */
+  closed: PlayMode[];
   /** More bad words, besides those in the code. */
   words: string[];
 }
-export interface SiteMessage { ar: string; en: string }
+/** `friends`: tables with a code, also those of leagues. */
+export type PlayMode = 'quick' | 'ranked' | 'friends';
+export const PLAY_MODES: readonly PlayMode[] = ['quick', 'ranked', 'friends'];
+/** `until`: when it goes away by itself. */
+export interface SiteMessage { ar: string; en: string; until?: number }
 /** Server to client: `site:notice`, after connecting and when it changes. */
-export interface SiteNotice { message: SiteMessage | null; paused: boolean }
+export interface SiteNotice { message: SiteMessage | null; closed: PlayMode[] }
 
 /** GET /admin/health */
 export interface AdminHealth {
@@ -156,6 +179,12 @@ export interface AdminHealth {
   /** Problem reports from players that are not on GitHub yet. */
   waitingProblems: number;
 }
+
+/**
+ * GET /admin/dev-site, only on the real site. POST /admin/dev-site { awake }  { ok }  ALREADY_DONE while it changes.
+ * `canSwitch`: false without a key for GitHub. Then `page` is where to do it by hand.
+ */
+export interface DevSite { awake: boolean; changing: boolean; canSwitch: boolean; page: string }
 
 // --- Test tools ---
 
@@ -198,8 +227,8 @@ export interface AdminLogLine {
   /** For `pause`: FOREVER, or 0 when playing goes on. */
   until?: number;
   oldName?: string;
-  /** A note, the name of a season, or the message to everyone. */
+  /** A note, a reason, a message, the name of a season, or what was paused. */
   text?: string;
   role?: StaffRole | null;
 }
-export type LogAction = AdminAction['action'] | 'nothing' | 'undo' | 'role' | 'season' | 'message' | 'pause' | 'words' | 'endGame' | 'tool';
+export type LogAction = AdminAction['action'] | 'nothing' | 'undo' | 'role' | 'season' | 'message' | 'pause' | 'words' | 'say' | 'endGame' | 'tool' | 'devSite';

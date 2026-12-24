@@ -167,7 +167,7 @@ export function registerLobbyHandlers(on: Listen, socket: Connection, rooms: Roo
     'quick:join',
     parseQuickJoin,
     async ({ playerName }, ack) =>
-      ack(rooms.site.paused ? { ok: false, code: 'PAUSED' } : await rooms.quick.join(socket, playerName)),
+      ack(rooms.isPaused('quick') ? { ok: false, code: 'PAUSED' } : await rooms.quick.join(socket, playerName)),
     'join'
   );
 

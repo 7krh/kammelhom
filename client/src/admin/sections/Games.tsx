@@ -4,11 +4,11 @@ import type { AdminGames, LiveGame } from '@kammelhom/engine';
 import { api, useApi } from '../../online/api';
 import { count, span } from '../../online/text';
 import { t } from '../../i18n';
-import { Button, ConfirmBox, Empty, Failed, KIND_NAMES, Loading, Page, Person, QUIET, showDone, useEvery, useStaff } from '../ui';
+import { Button, ConfirmBox, Empty, Failed, Field, KIND_NAMES, Loading, Page, Person, QUIET, showDone, useEvery, useStaff } from '../ui';
 
 const PHASES: Record<LiveGame['phase'], string> = { waiting: 'تنتظر لاعبين', playing: 'يلعبون', finished: 'خلصت' };
 
-const Game: React.FC<{ game: LiveGame; onEnd?: () => void }> = ({ game, onEnd }) => (
+const Game: React.FC<{ game: LiveGame; onEnd?: () => void; onSay?: () => void }> = ({ game, onEnd, onSay }) => (
   <article data-testid="admin-game" className="adm-card p-3.5 flex flex-col gap-3">
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0 leading-snug">
@@ -43,17 +43,26 @@ const Game: React.FC<{ game: LiveGame; onEnd?: () => void }> = ({ game, onEnd })
       ))}
       {game.computers > 0 && <li className={`${QUIET} flex items-center`}>{t('كمبيوتر: {0}', game.computers)}</li>}
     </ul>
-    {onEnd && <Button onClick={onEnd} className="mt-auto">{t('أنهِ الجلسة')}</Button>}
+    {(onEnd || onSay) && (
+      <div className="mt-auto grid grid-flow-col auto-cols-fr gap-2">
+        {onSay && <Button onClick={onSay}>{t('اكتب لهم')}</Button>}
+        {onEnd && <Button onClick={onEnd}>{t('أنهِ الجلسة')}</Button>}
+      </div>
+    )}
   </article>
 );
 
 const Games: React.FC = () => {
   const { data, error, reload } = useApi<AdminGames>('/admin/games');
   const [ending, setEnding] = useState<LiveGame | null>(null);
+  const [writing, setWriting] = useState<LiveGame | null>(null);
+  const [text, setText] = useState('');
   const { can } = useStaff();
   useEvery(15_000, reload);
   const done = (text: string) => {
     setEnding(null);
+    setWriting(null);
+    setText('');
     showDone(text);
     void reload();
   };
@@ -70,9 +79,21 @@ const Games: React.FC = () => {
       {games?.length === 0 && <div className="adm-card"><Empty>{t('ما فيه أحد يلعب الحين')}</Empty></div>}
       <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
         {games?.map((g) => (
-          <Game key={g.id} game={g} onEnd={can('endGames') && g.phase !== 'finished' ? () => setEnding(g) : undefined} />
+          <Game key={g.id} game={g} onEnd={can('endGames') && g.phase !== 'finished' ? () => setEnding(g) : undefined} onSay={can('endGames') ? () => setWriting(g) : undefined} />
         ))}
       </div>
+      {writing && (
+        <ConfirmBox
+          title={t('رسالة للجلسة')}
+          verb={t('أرسلها')}
+          disabled={!text.trim()}
+          request={() => api('POST', `/admin/games/${encodeURIComponent(writing.id)}/say`, { text: text.trim() })}
+          onDone={() => done(t('انرسلت الرسالة'))}
+          onClose={() => setWriting(null)}
+        >
+          <Field label={t('الرسالة')} hint={t('تطلع في دردشة الجلسة باسم الإدارة.')} lines={2} maxLength={200} value={text} onChange={setText} />
+        </ConfirmBox>
+      )}
       {ending && (
         <ConfirmBox
           title={t('تنهي الجلسة؟')}

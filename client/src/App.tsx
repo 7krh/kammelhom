@@ -76,6 +76,10 @@ const Game: React.FC = () => {
     });
   }, []);
 
+  useEffect(() => {
+    if (game.told > 0) void reloadMe();
+  }, [game.told, reloadMe]);
+
   // Read when the connection comes back, without running the effect on every move
   const liveRef = useRef(game);
   liveRef.current = game;

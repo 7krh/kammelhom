@@ -1,4 +1,4 @@
-import type { OnlineFailure } from '@kammelhom/engine';
+import type { OnlineFailure, PlayMode } from '@kammelhom/engine';
 import { isBanned, userOf } from '../auth/sessions.js';
 import type { Connection } from '../net/connection.js';
 import type { JoinResult } from '../rooms/cluster.js';
@@ -39,7 +39,7 @@ export interface QuickHost {
   dropQuickTable(roomId: string): void;
   isAt(socket: Connection, roomId: string): boolean;
   /** No new matches between people. */
-  isPaused(): boolean;
+  isPaused(mode: PlayMode): boolean;
   tellUser(userId: string, event: string, data: unknown): void;
   /** Sits down on the seat kept for this player. */
   takeSeat(socket: Connection, roomId: string, playerName: string): Promise<JoinResult>;
@@ -133,7 +133,7 @@ export class Quick extends SharedQueue<QuickState> {
     if (!isQuickIdle(q)) {
       const now = Date.now();
       for (const s of local) if (!this.known.has(s)) movedTo(q, userOf(s).id, s.id);
-      const ended = this.host.isPaused() ? endQuickSearch(q) : [];
+      const ended = this.host.isPaused('quick') ? endQuickSearch(q) : [];
       const made = advanceQuick(q, now, here);
       const next = JSON.stringify(q);
       // Somebody else changed it: their news come with the next look

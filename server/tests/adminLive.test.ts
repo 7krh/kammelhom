@@ -1,5 +1,5 @@
 import type { AddressInfo } from 'node:net';
-import { FOREVER, type AdminHealth, type LiveGame, type SiteNotice, type SiteState, type StaffRole } from '@kammelhom/engine';
+import { FOREVER, PLAY_MODES, type AdminHealth, type LiveGame, type SiteNotice, type SiteState, type StaffRole } from '@kammelhom/engine';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createKammelhomServer } from '../src/app.js';
 import { Sessions } from '../src/auth/sessions.js';
@@ -8,6 +8,7 @@ import { Leagues } from '../src/leagues/leagues.js';
 import { MemoryBus, type Bus } from '../src/net/bus.js';
 import { isFineName, isOneWord, setExtraWords, withoutBadWords } from '../src/net/words.js';
 import type { RoomManager } from '../src/rooms/RoomManager.js';
+import type { OnlineAnswer } from '../src/rooms/staffActions.js';
 import { Accounts, type Profile } from '../src/store/accounts.js';
 import { update } from '../src/store/db.js';
 import { MemoryDb } from '../src/store/memoryDb.js';
@@ -68,7 +69,8 @@ async function twoServers() {
   return { a, b, db, player, staff };
 }
 
-const calm: SiteState = { message: null, paused: false, words: [] };
+const ALL = [...PLAY_MODES];
+const calm: SiteState = { message: null, closed: [], words: [] };
 const openTable = (c: Contestant, more: object = {}) =>
   ask<{ ok: boolean; roomId: string; code?: string }>(c.socket, 'room:join', { settings: { turnTimeoutSec: 30 }, ...more });
 const ctxOf = (rooms: RoomManager, roomId: string) => rooms.rooms.get(roomId)!;
@@ -165,8 +167,8 @@ it('pauses new matches with people on every server, and nothing else', async () 
   expect((await ask(ranked.socket, 'queue:join', {})).ok).toBe(true);
 
   // Saved on a, felt on b
-  expect(await admin('PUT', '/site', { ...calm, paused: true })).toMatchObject({ ok: true, site: { paused: true } });
-  await vi.waitFor(() => expect(notices).toEqual([{ message: null, paused: true }]));
+  expect(await admin('PUT', '/site', { ...calm, closed: ALL })).toMatchObject({ ok: true, site: { closed: ALL } });
+  await vi.waitFor(() => expect(notices).toEqual([{ message: null, closed: ALL }]));
   expect(await Promise.all(ended)).toEqual([{ reason: 'paused' }, { reason: 'paused' }]);
   expect(await b.rooms.quick.size()).toBe(0);
   expect(await b.rooms.ranked.queueSize()).toBe(0);
@@ -183,18 +185,59 @@ it('pauses new matches with people on every server, and nothing else', async () 
   // A new page hears it at once
   const page = createClient(a.url, await newMember(db, 'new'));
   cleanups.push(() => page.disconnect());
-  expect(await new Promise((done) => page.once('site:notice', done))).toEqual({ message: null, paused: true });
+  expect(await new Promise((done) => page.once('site:notice', done))).toEqual({ message: null, closed: ALL });
 
   await admin('PUT', '/site', calm);
-  await vi.waitFor(() => expect(b.rooms.site.paused).toBe(false));
+  await vi.waitFor(() => expect(b.rooms.isPaused('friends')).toBe(false));
   expect((await ask(host.socket, 'game:start', {})).ok).toBe(true);
-  expect((await admin('GET', '/log')).log.map((l: any) => [l.action, l.until])).toEqual([['pause', 0], ['pause', FOREVER]]);
+  expect((await admin('GET', '/log')).log.map((l: any) => [l.action, l.until])).toEqual([...ALL.map(() => ['pause', 0]), ...ALL.map(() => ['pause', FOREVER])]);
 }, 20_000);
+
+it('pauses one way to play and leaves the others, and ends a message by itself', async () => {
+  const { a, b, player, staff } = await twoServers();
+  const admin = await staff('admin');
+  const someone = await player(b, 'someone');
+  const message = { ar: 'بعد شوي', en: 'Soon', until: Date.now() + 700 };
+  await admin('PUT', '/site', { ...calm, message, closed: ['ranked'] });
+  await vi.waitFor(() => expect(b.rooms.site.notice).toEqual({ message, closed: ['ranked'] }));
+  expect(await ask(someone.socket, 'queue:join', {})).toMatchObject({ code: 'PAUSED' });
+  expect((await openTable(someone)).ok).toBe(true);
+  const told: SiteNotice[] = [];
+  someone.socket.on('site:notice', (n) => told.push(n));
+  await new Promise((done) => setTimeout(done, 750));
+  await b.rooms.site.load(); // the timer does this
+  await vi.waitFor(() => expect(told).toEqual([{ message: null, closed: ['ranked'] }]));
+  expect(a.rooms.site.notice.message).toBeNull();
+});
+
+it('shows who is online, takes a player out of a game, and writes to players and games', async () => {
+  const { a, b, player, staff } = await twoServers();
+  const admin = await staff('admin');
+  const [host, bad] = [await player(b, 'host'), await player(b, 'bad')];
+  const { roomId } = await openTable(host);
+  await ask(bad.socket, 'room:join', { roomId });
+  const { answers } = await a.rooms.askServers<OnlineAnswer>({ what: 'online' });
+  expect(answers.flat().sort((x, y) => x.id.localeCompare(y.id))).toEqual([{ id: 'bad', playing: 'friends' }, { id: 'host', playing: 'friends' }]);
+
+  expect(await admin('POST', `/games/${roomId}/say`, { text: 'لحظة' })).toEqual({ ok: true });
+  await vi.waitFor(() => expect(host.meta?.chat.at(-1)?.text).toBe('الإدارة: لحظة'));
+
+  const told = new Promise((done) => bad.socket.once('room:replaced', done));
+  expect(await admin('POST', '/players/bad', { action: 'kick' })).toMatchObject({ ok: true, player: { online: true } });
+  expect(await told).toEqual({ error: 'الإدارة طلعتك من الجلسة' });
+  expect(ctxOf(b.rooms, roomId).state.players[1].open).toBe(true);
+  expect((await ask<{ ok: boolean }>(bad.socket, 'room:join', { roomId })).ok).toBe(false);
+  expect(await admin('POST', '/players/bad', { action: 'kick' })).toMatchObject({ code: 'NOT_FOUND' });
+
+  const news = new Promise((done) => bad.socket.once('staff:told', done));
+  await admin('POST', '/players/bad', { action: 'tell', text: 'انتبه لكلامك' });
+  await news;
+});
 
 it('keeps the message and the words, checks them, and stays with the last ones when the database is away', async () => {
   const { a, b, db, player, staff } = await twoServers();
   const admin = await staff('admin');
-  const site: SiteState = { message: { ar: 'تحديث الليلة', en: 'Update tonight' }, paused: false, words: ['خروف', 'Banana'] };
+  const site: SiteState = { message: { ar: 'تحديث الليلة', en: 'Update tonight' }, closed: [], words: ['خروف', 'Banana'] };
   expect(await admin('PUT', '/site', site)).toEqual({ ok: true, site });
   await vi.waitFor(() => expect(b.rooms.site.notice.message).toEqual(site.message));
   expect((await admin('GET', '/log')).log.map((l: any) => l.action).sort()).toEqual(['message', 'words']);
@@ -212,7 +255,7 @@ it('keeps the message and the words, checks them, and stays with the last ones w
 
   const bad = [
     { ...site, words: ['a'] }, { ...site, words: ['two words'] }, { ...site, words: ['x'.repeat(41)] }, { ...site, words: [5] },
-    { ...site, words: Array.from({ length: 201 }, (_, i) => `word${i}`) }, { ...site, paused: 'yes' }, { ...site, message: { ar: 'x', en: ' ' } }, {},
+    { ...site, words: Array.from({ length: 201 }, (_, i) => `word${i}`) }, { ...site, closed: ['all'] }, { ...site, closed: true }, { ...site, message: { ar: 'x', en: ' ' } }, {},
   ];
   for (const body of bad) expect(await admin('PUT', '/site', body), JSON.stringify(body).slice(0, 80)).toMatchObject({ code: 'INVALID' });
   expect(isOneWord('ـَ')).toBe(false);
@@ -249,13 +292,13 @@ it('lets every role do only what it may, and has no test tools on the real site'
   const refused = { ok: false, code: 'NOT_ALLOWED' };
   const moderator = await staff('moderator');
   expect(await moderator('POST', `/games/${roomId}/end`)).toMatchObject(refused);
-  expect(await moderator('PUT', '/site', { ...calm, paused: true })).toMatchObject(refused);
+  expect(await moderator('PUT', '/site', { ...calm, closed: ALL })).toMatchObject(refused);
   expect(await moderator('GET', '/site')).toMatchObject(refused);
   expect(await moderator('GET', '/health')).toMatchObject(refused);
   const tester = await staff('tester');
   expect(await tester('GET', '/games')).toMatchObject(refused);
   expect(await tester('POST', `/games/${roomId}/end`)).toMatchObject(refused);
-  expect(a.rooms.site.paused).toBe(false);
+  expect(a.rooms.isPaused('quick')).toBe(false);
   expect(b.rooms.rooms.has(roomId)).toBe(true);
 
   const owner = await staff('owner');

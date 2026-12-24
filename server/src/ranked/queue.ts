@@ -1,3 +1,4 @@
+import type { PlayMode } from '@kammelhom/engine';
 import { userOf } from '../auth/sessions.js';
 import type { Connection } from '../net/connection.js';
 import type { QueueStore } from '../store/queueStore.js';
@@ -30,7 +31,7 @@ export interface QueueHost {
   /** Makes the table of a match. Safe to repeat. False means: not yet, try again. */
   openRankedTable(matchId: string): Promise<boolean>;
   /** No new matches between people. */
-  isPaused(): boolean;
+  isPaused(mode: PlayMode): boolean;
 }
 
 export const rankedRoomId = (matchId: string): string => `RANKED-${matchId}`;
@@ -88,7 +89,7 @@ export class Queue extends SharedQueue<QueueState> {
       const now = Date.now();
       const here = new Set(this.host.localPlayers().map((s) => userOf(s).id));
       const before = q.offers;
-      if (this.host.isPaused()) endSearch(q, 'paused', now);
+      if (this.host.isPaused('ranked')) endSearch(q, 'paused', now);
       const found = advance(q, now, here, q.waiting.length === 0 || (await this.isOpen()));
       const next = JSON.stringify(q);
       if (next !== text) {

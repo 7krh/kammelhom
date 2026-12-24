@@ -49,15 +49,17 @@ type ButtonProps = Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'type'> &
   icon?: React.ReactNode;
   /** Makes it a link that looks the same. */
   href?: string;
+  /** With `href`: just before it opens. */
+  onOpen?: () => void;
 };
 const FACES = { main: 'btn-sand', plain: 'btn-night', quiet: 'lobby-quiet' };
 
 export const Button: React.FC<ButtonProps> = ({
-  kind = 'plain', type = 'button', busy, icon, href: to, className = '', disabled, children, ...rest
+  kind = 'plain', type = 'button', busy, icon, href: to, onOpen, className = '', disabled, children, ...rest
 }) => {
   const look = `${FACES[kind]} min-h-11 px-4 rounded-xl text-sm font-bold flex items-center justify-center gap-2 cursor-pointer ${className}`;
   const inside = <>{busy ? <Spinner /> : icon}{children}</>;
-  if (to !== undefined) return <a href={to} aria-label={rest['aria-label']} className={look}>{inside}</a>;
+  if (to !== undefined) return <a href={to} onClick={onOpen} aria-label={rest['aria-label']} className={look}>{inside}</a>;
   return (
     <button {...rest} type={type} disabled={disabled || busy} aria-busy={busy || undefined} className={look}>
       {inside}
@@ -141,7 +143,9 @@ export const Row: React.FC<{ href?: string; onClick?: () => void; className?: st
   return <div data-testid={testId} className={look}>{children}</div>;
 };
 
-export const Tile: React.FC<{ label: string; value: React.ReactNode; note?: React.ReactNode; href?: string }> = ({ label, value, note, href: to }) => {
+export const Tile: React.FC<{ label: string; value: React.ReactNode; note?: React.ReactNode; href?: string; onOpen?: () => void }> = ({
+  label, value, note, href: to, onOpen,
+}) => {
   const inside = (
     <>
       <span className="text-sm font-bold text-[#d9c7a4]">{label}</span>
@@ -150,7 +154,7 @@ export const Tile: React.FC<{ label: string; value: React.ReactNode; note?: Reac
     </>
   );
   const look = 'adm-card px-4 py-3 flex flex-col gap-0.5 leading-snug min-w-0';
-  return to === undefined ? <div className={look}>{inside}</div> : <a href={to} className={`adm-press ${look}`}>{inside}</a>;
+  return to === undefined ? <div className={look}>{inside}</div> : <a href={to} onClick={onOpen} className={`adm-press ${look}`}>{inside}</a>;
 };
 
 type FieldProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value'> & {

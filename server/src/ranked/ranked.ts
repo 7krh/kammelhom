@@ -54,7 +54,7 @@ export class Ranked {
     ]);
     if (standing.bannedUntil > now) return { ok: false, code: 'RANKED_BANNED', retryAt: standing.bannedUntil };
     if (active) return { ok: false, code: 'IN_MATCH' };
-    if (this.host.isPaused()) return { ok: false, code: 'PAUSED' };
+    if (this.host.isPaused('ranked')) return { ok: false, code: 'PAUSED' };
     if (!opening.season) return { ok: false, code: 'RANKED_CLOSED', retryAt: opening.opensAt ?? undefined };
     return null;
   }

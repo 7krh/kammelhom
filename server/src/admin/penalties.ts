@@ -3,7 +3,10 @@ import {
   MODERATOR_LONGEST_MS,
   type AdminAction,
   type OnlineError,
+  type StaffMessage,
 } from '@kammelhom/engine';
+import { randomUUID } from 'node:crypto';
+import type { RoomManager } from '../rooms/RoomManager.js';
 import type { LiveSessions } from '../auth/liveSessions.js';
 import { isAbove } from '../auth/staff.js';
 import { cleanText } from '../net/parse.js';
@@ -12,6 +15,7 @@ import { profileKey, seen, type Accounts, type Profile } from '../store/accounts
 import type { Db, Write } from '../store/db.js';
 import { overLimit } from '../store/limits.js';
 import { alertOwner } from './alerts.js';
+import type { KickAnswer } from '../rooms/staffActions.js';
 import type { Actor } from './gate.js';
 import type { AdminLog } from './log.js';
 
@@ -20,22 +24,28 @@ const HOUR_MS = 3_600_000;
 const PER_HOUR = { admin: 30, moderator: 10 };
 
 export function parseAction(body: unknown): AdminAction | null {
-  const { action, until, name, text } = (body ?? {}) as Record<string, unknown>;
+  const { action, until, name, text, reason } = (body ?? {}) as Record<string, unknown>;
   switch (action) {
     case 'rename': {
       const clean = cleanText(name, 24);
       return clean ? { action, name: clean } : null;
     }
-    case 'note': {
+    case 'note':
+    case 'tell': {
       const clean = cleanText(text, 300);
       return clean ? { action, text: clean } : null;
     }
     case 'signOut':
+    case 'hidePicture':
+    case 'showPicture':
+    case 'kick':
       return { action };
     case 'ban':
     case 'mute':
     case 'rankedBan':
-      return typeof until === 'number' && Number.isSafeInteger(until) && until >= 0 && until <= FOREVER ? { action, until } : null;
+      return typeof until === 'number' && Number.isSafeInteger(until) && until >= 0 && until <= FOREVER
+        ? { action, until, reason: cleanText(reason, 200) || undefined }
+        : null;
     default:
       return null;
   }
@@ -59,7 +69,8 @@ export class Penalties {
     private accounts: Accounts,
     private matches: Matches,
     private log: AdminLog,
-    private live: LiveSessions
+    private live: LiveSessions,
+    private rooms: RoomManager
   ) {}
 
   /** Null when it was done. */
@@ -71,7 +82,7 @@ export class Penalties {
     if (!about) return { code: 'NOT_FOUND' };
     if (!isAbove(actor.role, about)) return { code: 'NOT_ALLOWED' };
     if (isLong && !isFresh) return { code: 'FRESH_SIGN_IN' };
-    const isPenalty = wanted > Date.now() || asked.action === 'rename' || asked.action === 'signOut';
+    const isPenalty = wanted > Date.now() || !['ban', 'mute', 'rankedBan', 'note', 'showPicture'].includes(asked.action);
     if (isPenalty && (actor.role === 'admin' || actor.role === 'moderator')) {
       const retryAt = await overLimit(this.db, 'staff-penalties', actor.id, PER_HOUR[actor.role], HOUR_MS);
       if (retryAt) {
@@ -79,6 +90,13 @@ export class Penalties {
         return { code: 'LIMIT', retryAt };
       }
     }
+    if (asked.action === 'kick') {
+      const { answers } = await this.rooms.askServers<KickAnswer>({ what: 'kick', userId: id });
+      if (!answers.some((a) => a.kicked)) return { code: 'NOT_FOUND' };
+      await this.log.add(actor, { about: id, action: 'kick' });
+      return null;
+    }
+    const text = 'text' in asked ? asked.text : 'reason' in asked ? asked.reason : undefined;
     for (let i = 0; i < 10; i++) {
       const before = await this.accounts.get(id);
       if (!before) return { code: 'NOT_FOUND' };
@@ -90,6 +108,10 @@ export class Penalties {
       else if (asked.action === 'signOut') after.signedOutAt = Date.now();
       else if (asked.action === 'ban') after.bannedUntil = until || undefined;
       else if (asked.action === 'mute') after.mutedUntil = until || undefined;
+      else if (asked.action === 'hidePicture') Object.assign(after, { pictureHidden: true, avatarUrl: undefined });
+      else if (asked.action === 'showPicture') delete after.pictureHidden;
+      const isTold = asked.action === 'tell' || (text !== undefined && until > Date.now());
+      if (isTold) after.told = { id: randomUUID(), kind: asked.action as StaffMessage['kind'], text: text!, until: until || undefined };
       const more = (await also?.(before, after)) ?? [];
       if (!Array.isArray(more)) return more;
       const line = this.log.line(actor, {
@@ -97,7 +119,7 @@ export class Penalties {
         report,
         action: asked.action,
         until: 'until' in asked ? until : undefined,
-        text: asked.action === 'note' ? asked.text : undefined,
+        text,
         oldName: asked.action === 'rename' ? before.displayName : undefined,
       });
       const isDone = await this.db.write(
@@ -109,6 +131,7 @@ export class Penalties {
       );
       if (!isDone) continue;
       await this.live.changed(id);
+      if (isTold) void this.rooms.askServers({ what: 'told', userId: id });
       if (wanted >= FOREVER) alertOwner(`🔨 ${await this.nameOf(actor)} (${actor.role}): ${asked.action} for good.`);
       return null;
     }

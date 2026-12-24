@@ -231,7 +231,7 @@ export const EN: Record<string, string> = {
   'فهمت': 'Got it',
   'طلعت من البحث': 'You left the search',
   'أقفل اللعب التنافسي': 'Ranked has closed',
-  'وقّفنا اللعب مع الناس شوي. تقدر تلعب ضد الكمبيوتر.': 'Playing with other people is paused for a bit. You can still play against bots.',
+  'وقّفنا هذا اللعب شوي. تقدر تلعب ضد الكمبيوتر.': 'This way to play is paused for a bit. You can still play against bots.',
   'الإدارة أنهت الجلسة': 'The game team ended this table',
   'رسالة من كمّلهم': 'Message from Kammelhom',
   'كل اللاعبين في الجلسة لازم يكونون في الدوري، والدوري شغال': 'Everyone at the table must be in the league, and the league must be running',
@@ -552,6 +552,7 @@ export const EN_PATTERNS: Array<[RegExp, (...parts: string[]) => string]> = [
 
 /** Chat lines about players. Names are shown as they are, never translated. */
 export const EN_NAMED: Array<[RegExp, string]> = [
+  [/^الإدارة: ([\s\S]+)$/, 'Staff: $1'],
   [/^انضم (.+) كمشاهد$/, '$1 is watching'],
   [/^انضم (.+) إلى الجلسة$/, '$1 joined the table'],
   [/^غادر (.+) الجلسة$/, '$1 left the table'],

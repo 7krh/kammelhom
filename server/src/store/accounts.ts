@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
-import { validTablePreferences, type MatchKind, type SignInMethod, type TablePreferences } from '@kammelhom/engine';
+import { validTablePreferences, type MatchKind, type SignInMethod, type StaffMessage, type TablePreferences } from '@kammelhom/engine';
 import type { StaffPost } from '../auth/staff.js';
 import type { Leagues } from '../leagues/leagues.js';
 import { isFineName } from '../net/words.js';
@@ -85,6 +85,10 @@ export interface Profile extends Item, UserAccount {
   /** Set by an admin. */
   bannedUntil?: number;
   mutedUntil?: number;
+  /** From staff, until the player closes it. */
+  told?: StaffMessage;
+  /** Staff took the picture away, and a new one from Discord or Google stays hidden too. */
+  pictureHidden?: true;
   /** Helps to run the game. */
   staff?: StaffPost;
   /** The last days this account was counted as a visitor and as a player. */
@@ -187,7 +191,7 @@ function withIdentity(profile: Profile, identity: Identity): Profile {
     ...profile,
     methods,
     displayName: leads && name && !profile.nameChosen && isFineName(name) ? name : profile.displayName,
-    avatarUrl: leads ? avatarUrl : profile.avatarUrl,
+    avatarUrl: profile.pictureHidden ? undefined : leads ? avatarUrl : profile.avatarUrl,
   });
 }
 
@@ -266,6 +270,23 @@ export class Accounts {
   /** Players whose name starts like this. A name is listed from the first visit after it was chosen. */
   async find(name: string, limit = 20): Promise<Profile[]> {
     return (await this.db.queryIndex<Profile>(PLAYERS, { prefix: searchName(name), limit })).items;
+  }
+
+  /** Everybody who was here since players are listed, up to `most`. */
+  async all(most: number): Promise<Profile[]> {
+    const found: Profile[] = [];
+    let after: string | undefined;
+    do {
+      const page: Page<Profile> = await this.db.queryIndex<Profile>(PLAYERS, { after });
+      found.push(...page.items);
+      after = page.next;
+    } while (after && found.length < most);
+    return found;
+  }
+
+  /** The player read it. A newer one stays. */
+  async closeMessage(userId: string, id: string): Promise<void> {
+    await update<Profile>(this.db, profileKey(userId), (p) => (p?.told?.id === id ? { ...p, told: undefined } : null));
   }
 
   /** From now on, no session that exists today counts. */

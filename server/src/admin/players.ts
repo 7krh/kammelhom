@@ -1,16 +1,18 @@
 import { Router } from 'express';
-import type { AdminPlayer } from '@kammelhom/engine';
+import type { AdminPlayer, AdminPlayers } from '@kammelhom/engine';
 import { fail, handle } from '../auth/http.js';
 import { heldRole, isAbove } from '../auth/staff.js';
 import { cleanText } from '../net/parse.js';
+import type { RoomManager } from '../rooms/RoomManager.js';
 import type { Matches } from '../ranked/matches.js';
 import type { Accounts, Profile } from '../store/accounts.js';
+import { Directory } from './directory.js';
 import { actorOf, isFresh, may } from './gate.js';
 import { personOf, type AdminLog } from './log.js';
 import { parseAction, type Penalties } from './penalties.js';
 import { earlier } from './reports.js';
 
-const playerView = (p: Profile): AdminPlayer => ({
+export const playerView = (p: Profile): AdminPlayer => ({
   ...personOf(p.userId, p),
   guest: p.methods.length === 0,
   role: heldRole(p),
@@ -20,22 +22,25 @@ const playerView = (p: Profile): AdminPlayer => ({
   lastSeenAt: p.lastSeenAt,
   bannedUntil: p.bannedUntil,
   mutedUntil: p.mutedUntil,
+  pictureHidden: p.pictureHidden,
 });
 
-export function playerRoutes(accounts: Accounts, matches: Matches, penalties: Penalties, log: AdminLog): Router {
+export function playerRoutes(
+  accounts: Accounts, matches: Matches, penalties: Penalties, log: AdminLog, rooms: RoomManager
+): Router {
   const router = Router();
+  const directory = new Directory(accounts, rooms);
   router.use('/players', may('players'));
 
   async function full(id: string): Promise<AdminPlayer | null> {
-    const profile = await accounts.get(id);
-    return profile && { ...playerView(profile), rankedBannedUntil: (await matches.standing(id)).bannedUntil || undefined };
+    const [profile, online] = await Promise.all([accounts.get(id), directory.online()]);
+    return profile && { ...playerView(profile), ...online.get(id), rankedBannedUntil: (await matches.standing(id)).bannedUntil || undefined };
   }
 
   router.get('/players', handle(async (req, res) => {
-    const name = cleanText(req.query.name, 40);
-    if (!name) return fail(res, 'INVALID');
-    const [exact, found] = await Promise.all([accounts.get(name), accounts.find(name)]);
-    res.json({ ok: true, players: [...(exact ? [exact] : []), ...found].map(playerView) });
+    const { show, sort, after } = req.query;
+    const page = await directory.page({ show, sort, name: cleanText(req.query.name, 40), from: Number(after) || 0 });
+    res.json({ ok: true, ...page } satisfies AdminPlayers & { ok: true });
   }));
 
   router.get('/players/:id', handle(async (req, res) => {
@@ -60,6 +65,7 @@ export function playerRoutes(accounts: Accounts, matches: Matches, penalties: Pe
     const id = String(req.params.id);
     const failed = await penalties.act(actorOf(req), id, asked, { isFresh: isFresh(req) });
     if (failed) return fail(res, failed.code, failed.retryAt);
+    directory.forget();
     res.json({ ok: true, player: await full(id) });
   }));
 

@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { FOREVER, type OnlineFailure, type SiteMessage, type SiteNotice, type SiteState } from '@kammelhom/engine';
+import { FOREVER, PLAY_MODES, type PlayMode, type OnlineFailure, type SiteMessage, type SiteNotice, type SiteState } from '@kammelhom/engine';
 import { fail, handle } from '../auth/http.js';
 import { cleanText } from '../net/parse.js';
 import { isOneWord, setExtraWords } from '../net/words.js';
@@ -7,7 +7,7 @@ import type { Db, Item } from '../store/db.js';
 import { actorOf, may, type Actor } from './gate.js';
 import type { AdminLog, LogEntry } from './log.js';
 
-type SiteItem = Item & SiteState;
+type SiteItem = Item & SiteState & { /** From before each way to play had its own. */ paused?: boolean };
 const KEY = { pk: 'SITE', sk: 'SITE' };
 const REREAD_MS = 30_000;
 const MESSAGE_LENGTH = 200;
@@ -17,12 +17,14 @@ const MOST_WORDS = 200;
 export const PAUSED: OnlineFailure & { error: string } = {
   ok: false,
   code: 'PAUSED',
-  error: 'وقّفنا اللعب مع الناس شوي. تقدر تلعب ضد الكمبيوتر.',
+  error: 'وقّفنا هذا اللعب شوي. تقدر تلعب ضد الكمبيوتر.',
 };
 
 /** What staff set for the whole site. Every server keeps a copy, and the last one stays when the database is away. */
 export class Site {
-  private state: SiteState = { message: null, paused: false, words: [] };
+  private state: SiteState = { message: null, closed: [], words: [] };
+  /** The notice everybody has. */
+  private shown = JSON.stringify(this.notice);
   private version = 0;
   private timer = setInterval(() => void this.load(), REREAD_MS).unref();
 
@@ -30,12 +32,13 @@ export class Site {
     void this.load();
   }
 
-  get paused(): boolean {
-    return this.state.paused;
+  isClosed(mode: PlayMode): boolean {
+    return this.state.closed.includes(mode);
   }
 
   get notice(): SiteNotice {
-    return { message: this.state.message, paused: this.state.paused };
+    const { message, closed } = this.state;
+    return { message: message && (message.until ?? Infinity) > Date.now() ? message : null, closed };
   }
 
   close(): void {
@@ -48,17 +51,24 @@ export class Site {
     } catch (err) {
       console.error('[site] could not read it:', (err as Error).message);
     }
+    this.show(); // a message can end without a change
   }
 
   /** An answer that took long may be older than what is known. */
   private use(item: SiteItem | null): void {
     if (!item || item.v! <= this.version) return;
-    const { message, paused, words } = item;
-    const before = JSON.stringify(this.notice);
-    this.state = { message, paused, words };
+    const { message, paused, closed = paused ? [...PLAY_MODES] : [], words } = item;
+    this.state = { message, closed, words };
     this.version = item.v!;
     setExtraWords(words);
-    if (JSON.stringify(this.notice) !== before) this.onChange();
+    this.show();
+  }
+
+  private show(): void {
+    const now = JSON.stringify(this.notice);
+    if (now === this.shown) return;
+    this.shown = now;
+    this.onChange();
   }
 
   /** The latest, also when another server changed it a moment ago. */
@@ -87,10 +97,14 @@ export class Site {
 /** What the log says about it. A pause has an end like a ban: 0 when it was lifted. */
 function changes(old: SiteState, next: SiteState): LogEntry[] {
   const out: LogEntry[] = [];
-  if (JSON.stringify([old.message?.ar, old.message?.en]) !== JSON.stringify([next.message?.ar, next.message?.en])) {
-    out.push({ action: 'message', text: next.message ? `${next.message.ar}\n${next.message.en}` : undefined });
+  const parts = (m: SiteMessage | null) => JSON.stringify([m?.ar, m?.en, m?.until]);
+  if (parts(old.message) !== parts(next.message)) {
+    out.push({ action: 'message', text: next.message ? `${next.message.ar}\n${next.message.en}` : undefined, until: next.message?.until });
   }
-  if (old.paused !== next.paused) out.push({ action: 'pause', until: next.paused ? FOREVER : 0 });
+  for (const mode of PLAY_MODES) {
+    const isClosed = next.closed.includes(mode);
+    if (old.closed.includes(mode) !== isClosed) out.push({ action: 'pause', text: mode, until: isClosed ? FOREVER : 0 });
+  }
   const added = next.words.filter((w) => !old.words.includes(w)).map((w) => `+${w}`);
   const removed = old.words.filter((w) => !next.words.includes(w)).map((w) => `-${w}`);
   if (added.length + removed.length > 0) out.push({ action: 'words', text: [...added, ...removed].join(' ').slice(0, 1000) });
@@ -98,18 +112,19 @@ function changes(old: SiteState, next: SiteState): LogEntry[] {
 }
 
 function parseSite(body: unknown): SiteState | null {
-  const { message, paused, words } = (body ?? {}) as Record<string, unknown>;
-  if (typeof paused !== 'boolean' || !Array.isArray(words) || words.length > MOST_WORDS) return null;
+  const { message, closed, words } = (body ?? {}) as Record<string, unknown>;
+  if (!Array.isArray(closed) || !closed.every((m) => PLAY_MODES.includes(m)) || !Array.isArray(words) || words.length > MOST_WORDS) return null;
   let shown: SiteMessage | null = null;
   if (message !== null) {
     if (typeof message !== 'object') return null;
-    const { ar, en } = message as Record<string, unknown>;
-    shown = { ar: cleanText(ar, MESSAGE_LENGTH), en: cleanText(en, MESSAGE_LENGTH) };
+    const { ar, en, until } = message as Record<string, unknown>;
+    if (until !== undefined && !Number.isSafeInteger(until)) return null;
+    shown = { ar: cleanText(ar, MESSAGE_LENGTH), en: cleanText(en, MESSAGE_LENGTH), ...(until !== undefined && { until: until as number }) };
     if (!shown.ar || !shown.en) return null;
   }
   const clean = [...new Set(words.map((w) => cleanText(w, 41)))];
   if (!clean.every((w) => w.length >= 2 && w.length <= 40 && isOneWord(w))) return null;
-  return { message: shown, paused, words: clean };
+  return { message: shown, closed: PLAY_MODES.filter((m) => closed.includes(m)), words: clean };
 }
 
 export function siteRoutes(site: Site, log: AdminLog): Router {

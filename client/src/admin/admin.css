@@ -118,6 +118,17 @@ body {
 .adm-mark:is([data-role='owner'], [data-role='admin']) { background: #f8ebcf; color: var(--night-700); }
 .adm-mark[data-warn] { background: #eab43c; color: #2c1e04; }
 
+/* Someone who is here now */
+.adm-online {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-inline-end: 6px;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  background: #8fbf5a;
+}
+
 .adm-link { text-decoration: underline; text-decoration-color: var(--night-400); text-underline-offset: 4px; }
 .adm-on-sand { color: var(--night-700); }
 @media (hover: hover) {

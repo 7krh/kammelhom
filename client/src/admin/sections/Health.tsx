@@ -4,16 +4,19 @@ import type { AdminHealth } from '@kammelhom/engine';
 import { useApi } from '../../online/api';
 import { count, span } from '../../online/text';
 import { t } from '../../i18n';
-import { Card, Failed, Loading, Page, QUIET, Row, Tile, useEvery } from '../ui';
+import { DevSwitch } from './DevSwitch';
+import { Card, Failed, Loading, Page, QUIET, Row, Tile, useEvery, useStaff } from '../ui';
 
 const answered = (ms: number | null) => (ms === null ? t('ما ردّت') : <bdi dir="ltr">{Math.round(ms)} ms</bdi>);
 
 const Health: React.FC = () => {
   const { data, error, reload } = useApi<AdminHealth>('/admin/health');
+  const { can, site } = useStaff();
   useEvery(20_000, reload);
   const well = data && data.silent === 0 && data.databaseMs !== null && data.sharedMs !== null;
   return (
     <Page title={t('السيرفرات')} onRefresh={reload}>
+      {can('devSite') && site === 'real' && <DevSwitch />}
       {error && <Failed error={error} onRetry={() => void reload()} />}
       {!data && !error && <Loading />}
       {data && (

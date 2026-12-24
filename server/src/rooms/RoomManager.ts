@@ -7,6 +7,7 @@ import {
   startMatch,
   teamOf,
   type AdminHealth,
+  type PlayMode,
   type Seat,
   type SeatPlayer,
 } from '@kammelhom/engine';
@@ -216,8 +217,8 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
     void this.site.load();
   }
 
-  isPaused(): boolean {
-    return this.site.paused;
+  isPaused(mode: PlayMode): boolean {
+    return this.site.isClosed(mode);
   }
 
   private showSite(): void {
@@ -522,7 +523,7 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
         ack({ ok: false, error: 'لا توجد جلسة بهذا الكود' });
         return;
       }
-      if (this.site.paused && !playsBots) {
+      if (this.isPaused('friends') && !playsBots) {
         ack(PAUSED);
         return;
       }
@@ -662,6 +663,12 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
     if (!socket) return;
     this.stepOut(socket, ctx);
     socket.emit('room:replaced', ...(reason ? [{ error: reason }] : []));
+  }
+
+  /** Staff take a player out: the same as leaving, but they are told. */
+  putOut(ctx: RoomContext, seat: Seat, message: string): void {
+    this.dropSocket(ctx, ctx.socketBySeat[seat], message);
+    this.vacate(ctx, seat, true);
   }
 
   dismiss(ctx: RoomContext, message: string): void {

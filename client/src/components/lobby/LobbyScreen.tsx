@@ -12,7 +12,7 @@ import type { SettingsSection } from './AccountSettingsModal';
 import { OpenTableDialog } from './OpenTableDialog';
 import { PasswordDialog } from './PasswordDialog';
 import { Beginner, wasAsked } from '../help/Beginner';
-import { SiteNotice } from '../SiteNotice';
+import { SiteNotice, StaffNote } from '../SiteNotice';
 
 // Loaded when opened, so the menu itself stays small
 const RankedScreen = lazy(() => import('../ranked/RankedScreen'));
@@ -193,6 +193,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       />
 
       <SiteNotice message={notice?.message ?? null} />
+      {me?.told && <StaffNote key={me.told.id} told={me.told} onClosed={onReloadMe} />}
 
       <Suspense>
         {queue && <QueueBar status={queue} connected={connected} onLeave={onLeaveQueue} />}

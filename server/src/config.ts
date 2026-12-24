@@ -86,6 +86,8 @@ export const config = {
   /** Problem reports become issues here (`owner/name`). Without a token they wait in the database. */
   githubRepo: setting('GITHUB_REPO'),
   githubToken: setting('GITHUB_ISSUES_TOKEN'),
+  /** For the real site: lets the owner turn the dev site on and off, which a GitHub job does. */
+  githubSwitchToken: setting('GITHUB_SWITCH_TOKEN'),
   /** Shows a link to the code below the menu. Set it only when the repository is public. */
   sourceUrl: setting('SOURCE_URL'),
   /** Who owns the game, such as `discord:123,google:456`: one person's logins. Everyone else gets a role in the admin page. */

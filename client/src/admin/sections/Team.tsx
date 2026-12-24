@@ -5,6 +5,7 @@ import { day, playerName } from '../../online/text';
 import { t } from '../../i18n';
 import { Avatar, Button, Card, ConfirmBox, Empty, Failed, Field, Loading, Page, QUIET, ROLE_NAMES, RoleMark, Row, showDone, useStaff } from '../ui';
 import { go, href } from '../route';
+import { playerList } from '../playerList';
 
 type Role = TeamMember['role'];
 const MAY: [Role, string][] = [
@@ -110,6 +111,29 @@ const Member: React.FC<{ id: string }> = ({ id }) => {
   );
 };
 
+const showMembers = () => void Object.assign(playerList, { show: 'members', name: '' });
+
+/** Why the owner is the owner, and how others get in. */
+const HowItWorks: React.FC = () => {
+  const me = useStaff();
+  return (
+    <Card title={t('كيف تشتغل الصلاحيات؟')}>
+      <p className="text-base font-semibold leading-relaxed">
+        {t('أنت المالك لأن حساب دخولك مكتوب في إعدادات اللعبة على GitHub. ما أحد يقدر ياخذها منك أو يعطيها من هنا.')}
+      </p>
+      {me.login && <code dir="ltr" className="block text-sm font-semibold break-all select-all rtl:text-right">{me.login}</code>}
+      <ul className="flex flex-col gap-2">
+        {[...MAY].reverse().map(([role, may]) => (
+          <li key={role} className="online-row rounded-xl px-3.5 py-2.5 flex items-start gap-3">
+            <RoleMark role={role} />
+            <span className={QUIET}>{t(may)}</span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+};
+
 const List: React.FC = () => {
   const { data, error, reload } = useApi<{ members: TeamMember[] }>('/admin/team');
   const [id, setId] = useState('');
@@ -119,7 +143,8 @@ const List: React.FC = () => {
       {onDev ? (
         <p className="adm-card px-4 py-3 text-sm font-bold">{t('الفريق يتغير من الموقع الأصلي بس. موقع التجربة ياخذه منه.')}</p>
       ) : (
-        <Card title={t('أضف شخص')}>
+        <Card title={t('أضف شخص')} action={<Button kind="main" href={href('players')} onOpen={showMembers}>{t('اختر من اللاعبين')}</Button>}>
+          <p className="text-base font-semibold leading-relaxed">{t('افتح اللاعب واضغط «أعطه صلاحية». أو اكتب رقم حسابه هنا.')}</p>
           <form
             className="flex items-end gap-2"
             onSubmit={(e) => {
@@ -130,9 +155,10 @@ const List: React.FC = () => {
             <Field label={t('رقم الحساب')} dir="ltr" className="flex-1" autoComplete="off" spellCheck={false} maxLength={80} value={id} onChange={setId} />
             <Button type="submit" kind="main" disabled={!id.trim()} className="min-h-12">{t('ابحث')}</Button>
           </form>
-          <p className={QUIET}>{t('خله يفتح لوحة الإدارة ويسجل دخوله، بيطلع له رقم حسابه ويرسله لك.')}</p>
+          <p className={QUIET}>{t('إذا فيه أكثر من واحد بنفس الاسم، خله يفتح لوحة الإدارة ويرسل لك رقمه اللي يطلع له.')}</p>
         </Card>
       )}
+      <HowItWorks />
       {error && <Failed error={error} onRetry={() => void reload()} />}
       {!data && !error && <Loading />}
       {data && (

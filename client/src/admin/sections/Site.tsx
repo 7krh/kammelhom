@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
-import type { SiteState } from '@kammelhom/engine';
+import { PLAY_MODES, type PlayMode, type SiteState } from '@kammelhom/engine';
 import { api, useApi, type Answer } from '../../online/api';
-import { explain } from '../../online/text';
+import { dayAndTime, explain } from '../../online/text';
 import { t } from '../../i18n';
-import { Button, Card, ConfirmBox, Failed, Field, Loading, Page, Problem, QUIET, showDone, showUndo, useAction } from '../ui';
+import { Button, Card, Choices, ConfirmBox, Failed, Field, Loading, Page, Problem, QUIET, showDone, showUndo, useAction } from '../ui';
 
 type Saved = { site: SiteState };
 /** Changes one part, and keeps what somebody else changed in the others meanwhile. */
@@ -14,17 +14,26 @@ async function put(change: Change): Promise<Answer<Saved>> {
   return now.ok ? api<Saved>('PUT', '/admin/site', { ...now.site, ...change(now.site) }) : now;
 }
 
+const HOUR = 3_600_000;
 type PartProps = { site: SiteState; onSaved: () => void };
 
 const Message: React.FC<PartProps> = ({ site, onSaved }) => {
   const [ar, setAr] = useState(site.message?.ar ?? '');
   const [en, setEn] = useState(site.message?.en ?? '');
+  const [hours, setHours] = useState(0);
   const [asking, setAsking] = useState<'show' | 'remove' | null>(null);
+  const isOver = (site.message?.until ?? Infinity) <= Date.now();
   const message = { ar: ar.trim(), en: en.trim() };
-  const same = message.ar === site.message?.ar && message.en === site.message?.en;
+  const same = !isOver && hours === 0 && !site.message?.until && message.ar === site.message?.ar && message.en === site.message?.en;
   return (
     <Card title={t('رسالة للكل')}>
-      <p className={QUIET}>{site.message ? t('الرسالة ظاهرة الحين لكل اللي في اللعبة.') : t('ما فيه رسالة الحين.')}</p>
+      <p className={QUIET}>{!site.message
+          ? t('ما فيه رسالة الحين.')
+          : isOver
+            ? t('الرسالة خلص وقتها.')
+            : site.message.until
+              ? t('الرسالة ظاهرة لكل اللي في اللعبة إلى {0}.', dayAndTime(site.message.until))
+              : t('الرسالة ظاهرة الحين لكل اللي في اللعبة.')}</p>
       <form
         className="flex flex-col gap-3"
         onSubmit={(e) => {
@@ -34,6 +43,12 @@ const Message: React.FC<PartProps> = ({ site, onSaved }) => {
       >
         <Field label={t('بالعربي')} dir="rtl" lines={2} maxLength={200} required value={ar} onChange={setAr} />
         <Field label={t('بالإنجليزي')} dir="ltr" lines={2} maxLength={200} required value={en} onChange={setEn} />
+        <Choices
+          label={t('لين متى؟')}
+          options={[[0, t('لين أشيلها')], [1, t('ساعة')], [6, t('6 ساعات')], [24, t('يوم')]]}
+          value={hours}
+          onChange={setHours}
+        />
         <div className="flex flex-wrap gap-2.5">
           <Button type="submit" kind="main" disabled={!message.ar || !message.en || same}>{t('اعرضها للكل')}</Button>
           {site.message && <Button onClick={() => setAsking('remove')}>{t('شيل الرسالة')}</Button>}
@@ -43,7 +58,7 @@ const Message: React.FC<PartProps> = ({ site, onSaved }) => {
         <ConfirmBox
           title={asking === 'show' ? t('تعرض الرسالة؟') : t('تشيل الرسالة؟')}
           verb={asking === 'show' ? t('اعرضها للكل') : t('شيل الرسالة')}
-          request={() => put(() => ({ message: asking === 'show' ? message : null }))}
+          request={() => put(() => ({ message: asking === 'show' ? { ...message, ...(hours > 0 && { until: Date.now() + hours * HOUR }) } : null }))}
           onDone={() => {
             if (asking === 'remove') {
               setAr('');
@@ -57,7 +72,7 @@ const Message: React.FC<PartProps> = ({ site, onSaved }) => {
         >
           {asking === 'show' ? (
             <>
-              <p>{t('تطلع الحين لكل اللي في اللعبة، وتبقى لين تشيلها.')}</p>
+              <p>{hours > 0 ? t('تطلع الحين لكل اللي في اللعبة، وتختفي لحالها بعد الوقت اللي اخترته.') : t('تطلع الحين لكل اللي في اللعبة، وتبقى لين تشيلها.')}</p>
               <p dir="rtl" className="rounded-xl bg-[var(--night-900)] px-3.5 py-2.5 break-words">{message.ar}</p>
               <p dir="ltr" className="rounded-xl bg-[var(--night-900)] px-3.5 py-2.5 break-words">{message.en}</p>
             </>
@@ -70,29 +85,39 @@ const Message: React.FC<PartProps> = ({ site, onSaved }) => {
   );
 };
 
+export const MODE_NAMES: Record<PlayMode, string> = { quick: 'لعب سريع', ranked: 'تنافسي', friends: 'جلسات مفتوحة ودوريات' };
+
 const Pause: React.FC<PartProps> = ({ site, onSaved }) => {
-  const [asking, setAsking] = useState(false);
-  const verb = site.paused ? t('رجّع اللعب') : t('وقّف اللعب');
+  const [asking, setAsking] = useState<PlayMode | null>(null);
+  const isClosed = (mode: PlayMode) => site.closed.includes(mode);
+  const name = asking && t(MODE_NAMES[asking]);
   return (
-    <Card
-      title={t('اللعب مع الناس')}
-      action={<span className="adm-mark" data-warn={site.paused || undefined}>{site.paused ? t('واقف') : t('شغّال')}</span>}
-    >
-      <p className={QUIET}>{t('إذا وقّفته ما تبدأ صكات جديدة مع الناس. الصكات الشغالة تكمّل، واللعب ضد الكمبيوتر يبقى.')}</p>
-      <Button kind={site.paused ? 'main' : 'plain'} onClick={() => setAsking(true)} className="self-start">{verb}</Button>
+    <Card title={t('اللعب مع الناس')}>
+      <p className={QUIET}>{t('إذا وقّفت شيء ما تبدأ فيه صكات جديدة. الصكات الشغالة تكمّل، واللعب ضد الكمبيوتر يبقى.')}</p>
+      <ul className="flex flex-col gap-2">
+        {PLAY_MODES.map((mode) => (
+          <li key={mode} className="online-row rounded-xl ps-3.5 pe-2 py-2 flex items-center gap-3">
+            <span className="flex-1 min-w-0 text-base font-bold">{t(MODE_NAMES[mode])}</span>
+            <span className="adm-mark" data-warn={isClosed(mode) || undefined}>{isClosed(mode) ? t('واقف') : t('شغّال')}</span>
+            <Button kind={isClosed(mode) ? 'main' : 'plain'} data-testid={`admin-pause-${mode}`} onClick={() => setAsking(mode)}>
+              {isClosed(mode) ? t('رجّعه') : t('وقّفه')}
+            </Button>
+          </li>
+        ))}
+      </ul>
       {asking && (
         <ConfirmBox
-          title={site.paused ? t('ترجّع اللعب مع الناس؟') : t('توقّف اللعب مع الناس؟')}
-          verb={verb}
-          request={() => put(() => ({ paused: !site.paused }))}
+          title={isClosed(asking) ? t('ترجّع: {0}؟', name!) : t('توقّف: {0}؟', name!)}
+          verb={isClosed(asking) ? t('رجّعه') : t('وقّفه')}
+          request={() => put(({ closed }) => ({ closed: isClosed(asking) ? closed.filter((m) => m !== asking) : [...new Set([...closed, asking])] }))}
           onDone={() => {
-            setAsking(false);
-            showDone(site.paused ? t('رجع اللعب مع الناس') : t('وقف اللعب مع الناس'));
+            setAsking(null);
+            showDone(isClosed(asking) ? t('رجع: {0}', name!) : t('وقف: {0}', name!));
             onSaved();
           }}
-          onClose={() => setAsking(false)}
+          onClose={() => setAsking(null)}
         >
-          <p>{site.paused ? t('يقدر الكل يبدأ صكات جديدة.') : t('ما يقدر أحد يبدأ صكة مع الناس لين ترجّعه.')}</p>
+          <p>{isClosed(asking) ? t('يقدر الكل يبدأ صكات جديدة.') : t('ما يقدر أحد يبدأ صكة جديدة فيه لين ترجّعه.')}</p>
         </ConfirmBox>
       )}
     </Card>

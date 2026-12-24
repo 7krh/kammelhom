@@ -17,6 +17,7 @@ import { playerRoutes } from './players.js';
 import { reportRoutes } from './reports.js';
 import { seasonRoutes } from './seasons.js';
 import { siteRoutes } from './site.js';
+import { devSiteRoutes } from './devSite.js';
 import { teamRoutes } from './team.js';
 import { toolRoutes } from './tools.js';
 
@@ -33,7 +34,7 @@ interface AdminParts {
 export function createAdminRouter({ db, accounts, rooms, reports, live, log }: AdminParts): Router {
   const router = Router();
   const { matches, seasons } = rooms.ranked;
-  const penalties = new Penalties(db, accounts, matches, log, live);
+  const penalties = new Penalties(db, accounts, matches, log, live, rooms);
   router.use(...adminDoor());
 
   router.get('/me', handle(async (req, res) => {
@@ -67,12 +68,13 @@ export function createAdminRouter({ db, accounts, rooms, reports, live, log }: A
   }));
 
   router.use(reportRoutes(db, accounts, matches, penalties, log, live));
-  router.use(playerRoutes(accounts, matches, penalties, log));
+  router.use(playerRoutes(accounts, matches, penalties, log, rooms));
   router.use(seasonRoutes(seasons, log));
   router.use(teamRoutes(db, accounts, log));
   router.use(gameRoutes(rooms, log));
   router.use(siteRoutes(rooms.site, log));
   router.use(healthRoutes(rooms, reports));
+  if (config.devSite) router.use(devSiteRoutes(log));
   if (config.developersOnly) router.use(toolRoutes(rooms, log));
 
   return router;

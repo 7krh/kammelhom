@@ -24,11 +24,16 @@ export interface Me {
   /** Sign-in methods this server has set up. */
   available: SignInMethod[];
   stats: { played: number; wins: number; losses: number };
+  /** From the people who run the game, until the player closes it with POST /me/told { id }. `staff:told` says there is a new one. */
+  told?: StaffMessage;
   /** For whoever helps to run the game: where the admin page is. */
   adminUrl?: string;
   /** On the real site: they may open the dev site. */
   canOpenDev?: boolean;
 }
+
+/** `kind`: what it is about. A penalty comes with its end. */
+export interface StaffMessage { id: string; kind: 'tell' | 'ban' | 'mute' | 'rankedBan'; text: string; until?: number }
 
 export type MatchKind = 'quick' | 'ranked' | 'league' | 'friends' | 'bots';
 
