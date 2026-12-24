@@ -352,9 +352,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   const tapPlays = useSettings().cardTaps === 1;
   const lastSeconds = useLastSeconds(turnDeadlineAt);
   const surface = `dock-surface ${isMyTurn ? 'dock-turn' : ''} ${isMyTurn && lastSeconds ? 'dock-hurry' : ''}`;
-  /** How much the dock gives up in a short window. */
-  const saved = isPhone || isLandscape ? 0 : 202 - dockHeight;
-  const rowHeight = isPhone ? 116 : 98 - saved * 0.2;
+  const rowHeight = isPhone ? 116 : 98;
   const bidFontSize = [0, 42, 42, 42, 35, 30][Math.min(5, bidButtons.length)] - (isPhone ? 0 : 4);
   const playFontSize = (isFreeHokm ? 35 : 40) - (isPhone ? 0 : 4);
 
@@ -593,7 +591,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
           style={
             isLandscape
               ? { height: dockHeight, width: LANDSCAPE_DOCK_SIDE }
-              : { height: isPhone ? 62 : 66, marginBottom: isPhone ? 14 : 8 - saved * 0.2 }
+              : { height: isPhone ? 62 : 66, marginBottom: isPhone ? 14 : 8 }
           }
         >
           <div className="flex items-center gap-2.5 min-w-0 land:max-w-full">

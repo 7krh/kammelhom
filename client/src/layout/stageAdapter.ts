@@ -1,6 +1,6 @@
 /**
  * Single source of truth for Kammelhom's unified full-focus Phone (1020 wide, as tall as the
- * screen) and Desktop/Landscape (1420x1280) table geometry.
+ * screen) and Desktop/Landscape (1420x1180) table geometry.
  *
  * Both layouts use a clean compact topbar + slide-out chat drawer (no permanent sidebar)
  * so the table, cards, and modals stay large, crisp, and dead-centered inside Discord.
@@ -19,19 +19,12 @@ export interface StageDimensions {
 
 export const REFERENCE_STAGES: Record<LayoutMode, { width: number; height: number }> = {
   phone: { width: 1020, height: 1920 },
-  tablet: { width: 1420, height: 1280 },
+  tablet: { width: 1420, height: 1180 },
   landscape: { width: 1420, height: 800 },
 };
 
 /** Wide windows shorter than this get the sideways-phone stage. */
 const LANDSCAPE_BELOW = 500;
-
-/**
- * Discord and small laptops leave a computer's window short. There the stage gives up empty space, so that
- * cards and buttons stay as big as in a browser on a full screen: this scale, down to this stage height.
- */
-const TABLET_MIN_HEIGHT = 990;
-const FULL_SCREEN_SCALE = 0.77;
 
 /**
  * Selects Phone Portrait, Desktop/Tablet or a phone held sideways from the container's
@@ -64,14 +57,7 @@ export function computeStageMetrics(width: number, height: number): StageDimensi
       ? Math.round(
           Math.min(PHONE_MAX_HEIGHT, Math.max(PHONE_MIN_HEIGHT, (designWidth * height) / width))
         )
-      : mode === 'tablet'
-        ? Math.round(
-            Math.min(
-              reference.height,
-              Math.max(TABLET_MIN_HEIGHT, height / Math.min(FULL_SCREEN_SCALE, width / designWidth))
-            )
-          )
-        : reference.height;
+      : reference.height;
   const scale = Math.min(width / designWidth, height / designHeight);
   return {
     mode,
@@ -187,11 +173,6 @@ export function getStageRegion(stage: Pick<StageDimensions, 'mode' | 'designWidt
   const landscape = stage.mode === 'landscape';
   const canvasW = stage.designWidth;
   const canvasH = stage.designHeight;
-  /** 0 for the full desktop stage, 1 for the shortest. */
-  const tight =
-    stage.mode === 'tablet'
-      ? (REFERENCE_STAGES.tablet.height - canvasH) / (REFERENCE_STAGES.tablet.height - TABLET_MIN_HEIGHT)
-      : 0;
   const base = phone
     ? {
         topbarHeight: 178,
@@ -227,21 +208,21 @@ export function getStageRegion(stage: Pick<StageDimensions, 'mode' | 'designWidt
         rugWidth: 640,
         bottomPanelLeft: 170,
         bottomPanelWidth: 1080,
-        dockHeight: 202 - 20 * tight,
-        handOverlap: 90 + 46 * tight,
+        dockHeight: 202,
+        handOverlap: 106,
         seatScale: 0.74,
         handCardW: 206,
         handCardH: 306,
         handWidth: 1080,
-        topGap: 14 - 24 * tight,
-        bottomGap: 58 - 36 * tight,
+        topGap: 2,
+        bottomGap: 36,
       };
   const { topGap, bottomGap, ...sizes } = base;
   // Held sideways the hand stands beside the dock and runs off the bottom edge instead.
   const handTop = canvasH - (landscape ? 0 : base.dockHeight) - base.handCardH + base.handOverlap;
   // Spare height on tall phones is shared between the gaps above and below the seats.
   const spare = phone ? canvasH - PHONE_MIN_HEIGHT : 0;
-  const topSeatTop = base.topbarHeight + (landscape ? -54 : phone ? 6 + Math.round(spare * 0.1) : -10 - 62 * tight);
+  const topSeatTop = base.topbarHeight + (landscape ? -54 : phone ? 6 + Math.round(spare * 0.1) : -36);
   const topSeatBottom = topSeatTop + SEAT_HEIGHT * base.seatScale;
   const room = handTop - topSeatBottom;
   const rugHeight = Math.min(715, Math.floor(room - topGap - bottomGap));
@@ -261,7 +242,7 @@ export function getStageRegion(stage: Pick<StageDimensions, 'mode' | 'designWidt
     pileH: Math.round(77 * base.seatScale),
     fanW: Math.round(114 * base.seatScale),
     // The four cards of a trick reach this far together
-    playgroundScale: Math.min(1, rugHeight / (landscape ? 590 : 680 - 90 * tight)),
+    playgroundScale: Math.min(1, rugHeight / (landscape ? 590 : phone ? 680 : 640)),
     topSeatTop,
     playgroundCenterX,
     playgroundCenterY,

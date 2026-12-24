@@ -39,14 +39,14 @@ describe('selectLayoutMode', () => {
 
 describe('the portrait and desktop stages', () => {
   it('keep their approved geometry', () => {
-    expect(computeStageMetrics(1920, 1080)).toMatchObject({ designWidth: 1420, designHeight: 1280, scale: 0.84375 });
-    // Discord on that same screen: nearly as big as in a browser (0.77)
-    expect(computeStageMetrics(1594, 728).scale).toBeGreaterThan(0.73);
+    expect(computeStageMetrics(1920, 1080)).toMatchObject({ designWidth: 1420, designHeight: 1180 });
+    // Discord has a shorter window: the same table, only smaller
+    expect(computeStageMetrics(1594, 728)).toMatchObject({ designWidth: 1420, designHeight: 1180 });
     expect(computeStageMetrics(390, 844)).toMatchObject({ designWidth: 1020, designHeight: 2207 });
     expect(getStageRegion(computeStageMetrics(1920, 1080))).toMatchObject({
-      topSeatTop: 98,
-      playgroundCenterY: 583,
-      sideSeatY: 583 - 47 * 0.74,
+      topSeatTop: 72,
+      playgroundCenterY: 533,
+      sideSeatY: 533 - 47 * 0.74,
       handWidth: 1080,
     });
   });
@@ -57,8 +57,7 @@ describe('the portrait and desktop stages', () => {
     expect(region.leftSeatLeft - halfSeat).toBeGreaterThan(0);
     const handTop = region.canvasH - region.dockHeight - region.handCardH + region.handOverlap;
     const { playgroundCenterX: cx, playgroundCenterY: cy, rugWidth, rugHeight } = region;
-    // In a short window the partner's plate lies a little over its edge
-    expect(cy - rugHeight / 2).toBeGreaterThan(region.topSeatTop + SEAT_HEIGHT * region.seatScale - 12);
+    expect(cy - rugHeight / 2).toBeGreaterThan(region.topSeatTop + SEAT_HEIGHT * region.seatScale);
     expect(cy + rugHeight / 2).toBeLessThan(handTop);
     expect(cx - rugWidth / 2).toBeGreaterThan(region.leftSeatLeft);
     expect(cx + rugWidth / 2).toBeLessThan(region.rightSeatLeft);
