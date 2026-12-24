@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import type { ProblemReport } from '@kammelhom/engine';
+import type { ProblemReport, SentProblem } from '@kammelhom/engine';
+import { config } from '../config.js';
 import { sha256 } from '../auth/crypto.js';
 import { inSeconds, update, type Db, type Item, type Key } from '../store/db.js';
 import { overLimit } from '../store/limits.js';
@@ -12,6 +13,9 @@ interface ReportItem extends Item {
   report: ProblemReport;
   fingerprint?: string;
   tries: number;
+  at?: number;
+  /** The number on GitHub, once it is there. */
+  issue?: number;
 }
 
 /** All reports of the same crash. */
@@ -22,6 +26,7 @@ interface CrashItem extends Item {
 
 const DAY_MS = 86_400_000;
 const WAITING = 'PROBLEMS';
+const SENT = 'PROBLEMS#SENT';
 const KEPT_MS = 30 * DAY_MS;
 const CRASH_KEPT_MS = 90 * DAY_MS;
 /** So nobody can flood the repository. The rest waits for the next day. */
@@ -102,7 +107,7 @@ export class Reports {
     const id = randomUUID();
     const item: ReportItem = {
       ...{ pk: `PROBLEM#${id}`, sk: 'PROBLEM', gpk: WAITING, gsk: String(now), ttl: inSeconds(now + KEPT_MS) },
-      ...{ id, report, fingerprint, tries: 0 },
+      ...{ id, report, fingerprint, tries: 0, at: now },
     };
     await this.db.write({ put: item, expect: 'new' });
     this.send(item).catch((err: Error) => console.error('[reports]', err.message));
@@ -124,6 +129,23 @@ export class Reports {
   /** How many are not on GitHub yet. */
   async waiting(): Promise<number> {
     return (await this.db.queryIndex(WAITING, { limit: 500 })).items.length;
+  }
+
+  /** What players sent in the last 30 days, newest first. Those that wait for GitHub come with the first page. */
+  async list(after?: string): Promise<{ problems: SentProblem[]; next?: string }> {
+    const [waiting, sent] = await Promise.all([
+      after ? [] : this.db.queryIndex<ReportItem>(WAITING, { limit: 50 }).then((p) => p.items),
+      this.db.queryIndex<ReportItem>(SENT, { reverse: true, limit: 30, after }),
+    ]);
+    const items = await Promise.all([...waiting, ...sent.items].map(({ pk, sk }) => this.db.get<ReportItem>({ pk, sk })));
+    const problems = await Promise.all(
+      items.filter((i) => i !== null).map(async ({ id, at = 0, report: { kind, text, details }, fingerprint, issue }): Promise<SentProblem> => ({
+        ...{ id, at, kind, text, error: details.error, version: details.version, device: details.device },
+        count: fingerprint === undefined ? undefined : (await this.db.get<CrashItem>(crashKey(fingerprint)))?.count,
+        issue: issue ? `https://github.com/${config.githubRepo}/issues/${issue}` : undefined,
+      }))
+    );
+    return { problems: problems.sort((a, b) => b.at - a.at), next: sent.next };
   }
 
   /** Sends the reports whose turn it is. */
@@ -152,7 +174,8 @@ export class Reports {
       console.error('[reports] will try again:', (err as Error).message);
       return;
     }
-    await this.db.write({ remove: item });
+    // Stays for the admin page until its 30 days are over
+    await this.db.write({ put: { ...item, gpk: SENT, gsk: String(item.at ?? Date.now()), issue } as ReportItem });
     if (item.fingerprint) {
       await update<CrashItem>(this.db, crashKey(item.fingerprint), (c) => c && { ...c, issue });
     }

@@ -48,6 +48,22 @@ a friend. Nobody ends or empties a match that counts and that they play in. Priv
 `server/src/games/finished.ts` saves every match between people for 90 days: `GAME#<id>` with its rounds, listed by day in
 the index, and one `PLAYED_BY#<user>` line per person. They hold ids only. Matches from before 2026-12-24 are not there.
 
+## Settings, plans and posts
+
+They live in one item, `SITE`, and every server keeps a copy. A change reaches the others at once, and at the latest
+after 30 seconds.
+
+- **How games play** (`play`): when ranked is open, seconds for a turn, and how long people wait before computers come.
+  Only the owner changes it (`settings`), and it counts for new matches and searches. `RANKED_HOURS` is only the start value.
+- **Plans** (`plans`): a message or a pause with a start and an end. No job runs for them: each server asks whether one is
+  running now.
+- **Discord posts** go to the updates room, for the owner only, with a new sign-in and at most five an hour.
+
+## Errors and problems
+
+`errorLog.ts` keeps what the servers write to `console.error` for 14 days, the same ones together and through the same
+cleaning as problem reports. What players send stays readable in the page for 30 days, also after it went to GitHub.
+
 ## Warnings
 
 A warning is a message the player has to close, and it counts for 90 days (`WARNING_MS`). After three the page proposes

@@ -30,6 +30,8 @@ export interface QueueHost {
   queueChanged(): void;
   /** Makes the table of a match. Safe to repeat. False means: not yet, try again. */
   openRankedTable(matchId: string): Promise<boolean>;
+  /** How long the people of a new match had waited. */
+  countWaits(mode: 'ranked' | 'quick', ms: number[]): void;
   /** No new matches between people. */
   isPaused(mode: PlayMode): boolean;
 }
@@ -57,9 +59,9 @@ export class Queue extends SharedQueue<QueueState> {
     super('ranked', store, emptyQueue, host);
   }
 
-  async join(entry: { userId: string; mu: number; sigma: number; partners: string[] }): Promise<void> {
+  async join(entry: { userId: string; mu: number; sigma: number; partners: string[]; patience: number }): Promise<void> {
     const now = Date.now();
-    await this.change((q) => join(q, { ...entry, since: now, seenAt: now, patience: (1 + 2 * Math.random()) / 3 }));
+    await this.change((q) => join(q, { ...entry, since: now, seenAt: now }));
   }
 
   /** False when a match is starting already. */
@@ -95,6 +97,8 @@ export class Queue extends SharedQueue<QueueState> {
       if (next !== text) {
         // Somebody else changed it: their news come with the next look
         if (!(await this.save(next, version))) return;
+        const people = found.flatMap((o) => o.players).filter((p) => !isComputer(p.userId));
+        if (people.length > 0) this.host.countWaits('ranked', people.map((p) => now - p.since));
       }
       // Given up, though its match may be saved already: without this its players would count as playing
       for (const { id } of before.filter((o) => !q.offers.includes(o))) {

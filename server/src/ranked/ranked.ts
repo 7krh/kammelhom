@@ -1,12 +1,13 @@
-import { RANK_LINES, rankAt, type OnlineFailure, type RankedMe, type RankedOverview, type Season } from '@kammelhom/engine';
+import { RANK_LINES, rankAt, type OnlineFailure, type PlaySettings, type RankedMe, type RankedOverview, type Season } from '@kammelhom/engine';
 import { config } from '../config.js';
 import type { Connection } from '../net/connection.js';
 import type { Accounts } from '../store/accounts.js';
 import type { Db } from '../store/db.js';
 import type { QueueStore } from '../store/queueStore.js';
-import { opensAt, parseHours } from './hours.js';
+import { opensAt } from './hours.js';
 import { Matches } from './matches.js';
 import { Queue, type QueueHost } from './queue.js';
+import { patience } from './queueState.js';
 import { ComputerMatches } from './computerMatches.js';
 import { placementsLeft, pointsAt, skillsOf } from './points.js';
 import { Seasons } from './seasons.js';
@@ -17,13 +18,12 @@ export class Ranked {
   readonly matches: Matches;
   private queue: Queue;
   readonly computers: ComputerMatches;
-  private hours = parseHours(config.rankedHours);
 
   constructor(
     db: Db,
     private accounts: Accounts,
     queue: QueueStore,
-    private host: QueueHost
+    private host: QueueHost & { readonly play: PlaySettings }
   ) {
     this.seasons = new Seasons(db, config.seasonMonths);
     this.matches = new Matches(db, this.seasons);
@@ -33,13 +33,14 @@ export class Ranked {
 
   /** The season one can play in now, or when ranked opens next if that is known. */
   private async opening(now = Date.now()): Promise<{ season: Season | null; opensAt: number | null }> {
+    const { rankedHours: hours } = this.host.play;
     const season = await this.seasons.current(now);
     if (season) {
-      const next = opensAt(this.hours, now);
+      const next = opensAt(hours, now);
       return { season: next === null ? season : null, opensAt: next };
     }
     const planned = (await this.seasons.list()).find((s) => s.startsAt > now);
-    return { season: null, opensAt: planned ? (opensAt(this.hours, planned.startsAt) ?? planned.startsAt) : null };
+    return { season: null, opensAt: planned ? (opensAt(hours, planned.startsAt) ?? planned.startsAt) : null };
   }
 
   /** Why this player may not queue now, or null. */
@@ -68,7 +69,7 @@ export class Ranked {
       this.matches.rating(userId, season.id),
       this.matches.standing(userId),
     ]);
-    await this.queue.join({ userId, mu: rating.mu, sigma: rating.sigma, partners });
+    await this.queue.join({ userId, mu: rating.mu, sigma: rating.sigma, partners, patience: patience(this.host.play.fillSec) });
     return { ok: true };
   }
 

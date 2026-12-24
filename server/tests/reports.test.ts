@@ -86,6 +86,8 @@ it('keeps reports while GitHub is down, and sends each once', async () => {
   await Promise.all([reports.sendWaiting(later), new Reports(db, github).sendWaiting(later)]);
   await reports.sendWaiting(later + 86_400_000);
   expect(issues.map((i) => i.title)).toEqual(['Bug: first']);
+  expect(await reports.waiting()).toBe(0);
+  expect((await reports.list()).problems).toMatchObject([{ kind: 'bug', text: 'first', issue: expect.stringMatching(/\/issues\/1$/) }]);
 });
 
 it('keeps reports until a repository is set up', async () => {

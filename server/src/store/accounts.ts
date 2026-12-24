@@ -113,6 +113,7 @@ const bansKey = ({ method, subject }: Pick<LinkedMethod, 'method' | 'subject'>):
   pk: `BANNED#${keyedHash(`${method}:${subject}`)}`,
   sk: 'BANNED',
 });
+const WEEK_MS = 7 * 86_400_000;
 const later = (a = 0, b = 0): number | undefined => Math.max(a, b) || undefined;
 
 const DEFAULT_PREFERENCES: UserPreferences = {
@@ -255,14 +256,19 @@ export class Accounts {
     const today = dayName();
     let isFirstToday = false;
     let isNew = false;
+    /** The day they were new, on their second day. */
+    let firstDay: string | null = null;
     const profile = await update<Profile>(this.db, profileKey(userId), (p) => {
       if (!p || p.deleteAt !== undefined) return null;
       isFirstToday = p.visitDay !== today;
-      isNew = p.visitDay === undefined && dayName(p.createdAt) === today;
+      const born = dayName(p.createdAt);
+      isNew = p.visitDay === undefined && born === today;
+      firstDay = isFirstToday && p.visitDay === born && Date.now() - p.createdAt < WEEK_MS ? born : null;
       const isNamed = p.nameChosen || p.methods.length > 0;
       return seen({ ...p, visitDay: today, ...(!isNamed && guestName && { displayName: guestName }) });
     });
     if (profile && isFirstToday) void this.days.add({ visitors: 1, newPlayers: isNew ? 1 : 0 });
+    if (profile && firstDay) void this.days.add({ returned: 1 }, firstDay);
     return profile;
   }
 

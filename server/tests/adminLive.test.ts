@@ -1,6 +1,7 @@
 import type { AddressInfo } from 'node:net';
 import { FOREVER, PLAY_MODES, type AdminHealth, type LiveGame, type SiteNotice, type SiteState, type StaffRole } from '@kammelhom/engine';
 import { afterEach, expect, it, vi } from 'vitest';
+import { ErrorLog } from '../src/admin/errorLog.js';
 import { createKammelhomServer } from '../src/app.js';
 import { Sessions } from '../src/auth/sessions.js';
 import { config } from '../src/config.js';
@@ -71,7 +72,8 @@ async function twoServers() {
 }
 
 const ALL = [...PLAY_MODES];
-const calm: SiteState = { message: null, closed: [], words: [] };
+const usual: Pick<SiteState, 'play' | 'plans'> = { play: { rankedHours: null, turnSec: 15, fillSec: 15 }, plans: [] };
+const calm: SiteState = { message: null, closed: [], words: [], ...usual };
 const openTable = (c: Contestant, more: object = {}) =>
   ask<{ ok: boolean; roomId: string; code?: string }>(c.socket, 'room:join', { settings: { turnTimeoutSec: 30 }, ...more });
 const ctxOf = (rooms: RoomManager, roomId: string) => rooms.rooms.get(roomId)!;
@@ -346,7 +348,7 @@ it('saves a friendly game that everybody left, once, and none against computers 
 it('keeps the message and the words, checks them, and stays with the last ones when the database is away', async () => {
   const { a, b, db, player, staff } = await twoServers();
   const admin = await staff('admin');
-  const site: SiteState = { message: { ar: 'تحديث الليلة', en: 'Update tonight' }, closed: [], words: ['خروف', 'Banana'] };
+  const site: SiteState = { message: { ar: 'تحديث الليلة', en: 'Update tonight' }, closed: [], words: ['خروف', 'Banana'], ...usual };
   expect(await admin('PUT', '/site', site)).toEqual({ ok: true, site });
   await vi.waitFor(() => expect(b.rooms.site.notice.message).toEqual(site.message));
   expect((await admin('GET', '/log')).log.map((l: any) => l.action).sort()).toEqual(['message', 'words']);
@@ -377,6 +379,111 @@ it('keeps the message and the words, checks them, and stays with the last ones w
   vi.spyOn(db, 'get').mockRejectedValue(new Error('away'));
   await a.rooms.site.load();
   expect(a.rooms.site.notice.message?.en).toBe('x');
+});
+
+it('lets only the owner change how games play, for every server and new tables', async () => {
+  const { a, b, player, staff } = await twoServers();
+  const [owner, admin] = [await staff('owner'), await staff('admin')];
+  const hour = new Date(Date.now() + 3 * 3_600_000).getUTCHours();
+  const closed = { from: (hour + 2) % 24, to: (hour + 3) % 24 };
+  const play: SiteState['play'] = { rankedHours: closed, turnSec: 30, fillSec: 5 };
+  expect(await admin('PUT', '/site', { ...calm, play })).toMatchObject({ code: 'NOT_ALLOWED' });
+  // An older page leaves it out
+  expect(await admin('PUT', '/site', { message: null, closed: [], words: ['abcd'] })).toMatchObject({ ok: true, site: { play: usual.play } });
+  for (const wrong of [{ ...play, turnSec: 12 }, { ...play, fillSec: 0 }, { ...play, rankedHours: { from: 5, to: 5 } }, { ...play, rankedHours: { from: 5.5, to: 9 } }, {}]) {
+    expect(await owner('PUT', '/site', { ...calm, play: wrong })).toMatchObject({ code: 'INVALID' });
+  }
+  expect(await owner('PUT', '/site', { ...calm, play })).toMatchObject({ ok: true, site: { play } });
+  await vi.waitFor(() => expect(b.rooms.play).toEqual(play));
+  const p = await player(b, 'early');
+  const refusedAt = (await ask<{ code: string; retryAt: number }>(p.socket, 'queue:join', {}));
+  expect(refusedAt).toMatchObject({ code: 'RANKED_CLOSED' });
+  expect(new Date(refusedAt.retryAt + 3 * 3_600_000).getUTCHours()).toBe(closed.from);
+
+  expect(await ask(p.socket, 'quick:join', {})).toMatchObject({ ok: true });
+  // Alone, so computers come after at most five seconds
+  await vi.waitFor(() => expect([...a.rooms.rooms.values(), ...b.rooms.rooms.values()]).toHaveLength(1), { timeout: 8000 });
+  const [table] = [...a.rooms.rooms.values(), ...b.rooms.rooms.values()];
+  expect(table.state.settings.turnTimeoutSec).toBe(30);
+  await vi.waitFor(async () => {
+    const [today] = (await owner('GET', '/overview?days=1')).days;
+    expect(today.waits.quick[1]).toBe(1);
+    expect(today.waits.quick[0]).toBeLessThanOrEqual(7);
+  });
+}, 20_000);
+
+it('starts and ends what was planned by itself', async () => {
+  const { a, b, staff } = await twoServers();
+  const admin = await staff('admin');
+  const now = Date.now();
+  const update = { id: 'update-tonight', from: now + 3_600_000, until: now + 7_200_000, message: { ar: 'تحديث', en: 'Update' }, closed: ['ranked'] as const };
+  for (const wrong of [{ ...update, until: now }, { ...update, message: null, closed: [] }, { ...update, message: { ar: 'x', en: '' } }, { ...update, closed: ['all'] }, null]) {
+    expect(await admin('PUT', '/site', { ...calm, plans: [wrong] })).toMatchObject({ code: 'INVALID' });
+  }
+  expect(await admin('PUT', '/site', { ...calm, plans: [update] })).toMatchObject({ ok: true, site: { plans: [update] } });
+  await vi.waitFor(async () => expect((await b.rooms.site.read()).plans).toHaveLength(1));
+  expect(b.rooms.isPaused('ranked')).toBe(false);
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(update.from + 1000);
+  cleanups.push(() => clock.mockRestore());
+  for (const s of [a, b]) {
+    expect(s.rooms.isPaused('ranked')).toBe(true);
+    expect(s.rooms.isPaused('quick')).toBe(false);
+    expect(s.rooms.site.notice).toEqual({ message: { ar: 'تحديث', en: 'Update', until: update.until }, closed: ['ranked'] });
+  }
+  clock.mockReturnValue(update.until + 1000);
+  expect(a.rooms.site.notice).toEqual({ message: null, closed: [] });
+  clock.mockRestore();
+  expect((await admin('PUT', '/site', calm)).site.plans).toEqual([]);
+  expect((await admin('GET', '/log')).log.map((l: any) => [l.action, l.until])).toEqual([['plan', 0], ['plan', update.until]]);
+});
+
+it('collects what went wrong without private details, and what players sent', async () => {
+  const { a, db, staff } = await twoServers();
+  const tester = await staff('tester');
+  const errors = new ErrorLog(db);
+  for (const n of [1, 2]) errors.add(`[ranked] match ${n} failed for saad@mail.test`);
+  await errors.save();
+  errors.add('[ranked] match 3 failed for saad@mail.test');
+  await errors.save();
+  const [error, ...others] = (await tester('GET', '/errors')).errors;
+  expect(others).toEqual([]);
+  expect(error).toMatchObject({ count: 3, text: expect.stringContaining('[email]') });
+  expect(await tester('POST', `/errors/${error.id}/done`)).toEqual({ ok: true });
+  expect((await tester('GET', '/errors')).errors).toEqual([]);
+  expect(await (await staff('moderator'))('GET', '/problems')).toMatchObject({ code: 'NOT_ALLOWED' });
+  await fetch(`${a.url}/api/report`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: a.url },
+    body: JSON.stringify({ kind: 'bug', text: 'The cards are stuck', details: {} }),
+  });
+  expect((await tester('GET', '/problems')).problems).toMatchObject([{ kind: 'bug', text: 'The cards are stuck' }]);
+});
+
+it('posts on Discord for the owner only, and says when it cannot', async () => {
+  const before = { token: config.discordBotToken, channel: config.discordUpdatesChannel };
+  cleanups.push(() => Object.assign(config, { discordBotToken: before.token, discordUpdatesChannel: before.channel }));
+  Object.assign(config, { discordBotToken: 'token', discordUpdatesChannel: '77' });
+  const { staff } = await twoServers();
+  const real = globalThis.fetch;
+  const sent: { url: string; body: any }[] = [];
+  let status = 200;
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (!String(url).startsWith('https://discord.com')) return real(url, init);
+    sent.push({ url, body: JSON.parse(String(init?.body)) });
+    return Response.json({}, { status });
+  });
+  cleanups.push(() => vi.unstubAllGlobals());
+  const post = { ar: { title: 'بطولة', points: ['يوم الخميس'] }, en: { title: 'Cup', points: ['On Thursday @everyone'] } };
+  expect(await (await staff('admin'))('POST', '/discord', post)).toMatchObject({ code: 'NOT_ALLOWED' });
+  const owner = await staff('owner');
+  for (const wrong of [{}, { ar: post.ar }, { ...post, en: { title: 'x', points: [] } }]) expect(await owner('POST', '/discord', wrong)).toMatchObject({ code: 'INVALID' });
+  expect(await owner('POST', '/discord', post)).toEqual({ ok: true });
+  expect(sent).toMatchObject([{ url: 'https://discord.com/api/v10/channels/77/messages', body: { allowed_mentions: { parse: [] } } }]);
+  expect((await owner('GET', '/log')).log).toMatchObject([{ action: 'discord', text: 'بطولة' }]);
+  status = 403;
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  expect(await owner('POST', '/discord', post)).toMatchObject({ code: 'UNAVAILABLE' });
+  expect((await owner('GET', '/log')).log).toHaveLength(1);
 });
 
 it('shows how the servers are', async () => {

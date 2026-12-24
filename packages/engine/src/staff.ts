@@ -1,4 +1,4 @@
-import type { DayNumbers, League, MatchKind, Me, NewSeason, OnlineError, PlayedMatch, PlayerReportReason, Season, SignInMethod } from './online.js';
+import type { DayNumbers, League, MatchKind, Me, NewSeason, OnlineError, PlayedMatch, PlayerReportReason, ProblemReport, Season, SignInMethod } from './online.js';
 import type { ClientMatchView, DoubleLevel, GameMode, RoundOutcome, Seat, Suit, Team } from './types.js';
 
 /** What the admin page and the server say to each other, under /api/admin. Only with a staff sign-in. */
@@ -11,17 +11,18 @@ export const STAFF_RANKS: readonly StaffRole[] = ['tester', 'moderator', 'admin'
  * `punish`: decide reports. `players`: find anybody and act on them. `log`: everybody's actions, not only one's own.
  * `tools`: test tools, which exist only on the dev site.
  * `watch`: look at a running game as a spectator, unseen. `pastGames`: search finished ones.
+ * `settings`: how the game itself plays, and posts on Discord.
  * `ranks`: change ranked points and undo ranked matches.
  * `devSite`: turn the dev site on and off, from the real site.
  */
 export type StaffAction =
-  | 'overview' | 'health' | 'reports' | 'players' | 'games' | 'endGames' | 'seasons' | 'site' | 'log' | 'team' | 'tools' | 'devSite' | 'watch' | 'pastGames' | 'ranks';
+  | 'overview' | 'health' | 'reports' | 'players' | 'games' | 'endGames' | 'seasons' | 'site' | 'log' | 'team' | 'tools' | 'devSite' | 'watch' | 'pastGames' | 'ranks' | 'settings';
 
 const ADMIN: readonly StaffAction[] = [
   'overview', 'health', 'reports', 'players', 'games', 'endGames', 'seasons', 'site', 'log', 'tools', 'watch', 'pastGames',
 ];
 const ALLOWED: Record<StaffRole, readonly StaffAction[]> = {
-  owner: [...ADMIN, 'team', 'devSite', 'ranks'],
+  owner: [...ADMIN, 'team', 'devSite', 'ranks', 'settings'],
   admin: ADMIN,
   moderator: ['overview', 'reports', 'games', 'watch'],
   tester: ['overview', 'health', 'tools'],
@@ -238,7 +239,24 @@ export interface SiteState {
   closed: PlayMode[];
   /** More bad words, besides those in the code. */
   words: string[];
+  /** Only the owner changes it. Counts for new matches and searches. Left out of a PUT, it stays. */
+  play: PlaySettings;
+  /** What comes and goes by itself. Left out of a PUT, they stay. */
+  plans: SitePlan[];
 }
+export interface PlaySettings {
+  /** When ranked is open, whole hours in Riyadh. `to` can be the next morning. Null: always. */
+  rankedHours: { from: number; to: number } | null;
+  /** Seconds for a turn in ranked and quick play. */
+  turnSec: (typeof TURN_SECONDS)[number];
+  /** The longest anybody waits for people before computers take the empty seats, in seconds. */
+  fillSec: (typeof FILL_SECONDS)[number];
+}
+export const TURN_SECONDS = [10, 15, 30] as const;
+export const FILL_SECONDS = [5, 10, 15, 30, 60] as const;
+/** From `from` to `until`: a message, a pause, or both. Its message goes before the usual one. */
+export interface SitePlan { id: string; from: number; until: number; message: Pick<SiteMessage, 'ar' | 'en'> | null; closed: PlayMode[] }
+export const MOST_PLANS = 10;
 /** `friends`: tables with a code, also those of leagues. */
 export type PlayMode = 'quick' | 'ranked' | 'friends';
 export const PLAY_MODES: readonly PlayMode[] = ['quick', 'ranked', 'friends'];
@@ -246,6 +264,14 @@ export const PLAY_MODES: readonly PlayMode[] = ['quick', 'ranked', 'friends'];
 export interface SiteMessage { ar: string; en: string; until?: number }
 /** Server to client: `site:notice`, after connecting and when it changes. */
 export interface SiteNotice { message: SiteMessage | null; closed: PlayMode[] }
+
+/** GET /admin/discord { canPost }   POST /admin/discord DiscordPost { ok }  in the updates room. NOT_CONFIGURED on a site without it */
+export interface DiscordPost { ar: { title: string; points: string[] }; en: { title: string; points: string[] } }
+
+/** GET /admin/errors { errors }  what went wrong on the servers in the last 14 days   POST /admin/errors/:id/done { ok } */
+export interface ServerError { id: string; text: string; count: number; firstAt: number; lastAt: number; release: string }
+/** GET /admin/problems?after= { problems, next? }  what players sent, newest first. `issue`: where it is on GitHub */
+export interface SentProblem { id: string; at: number; kind: ProblemReport['kind']; text: string; error?: string; version: string; device: string; count?: number; issue?: string }
 
 /** GET /admin/health */
 export interface AdminHealth {
@@ -314,4 +340,4 @@ export interface AdminLogLine {
   /** The finished game it was about. */
   game?: string;
 }
-export type LogAction = AdminAction['action'] | 'nothing' | 'undo' | 'role' | 'season' | 'message' | 'pause' | 'words' | 'say' | 'endGame' | 'tool' | 'devSite' | 'watch' | 'undoMatch';
+export type LogAction = AdminAction['action'] | 'nothing' | 'undo' | 'role' | 'season' | 'message' | 'pause' | 'words' | 'say' | 'endGame' | 'tool' | 'devSite' | 'watch' | 'undoMatch' | 'play' | 'plan' | 'discord';

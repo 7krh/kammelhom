@@ -25,7 +25,7 @@ export function opensAt(hours: Hours | null, now: number): number | null {
   const midnight = riyadhDay(now) * DAY - RIYADH;
   const hour = (now - midnight) / HOUR;
   const { from, to } = hours;
-  const open = from < to ? hour >= from && hour < to : hour >= from || hour < to;
-  if (open) return null;
+  const isOpen = from < to ? hour >= from && hour < to : hour >= from || hour < to;
+  if (isOpen) return null;
   return midnight + from * HOUR + (hour < from ? 0 : DAY);
 }

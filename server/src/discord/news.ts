@@ -11,7 +11,7 @@ type Posted = Item & { ids: string[] };
 /** Reads from the right wherever Discord puts it, also with numbers and Latin words inside. */
 const rtl = (text: string): string => `\u200F\u2067${text}\u2069`;
 
-export function updateMessage({ ar, en }: UpdateNote): object {
+export function updateMessage({ ar, en }: Pick<UpdateNote, 'ar' | 'en'>): object {
   const site = config.publicUrl.startsWith('https://') ? config.publicUrl : null;
   return {
     embeds: [

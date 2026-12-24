@@ -5,7 +5,7 @@ import { dayAndTime, playerName } from '../../online/text';
 import { t } from '../../i18n';
 import { Empty, Failed, KIND_NAMES, Loading, More, Page, Problem, QUIET, ROLE_NAMES, RoleMark, Row, useStaff } from '../ui';
 import { href } from '../route';
-import { MODE_NAMES } from './Site';
+import { MODE_NAMES } from './modes';
 import '../english/sections';
 
 const ACTIONS: Record<LogAction, string> = {
@@ -35,6 +35,9 @@ const ACTIONS: Record<LogAction, string> = {
   points: 'تعديل نقاط',
   resetRank: 'تصفير رتب',
   undoMatch: 'إلغاء صكات تنافسية',
+  play: 'طريقة اللعب',
+  plan: 'أشياء مجدولة',
+  discord: 'منشورات ديسكورد',
   endGame: 'إنهاء جلسات',
   tool: 'أدوات التجربة',
 };
@@ -95,6 +98,12 @@ function sentence({ action, by, about, until = 0, oldName, text, role, points }:
       return t('{0} غيّر نقاط {1} من {2} إلى {3}', who, whom, points?.[0] ?? 0, points?.[1] ?? 0);
     case 'resetRank':
       return t('{0} صفّر رتبة {1}', who, whom);
+    case 'play':
+      return t('{0} غيّر طريقة اللعب', who);
+    case 'plan':
+      return until ? t('{0} جدول شيء', who) : t('{0} شال شيء من الجدول', who);
+    case 'discord':
+      return t('{0} نزّل منشور في ديسكورد', who);
     case 'undoMatch':
       return t('{0} ألغى نتيجة صكة تنافسية', who);
     case 'watch':
@@ -112,6 +121,7 @@ function sentence({ action, by, about, until = 0, oldName, text, role, points }:
 function textOf({ action, text = '' }: AdminLogLine): string {
   if (action === 'devSite') return '';
   if (action === 'endGame' || action === 'watch') return t(KIND_NAMES[text as MatchKind]);
+  if (action === 'plan') return text.split('\n').map((l) => (l in MODE_NAMES ? t(MODE_NAMES[l as PlayMode]) : l)).join('\n');
   return action === 'pause' ? t(MODE_NAMES[text as PlayMode] ?? text) : text;
 }
 

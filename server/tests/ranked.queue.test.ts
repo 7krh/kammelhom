@@ -25,7 +25,7 @@ function setup() {
     const sockets = users.map((id) => ({
       id, connected: true, data: { user: { id } }, emit: (event: string, data: unknown) => heard.push([id, event, data]),
     })) as unknown as Connection[];
-    const queue = new Queue(store, matches, { localPlayers: () => sockets, queueChanged: () => {}, openRankedTable: open, isPaused: () => false }, async () => true);
+    const queue = new Queue(store, matches, { localPlayers: () => sockets, queueChanged: () => {}, openRankedTable: open, isPaused: () => false, countWaits: () => {} }, async () => true);
     queues.push(queue);
     const last = (event: string) => heard.filter((h) => h[1] === event);
     return { queue, last };

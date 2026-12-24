@@ -170,6 +170,7 @@ it('gives nobody back from a table that moved to another server', async () => {
     const tables = new SharedTables(store, name, 200, () => {});
     const host = {
       rooms,
+      play: { rankedHours: null, turnSec: 15, fillSec: 15 },
       addRoom: (ctx: RoomContext) => rooms.set(ctx.state.roomId, ctx),
       adopt: (ctx: RoomContext) => rooms.set(ctx.state.roomId, ctx),
       dismiss: vi.fn(),

@@ -1,4 +1,4 @@
-import type { OnlineFailure, PlayMode } from '@kammelhom/engine';
+import type { OnlineFailure, PlayMode, PlaySettings } from '@kammelhom/engine';
 import { isBanned, userOf } from '../auth/sessions.js';
 import type { Connection } from '../net/connection.js';
 import type { JoinResult } from '../rooms/cluster.js';
@@ -24,6 +24,7 @@ import {
   type QuickStart,
   type QuickState,
 } from './quickState.js';
+import { patience } from './queueState.js';
 import type { Ranked } from './ranked.js';
 import type { Skill } from './rating.js';
 import { SharedQueue } from './sharedQueue.js';
@@ -38,6 +39,8 @@ export interface QuickHost {
   quickSkill(userId: string): Promise<Skill | undefined>;
   dropQuickTable(roomId: string): void;
   isAt(socket: Connection, roomId: string): boolean;
+  readonly play: PlaySettings;
+  countWaits(mode: 'ranked' | 'quick', ms: number[]): void;
   /** No new matches between people. */
   isPaused(mode: PlayMode): boolean;
   tellUser(userId: string, event: string, data: unknown): void;
@@ -78,7 +81,7 @@ export class Quick extends SharedQueue<QuickState> {
     await this.change((q) => {
       // Pressed twice, and the first one already led to a table
       if (q.starts.some((s) => s.player.socketId === socket.id && this.isOnTheWay(socket, s))) return;
-      joinQuick(q, { userId, playerName, since: now, seenAt: now, socketId: socket.id, skill, patience: (1 + 2 * Math.random()) / 3 });
+      joinQuick(q, { userId, playerName, since: now, seenAt: now, socketId: socket.id, skill, patience: patience(this.host.play.fillSec) });
     });
     // Joined ranked on another page at the same moment. Ranked does the reverse, so one of the two sees it
     if (await this.ranked.isQueued(userId)) {
@@ -117,7 +120,8 @@ export class Quick extends SharedQueue<QuickState> {
 
   /** Matches of this server with a seat for one more player. */
   async offerSeats(tables: OpenTable[]): Promise<void> {
-    await this.change((q) => joinRunning(q, tables, Date.now()));
+    const waited = await this.change((q) => joinRunning(q, tables, Date.now()));
+    if (waited !== null) this.host.countWaits('quick', [waited]);
   }
 
   /** The strength of a player this table was found for, or null for anyone else. */
@@ -138,6 +142,7 @@ export class Quick extends SharedQueue<QuickState> {
       const next = JSON.stringify(q);
       // Somebody else changed it: their news come with the next look
       if (next !== text && !(await this.save(next, version))) return;
+      if (made.length > 0) this.host.countWaits('quick', made.flatMap((o) => o.players.map((p) => now - p.since)));
       for (const userId of ended) this.host.tellUser(userId, 'queue:ended', { reason: 'paused' });
       for (const o of q.opening) if (made.includes(o) || now - o.at > OPEN_ALONE_MS) void this.open(o);
     }

@@ -5,6 +5,7 @@ import { useApi } from '../../online/api';
 import { count, span } from '../../online/text';
 import { t } from '../../i18n';
 import { DevSwitch } from './DevSwitch';
+import { PlayerProblems, ServerErrors } from './Problems';
 import { Card, Failed, Loading, Page, QUIET, Row, Tile, useEvery, useStaff } from '../ui';
 
 const answered = (ms: number | null) => (ms === null ? t('ما ردّت') : <bdi dir="ltr">{Math.round(ms)} ms</bdi>);
@@ -52,6 +53,10 @@ const Health: React.FC = () => {
               ))}
             </ul>
           </Card>
+          <div className="grid lg:grid-cols-2 gap-3 lg:gap-4 items-start">
+            <ServerErrors />
+            <PlayerProblems />
+          </div>
         </>
       )}
     </Page>

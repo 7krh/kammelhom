@@ -3,6 +3,7 @@ import type { AdminHealth } from '@kammelhom/engine';
 import { handle } from '../auth/http.js';
 import type { Reports } from '../reports/reports.js';
 import type { RoomManager } from '../rooms/RoomManager.js';
+import { ErrorLog } from './errorLog.js';
 import { may } from './gate.js';
 
 const TIMEOUT_MS = 2000;
@@ -36,6 +37,19 @@ export function healthRoutes(rooms: RoomManager, reports: Reports): Router {
       queues: { ranked, quick },
       waitingProblems: waiting?.answer ?? 0,
     } satisfies AdminHealth & { ok: true });
+  }));
+
+  const errors = new ErrorLog(rooms.db);
+  router.get('/errors', may('health'), handle(async (_req, res) => {
+    res.json({ ok: true, errors: await errors.list() });
+  }));
+  router.post('/errors/:id/done', may('health'), handle(async (req, res) => {
+    await errors.forget(String(req.params.id));
+    res.json({ ok: true });
+  }));
+
+  router.get('/problems', may('health'), handle(async (req, res) => {
+    res.json({ ok: true, ...(await reports.list(typeof req.query.after === 'string' ? req.query.after : undefined)) });
   }));
 
   return router;

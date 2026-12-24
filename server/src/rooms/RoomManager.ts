@@ -8,6 +8,7 @@ import {
   teamOf,
   type AdminHealth,
   type PlayMode,
+  type PlaySettings,
   type Seat,
   type SeatPlayer,
 } from '@kammelhom/engine';
@@ -222,6 +223,14 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
 
   isPaused(mode: PlayMode): boolean {
     return this.site.isClosed(mode);
+  }
+
+  get play(): PlaySettings {
+    return this.site.play;
+  }
+
+  countWaits(mode: 'ranked' | 'quick', ms: number[]): void {
+    void this.accounts.days.add({ waits: { mode, ms } });
   }
 
   private showSite(): void {

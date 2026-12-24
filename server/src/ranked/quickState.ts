@@ -22,7 +22,7 @@ export interface QuickEntry {
   /** The page that gets the seat: the last one that asked or was opened. */
   socketId: string;
   skill?: Skill;
-  /** How much of `QUICK.fillMs` this player waits for people, from a third to all of it. */
+  /** How long this player waits for people, as a part of `QUICK.fillMs`. See `patience`. */
   patience?: number;
 }
 
@@ -177,17 +177,19 @@ export function advanceQuick(q: QuickState, now: number, here: { userId: string;
 /**
  * Sends whoever searches alone to the running match nearest to their strength. Several players get a new table
  * together, and so does one who waited long enough. If the seat is taken by then, they wait again.
+ * Returns how long they had waited.
  */
-export function joinRunning(q: QuickState, tables: OpenTable[], now: number): void {
+export function joinRunning(q: QuickState, tables: OpenTable[], now: number): number | null {
   const [player, ...others] = readyIn(q, now);
-  if (!player || others.length > 0 || now - player.since < QUICK.aloneMs || isLate(player, now)) return;
+  if (!player || others.length > 0 || now - player.since < QUICK.aloneMs || isLate(player, now)) return null;
   const gap = (t: OpenTable) => Math.abs(t.mu - skillOf(player).mu);
   const [table] = tables
     .filter((t) => !t.closedTo.includes(player.userId) && gap(t) <= rangeOf(player, now))
     .sort((a, b) => gap(a) - gap(b));
-  if (!table) return;
+  if (!table) return null;
   q.waiting = q.waiting.filter((p) => p !== player);
   q.starts.push({ id: randomUUID(), roomId: table.roomId, at: now, player });
+  return now - player.since;
 }
 
 /** The table exists: its players may sit down. False if it was given up in the meantime. */

@@ -12,7 +12,6 @@ addEnglish({
   'من الحين إلى نهاية الجولة، وبعدها يرجع اللعب لك.': 'From now to the end of the round. Then you play again.',
   'خله يلعب': 'Let it play',
   'غيّر النقاط': 'Change the score',
-  'غيّرها': 'Change it',
   'أنهِ الصكة': 'End the match',
   'تنتهي الحين وتطلع شاشة النتيجة. تنحسب في فوزك وخسارتك.': 'It ends now and shows the result. It counts in your wins and losses.',
   'نفوز': 'We win',

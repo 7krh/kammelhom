@@ -48,6 +48,12 @@ export interface DayNumbers {
   players: number;
   started: Partial<Record<MatchKind, number>>;
   finished: number;
+  /** Matches that began in each hour of the day in Riyadh, by "0" to "23". */
+  hours: Record<string, number>;
+  /** How long people waited for a table: seconds together, and how many people. */
+  waits: Partial<Record<'ranked' | 'quick', [seconds: number, people: number]>>;
+  /** How many of `newPlayers` came again on another day within a week. */
+  returned: number;
 }
 
 /** `GET /config`: what the game asks before it knows who is playing. */

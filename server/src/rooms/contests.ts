@@ -7,6 +7,7 @@ import {
   type Seat,
   type SeatPlayer,
   type Team,
+  type PlaySettings,
 } from '@kammelhom/engine';
 import { config } from '../config.js';
 import type { Leagues } from '../leagues/leagues.js';
@@ -33,6 +34,7 @@ export interface LeagueTable {
 
 /** What this needs from the rooms of the server. */
 export interface ContestHost {
+  readonly play: PlaySettings;
   readonly rooms: ReadonlyMap<string, RoomContext>;
   readonly turns: RoomTurns;
   addRoom(ctx: RoomContext): void;
@@ -120,7 +122,7 @@ export class Contests {
     };
     const state = createMatchState(roomId, { 0: player(0), 1: player(1), 2: player(2), 3: player(3) }, {
       ruleMode: config.rankedRules,
-      turnTimeoutSec: 15,
+      turnTimeoutSec: this.host.play.turnSec,
       targetScore: 152,
       enableDeckCut: false,
     });

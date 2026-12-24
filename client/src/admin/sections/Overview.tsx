@@ -4,6 +4,7 @@ import { useApi } from '../../online/api';
 import { t } from '../../i18n';
 import { Card, Empty, Failed, KIND_NAMES, Loading, Page, Tile, useEvery, useStaff } from '../ui';
 import { DayChart, dayName, type Series } from '../charts';
+import { HoursChart } from '../HoursChart';
 import { playerList } from '../playerList';
 import { href } from '../route';
 
@@ -35,6 +36,29 @@ const Today: React.FC<{ days: DayNumbers[] }> = ({ days }) => {
         ))}
       </div>
     </section>
+  );
+};
+
+const Habits: React.FC<{ days: DayNumbers[] }> = ({ days }) => {
+  const week = days.slice(-7);
+  const wait = (mode: 'ranked' | 'quick') => {
+    const all = week.map((d) => d.waits[mode] ?? [0, 0]);
+    const people = all.reduce((n, [, p]) => n + p, 0);
+    return people > 0 ? t('{0}ث', Math.round(all.reduce((n, [s]) => n + s, 0) / people)) : '-';
+  };
+  // Not today, and no days from before this was counted
+  const known = days.slice(0, -1).filter((d) => Object.keys(d.hours).length > 0);
+  const [fresh, back] = [known.reduce((n, d) => n + d.newPlayers, 0), known.reduce((n, d) => n + d.returned, 0)];
+  return (
+    <div className="grid lg:grid-cols-2 gap-3 lg:gap-4 items-start">
+      <HoursChart days={days} />
+      <div className="grid grid-cols-2 gap-2.5">
+        <Tile label={t('انتظار التنافسي')} value={wait('ranked')} note={t('المتوسط، آخر 7 أيام')} />
+        <Tile label={t('انتظار اللعب السريع')} value={wait('quick')} note={t('المتوسط، آخر 7 أيام')} />
+        <Tile label={t('جدد ورجعوا')} value={fresh > 0 ? `${Math.round((100 * back) / fresh)}%` : '-'} note={t('{0} من {1}، رجعوا في يوم ثاني خلال أسبوع', back, fresh)} />
+        <Tile label={t('زوار مو جدد اليوم')} value={Math.max(0, days[days.length - 1].visitors - days[days.length - 1].newPlayers)} note={t('لعبوا أو دخلوا قبل')} />
+      </div>
+    </div>
   );
 };
 
@@ -106,6 +130,7 @@ const Overview: React.FC = () => {
           ) : (
             <>
               <Today days={data.days} />
+              <Habits days={data.days} />
               <Charts days={data.days} />
             </>
           )}

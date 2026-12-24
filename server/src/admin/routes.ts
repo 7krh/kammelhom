@@ -17,6 +17,7 @@ import { playerRoutes } from './players.js';
 import { reportRoutes } from './reports.js';
 import { seasonRoutes } from './seasons.js';
 import { siteRoutes } from './site.js';
+import { discordRoutes } from './discord.js';
 import { devSiteRoutes } from './devSite.js';
 import { pastGameRoutes } from './pastGames.js';
 import { teamRoutes } from './team.js';
@@ -76,6 +77,7 @@ export function createAdminRouter({ db, accounts, rooms, reports, live, log }: A
   router.use(pastGameRoutes(accounts, rooms.games, matches, log));
   router.use(siteRoutes(rooms.site, log));
   router.use(healthRoutes(rooms, reports));
+  router.use(discordRoutes(db, log));
   if (config.devSite) router.use(devSiteRoutes(log));
   if (config.developersOnly) router.use(toolRoutes(rooms, log));
 

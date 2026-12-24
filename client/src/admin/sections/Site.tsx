@@ -1,21 +1,17 @@
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
-import { PLAY_MODES, type PlayMode, type SiteState } from '@kammelhom/engine';
-import { api, useApi, type Answer } from '../../online/api';
+import { PLAY_MODES, type PlayMode } from '@kammelhom/engine';
+import { useApi } from '../../online/api';
 import { dayAndTime, explain } from '../../online/text';
 import { t } from '../../i18n';
-import { Button, Card, Choices, ConfirmBox, Failed, Field, Loading, Page, Problem, QUIET, showDone, showUndo, useAction } from '../ui';
-
-type Saved = { site: SiteState };
-/** Changes one part, and keeps what somebody else changed in the others meanwhile. */
-type Change = (site: SiteState) => Partial<SiteState>;
-async function put(change: Change): Promise<Answer<Saved>> {
-  const now = await api<Saved>('GET', '/admin/site');
-  return now.ok ? api<Saved>('PUT', '/admin/site', { ...now.site, ...change(now.site) }) : now;
-}
+import { Button, Card, Choices, ConfirmBox, Failed, Field, Loading, Page, Problem, QUIET, showDone, showUndo, useAction, useStaff } from '../ui';
+import { putSite, type Change, type PartProps, type SavedSite } from '../siteState';
+import { DiscordPost } from './DiscordPost';
+import { MODE_NAMES } from './modes';
+import { Plans } from './Plans';
+import { PlayRules } from './PlayRules';
 
 const HOUR = 3_600_000;
-type PartProps = { site: SiteState; onSaved: () => void };
 
 const Message: React.FC<PartProps> = ({ site, onSaved }) => {
   const [ar, setAr] = useState(site.message?.ar ?? '');
@@ -58,7 +54,7 @@ const Message: React.FC<PartProps> = ({ site, onSaved }) => {
         <ConfirmBox
           title={asking === 'show' ? t('تعرض الرسالة؟') : t('تشيل الرسالة؟')}
           verb={asking === 'show' ? t('اعرضها للكل') : t('شيل الرسالة')}
-          request={() => put(() => ({ message: asking === 'show' ? { ...message, ...(hours > 0 && { until: Date.now() + hours * HOUR }) } : null }))}
+          request={() => putSite(() => ({ message: asking === 'show' ? { ...message, ...(hours > 0 && { until: Date.now() + hours * HOUR }) } : null }))}
           onDone={() => {
             if (asking === 'remove') {
               setAr('');
@@ -85,8 +81,6 @@ const Message: React.FC<PartProps> = ({ site, onSaved }) => {
   );
 };
 
-export const MODE_NAMES: Record<PlayMode, string> = { quick: 'لعب سريع', ranked: 'تنافسي', friends: 'جلسات مفتوحة ودوريات' };
-
 const Pause: React.FC<PartProps> = ({ site, onSaved }) => {
   const [asking, setAsking] = useState<PlayMode | null>(null);
   const isClosed = (mode: PlayMode) => site.closed.includes(mode);
@@ -109,7 +103,7 @@ const Pause: React.FC<PartProps> = ({ site, onSaved }) => {
         <ConfirmBox
           title={isClosed(asking) ? t('ترجّع: {0}؟', name!) : t('توقّف: {0}؟', name!)}
           verb={isClosed(asking) ? t('رجّعه') : t('وقّفه')}
-          request={() => put(({ closed }) => ({ closed: isClosed(asking) ? closed.filter((m) => m !== asking) : [...new Set([...closed, asking])] }))}
+          request={() => putSite(({ closed }) => ({ closed: isClosed(asking) ? closed.filter((m) => m !== asking) : [...new Set([...closed, asking])] }))}
           onDone={() => {
             setAsking(null);
             showDone(isClosed(asking) ? t('رجع: {0}', name!) : t('وقف: {0}', name!));
@@ -130,14 +124,14 @@ const Words: React.FC<PartProps> = ({ site, onSaved }) => {
   const [typed, setTyped] = useState('');
   const { busy, error, run } = useAction();
   const save = async (change: Change) => {
-    const answer = await run(put(change));
+    const answer = await run(putSite(change));
     if (answer) onSaved();
     return answer;
   };
   const remove = async (word: string) => {
     if (await save((now) => ({ words: now.words.filter((w) => w !== word) }))) {
       showUndo(t('انشالت «{0}»', word), async () => {
-        const answer = await put(adding([word]));
+        const answer = await putSite(adding([word]));
         if (answer.ok) onSaved();
         else showDone(explain(answer));
       });
@@ -183,7 +177,8 @@ const Words: React.FC<PartProps> = ({ site, onSaved }) => {
 };
 
 const Site: React.FC = () => {
-  const { data, error, reload } = useApi<Saved>('/admin/site');
+  const { data, error, reload } = useApi<SavedSite>('/admin/site');
+  const { can } = useStaff();
   const part = data && { site: data.site, onSaved: () => void reload() };
   return (
     <Page title={t('الموقع')} onRefresh={reload}>
@@ -193,7 +188,11 @@ const Site: React.FC = () => {
         <div className="grid lg:grid-cols-2 gap-3 lg:gap-4 items-start">
           <Message {...part} />
           <Pause {...part} />
+          <Plans {...part} />
+          {/* Starts again from what was saved */}
+          <PlayRules key={JSON.stringify(part.site.play)} {...part} />
           <Words {...part} />
+          {can('settings') && <DiscordPost />}
         </div>
       )}
     </Page>

@@ -20,7 +20,7 @@ export interface QueueState {
 export interface Entry extends Waiting {
   /** When a server last saw the player connected. */
   seenAt: number;
-  /** How much of `QUEUE.fillMs` this player waits for people, from a third to all of it. */
+  /** How long this player waits for people, as a part of `QUEUE.fillMs`. See `patience`. */
   patience?: number;
 }
 
@@ -53,6 +53,9 @@ export const QUEUE = {
   startWithinMs: 20_000,
   noticeMs: 20_000,
 };
+
+/** From a third to all of what staff set, so computers do not come at the same moment for everybody. */
+export const patience = (fillSec: number): number => (((1 + 2 * Math.random()) / 3) * fillSec * 1000) / RANKED_FILL_MS;
 
 export const emptyQueue = (): QueueState => ({ waiting: [], offers: [], notices: [], matchAt: 0 });
 

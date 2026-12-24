@@ -1,4 +1,4 @@
-import { createMatchState, partnerOf, type Seat, type SeatPlayer } from '@kammelhom/engine';
+import { createMatchState, partnerOf, type Seat, type SeatPlayer, type PlaySettings } from '@kammelhom/engine';
 import { config } from '../config.js';
 import type { Quick } from '../ranked/quick.js';
 import { QUICK } from '../ranked/quickState.js';
@@ -10,6 +10,7 @@ import type { RoomContext } from './types.js';
 
 /** What this needs from the rooms of the server. */
 export interface QuickTableHost {
+  readonly play: PlaySettings;
   readonly rooms: ReadonlyMap<string, RoomContext>;
   addRoom(ctx: RoomContext): void;
   adopt(ctx: RoomContext): void;
@@ -84,7 +85,7 @@ export class QuickTables {
     }
     const state = createMatchState(roomId, players, {
       ruleMode: 'qayd',
-      turnTimeoutSec: 15,
+      turnTimeoutSec: this.host.play.turnSec,
       targetScore: 152,
       enableDeckCut: false,
     });
