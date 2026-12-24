@@ -1,13 +1,16 @@
-import React, { useState } from 'react';
-import { Download, FlaskConical, LogOut, Trash2 } from 'lucide-react';
+import React, { Suspense, useState } from 'react';
+import { Download, FlaskConical, LogOut, ShieldCheck, Trash2 } from 'lucide-react';
 import type { Me, SignInMethod } from '@kammelhom/engine';
 import { api } from '../../online/api';
 import { openDevSite } from '../../online/devSite';
 import { explain } from '../../online/text';
 import { t } from '../../i18n';
+import { lazy } from '../../lazy';
 import { ConfirmDialog, LABEL, Problem, useAction } from '../lobby/OnlineParts';
 import { ChangePassword } from './Password';
 import { METHOD_NAMES, MethodMark, SignInMethods } from './SignIn';
+
+const AdminPanel = lazy(() => import('../admin/AdminPanel'));
 
 interface AccountPanelProps {
   me: Me;
@@ -27,6 +30,7 @@ const AccountPanel: React.FC<AccountPanelProps> = ({ me, inDiscord, onChanged })
   const [name, setName] = useState(me.name);
   const [question, setQuestion] = useState<Question | null>(null);
   const [changing, setChanging] = useState(false);
+  const [managing, setManaging] = useState(false);
   const naming = useAction();
   const other = useAction();
   const dev = useAction();
@@ -170,6 +174,18 @@ const AccountPanel: React.FC<AccountPanelProps> = ({ me, inDiscord, onChanged })
         </section>
       )}
 
+      {me.admin && (
+        <button
+          type="button"
+          data-testid="account-admin"
+          onClick={() => setManaging(true)}
+          className="btn-go h-12 px-4 rounded-xl text-base font-bold flex items-center justify-center gap-2.5 cursor-pointer"
+        >
+          <ShieldCheck className="w-5 h-5" />
+          {t('لوحة الإدارة')}
+        </button>
+      )}
+
       {me.canOpenDev && (
         <section className="flex flex-col gap-2.5">
           <button
@@ -217,6 +233,7 @@ const AccountPanel: React.FC<AccountPanelProps> = ({ me, inDiscord, onChanged })
         <Problem error={other.error} />
       </section>
 
+      <Suspense>{managing && <AdminPanel onClose={() => setManaging(false)} />}</Suspense>
       {changing && (
         <ChangePassword
           username={me.methods.find((m) => m.method === 'password')?.label ?? ''}

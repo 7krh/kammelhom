@@ -9,7 +9,7 @@ import {
   type Seat,
   type SeatPlayer,
 } from '@kammelhom/engine';
-import { userOf } from '../auth/sessions.js';
+import { isBanned, isMuted, userOf } from '../auth/sessions.js';
 import { config } from '../config.js';
 import type { Leagues } from '../leagues/leagues.js';
 import { MemoryBus } from '../net/bus.js';
@@ -26,7 +26,7 @@ import type { Db } from '../store/db.js';
 import { MemoryQueueStore } from '../store/queueStore.js';
 import { MemoryTableStore } from '../store/tableStore.js';
 import type { SharedLink } from '../store/valkey.js';
-import { Cluster, type ClusterHost, type JoinResult } from './cluster.js';
+import { Cluster, type ClusterHost, type Counts, type JoinResult } from './cluster.js';
 import {
   cameBack,
   dropped,
@@ -155,7 +155,7 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
     const listen = createListener(
       socket,
       this.limits,
-      (event, raw, ack) => !ANSWERED_HERE.has(event) && this.cluster.relay(socket, event, raw, ack)
+      (event, raw, ack) => !this.isAnsweredHere(event, socket) && this.cluster.relay(socket, event, raw, ack)
     );
     registerLobbyHandlers(listen, socket, this);
     registerGameHandlers(listen, socket, this);
@@ -168,7 +168,22 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
     });
   }
 
+  /** Mutes are known here first. */
+  private isAnsweredHere(event: string, socket: Connection): boolean {
+    return ANSWERED_HERE.has(event) || (event === 'chat:send' && isMuted(userOf(socket)));
+  }
+
   // --- Lookups ---
+
+  localCounts(): Counts {
+    const people = this.localPlayers().map((s) => userOf(s).id);
+    return { people: new Set(people).size, tables: this.rooms.size };
+  }
+
+  /** On all servers. */
+  counts(): Counts {
+    return [this.localCounts(), ...this.cluster.otherCounts()].reduce((a, b) => ({ people: a.people + b.people, tables: a.tables + b.tables }));
+  }
 
   getPublicRooms(): PublicRoomSummary[] {
     const elsewhere = this.cluster.otherRooms().filter((r) => !this.rooms.has(r.roomId));
@@ -365,6 +380,11 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
       const active = this.findActiveRoomForUser(userOf(socket).id);
       if (active && isRankedRoom(active) && active !== asked.roomId) {
         ack({ ok: false, code: 'IN_MATCH', error: 'لديك مباراة مصنفة لم تنته بعد' });
+        return;
+      }
+      // Against the computer they may still play, and finish what they began
+      if (isBanned(userOf(socket)) && !(asked.soloBots && !asked.roomId) && !(active && active === asked.roomId)) {
+        ack({ ok: false, code: 'BANNED', error: 'حسابك موقوف عن اللعب مع الناس' });
         return;
       }
       // Friendly tables go on without the database, only with default settings

@@ -12,6 +12,9 @@ export interface SessionUser {
   name?: string;
   avatarUrl?: string;
   admin: boolean;
+  /** Set by an admin: no table with other people, or no chat, before this time. */
+  bannedUntil?: number;
+  mutedUntil?: number;
 }
 
 interface SessionItem extends Item {
@@ -52,6 +55,13 @@ const sessionKey = (hash: string): Key => ({ pk: `SESSION#${hash}`, sk: 'SESSION
 export const isSignedIn = (profile: Profile | null, startedAt: number): profile is Profile =>
   profile !== null && profile.deleteAt === undefined && startedAt > (profile.signedOutAt ?? 0);
 
+/** `ADMIN_USER_IDS` holds ids of accounts here or on Discord. */
+export const isAdmin = ({ userId, methods }: Profile): boolean =>
+  config.adminUserIds.has(userId) || methods.some((m) => m.method === 'discord' && config.adminUserIds.has(m.subject));
+
+export const isBanned = (user: SessionUser): boolean => (user.bannedUntil ?? 0) > Date.now();
+export const isMuted = (user: SessionUser): boolean => (user.mutedUntil ?? 0) > Date.now();
+
 export function sessionUser(profile: Profile, method?: SignInMethod): SessionUser {
   const isMember = profile.methods.length > 0;
   return {
@@ -60,7 +70,9 @@ export function sessionUser(profile: Profile, method?: SignInMethod): SessionUse
     name: isMember || profile.nameChosen ? profile.displayName : undefined,
     avatarUrl: profile.avatarUrl,
     // A mailbox or a password alone is not enough to run the game
-    admin: isMember && (method === 'discord' || method === 'google') && config.adminUserIds.has(profile.userId),
+    admin: isMember && (method === 'discord' || method === 'google') && isAdmin(profile),
+    bannedUntil: profile.bannedUntil,
+    mutedUntil: profile.mutedUntil,
   };
 }
 

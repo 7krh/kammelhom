@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import { validTablePreferences, type MatchKind, type SignInMethod, type TablePreferences } from '@kammelhom/engine';
 import type { Leagues } from '../leagues/leagues.js';
+import { isFineName } from '../net/words.js';
 import type { Skill } from '../ranked/rating.js';
 import { DayStats, dayName } from './stats.js';
 import { inSeconds, update, type Db, type Item, type Key, type Page, type Write } from './db.js';
@@ -78,6 +79,9 @@ export interface Profile extends Item, UserAccount {
   deleteAt?: number;
   /** Hidden: finds quick play tables of the same strength. */
   quickSkill?: Skill;
+  /** Set by an admin. */
+  bannedUntil?: number;
+  mutedUntil?: number;
   /** The last days this account was counted as a visitor and as a player. */
   visitDay?: string;
   playDay?: string;
@@ -98,6 +102,8 @@ const GUEST_KEPT_MS = 31 * 86_400_000;
 /** How long a player can undo the deletion of their account. */
 const UNDO_MS = 7 * 86_400_000;
 const DELETIONS = 'DELETIONS';
+const PLAYERS = 'PLAYERS';
+const searchName = (name: string): string => name.trim().toLowerCase() || '-';
 
 export const userPk = (userId: string): string => `USER#${userId}`;
 export const profileKey = (userId: string): Key => ({ pk: userPk(userId), sk: 'PROFILE' });
@@ -150,7 +156,9 @@ export function seen(profile: Profile): Profile {
   const preferences = isValidVoiceActor(profile.preferences.voiceActor)
     ? profile.preferences
     : { ...profile.preferences, voiceActor: DEFAULT_PREFERENCES.voiceActor };
-  return { ...profile, preferences, lastSeenAt: now, ttl };
+  // Admins find players by the start of their name
+  const listed = profile.deleteAt === undefined ? { gpk: PLAYERS, gsk: searchName(profile.displayName) } : {};
+  return { ...profile, ...listed, preferences, lastSeenAt: now, ttl };
 }
 
 /** Leaves out sign-in methods and everything else that is only for the server. */
@@ -171,7 +179,7 @@ function withIdentity(profile: Profile, identity: Identity): Profile {
   return seen({
     ...profile,
     methods,
-    displayName: leads && name && !profile.nameChosen ? name : profile.displayName,
+    displayName: leads && name && !profile.nameChosen && isFineName(name) ? name : profile.displayName,
     avatarUrl: leads ? avatarUrl : profile.avatarUrl,
   });
 }
@@ -246,6 +254,11 @@ export class Accounts {
 
   rename(userId: string, displayName: string): Promise<Profile | null> {
     return update<Profile>(this.db, profileKey(userId), (p) => p && seen({ ...p, displayName, nameChosen: true }));
+  }
+
+  /** Players whose name starts like this. A name is listed from the first visit after it was chosen. */
+  async find(name: string, limit = 20): Promise<Profile[]> {
+    return (await this.db.queryIndex<Profile>(PLAYERS, { prefix: searchName(name), limit })).items;
   }
 
   /** From now on, no session that exists today counts. */

@@ -33,7 +33,8 @@ interface QaydCatchTrayProps {
  * Layer 1 — `CatchButtons` Catching Panel:
  * - 3 Controls only: Wrong Sawa (`سوا خطأ`), Wrong Ekka (`إكة خاطئة`), Open Cards (`اكشف الورق`).
  * - One row on the shelf behind the dock.
- * - Zero offender picker, zero violation picker, zero slider input, zero proof selector, zero cancel/confirm.
+ * - Zero offender picker, zero violation picker, zero slider input, zero proof selector.
+ * - Opening the cards asks once, because it cannot be taken back.
  * - No sound on toggle/open (detailed board open sound plays when the inspection opens).
  */
 export const QaydCatchTray: React.FC<QaydCatchTrayProps> = ({
@@ -41,9 +42,29 @@ export const QaydCatchTray: React.FC<QaydCatchTrayProps> = ({
   open,
   onCatchAction,
 }) => {
+  const [asking, setAsking] = useState(false);
+  useEffect(() => {
+    if (!open) setAsking(false);
+  }, [open]);
   if (!open || !match.round || match.settings.ruleMode !== 'qayd') return null;
 
   const buttons = computeCatchButtonsState(match);
+
+  if (asking && buttons.openCardsEnabled) {
+    return (
+      <div dir={dir()} data-testid="qayd-catching-panel" className="w-full flex items-stretch gap-3 select-none">
+        <p role="alert" className="flex-[1.7_1_0] self-center text-[28px] leading-tight font-bold text-[#f8ebcf]">
+          {t('إذا كشفت وما طلع غش، الجولة لهم')}
+        </p>
+        <button type="button" data-testid="catch-btn-open-yes" onClick={() => onCatchAction(buildCatchPayload('open_cards'))} className="shelf-button btn-sand cursor-pointer">
+          {t('اكشف')}
+        </button>
+        <button type="button" onClick={() => setAsking(false)} className="shelf-button btn-night cursor-pointer">
+          {t('رجوع')}
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -57,7 +78,7 @@ export const QaydCatchTray: React.FC<QaydCatchTrayProps> = ({
           type="button"
           data-testid="catch-btn-open-cards"
           disabled={!buttons.openCardsEnabled}
-          onClick={() => onCatchAction(buildCatchPayload('open_cards'))}
+          onClick={() => setAsking(true)}
           className={[
             'shelf-button',
             buttons.openCardsEnabled

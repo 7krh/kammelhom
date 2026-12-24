@@ -9,10 +9,13 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
 const BASE_URL = process.env.E2E_BASE_URL || 'http://127.0.0.1:3001';
+/** They know Baloot, so the game does not ask before the first match. */
+const knows = (page) => page.addInitScript(() => localStorage.setItem('kammelhom_knows', '1'));
 
 /** A dropped connection must give the player their seat back, without a reload. */
 async function verifyReconnect(browser) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await knows(page);
   let drop;
   let states = 0;
   await page.routeWebSocket(/\/socket\.io\//, (ws) => {
@@ -46,6 +49,7 @@ async function verifyReconnect(browser) {
 async function verifyTogether(browser) {
   const open = async (url = BASE_URL) => {
     const page = await (await browser.newContext({ viewport: { width: 844, height: 390 } })).newPage();
+    await knows(page);
     await page.goto(url);
     return page;
   };
@@ -75,6 +79,7 @@ async function verifyTogether(browser) {
 async function verifyViewport(browser, { name, width, height, expectedMode }) {
   const context = await browser.newContext({ viewport: { width, height } });
   const page = await context.newPage();
+  await knows(page);
 
   const consoleErrors = [];
   const pageErrors = [];
@@ -196,6 +201,7 @@ async function verifyViewport(browser, { name, width, height, expectedMode }) {
       // Click `اكشف الورق` to open real server-paused 2-Card Qayd Modal with 4 revealed hands
       const openCardsBtn = panel.locator('[data-testid="catch-btn-open-cards"]');
       await openCardsBtn.click();
+      await panel.locator('[data-testid="catch-btn-open-yes"]').click();
       const inspectModal = page.locator('[data-testid="qayd-inspect-modal"]');
       await inspectModal.waitFor({ state: 'visible', timeout: 5000 });
       await inspectModal.locator('[data-testid="qayd-trick-0"]').waitFor({ state: 'visible', timeout: 5000 });

@@ -8,7 +8,7 @@ export type SignInMethod = 'discord' | 'google' | 'email' | 'password';
 export type OnlineError =
   | 'SIGN_IN_REQUIRED' | 'INVALID_EMAIL' | 'EMAIL_TAKEN' | 'NO_USERNAME' | 'RANKED_CLOSED' | 'RANKED_BANNED' | 'IN_MATCH'
   | 'NOT_FOUND' | 'NOT_ALLOWED' | 'FULL' | 'ENDED' | 'INVALID' | 'LIMIT' | 'USED_BY_OTHER' | 'LAST_METHOD'
-  | 'WRONG_CODE' | 'WRONG_PASSWORD' | 'NAME_TAKEN' | 'NOT_CONFIGURED' | 'UNAVAILABLE';
+  | 'BANNED' | 'BAD_NAME' | 'WRONG_CODE' | 'WRONG_PASSWORD' | 'NAME_TAKEN' | 'NOT_CONFIGURED' | 'UNAVAILABLE';
 /** Every answer below is `T & { ok: true }` or this. */
 export interface OnlineFailure { ok: false; code: OnlineError; retryAt?: number }
 
@@ -182,6 +182,24 @@ export interface NewLeague { name: string; startsAt: number; endsAt: number; rul
 
 /** What a table counts for, in PublicRoomSummary and RoomMeta. Friendly tables have none. */
 export type Contest = { kind: 'ranked'; matchId: string } | { kind: 'league'; leagueId: string; name: string };
+
+// --- Admins only, under /api/admin ---
+
+/** GET /admin/overview */
+export interface AdminOverview { people: number; tables: number; reports: number; moreReports: boolean; days: DayNumbers[] }
+export interface AdminPerson { id: string; name: string; avatarUrl?: string }
+/** GET /admin/reports?after= { reports, next }   POST /admin/reports/close { id } */
+export interface AdminReport { id: string; at: number; by: AdminPerson; about: AdminPerson; reason: PlayerReportReason; table: MatchKind; said: string[] }
+/** GET /admin/players?name= { players }   GET /admin/players/:id { player, log } */
+export interface AdminPlayer extends AdminPerson {
+  guest: boolean; admin: boolean; methods: SignInMethod[]; stats: Me['stats']; createdAt: number; lastSeenAt: number; bannedUntil?: number; mutedUntil?: number;
+}
+/** `until`: 0 lifts it, FOREVER never ends. POST /admin/players/:id { player } */
+export type AdminAction = { action: 'ban' | 'mute'; until: number } | { action: 'rename'; name: string };
+/** GET /admin/log?after= { log, next } */
+export interface AdminLogLine { at: number; by: string; about: AdminPerson; action: AdminAction['action']; until?: number; oldName?: string }
+/** The year 2100 stands for "for good". */
+export const FOREVER = Date.UTC(2100, 0, 1);
 
 /** Admins only: POST /admin/seasons, PATCH /admin/seasons/:id. Without one, the next season starts by itself. */
 export type NewSeason = Omit<Season, 'id'>;

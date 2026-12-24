@@ -253,6 +253,7 @@ const Game: React.FC = () => {
           settingsOpen={settingsAt !== null || reporting}
           onSettings={setSettingsAt}
           onJoinRoom={game.joinRoom}
+          onBeginner={() => game.updatePreferences({ defaultRuleMode: 'guided', defaultTurnTimeoutSec: 30 })}
         />
       ) : (
         // No key for the language: a new table would deal its cards again

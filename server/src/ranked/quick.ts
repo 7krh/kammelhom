@@ -1,5 +1,5 @@
 import type { OnlineFailure } from '@kammelhom/engine';
-import { userOf } from '../auth/sessions.js';
+import { isBanned, userOf } from '../auth/sessions.js';
 import type { Connection } from '../net/connection.js';
 import type { JoinResult } from '../rooms/cluster.js';
 import type { QueueStore } from '../store/queueStore.js';
@@ -60,7 +60,9 @@ export class Quick extends SharedQueue<QuickState> {
   }
 
   async join(socket: Connection, playerName: string): Promise<{ ok: true } | OnlineFailure> {
-    const { id: userId } = userOf(socket);
+    const user = userOf(socket);
+    const { id: userId } = user;
+    if (isBanned(user)) return { ok: false, code: 'BANNED', retryAt: user.bannedUntil };
     if (await this.ranked.matches.activeMatch(userId)) return { ok: false, code: 'IN_MATCH' };
     if (!(await this.ranked.stopWaiting(userId))) return { ok: false, code: 'IN_MATCH' };
     // Without the database they still find a table, only not one of their strength

@@ -6,8 +6,9 @@ import { clearCookie, fail, handle, sessionOf } from '../auth/http.js';
 import type { LiveSessions } from '../auth/liveSessions.js';
 import type { Leagues } from '../leagues/leagues.js';
 import { cleanText } from '../net/parse.js';
+import { isFineName } from '../net/words.js';
 import { limitByAddress } from '../net/rateLimit.js';
-import type { SessionUser } from '../auth/sessions.js';
+import { isBanned, isMuted, type SessionUser } from '../auth/sessions.js';
 import type { Accounts, Profile } from '../store/accounts.js';
 
 /** Deleting the account needs a sign-in this recent, so a forgotten open browser is not enough. */
@@ -58,6 +59,8 @@ export function createMeRouter(
     if (!user) return fail(res, 'SIGN_IN_REQUIRED');
     const name = cleanText(req.body?.name, 24);
     if (!name) return fail(res, 'INVALID');
+    if (!user.admin && !isFineName(name)) return fail(res, 'BAD_NAME');
+    if (isMuted(user) || isBanned(user)) return fail(res, 'BANNED', Math.max(user.mutedUntil ?? 0, user.bannedUntil ?? 0));
     await accounts.rename(user.id, name);
     await live.changed(user.id);
     res.json({ ok: true });

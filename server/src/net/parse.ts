@@ -14,6 +14,7 @@ import {
 } from '@kammelhom/engine';
 import type { UserPreferences } from '../store/accounts.js';
 import type { Parser } from './listen.js';
+import { fineName } from './words.js';
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -92,7 +93,7 @@ export const parseJoin: Parser<JoinRequest> = (v) => {
   const roomId = cleanText(v.roomId, 64).toUpperCase().replace(/[^\p{L}\p{N}_-]/gu, '');
   return {
     roomId,
-    playerName: cleanText(v.playerName, 28),
+    playerName: fineName(cleanText(v.playerName, 28)),
     password: cleanText(v.password, 24),
     voiceActor: v.voiceActor,
     soloBots: v.soloBots === true,
@@ -107,7 +108,7 @@ export const parseJoin: Parser<JoinRequest> = (v) => {
 };
 
 export const parseQuickJoin: Parser<{ playerName: string }> = (v) => ({
-  playerName: isObject(v) ? cleanText(v.playerName, 28) : '',
+  playerName: isObject(v) ? fineName(cleanText(v.playerName, 28)) : '',
 });
 
 export const parseSetSeat: Parser<{ seat: Seat; to: 'open' | 'bot' }> = (v) =>
@@ -121,7 +122,7 @@ export const parsePlayerReport: Parser<{ seat: Seat; reason: PlayerReportReason 
     : null;
 
 export const parseProfile: Parser<{ displayName: string }> = (v) =>
-  isObject(v) ? { displayName: cleanText(v.displayName, 32) } : null;
+  isObject(v) ? { displayName: fineName(cleanText(v.displayName, 32)) } : null;
 
 /** Field values are checked one by one in `Accounts.updatePreferences`. */
 export const parsePreferences: Parser<Partial<UserPreferences>> = (v) =>

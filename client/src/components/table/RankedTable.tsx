@@ -59,14 +59,16 @@ const REASONS: Array<[PlayerReportReason, string]> = [
 /** Tells us about a player. We read it; nothing about it is public. */
 export const ReportPlayerDialog: React.FC<{
   match: ClientMatchView;
+  /** There the one who left can still be reported. */
+  isContest: boolean;
   onReport: (seat: Seat, reason: PlayerReportReason) => Promise<{ ok: true } | OnlineFailure>;
   onNotify: (text: string) => void;
   onClose: () => void;
-}> = ({ match, onReport, onNotify, onClose }) => {
+}> = ({ match, isContest, onReport, onNotify, onClose }) => {
   const [seat, setSeat] = useState<Seat | null>(null);
   const [reason, setReason] = useState<PlayerReportReason | null>(null);
   const { busy, error, run } = useAction();
-  const others = [1, 2, 3].map((n) => ((match.viewerSeat + n) % 4) as Seat).filter((s) => !match.players[s].level);
+  const others = [1, 2, 3].map((n) => ((match.viewerSeat + n) % 4) as Seat).filter((s) => !match.players[s].level && !(match.players[s].isBot && !isContest));
 
   return (
     <LobbyDialog title={t('بلاغ عن لاعب')} testId="report-player-dialog" maxWidth="max-w-sm" onClose={onClose}>

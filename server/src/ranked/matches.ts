@@ -102,6 +102,16 @@ export interface MatchEnd {
   tallies?: Partial<Record<Seat, Tally>>;
 }
 
+export interface ReportItem extends Item {
+  table: string;
+  by: string;
+  about: string;
+  reason: PlayerReportReason;
+  /** The last chat lines of the reported player. */
+  said?: string[];
+}
+
+const REPORTS = 'REPORTS';
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 const REPORT_KEPT_MS = 365 * DAY;
@@ -393,17 +403,28 @@ export class Matches {
       .slice(0, BOARD_SIZE);
   }
 
+  /** The newest first, without those an admin has dealt with. */
+  reports(after?: string): Promise<Page<ReportItem>> {
+    return this.db.queryIndex<ReportItem>(REPORTS, { reverse: true, limit: 30, after });
+  }
+
+  /** Off the list, but kept as long as the others. */
+  async closeReport(key: Key): Promise<boolean> {
+    const closed = await update<ReportItem>(this.db, key, (r) => (r?.gpk === REPORTS ? { ...r, gpk: `${REPORTS}#CLOSED` } : null));
+    return closed !== null;
+  }
+
   /** For a person to read. One per reporter and player in a match; a report never punishes by itself. */
-  async report(table: string, by: string, about: string, reason: PlayerReportReason): Promise<void> {
+  async report(table: string, by: string, about: string, reason: PlayerReportReason, said: string[] = []): Promise<void> {
     const now = Date.now();
     await this.db.write({
       put: {
         pk: `REPORT#${table}`,
         sk: `${by}#${about}`,
-        gpk: 'REPORTS',
+        gpk: REPORTS,
         gsk: new Date(now).toISOString(),
         ttl: inSeconds(now + REPORT_KEPT_MS),
-        ...{ table, by, about, reason },
+        ...{ table, by, about, reason, said },
       },
       expect: 'new',
     });

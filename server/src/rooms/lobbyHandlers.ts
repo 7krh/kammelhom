@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { MatchSettings } from '@kammelhom/engine';
-import { userOf } from '../auth/sessions.js';
+import { isMuted, userOf } from '../auth/sessions.js';
+import { withoutBadWords } from '../net/words.js';
 import { accountView } from '../store/accounts.js';
 import type { Connection } from '../net/connection.js';
 import type { Listen } from '../net/listen.js';
@@ -106,6 +107,7 @@ export function registerLobbyHandlers(on: Listen, socket: Connection, rooms: Roo
     'chat:send',
     parseText(140),
     (text, ack) => {
+      if (isMuted(user)) return ack({ ok: false, error: 'الكتابة موقوفة عنك' });
       const ctx = rooms.getRoomForSocket(socket.id);
       if (!ctx) return ack({ ok: false, error: 'لست داخل جلسة حالياً' });
       const seat = ctx.seatBySocket.get(socket.id);
@@ -118,7 +120,7 @@ export function registerLobbyHandlers(on: Listen, socket: Connection, rooms: Roo
         seat !== undefined ? ctx.state.players[seat].name : `${spectator!.name} (مشاهد)`;
       ctx.chat = [
         ...ctx.chat.slice(-49),
-        { id: randomUUID(), senderName, seat, text, createdAt: Date.now() },
+        { id: randomUUID(), senderName, seat, text: withoutBadWords(text), createdAt: Date.now() },
       ];
       rooms.broadcastMeta(ctx);
       ack({ ok: true });
@@ -179,7 +181,8 @@ export function registerLobbyHandlers(on: Listen, socket: Connection, rooms: Roo
       const reported = ctx.starters[about] ?? (player.isBot ? undefined : player.id);
       if (!reported) return ack({ ok: false, code: 'NOT_FOUND' });
       const table = ctx.contest?.kind === 'ranked' ? ctx.contest.matchId : `${ctx.state.roomId}@${ctx.createdAt}`;
-      await rooms.ranked.matches.report(table, user.id, reported, reason);
+      const said = ctx.chat.filter((m) => m.seat === about).slice(-10).map((m) => m.text);
+      await rooms.ranked.matches.report(table, user.id, reported, reason, said);
       ack({ ok: true });
     },
     'talk'

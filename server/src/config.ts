@@ -87,6 +87,7 @@ export const config = {
   /** Shows a link to the code below the menu. Set it only when the repository is public. */
   sourceUrl: setting('SOURCE_URL'),
   /** Account ids, separated by commas. */
+  /** Who runs the game: ids of accounts here or on Discord. */
   adminUserIds: idsIn('ADMIN_USER_IDS'),
   /** For the dev site: only people with a pass from the real site get in. */
   developersOnly: process.env.DEVELOPERS_ONLY === 'true',

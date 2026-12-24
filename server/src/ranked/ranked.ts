@@ -46,6 +46,7 @@ export class Ranked {
   async cannotPlay(userId: string, now = Date.now()): Promise<OnlineFailure | null> {
     const account = await this.accounts.get(userId);
     if (!account || account.methods.length === 0) return { ok: false, code: 'SIGN_IN_REQUIRED' };
+    if ((account.bannedUntil ?? 0) > now) return { ok: false, code: 'BANNED', retryAt: account.bannedUntil };
     const [standing, active, opening] = await Promise.all([
       this.matches.standing(userId),
       this.matches.activeMatch(userId),

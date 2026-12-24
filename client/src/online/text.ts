@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { rankAt, stepAt, type RankId } from '@kammelhom/engine';
+import { FOREVER, rankAt, stepAt, type RankId } from '@kammelhom/engine';
 import { dir, t } from '../i18n';
 import type { Failure } from './api';
 import './english';
@@ -97,6 +97,10 @@ export function explain({ code, retryAt, tooFast }: Failure): string {
       return t('هذي الطريقة مربوطة بحساب ثاني');
     case 'LAST_METHOD':
       return t('هذي طريقة دخولك الوحيدة، أضف غيرها قبل تشيلها');
+    case 'BANNED':
+      return wait && retryAt! < FOREVER ? t('حسابك موقوف، يرجع بعد {0}', wait) : t('حسابك موقوف عن اللعب مع الناس');
+    case 'BAD_NAME':
+      return t('هذا الاسم ما ينفع، اختر غيره');
     case 'WRONG_CODE':
       return t('الرمز غلط أو انتهى وقته');
     case 'WRONG_PASSWORD':

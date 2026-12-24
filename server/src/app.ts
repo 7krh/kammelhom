@@ -4,6 +4,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
+import { createAdminRouter } from './admin/routes.js';
 import { developersOnly, hasDevSite } from './auth/developers.js';
 import { checkOrigin, findSession, isAllowedOrigin, playerOf, readCookie } from './auth/http.js';
 import { LiveSessions } from './auth/liveSessions.js';
@@ -175,6 +176,7 @@ export function createKammelhomServer(options?: {
   });
 
   api.use(createRankedRouter(roomManager.ranked, accounts));
+  api.use(createAdminRouter(db, accounts, roomManager.ranked.matches, live, () => roomManager.counts()));
 
   const chores = setInterval(() => {
     Promise.all([accounts.removeDue(), reports.sendWaiting()]).catch((err: Error) => {

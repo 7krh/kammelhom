@@ -673,7 +673,7 @@ export const GameTable: React.FC<GameTableProps> = ({
           setShowChatDrawer(false);
         }}
         onReportProblem={() => showFromDrawer('problem')}
-        onReportPlayer={onReportPlayer && meta.contest && !meta.isSpectator ? () => showFromDrawer('player') : undefined}
+        onReportPlayer={onReportPlayer && !meta.isSpectator && (meta.contest || !isAlone) ? () => showFromDrawer('player') : undefined}
         onClose={() => setShowChatDrawer(false)}
       />
 
@@ -681,6 +681,7 @@ export const GameTable: React.FC<GameTableProps> = ({
       {open === 'player' && onReportPlayer && (
         <ReportPlayerDialog
           match={match}
+          isContest={Boolean(meta.contest)}
           onReport={onReportPlayer}
           onNotify={onNotify}
           onClose={() => setOpen(null)}

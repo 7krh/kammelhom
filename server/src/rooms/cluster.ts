@@ -6,12 +6,18 @@ import type { Connection } from '../net/connection.js';
 import type { JoinRequest } from '../net/parse.js';
 import type { PublicRoomSummary } from './types.js';
 
+/** People connected and tables open. */
+export interface Counts {
+  people: number;
+  tables: number;
+}
+
 /**
  * Friends at one table can be connected to different servers. One server runs the table. The others
  * pass their player's messages to it and pass back what it sends to that player: their own view only.
  */
 type Message = { from: string } & (
-  | { type: 'lobby'; rooms: PublicRoomSummary[]; seats: [userId: string, roomId: string][] }
+  | { type: 'lobby'; rooms: PublicRoomSummary[]; seats: [userId: string, roomId: string][]; counts?: Counts }
   | { type: 'seated'; userId: string; roomId: string; socketId: string }
   | { type: 'bye' }
   | { type: 'queue' }
@@ -32,6 +38,7 @@ export interface ClusterHost {
   attach(guest: Connection): void;
   localRooms(): PublicRoomSummary[];
   localSeats(): [userId: string, roomId: string][];
+  localCounts(): Counts;
   leaveOtherTables(userId: string, roomId: string, socketId: string): void;
   otherRoomsChanged(): void;
   queueChangedElsewhere(): void;
@@ -87,7 +94,7 @@ class Guest implements Connection {
 export class Cluster {
   private others = new Map<
     string,
-    { seenAt: number; rooms: PublicRoomSummary[]; seats: [string, string][] }
+    { seenAt: number; rooms: PublicRoomSummary[]; seats: [string, string][]; counts?: Counts }
   >();
   private guests = new Map<string, Guest>();
   /** Connections of this server whose table runs elsewhere. */
@@ -120,6 +127,7 @@ export class Cluster {
       from: this.id,
       rooms: this.host.localRooms(),
       seats: this.host.localSeats(),
+      counts: this.host.localCounts(),
     } satisfies Message);
   }
 
@@ -135,6 +143,10 @@ export class Cluster {
     for (const guest of [...this.guests.values()]) if (guest.server === server) guest.close();
     for (const [socketId, route] of [...this.routes]) if (route.server === server) this.lostRoute(socketId);
     this.host.otherRoomsChanged();
+  }
+
+  otherCounts(): Counts[] {
+    return [...this.others.values()].flatMap((o) => o.counts ?? []);
   }
 
   otherRooms(): PublicRoomSummary[] {
@@ -268,6 +280,7 @@ export class Cluster {
         const changed = JSON.stringify(other.rooms) !== JSON.stringify(message.rooms);
         other.rooms = message.rooms;
         other.seats = message.seats;
+        other.counts = message.counts;
         if (changed) this.host.otherRoomsChanged();
         return;
       }

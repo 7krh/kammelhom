@@ -11,6 +11,7 @@ import { canSit } from './OpenTables';
 import type { SettingsSection } from './AccountSettingsModal';
 import { OpenTableDialog } from './OpenTableDialog';
 import { PasswordDialog } from './PasswordDialog';
+import { Beginner, wasAsked } from '../help/Beginner';
 
 // Loaded when opened, so the menu itself stays small
 const RankedScreen = lazy(() => import('../ranked/RankedScreen'));
@@ -60,6 +61,8 @@ interface LobbyScreenProps {
   settingsOpen: boolean;
   onSettings: (section: SettingsSection) => void;
   onJoinRoom: (params: JoinParams, quiet?: boolean) => Promise<JoinAnswer>;
+  /** New to Baloot: the game stops wrong cards, and there is more time. */
+  onBeginner: () => Promise<unknown>;
 }
 
 export const LobbyScreen: React.FC<LobbyScreenProps> = ({
@@ -92,10 +95,13 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   settingsOpen,
   onSettings,
   onJoinRoom,
+  onBeginner,
 }) => {
   const [signingIn, setSigningIn] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [learning, setLearning] = useState(false);
+  /** What a new player pressed, until they said whether they know the game. */
+  const [asking, setAsking] = useState<{ play: () => void } | null>(null);
   const [opening, setOpening] = useState<'menu' | 'friends' | null>(null);
   const [locked, setLocked] = useState<{ roomId: string; spectate: boolean } | null>(null);
   const [inviteProblem, setInviteProblem] = useState<string | null>(null);
@@ -143,6 +149,11 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
     if (failure) onNotify((await import('../../online/text')).explain(failure));
   };
 
+  const firstAsk = (play: () => void) => {
+    if (account?.stats.played === 0 && !wasAsked()) setAsking({ play });
+    else play();
+  };
+
   // The account is known once the server is ready for this player
   const ready = connected && account !== null;
   const inviteTaken = useRef(false);
@@ -156,7 +167,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   const scroller = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => void scroller.current!.scrollTo(0, 0), [page]); // every page opens at its top
 
-  const windowOpen = Boolean(settingsOpen || signingIn || devSignIn || reporting || learning || opening || locked || inviteProblem);
+  const windowOpen = Boolean(settingsOpen || signingIn || devSignIn || reporting || learning || asking || opening || locked || inviteProblem);
 
   return (
     <div
@@ -191,9 +202,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             activeRoomId={activeRoomId}
             voiceRoom={discordInstanceId ? rooms.find((r) => r.discordInstanceId === discordInstanceId) : undefined}
             quick={quick}
-            onQuick={() => void playQuick()}
+            onQuick={() => firstAsk(() => void playQuick())}
             onLeaveQuick={onLeaveQuick}
-            onBots={() => void playBots()}
+            onBots={() => firstAsk(() => void playBots())}
             onOpenTable={() => setOpening('menu')}
             onPage={onPage}
             onJoinCode={(code) => void joinTable(code)}
@@ -280,6 +291,17 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
         )}
       </Suspense>
 
+      {asking && (
+        <Beginner
+          onClose={() => setAsking(null)}
+          onAnswer={(knows) => {
+            setAsking(null);
+            if (knows) return asking.play();
+            void onBeginner();
+            setLearning(true);
+          }}
+        />
+      )}
       {opening && (
         <OpenTableDialog
           forFriends={opening === 'friends'}
