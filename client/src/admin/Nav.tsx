@@ -1,42 +1,28 @@
-import React, { useEffect, useState } from 'react';
-import {
-  Activity, CalendarDays, ChartColumn, DoorOpen, Ellipsis, FlaskConical, Flag, History, Megaphone, ShieldCheck, Spade, Users,
-  type LucideIcon,
-} from 'lucide-react';
-import type { StaffAction } from '@kammelhom/engine';
+import React from 'react';
+import { DoorOpen } from 'lucide-react';
 import { t } from '../i18n';
-import { LobbyDialog } from '../components/lobby/LobbyParts';
+import { groupsFor, type Group, type Item } from './menu';
 import { Button, Problem, useAction, useStaff } from './ui';
 import { signOut } from './Gate';
 import { href, useRoute, type Section } from './route';
 
-interface Item { section: Section; name: string; icon: LucideIcon; needs?: StaffAction }
-const ITEMS: Item[] = [
-  { section: 'overview', name: 'نظرة عامة', icon: ChartColumn, needs: 'overview' },
-  { section: 'reports', name: 'البلاغات', icon: Flag, needs: 'reports' },
-  { section: 'players', name: 'اللاعبين', icon: Users, needs: 'players' },
-  { section: 'games', name: 'الجلسات', icon: Spade, needs: 'games' },
-  { section: 'seasons', name: 'المواسم', icon: CalendarDays, needs: 'seasons' },
-  { section: 'site', name: 'الموقع', icon: Megaphone, needs: 'site' },
-  { section: 'health', name: 'السيرفرات', icon: Activity, needs: 'health' },
-  { section: 'team', name: 'الفريق', icon: ShieldCheck, needs: 'team' },
-  { section: 'history', name: 'السجل', icon: History },
-  { section: 'tools', name: 'أدوات التجربة', icon: FlaskConical, needs: 'tools' },
-];
-
-/** The sections this person may open. The history is for everyone: without `log` it holds only their own actions. The test tools exist only on dev. */
-export function useItems(): Item[] {
+export function useGroups(): Group[] {
   const { can, site } = useStaff();
-  return ITEMS.filter((i) => (!i.needs || can(i.needs)) && (i.section !== 'tools' || site === 'dev'));
+  return groupsFor(can, site);
 }
+const useNow = (): Section => useRoute().section ?? 'overview';
 
-const Count: React.FC<{ item: Item; reports: string }> = ({ item, reports }) =>
-  item.section === 'reports' && reports !== '0' ? (
+/** The page of each group that was open last, so its tab leads back there. */
+const last = new Map<string, Section>();
+
+const Count: React.FC<{ reports: string }> = ({ reports }) =>
+  reports !== '0' ? (
     <span className="adm-count">
       {reports}
       <span className="sr-only"> {t('بلاغات جديدة')}</span>
     </span>
   ) : null;
+const hasReports = (items: Item[]) => items.some((i) => i.section === 'reports');
 
 const SignOut: React.FC = () => {
   const { busy, error, run } = useAction();
@@ -50,73 +36,76 @@ const SignOut: React.FC = () => {
   );
 };
 
-const Links: React.FC<{ items: Item[]; reports: string }> = ({ items, reports }) => {
-  const { section } = useRoute();
+/** Beside the page on a computer: everything one press away, in its groups. */
+export const SideMenu: React.FC<{ reports: string }> = ({ reports }) => {
+  const now = useNow();
   return (
-    <ul className="flex flex-col gap-1">
-      {items.map((item) => (
-        <li key={item.section}>
-          <a href={href(item.section)} aria-current={item.section === (section ?? 'overview') ? 'page' : undefined} className="adm-nav">
-            <item.icon className="w-5 h-5 shrink-0" aria-hidden="true" />
-            <span className="flex-1">{t(item.name)}</span>
-            <Count item={item} reports={reports} />
-          </a>
-        </li>
+    <nav aria-label={t('أقسام الإدارة')} className="adm-side hidden lg:flex flex-col gap-2">
+      {useGroups().map(({ name, items }, i) => (
+        <section key={name} aria-label={t(name)}>
+          {i > 0 && <h2 className="adm-group">{t(name)}</h2>}
+          <ul>
+            {items.map((item) => (
+              <li key={item.section}>
+                <a href={href(item.section)} aria-current={item.section === now ? 'page' : undefined} className="adm-nav">
+                  <item.icon className="w-5 h-5 shrink-0" aria-hidden="true" />
+                  <span className="flex-1">{t(item.name)}</span>
+                  {item.section === 'reports' && <Count reports={reports} />}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
       ))}
-    </ul>
+      <div className="mt-auto flex flex-col gap-2">
+        <SignOut />
+      </div>
+    </nav>
   );
 };
 
-/** Beside the page on a computer. */
-export const SideMenu: React.FC<{ reports: string }> = ({ reports }) => (
-  <nav aria-label={t('أقسام الإدارة')} className="adm-side hidden lg:flex flex-col gap-3">
-    <Links items={useItems()} reports={reports} />
-    <div className="mt-auto flex flex-col gap-2">
-      <SignOut />
-    </div>
-  </nav>
-);
-
-/** Under the thumb on a phone. What does not fit is behind "more". */
-export const BottomBar: React.FC<{ reports: string }> = ({ reports }) => {
-  const items = useItems();
-  const { section, id } = useRoute();
-  const [open, setOpen] = useState(false);
-  useEffect(() => setOpen(false), [section, id]);
-  const now = section ?? 'overview';
-  const shown = items.slice(0, 3);
-  const rest = items.slice(3);
+/** On a phone: the pages of the open group, above the page. The last group also has the way out. */
+export const GroupTabs: React.FC<{ reports: string }> = ({ reports }) => {
+  const now = useNow();
+  const { id } = useRoute();
+  const groups = useGroups();
+  const group = groups.find((g) => g.items.some((i) => i.section === now));
+  // One player, report or game has its own way back
+  if (!group || (id !== undefined && id !== 'past')) return null;
+  const isLast = group === groups[groups.length - 1];
+  if (group.items.length < 2 && !isLast) return null;
   return (
-    <nav aria-label={t('أقسام الإدارة')} className="adm-bottom lg:hidden">
-      {shown.map((item) => (
-        <a key={item.section} href={href(item.section)} aria-current={item.section === now ? 'page' : undefined} className="adm-tab">
-          <span className="relative">
-            <item.icon className="w-5 h-5" aria-hidden="true" />
-            <Count item={item} reports={reports} />
-          </span>
+    <nav aria-label={t(group.name)} className="adm-subs">
+      {group.items.map((item) => (
+        <a key={item.section} href={href(item.section)} aria-current={item.section === now ? 'page' : undefined} className="adm-sub">
           {t(item.name)}
+          {item.section === 'reports' && <Count reports={reports} />}
         </a>
       ))}
-      <button
-        type="button"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-current={rest.some((i) => i.section === now) ? 'page' : undefined}
-        onClick={() => setOpen(true)}
-        className="adm-tab cursor-pointer"
-      >
-        <Ellipsis className="w-5 h-5" aria-hidden="true" />
-        {t('المزيد')}
-      </button>
-      {open && (
-        <LobbyDialog title={t('المزيد')} testId="admin-more" maxWidth="max-w-sm" onClose={() => setOpen(false)}>
-          {/* Pressing the page that is already open changes no address */}
-          <div className="flex flex-col gap-1" onClick={(e) => (e.target as Element).closest('a') && setOpen(false)}>
-            <Links items={rest} reports={reports} />
-            <SignOut />
-          </div>
-        </LobbyDialog>
-      )}
+      {isLast && <span className="adm-out ms-auto"><SignOut /></span>}
+    </nav>
+  );
+};
+
+/** Under the thumb on a phone: the groups. */
+export const BottomBar: React.FC<{ reports: string }> = ({ reports }) => {
+  const now = useNow();
+  return (
+    <nav aria-label={t('أقسام الإدارة')} className="adm-bottom lg:hidden">
+      {useGroups().map(({ name, icon: Icon, items }) => {
+        const isOpen = items.some((i) => i.section === now);
+        if (isOpen) last.set(name, now);
+        const to = items.find((i) => i.section === last.get(name)) ?? items[0];
+        return (
+          <a key={name} href={href(to.section)} aria-current={isOpen ? 'page' : undefined} className="adm-tab">
+            <span className="relative">
+              <Icon className="w-5 h-5" aria-hidden="true" />
+              {hasReports(items) && <Count reports={reports} />}
+            </span>
+            {t(name)}
+          </a>
+        );
+      })}
     </nav>
   );
 };

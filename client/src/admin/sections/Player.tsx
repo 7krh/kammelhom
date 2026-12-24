@@ -76,7 +76,6 @@ const Actions: React.FC<{ player: AdminPlayer; onChanged: () => void }> = ({ pla
     <>
       {player.playing && (
         <Card title={t('يلعب الحين: {0}', t(KIND_NAMES[player.playing]))}>
-          {player.room && <Button kind="main" href={href('games', player.room)}>{t('شاهد جلسته')}</Button>}
           <Button onClick={() => setAsking('kick')}>{t('طلّعه من الجلسة')}</Button>
         </Card>
       )}
@@ -279,77 +278,111 @@ const Role: React.FC<{ player: AdminPlayer }> = ({ player }) => {
   );
 };
 
+const TABS = [['about', 'عنه'], ['games', 'صكاته'], ['act', 'تصرّف'], ['log', 'سجله']] as const;
+type Tab = (typeof TABS)[number][0];
+
 interface Loaded { player: AdminPlayer; log: AdminLogLine[]; reports: EarlierReport[] }
 
 const Player: React.FC<{ id?: string }> = ({ id = '' }) => {
   const me = useStaff();
   const { can } = me;
   const { data, error, reload } = useApi<Loaded>(`/admin/players/${encodeURIComponent(id)}`);
-  const [isOpen, setIsOpen] = useState(false);
+  const [tab, setTab] = useState<Tab>('about');
   const player = data?.player;
   const mayAct = player && player.id !== me.id && isBelow(player.role, me.role);
+  const again = () => void reload();
   return (
     <Page title={player ? playerName(player.name) : t('لاعب')} back={href('players')} onRefresh={reload}>
-      {error && <Failed error={error} onRetry={() => void reload()} />}
+      {error && <Failed error={error} onRetry={again} />}
       {!data && !error && <Loading />}
       {data && player && (
-        <div className="grid gap-4 lg:grid-cols-2 items-start" data-testid="admin-player">
-          <div className="flex flex-col gap-4 min-w-0">
-            <Card>
-              <div className="flex items-center gap-3">
-                <Avatar name={playerName(player.name)} url={player.avatarUrl} className="w-14 h-14 text-xl" />
-                <bdi className="flex-1 min-w-0 text-lg font-bold truncate">{playerName(player.name)}</bdi>
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start" data-testid="admin-player">
+          <Card className="lg:sticky lg:top-[76px]">
+            <div className="flex items-center gap-3">
+              <Avatar name={playerName(player.name)} url={player.avatarUrl} className="w-14 h-14 text-xl" />
+              <span className="flex-1 min-w-0 leading-snug">
+                <bdi className="block text-lg font-bold truncate">{playerName(player.name)}</bdi>
+                <span className={QUIET}>
+                  {player.online && <span className="adm-online" aria-hidden="true" />}
+                  {player.playing ? t('يلعب الحين: {0}', t(KIND_NAMES[player.playing])) : player.online ? t('متصل الحين') : dayAndTime(player.lastSeenAt)}
+                </span>
+              </span>
+              {player.role && <RoleMark role={player.role} />}
+            </div>
+            {player.room && can('watch') && <Button kind="main" href={href('games', player.room)}>{t('شاهد جلسته')}</Button>}
+            {(player.followed || player.warnings || PENALTIES.some(({ key }) => running(player[key]))) && (
+              <div className="flex flex-wrap gap-2">
                 {player.followed && <span className="adm-mark" data-warn>{t('تحت المتابعة')}</span>}
-                {player.role && <RoleMark role={player.role} />}
+                {player.warnings && <span className="adm-mark" data-warn>{t('إنذارات')}: {t('{0} من {1}', player.warnings.length, WARNINGS_FULL)}</span>}
+                {PENALTIES.map(({ action, name, key }) =>
+                  running(player[key]) ? <span key={action} className="adm-mark !whitespace-normal" data-warn>{t(name)} {running(player[key])}</span> : null
+                )}
               </div>
-              <Facts
-                facts={[
-                  [t('الدخول'), player.guest ? t('ضيف') : player.methods.map((m) => t(METHOD_NAMES[m])).join(' · ')],
-                  [t('أول دخول'), day(player.createdAt)],
-                  [t('آخر دخول'), player.online ? t('متصل الحين') : dayAndTime(player.lastSeenAt)],
-                  [t('لعب'), count(player.stats.played, 'match')],
-                  [t('فاز'), count(player.stats.wins, 'match')],
-                  [t('خسر'), count(player.stats.losses, 'match')],
-                  [t('إنذارات'), player.warnings && t('{0} من {1}', player.warnings.length, WARNINGS_FULL)],
-                  [t('موقوف'), running(player.bannedUntil)],
-                  [t('ممنوع من الكتابة'), running(player.mutedUntil)],
-                  [t('ممنوع من التنافسي'), running(player.rankedBannedUntil)],
-                ]}
-              />
-              <div className="leading-snug">
-                <div className={QUIET}>{t('رقمه')}</div>
-                <code dir="ltr" className="block text-sm font-semibold select-all break-all rtl:text-right">{player.id}</code>
-              </div>
-            </Card>
-            {can('team') && player.id !== me.id && !player.guest && <Role player={player} />}
-            {mayAct ? (
-              // The name field starts again from a new name
-              <Actions key={player.name} player={player} onChanged={() => void reload()} />
-            ) : (
-              <p className="adm-card px-4 py-3 text-sm font-bold">
-                {player.id === me.id ? t('هذا أنت') : t('هذا من الإدارة، ما تقدر تغيّر عليه شيء')}
-              </p>
             )}
-          </div>
+            <Facts
+              facts={[
+                [t('الدخول'), player.guest ? t('ضيف') : player.methods.map((m) => t(METHOD_NAMES[m])).join(' · ')],
+                [t('أول دخول'), day(player.createdAt)],
+                [t('لعب'), count(player.stats.played, 'match')],
+                [t('فاز وخسر'), <bdi key="wins" dir="ltr">{player.stats.wins} : {player.stats.losses}</bdi>],
+              ]}
+            />
+            <div className="leading-snug">
+              <div className={QUIET}>{t('رقمه')}</div>
+              <code dir="ltr" className="block text-sm font-semibold select-all break-all rtl:text-right">{player.id}</code>
+            </div>
+          </Card>
           <div className="flex flex-col gap-4 min-w-0">
-            <PlayerMore player={player} mayAct={Boolean(mayAct)} onChanged={() => void reload()} />
-            <Card title={t('البلاغات عنه')}><EarlierReports reports={data.reports} /></Card>
-            <Card title={t('وش صار معه')}>
-              {data.log.length > 0 ? <LogLines lines={data.log} /> : <p className={QUIET}>{t('ما صار شيء للحين')}</p>}
-            </Card>
-            {can('pastGames') && (
-              <Card title={t('صكاته مع الناس')}>
-                <Button
-                  href={href('games', 'past')}
-                  onOpen={() => void Object.assign(pastList, { player: { id: player.id, name: player.name, avatarUrl: player.avatarUrl }, with: null, day: '', kind: '' })}
+            <div role="group" aria-label={t('وش تبي تشوف؟')} className="grid grid-cols-4 gap-2">
+              {TABS.map(([id, name]) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={tab === id}
+                  data-testid={`admin-player-${id}`}
+                  onClick={() => setTab(id)}
+                  className={`${tab === id ? 'btn-sand' : 'btn-night'} min-h-11 px-1 rounded-xl text-sm font-bold cursor-pointer`}
                 >
-                  {t('شف كل صكاته')}
-                </Button>
-              </Card>
+                  {t(name)}
+                </button>
+              ))}
+            </div>
+            {tab === 'about' && <PlayerMore player={player} mayAct={Boolean(mayAct)} onChanged={again} />}
+            {tab === 'games' && (
+              <>
+                {can('pastGames') && (
+                  <Button
+                    kind="main"
+                    href={href('games', 'past')}
+                    onOpen={() => void Object.assign(pastList, { player: { id: player.id, name: player.name, avatarUrl: player.avatarUrl }, with: null, day: '', kind: '' })}
+                  >
+                    {t('شف كل صكاته مع الناس')}
+                  </Button>
+                )}
+                <Card title={t('صكاته التنافسية')}><Matches id={player.id} /></Card>
+              </>
             )}
-            <Card title={t('صكاته التنافسية')}>
-              {isOpen ? <Matches id={player.id} /> : <Button onClick={() => setIsOpen(true)}>{t('اعرضها')}</Button>}
-            </Card>
+            {tab === 'act' && (
+              <div className="grid gap-4 xl:grid-cols-2 items-start">
+                {mayAct ? (
+                  // The name field starts again from a new name
+                  <Actions key={player.name} player={player} onChanged={again} />
+                ) : (
+                  <p className="adm-card px-4 py-3 text-sm font-bold">
+                    {player.id === me.id ? t('هذا أنت') : t('هذا من الإدارة، ما تقدر تغيّر عليه شيء')}
+                  </p>
+                )}
+                {can('team') && player.id !== me.id && !player.guest && <Role player={player} />}
+              </div>
+            )}
+            {tab === 'log' && (
+              <>
+                <Card title={t('البلاغات عنه')}><EarlierReports reports={data.reports} /></Card>
+                <Card title={t('وش صار معه')}>
+                  {data.log.length > 0 ? <LogLines lines={data.log} /> : <p className={QUIET}>{t('ما صار شيء للحين')}</p>}
+                </Card>
+              </>
+            )}
           </div>
         </div>
       )}

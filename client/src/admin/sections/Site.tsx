@@ -22,7 +22,7 @@ const Message: React.FC<PartProps> = ({ site, onSaved }) => {
   const message = { ar: ar.trim(), en: en.trim() };
   const same = !isOver && hours === 0 && !site.message?.until && message.ar === site.message?.ar && message.en === site.message?.en;
   return (
-    <Card title={t('رسالة للكل')}>
+    <Card title={t('رسالة للكل')} testId="admin-message">
       <p className={QUIET}>{!site.message
           ? t('ما فيه رسالة الحين.')
           : isOver
@@ -86,7 +86,7 @@ const Pause: React.FC<PartProps> = ({ site, onSaved }) => {
   const isClosed = (mode: PlayMode) => site.closed.includes(mode);
   const name = asking && t(MODE_NAMES[asking]);
   return (
-    <Card title={t('اللعب مع الناس')}>
+    <Card title={t('اللعب مع الناس')} testId="admin-pause">
       <p className={QUIET}>{t('إذا وقّفت شيء ما تبدأ فيه صكات جديدة. الصكات الشغالة تكمّل، واللعب ضد الكمبيوتر يبقى.')}</p>
       <ul className="flex flex-col gap-2">
         {PLAY_MODES.map((mode) => (
@@ -139,7 +139,7 @@ const Words: React.FC<PartProps> = ({ site, onSaved }) => {
   };
   const words = typed.split(/[\n,،]/).map((w) => w.trim()).filter(Boolean);
   return (
-    <Card title={t('كلمات ممنوعة زيادة')}>
+    <Card title={t('كلمات ممنوعة زيادة')} testId="admin-words">
       <p className={QUIET}>{t('ممنوعة في الأسماء والدردشة، غير الكلمات اللي في اللعبة أصلاً.')}</p>
       <form
         className="flex items-end gap-2"

@@ -6,7 +6,8 @@ import { playerName } from '../online/text';
 import { t, useLang } from '../i18n';
 import { lazy } from '../lazy';
 import { GAME, Gate, LanguageButton } from './Gate';
-import { BottomBar, SideMenu, useItems } from './Nav';
+import { BottomBar, GroupTabs, SideMenu, useGroups } from './Nav';
+import { Search } from './Search';
 import { Button, Empty, Loading, Page, RoleMark, Toast, useEvery, useStaff } from './ui';
 import { useRoute, type Section } from './route';
 
@@ -56,7 +57,8 @@ const Header: React.FC = () => {
     <header className="adm-header topbar-surface">
       {me.site === 'dev' && <div className="adm-dev">{t('هذا موقع التجربة، مو الأصلي')}</div>}
       <div className="flex items-center gap-2 sm:gap-3 px-3 lg:px-5 min-h-14">
-        <span className="flex-1 min-w-0 text-base sm:text-lg font-bold truncate">{t('إدارة كمّلهم')}</span>
+        <span className="min-w-0 text-base sm:text-lg font-bold truncate">{t('إدارة كمّلهم')}</span>
+        <span className="flex-1 flex justify-end lg:justify-center"><Search /></span>
         <bdi className="hidden sm:block max-w-48 truncate text-sm font-bold">{playerName(me.name)}</bdi>
         <RoleMark role={me.role} />
         <LanguageButton className="!px-2" />
@@ -71,7 +73,7 @@ const Header: React.FC = () => {
 const Shell: React.FC = () => {
   const { section, id } = useRoute();
   const now = section ?? 'overview';
-  const allowed = useItems().some((i) => i.section === now);
+  const allowed = useGroups().some((g) => g.items.some((i) => i.section === now));
   const { can } = useStaff();
   const { data, reload } = useApi<AdminOverview>('/admin/overview?days=1');
   const reports = data && can('reports') ? `${data.reports}${data.moreReports ? '+' : ''}` : '0';
@@ -99,6 +101,7 @@ const Shell: React.FC = () => {
       <div className="adm-body">
         <SideMenu reports={reports} />
         <main ref={main} id="main" tabIndex={-1} className="adm-main">
+          <GroupTabs reports={reports} />
           <Broken key={`${now}/${id ?? ''}`}>
             {allowed && View ? (
               <Suspense fallback={<Loading />}>
