@@ -30,7 +30,8 @@ describe('selectLayoutMode', () => {
     [1920, 1080, 'tablet'],
     [600, 480, 'tablet'],
     [1280, 720, 'tablet'],
-    ...[...SIDEWAYS, ...STRIPS].map(([w, h]) => [w, h, 'landscape'] as const),
+    ...SIDEWAYS.map(([w, h]) => [w, h, 'landscape'] as const),
+    ...STRIPS.map(([w, h]) => [w, h, 'tablet'] as const),
   ] as const)('%ix%i is %s', (w, h, mode) => {
     expect(selectLayoutMode(w, h)).toBe(mode);
   });
@@ -48,7 +49,7 @@ describe('the portrait and desktop stages', () => {
     });
   });
 
-  it.each([[1280, 800], [1920, 1080], [390, 844], [360, 640], [768, 1024]])('%ix%i keeps the rug between the partner and the hand, with the side players on its edges', (w, h) => {
+  it.each([...STRIPS, [1024, 768], [1280, 800], [1920, 1080], [390, 844], [360, 640], [768, 1024]])('%ix%i keeps the rug between the partner and the hand, with the side players on its edges', (w, h) => {
     const region = getStageRegion(computeStageMetrics(w, h));
     const halfSeat = (SEAT_WIDTH * region.seatScale) / 2;
     expect(region.leftSeatLeft - halfSeat).toBeGreaterThan(0);
@@ -61,7 +62,7 @@ describe('the portrait and desktop stages', () => {
   });
 });
 
-describe.each([...SIDEWAYS, ...STRIPS])('a short window, %ix%i', (w, h) => {
+describe.each(SIDEWAYS)('a phone held sideways, %ix%i', (w, h) => {
   const stage = computeStageMetrics(w, h);
   const region = getStageRegion(stage);
 

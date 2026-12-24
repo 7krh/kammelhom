@@ -23,12 +23,16 @@ export const REFERENCE_STAGES: Record<LayoutMode, { width: number; height: numbe
   landscape: { width: 1420, height: 800 },
 };
 
+/** Wide windows shorter than this get the sideways-phone stage. */
+const LANDSCAPE_BELOW = 500;
+
 /**
- * Short windows get the sideways stage: a phone held sideways, and the wide strip that Discord or a small
- * laptop leaves, where the tall stage would be tiny.
+ * Discord and small laptops leave a computer's window short. There the stage gives up empty space, so
+ * everything on it can be bigger: down to this height, for windows between these two.
  */
-const isLandscape = (width: number, height: number): boolean =>
-  (height < 500 && width / height > 1.4) || (height < 800 && width / height > 1.9);
+const TABLET_MIN_HEIGHT = 1100;
+const SHORT_WINDOW = 740;
+const TALL_WINDOW = 800;
 
 /**
  * Selects Phone Portrait, Desktop/Tablet or a phone held sideways from the container's
@@ -37,7 +41,7 @@ const isLandscape = (width: number, height: number): boolean =>
 export function selectLayoutMode(width: number, height: number): LayoutMode {
   if (width <= 0 || height <= 0) return 'tablet';
   if (width / height < 1.05) return 'phone';
-  return isLandscape(width, height) ? 'landscape' : 'tablet';
+  return height < LANDSCAPE_BELOW && width / height > 1.4 ? 'landscape' : 'tablet';
 }
 
 /** The phone stage grows with the screen between these heights, so tall phones have no empty bars. */
@@ -61,7 +65,13 @@ export function computeStageMetrics(width: number, height: number): StageDimensi
       ? Math.round(
           Math.min(PHONE_MAX_HEIGHT, Math.max(PHONE_MIN_HEIGHT, (designWidth * height) / width))
         )
-      : reference.height;
+      : mode === 'tablet'
+        ? Math.round(
+            TABLET_MIN_HEIGHT +
+              (reference.height - TABLET_MIN_HEIGHT) *
+                Math.min(1, Math.max(0, (height - SHORT_WINDOW) / (TALL_WINDOW - SHORT_WINDOW)))
+          )
+        : reference.height;
   const scale = Math.min(width / designWidth, height / designHeight);
   return {
     mode,
@@ -174,6 +184,11 @@ export function getStageRegion(stage: Pick<StageDimensions, 'mode' | 'designWidt
   const landscape = stage.mode === 'landscape';
   const canvasW = stage.designWidth;
   const canvasH = stage.designHeight;
+  /** 0 for the full desktop stage, 1 for the shortest. */
+  const tight =
+    stage.mode === 'tablet'
+      ? (REFERENCE_STAGES.tablet.height - canvasH) / (REFERENCE_STAGES.tablet.height - TABLET_MIN_HEIGHT)
+      : 0;
   const base = phone
     ? {
         topbarHeight: 178,
@@ -210,20 +225,20 @@ export function getStageRegion(stage: Pick<StageDimensions, 'mode' | 'designWidt
         bottomPanelLeft: 170,
         bottomPanelWidth: 1080,
         dockHeight: 202,
-        handOverlap: 90,
+        handOverlap: 90 + 26 * tight,
         seatScale: 0.74,
         handCardW: 206,
         handCardH: 306,
         handWidth: 1080,
-        topGap: 14,
-        bottomGap: 58,
+        topGap: 14 - 4 * tight,
+        bottomGap: 58 - 20 * tight,
       };
   const { topGap, bottomGap, ...sizes } = base;
   // Held sideways the hand stands beside the dock and runs off the bottom edge instead.
   const handTop = canvasH - (landscape ? 0 : base.dockHeight) - base.handCardH + base.handOverlap;
   // Spare height on tall phones is shared between the gaps above and below the seats.
   const spare = phone ? canvasH - PHONE_MIN_HEIGHT : 0;
-  const topSeatTop = base.topbarHeight + (landscape ? -54 : phone ? 6 + Math.round(spare * 0.1) : -10);
+  const topSeatTop = base.topbarHeight + (landscape ? -54 : phone ? 6 + Math.round(spare * 0.1) : -10 - 34 * tight);
   const topSeatBottom = topSeatTop + SEAT_HEIGHT * base.seatScale;
   const room = handTop - topSeatBottom;
   const rugHeight = Math.min(715, Math.floor(room - topGap - bottomGap));
@@ -243,7 +258,7 @@ export function getStageRegion(stage: Pick<StageDimensions, 'mode' | 'designWidt
     pileH: Math.round(77 * base.seatScale),
     fanW: Math.round(114 * base.seatScale),
     // The four cards of a trick reach this far together
-    playgroundScale: Math.min(1, rugHeight / (landscape ? 590 : 680)),
+    playgroundScale: Math.min(1, rugHeight / (landscape ? 590 : 680 - 90 * tight)),
     topSeatTop,
     playgroundCenterX,
     playgroundCenterY,
