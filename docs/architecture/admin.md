@@ -41,7 +41,7 @@ in the parameter `/kammelhom-prod/GITHUB_SWITCH_TOKEN` on AWS. Without it the pa
 
 `GET /admin/games/:id/watch` answers with what a spectator sees, and the page asks again every second. Nobody joins the
 table, so no player notices and no seat or timer is touched. Hidden cards are for no role: staff play too, and could tell
-a friend. Nobody watches, ends or empties a match they play in. Private tables of friends are for admins and the owner.
+a friend. Nobody ends or empties a match that counts and that they play in. Private tables of friends are for admins and the owner.
 
 ## Finished games
 

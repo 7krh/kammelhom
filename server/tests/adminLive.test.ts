@@ -240,7 +240,7 @@ it('shows who is online, takes a player out of a game, and writes to players and
   await news;
 });
 
-it('lets staff watch any table unseen, without a hidden card, but never their own match', async () => {
+it('lets staff watch any table unseen, without a hidden card', async () => {
   const { a, b, player, staff } = await twoServers();
   const [admin, moderator, tester] = [await staff('admin'), await staff('moderator'), await staff('tester')];
   const [host, guest] = [await player(b, 'host'), await player(b, 'guest')];
@@ -267,10 +267,6 @@ it('lets staff watch any table unseen, without a hidden card, but never their ow
   expect(await moderator('GET', `/games/${roomId}/watch`)).toMatchObject(refused);
   expect(await tester('GET', `/games/${roomId}/watch`)).toMatchObject(refused);
   expect(await admin('GET', '/games/NOPE/watch')).toMatchObject({ code: 'NOT_FOUND' });
-  const own = async () => (await a.rooms.askServers({ what: 'watch', roomId, by: 'guest' })).answers;
-  expect(await own()).toContainEqual({ ownMatch: true });
-  await ask(guest.socket, 'room:leave', {});
-  expect(await own()).toContainEqual({ ownMatch: true });
 
   b.link.up = false;
   expect(await admin('GET', `/games/${roomId}/watch`)).toMatchObject({ code: 'UNAVAILABLE' });
@@ -289,6 +285,8 @@ it('keeps staff out of a ranked match they play in, and saves it for the search'
     expect(await admin('POST', `/players/${id}`, { action: 'signOut' })).toMatchObject(refused);
   }
   const { roomId, matchId } = seated[0].start!;
+  // Watching shows less than their own seat
+  expect(await admin('GET', `/games/${roomId}/watch`)).toMatchObject({ ok: true, match: { round: { myHand: [] } } });
   const rooms = a.rooms.rooms.has(roomId) ? a.rooms : b.rooms;
   finishNow(rooms, ctxOf(rooms, roomId), 160, 90);
   await rooms.ranked.matches.report(matchId, 'r2', 'r3', 'abuse', ['x']);

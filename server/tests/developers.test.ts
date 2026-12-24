@@ -263,7 +263,9 @@ describe('the admin page', () => {
     const id = await real.accounts.signIn({ method: 'discord', subject: '7', label: 'x', name: 'Talal' });
     await real.accounts.learnRole(id, { role: 'tester', login: 'discord:7' });
     const tester = new Browser();
-    expect(await signInAt(tester, `${DEV}/api/door/start?to=admin`)).toBe(`${DEV}/admin`);
+    // Not signed in: the admin page asks how
+    expect(await tester.go(`${DEV}/api/door/start?to=admin`, `${REAL}/admin`)).toBe(`${REAL}/admin`);
+    expect(await signInAt(tester, `${REAL}/api/auth/discord/start?staff=1`)).toBe(`${DEV}/admin`);
     expect(await roleAt(dev, tester.devSession)).toBe('tester');
     // Taken away: dev closes, and coming back brings no role
     await real.accounts.learnRole(id, null);
@@ -274,7 +276,24 @@ describe('the admin page', () => {
     discordId = '7';
     const id = await real.accounts.signIn({ method: 'discord', subject: '7', label: 'x', name: 'Majed' });
     await real.accounts.learnRole(id, { role: 'moderator', login: 'discord:7' });
-    expect(await signInAt(new Browser(), `${DEV}/api/door/start?to=admin`)).toBe(`${REAL}/`);
+    const browser = new Browser();
+    await browser.go(`${DEV}/api/door/start?to=admin`, `${REAL}/admin`);
+    expect(await signInAt(browser, `${REAL}/api/auth/discord/start?staff=1`)).toBe(`${REAL}/`);
+  });
+
+  it('lets a tester in who has Google and no Discord', async () => {
+    const id = await real.accounts.signIn({ method: 'google', subject: '9', label: 'x', name: 'Talal' });
+    await real.accounts.learnRole(id, { role: 'tester', login: 'google:9' });
+    const tester = new Browser();
+    tester.jar(REAL).set('session', await real.sessions.start(id, 'google'));
+    expect(await tester.go(`${DEV}/`)).toBe(`${DEV}/`);
+    expect(await roleAt(dev, tester.devSession)).toBeNull();
+    // The admin page asks for the login of the role
+    const google = `${REAL}/api/auth/google/start?staff=1`;
+    expect(await tester.go(`${DEV}/api/door/start?to=admin`, google)).toBe(google);
+    tester.jar(REAL).set('session', await real.sessions.start(id, 'google', undefined, undefined, { at: Date.now(), login: 'google:9' }));
+    expect(await tester.go(`${DEV}/api/door/start?to=admin`)).toBe(`${DEV}/admin`);
+    expect(await roleAt(dev, tester.devSession)).toBe('tester');
   });
 });
 

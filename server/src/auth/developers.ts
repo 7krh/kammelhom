@@ -11,13 +11,19 @@ import { heldRole } from './staff.js';
 /** Whether this server is the real site of a dev site. */
 export const hasDevSite = !config.developersOnly && Boolean(config.devSite);
 
-export const discordIdOf = (profile: Profile): string | undefined =>
-  profile.methods.find((m) => m.method === 'discord')?.subject;
+const subjectOf = (profile: Profile, method: 'discord' | 'google') => profile.methods.find((m) => m.method === method)?.subject;
+
+/** Who somebody is on the dev site: their Discord account, or without one their Google account. */
+export function devIdentity(profile: Profile): { discordId: string } | { googleId: string } | null {
+  const [discordId, googleId] = [subjectOf(profile, 'discord'), subjectOf(profile, 'google')];
+  if (discordId) return { discordId };
+  return googleId ? { googleId } : null;
+}
 
 /** Moderators have nothing to do there. */
 export function isDeveloper(profile: Profile): boolean {
   const role = heldRole(profile);
-  return hasDevSite && discordIdOf(profile) !== undefined && role !== undefined && role !== 'moderator';
+  return hasDevSite && devIdentity(profile) !== null && role !== undefined && role !== 'moderator';
 }
 
 // --- On the dev site ---

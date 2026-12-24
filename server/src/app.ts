@@ -109,7 +109,7 @@ export function createKammelhomServer(options?: {
   }
   api.use(checkOrigin, createSessionRouter(accounts, sessions), findSession(sessions));
   if (door) api.use(createDoorRouter(accounts, sessions));
-  if (hasDevSite) api.use(createDevRouter(new Passes(db, accounts)));
+  if (hasDevSite) api.use(createDevRouter(new Passes(db, accounts), accounts));
   api.use(createAuthRouter({ db, accounts, sessions, live, mailer }));
   api.use(createMeRouter(accounts, leagues, live, availableMethods(mailer)));
   api.use(createReportRouter(db, reports));

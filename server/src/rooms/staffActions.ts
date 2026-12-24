@@ -17,7 +17,7 @@ export type StaffQuestion =
   | { what: 'kick'; userId: string; by: string }
   /** Whether both play in a match that counts for something. */
   | { what: 'together'; userId: string; by: string }
-  | { what: 'watch'; roomId: string; by: string }
+  | { what: 'watch'; roomId: string }
   /** Staff wrote something for this player. */
   | { what: 'told'; userId: string }
   | { what: 'tool'; userId: string; use: ToolUse };
@@ -25,7 +25,7 @@ export type GamesAnswer = LiveGame[];
 export type OnlineAnswer = { here: string[]; playing: { id: string; kind: MatchKind; room: string }[] };
 export type KickAnswer = { kicked: boolean; ownMatch?: true; record?: string };
 /** `none`: this server does not run the table. */
-export type WatchAnswer = 'none' | { ownMatch: true } | WatchedGame;
+export type WatchAnswer = 'none' | WatchedGame;
 export type SayAnswer = { said: boolean };
 /** The kind of table that was ended. `ownMatch`: it counts for whoever asked, so somebody else must end it. */
 export type EndAnswer = { ended: MatchKind | null; ownMatch?: true };
@@ -112,10 +112,9 @@ function online(rooms: RoomManager): OnlineAnswer {
   return { here: [...new Set(rooms.localPlayers().map((s) => userOf(s).id))], playing };
 }
 
-function watch(rooms: RoomManager, roomId: string, by: string): WatchAnswer {
+function watch(rooms: RoomManager, roomId: string): WatchAnswer {
   const ctx = rooms.rooms.get(roomId);
   if (!ctx) return 'none';
-  if (playsIn(ctx, by)) return { ownMatch: true };
   return { match: buildSpectatorView(ctx.state), meta: buildMeta(ctx, true), game: liveGame(rooms, ctx) };
 }
 
@@ -185,7 +184,7 @@ export function answerStaff(rooms: RoomManager, question: StaffQuestion): unknow
     case 'together':
       return [...rooms.rooms.values()].some((r) => isPlaying(r) && isOwnMatch(r, question.by) && seatOfUser(r, question.userId) !== undefined);
     case 'watch':
-      return watch(rooms, question.roomId, question.by);
+      return watch(rooms, question.roomId);
     case 'told':
       rooms.tellUser(question.userId, 'staff:told', {});
       return true;

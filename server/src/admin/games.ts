@@ -45,10 +45,10 @@ export function gameRoutes(accounts: Accounts, rooms: RoomManager, penalties: Pe
 
   router.get('/games/:id/watch', may('watch'), handle(async (req, res) => {
     const by = actorOf(req);
-    const { answers, silent } = await rooms.askServers<WatchAnswer>({ what: 'watch', roomId: String(req.params.id), by: by.id });
+    const { answers, silent } = await rooms.askServers<WatchAnswer>({ what: 'watch', roomId: String(req.params.id) });
     const found = answers.find((a) => a !== 'none');
     if (!found) return fail(res, silent > 0 ? 'UNAVAILABLE' : 'NOT_FOUND');
-    if ('ownMatch' in found || (by.role === 'moderator' && isPersonal(found.game))) return fail(res, 'NOT_ALLOWED');
+    if (by.role === 'moderator' && isPersonal(found.game)) return fail(res, 'NOT_ALLOWED');
     noteVisit(by, found.game);
     res.json({ ok: true, ...found } satisfies WatchedGame & { ok: true });
   }));

@@ -27,6 +27,12 @@ export function heldRole({ methods, staff }: Profile): StaffRole | undefined {
   return methods.some((m) => config.ownerLogins.has(loginOf(m))) ? 'owner' : staff?.role;
 }
 
+/** Where they have to sign in for their role to count. */
+export function staffMethod({ methods, staff }: Profile): 'discord' | 'google' {
+  const login = methods.map(loginOf).find((l) => config.ownerLogins.has(l)) ?? staff?.login;
+  return login?.startsWith('google:') ? 'google' : 'discord';
+}
+
 /**
  * The role a session may use. The login must be the one the role is tied to: adding another login to
  * the account, with a stolen password for example, is not enough.

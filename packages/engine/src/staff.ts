@@ -151,7 +151,7 @@ export interface LiveGame {
 export interface AdminGames { games: LiveGame[]; silent: number }
 /**
  * GET /admin/games/:id/watch  what a spectator sees, never a hidden card. Ask again for news: nobody at the table notices.
- * NOT_ALLOWED: the reader plays in it, or it is a private table and the reader a moderator.
+ * Also a game the reader plays in, because it shows less than their own seat. NOT_ALLOWED: a private table, for moderators.
  */
 export interface WatchedGame { match: ClientMatchView; meta: unknown; game: LiveGame }
 

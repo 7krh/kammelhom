@@ -55,7 +55,7 @@ const Watch: React.FC<{ id: string }> = ({ id }) => {
         {error && !isGone && <Failed error={error} onRetry={retry} />}
         {isGone && (
           <div className="adm-card p-5 flex flex-col items-start gap-4 text-base font-semibold">
-            {error.code === 'NOT_FOUND' ? t('الجلسة خلصت أو تسكّرت.') : t('ما تقدر تشاهد هذي الجلسة: يا إنك تلعب فيها، أو إنها خاصة.')}
+            {error.code === 'NOT_FOUND' ? t('الجلسة خلصت أو تسكّرت.') : t('هذي جلسة خاصة، يشوفها المالك والمدير بس.')}
             {error.code === 'NOT_FOUND' && record && can('pastGames') && (
               <Button kind="main" href={href('games', `past-${record}`)}>{t('شف كيف انتهت')}</Button>
             )}

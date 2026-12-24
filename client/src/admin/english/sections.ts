@@ -215,7 +215,7 @@ addEnglish({
   'وقفت قبل تخلص أول جولة': 'It stopped before the first round was over',
   'اشترى {0}': 'Bought by {0}',
   'الجلسة خلصت أو تسكّرت.': 'The game is over or was closed.',
-  'ما تقدر تشاهد هذي الجلسة: يا إنك تلعب فيها، أو إنها خاصة.': 'You cannot watch this game: you play in it, or it is private.',
+  'هذي جلسة خاصة، يشوفها المالك والمدير بس.': 'This game is private. Only the owner and admins can watch it.',
   'شف كيف انتهت': 'See how it ended',
   'ما تقدر تكتب في هذي الجلسة': 'You cannot write in this game',
   'انرسلت باسم الإدارة': 'Sent from the staff',

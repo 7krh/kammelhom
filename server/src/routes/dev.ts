@@ -3,8 +3,10 @@ import { STAFF_FRESH_MS } from '@kammelhom/engine';
 import { isToken } from '../auth/crypto.js';
 import { clearCookie, fail, handle, readCookie, sessionOf, setCookie } from '../auth/http.js';
 import type { Passes } from '../auth/passes.js';
+import { staffMethod } from '../auth/staff.js';
 import { config } from '../config.js';
 import { limitByAddress } from '../net/rateLimit.js';
+import type { Accounts } from '../store/accounts.js';
 
 const REQUEST_COOKIE = 'dev_request';
 const REQUEST_MS = 10 * 60_000;
@@ -13,7 +15,7 @@ const REQUEST_MS = 10 * 60_000;
 export const wantsDev = (req: Request): boolean => readCookie(req.headers, REQUEST_COOKIE) !== undefined;
 
 /** On the real site: gives developers passes for the dev site. See docs/architecture/one-sign-in.md */
-export function createDevRouter(passes: Passes): Router {
+export function createDevRouter(passes: Passes, accounts: Accounts): Router {
   const router = Router();
   router.use('/dev', limitByAddress());
 
@@ -31,7 +33,9 @@ export function createDevRouter(passes: Passes): Router {
     }
     if (staff && Date.now() - (session?.item.staff?.at ?? 0) > STAFF_FRESH_MS) {
       setCookie(res, REQUEST_COOKIE, `${state}.${challenge}.staff`, REQUEST_MS);
-      return res.redirect('/api/auth/discord/start?staff=1');
+      // Not signed in at all: the admin page asks how, and the sign-in comes back here
+      const profile = isMember && (await accounts.get(session.user.id));
+      return res.redirect(profile ? `/api/auth/${staffMethod(profile)}/start?staff=1` : '/admin');
     }
     if (!isMember) {
       setCookie(res, REQUEST_COOKIE, `${state}.${challenge}`, REQUEST_MS);

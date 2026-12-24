@@ -29,8 +29,8 @@ hash, and is tied to a secret (`verifier`) that only the asking browser has. `ch
    - developer: makes a pass and redirects to `DEV_SITE_URL/api/door/callback?code=…&state=…`. The address comes only
      from the setting, never from the request.
 3. Dev `GET /api/door/callback`: checks `state`, then its server asks the real site
-   `POST /api/dev/token {code, verifier}`, which answers `{ok, person: {discordId, name, avatarUrl?, role, staffAt?}}`.
-   Dev signs that Discord identity in to its own account, starts a session, and redirects to `/`.
+   `POST /api/dev/token {code, verifier}`, which answers `{ok, person: {discordId | googleId, name, avatarUrl?, role, staffAt?}}`.
+   Dev signs that Discord identity, or Google without one, in to its own account, starts a session, and redirects to `/`.
    A failure shows a small page with a "try again" link, never an automatic redirect.
 
 **Inside Discord** (one public app, two URL mappings: `/dev` to the dev site, `/` to the real site, in this order).

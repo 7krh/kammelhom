@@ -2,13 +2,15 @@ import type { StaffRole } from '@kammelhom/engine';
 import type { Accounts } from '../store/accounts.js';
 import { inSeconds, type Db, type Item } from '../store/db.js';
 import { randomToken, sha256 } from './crypto.js';
-import { discordIdOf, isDeveloper } from './developers.js';
+import { devIdentity, isDeveloper } from './developers.js';
 import { isSignedIn, type Session } from './sessions.js';
 import { heldRole, roleInForce, type StaffSignIn } from './staff.js';
 
 /** Who a pass belongs to, as the real site tells the dev site. */
 export interface DevPerson {
-  discordId: string;
+  /** One of the two. */
+  discordId?: string;
+  googleId?: string;
   name: string;
   avatarUrl?: string;
   role: StaffRole | null;
@@ -52,7 +54,7 @@ export class Passes {
     const profile = await this.accounts.get(pass.userId);
     if (!isSignedIn(profile, pass.startedAt) || !isDeveloper(profile)) return null;
     return {
-      discordId: discordIdOf(profile)!,
+      ...devIdentity(profile),
       name: profile.displayName,
       avatarUrl: profile.avatarUrl,
       role: heldRole(profile) ?? null,

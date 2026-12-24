@@ -30,7 +30,8 @@ async function personOf(code: string, verifier: string): Promise<DevPerson | nul
   if (res.status === 403) return null;
   if (!res.ok) throw new Error(`real site: HTTP ${res.status}`);
   const { person } = (await res.json()) as { person?: DevPerson };
-  if (typeof person?.discordId !== 'string' || !person.discordId) throw new Error('real site: no person');
+  const id: unknown = person?.discordId ?? person?.googleId;
+  if (!person || typeof id !== 'string' || !id) throw new Error('real site: no person');
   return person;
 }
 
@@ -39,13 +40,13 @@ export function createDoorRouter(accounts: Accounts, sessions: Sessions): Router
   const router = Router();
   router.use('/door', limitByAddress());
 
-  async function startSession({ discordId, name, avatarUrl, role, staffAt }: DevPerson): Promise<string> {
-    const identity = { method: 'discord' as const, subject: discordId };
+  async function startSession({ discordId, googleId, name, avatarUrl, role, staffAt }: DevPerson): Promise<string> {
+    const identity = discordId ? { method: 'discord' as const, subject: discordId } : { method: 'google' as const, subject: googleId! };
     const userId = await accounts.signIn({ ...identity, label: name, name, avatarUrl });
     await accounts.learnRole(userId, role && role !== 'owner' ? { role, login: loginOf(identity) } : null);
     // Until the real site has this version too, it does not say how they signed in
     const at = role === undefined ? Date.now() : staffAt;
-    return sessions.start(userId, 'discord', true, undefined, at ? { at, login: loginOf(identity) } : undefined);
+    return sessions.start(userId, identity.method, true, undefined, at ? { at, login: loginOf(identity) } : undefined);
   }
 
   router.get('/door/start', (req, res) => {
