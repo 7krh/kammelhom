@@ -6,11 +6,13 @@ import type { Matches } from './matches.js';
 import {
   advance,
   emptyQueue,
+  endSearch,
   failed,
   isIdle,
   join,
   lostConnection,
   QUEUE,
+  searchingIn,
   started,
   stopWaiting,
   statusFor,
@@ -27,6 +29,8 @@ export interface QueueHost {
   queueChanged(): void;
   /** Makes the table of a match. Safe to repeat. False means: not yet, try again. */
   openRankedTable(matchId: string): Promise<boolean>;
+  /** No new matches between people. */
+  isPaused(): boolean;
 }
 
 export const rankedRoomId = (matchId: string): string => `RANKED-${matchId}`;
@@ -72,6 +76,10 @@ export class Queue extends SharedQueue<QueueState> {
     return statusFor((await this.read()).q, userId) !== null;
   }
 
+  async size(): Promise<number> {
+    return searchingIn((await this.read()).q);
+  }
+
   // --- Looking ---
 
   protected async lookOnce(): Promise<void> {
@@ -80,6 +88,7 @@ export class Queue extends SharedQueue<QueueState> {
       const now = Date.now();
       const here = new Set(this.host.localPlayers().map((s) => userOf(s).id));
       const before = q.offers;
+      if (this.host.isPaused()) endSearch(q, 'paused', now);
       const found = advance(q, now, here, q.waiting.length === 0 || (await this.isOpen()));
       const next = JSON.stringify(q);
       if (next !== text) {

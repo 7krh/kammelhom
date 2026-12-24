@@ -70,7 +70,7 @@ variable "settings" {
 }
 
 variable "developers_only" {
-  description = "Let in only the Discord accounts in the setting DEVELOPER_IDS, and whoever has the key"
+  description = "Let in only people with a pass from the real site, and whoever has the key"
   type        = bool
 }
 

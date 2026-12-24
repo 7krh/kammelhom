@@ -30,6 +30,7 @@ import {
   parseProjects,
   parseQuickQayd,
 } from '../net/parse.js';
+import { PAUSED } from '../admin/site.js';
 import { cameBack, isRanked, owesResult } from './contestRules.js';
 import { judgeCard } from './judge.js';
 import type { RoomManager } from './RoomManager.js';
@@ -84,6 +85,7 @@ export function registerGameHandlers(on: Listen, socket: Connection, rooms: Room
     const mayStart = () =>
       (ctx.state.phase === 'waiting' || ctx.state.phase === 'match_over') && !isRanked(ctx) && !owesResult(ctx);
     if (!mayStart()) return ack({ ok: false });
+    if (rooms.site.paused && (ctx.contest || countHumanPlayers(ctx) > 1)) return ack(PAUSED);
     if (ctx.quick) {
       // The first match starts by itself, and another one needs the four of them
       const allHere = ctx.state.phase === 'match_over' && countHumanPlayers(ctx) === 4;
@@ -107,6 +109,7 @@ export function registerGameHandlers(on: Listen, socket: Connection, rooms: Room
     turns.clearAllTimers(ctx);
     ctx.afkUntilBySeat = {};
     ctx.autoPlaySeats.clear();
+    ctx.autoRoundSeats.clear();
     ctx.sawaTappedSeats.clear();
     ctx.trickReveal = null;
     ctx.statsRecorded = false;

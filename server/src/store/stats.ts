@@ -28,6 +28,15 @@ export class DayStats {
     }
   }
 
+  /** The last days up to today, oldest first. Days without anyone are zeros. */
+  async range(count: number): Promise<DayNumbers[]> {
+    const known = new Map((await this.latest(count)).map((d) => [d.day, d]));
+    return Array.from({ length: count }, (_, i) => {
+      const day = dayName(Date.now() - (count - 1 - i) * 86_400_000);
+      return known.get(day) ?? { day, visitors: 0, newPlayers: 0, players: 0, started: {}, finished: 0 };
+    });
+  }
+
   /** The newest days first. Days without anyone are left out. */
   async latest(limit = 14): Promise<DayNumbers[]> {
     const { items } = await this.db.query<DayItem>(DAYS, { limit, reverse: true });

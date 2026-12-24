@@ -41,6 +41,10 @@ COPY --from=builder /app/packages/engine/dist ./packages/engine/dist
 COPY --from=builder /app/server/dist ./server/dist
 COPY --from=builder /app/client/dist ./client/dist
 
+# The same release as in the client, for the admin page
+ARG VITE_APP_VERSION="dev"
+ENV RELEASE=$VITE_APP_VERSION
+
 USER node
 EXPOSE 3001
 

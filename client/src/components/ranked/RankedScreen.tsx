@@ -1,6 +1,5 @@
-import React, { Suspense, useState } from 'react';
-import { lazy } from '../../lazy';
-import { Bot, Search, Wrench } from 'lucide-react';
+import React, { useState } from 'react';
+import { Bot, Search } from 'lucide-react';
 import { stepAt } from '@kammelhom/engine';
 import type { BoardRow, OnlineFailure, PlayedMatch, RankedMe, RankedOverview, RankedSkills, Season } from '@kammelhom/engine';
 import { useApi, usePages } from '../../online/api';
@@ -10,11 +9,8 @@ import { Avatar, Choice } from '../lobby/LobbyParts';
 import { COLUMN, Empty, Failed, Loading, PAGE, PageTitle, Spinner } from '../lobby/OnlineParts';
 import { RankBadge } from './RankBadge';
 
-const SeasonAdmin = lazy(() => import('./SeasonAdmin'));
-
 interface RankedScreenProps {
   connected: boolean;
-  admin: boolean;
   searching: boolean;
   onJoinQueue: () => Promise<OnlineFailure | null>;
   onLeaveQueue: () => void;
@@ -266,7 +262,6 @@ const Ranks: React.FC<{ lines: RankedOverview['lines']; mine: RankedMe | null }>
 
 const RankedScreen: React.FC<RankedScreenProps> = ({
   connected,
-  admin,
   searching,
   onJoinQueue,
   onLeaveQueue,
@@ -277,7 +272,6 @@ const RankedScreen: React.FC<RankedScreenProps> = ({
   const [tab, setTab] = useState<'board' | 'history' | 'skills' | 'ranks'>('board');
   const [refused, setRefused] = useState<OnlineFailure | null>(null);
   const [joining, setJoining] = useState(false);
-  const [showAdmin, setShowAdmin] = useState(false);
   const now = useNow();
 
   const season = data?.season ?? null;
@@ -296,19 +290,7 @@ const RankedScreen: React.FC<RankedScreenProps> = ({
   return (
     <main className={PAGE} data-testid="ranked-screen">
       <section className={COLUMN}>
-        <PageTitle title={t('اللعب التنافسي')} onBack={onBack}>
-          {admin && (
-            <button
-              type="button"
-              data-testid="season-admin"
-              onClick={() => setShowAdmin(true)}
-              aria-label={t('إدارة المواسم')}
-              className="lobby-quiet w-11 h-11 rounded-xl flex items-center justify-center cursor-pointer"
-            >
-              <Wrench className="w-5 h-5" />
-            </button>
-          )}
-        </PageTitle>
+        <PageTitle title={t('اللعب التنافسي')} onBack={onBack} />
         {!data ? (
           error ? <Failed error={error} onRetry={() => void reload()} /> : <Loading />
         ) : !season ? (
@@ -430,17 +412,6 @@ const RankedScreen: React.FC<RankedScreenProps> = ({
           )}
         </div>
       </section>
-
-      {showAdmin && (
-        <Suspense>
-          <SeasonAdmin
-            onClose={() => {
-              setShowAdmin(false);
-              void reload();
-            }}
-          />
-        </Suspense>
-      )}
     </main>
   );
 };

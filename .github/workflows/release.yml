@@ -31,6 +31,7 @@ jobs:
       TF_VAR_region: ${{ vars.AWS_REGION }}
       TF_VAR_awake: ${{ inputs.action == 'release' }}
       TF_VAR_settings: ${{ vars.PROD_SETTINGS || '{}' }}
+      TF_VAR_owner_logins: ${{ secrets.OWNER_LOGINS }}
       TF_VAR_mail_from: ${{ vars.PROD_MAIL_FROM }}
       TF_VAR_domain: ${{ vars.DOMAIN }}
       BACKEND: -backend-config=bucket=${{ vars.TF_STATE_BUCKET }} -backend-config=region=${{ vars.AWS_REGION }}

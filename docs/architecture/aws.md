@@ -63,6 +63,8 @@ access. The dev site goes to sleep when nobody uses it.
 | Variable | Holds |
 |---|---|
 | `DEV_SETTINGS` | `REAL_SITE_URL`, and the `DISCORD_CLIENT_ID` of the public app |
-| `PROD_SETTINGS` | `DEV_SITE_URL`, `DEVELOPER_IDS`, `DISCORD_CLIENT_ID`, `GOOGLE_CLIENT_ID`, `GITHUB_REPO`, `SOURCE_URL` |
+| `PROD_SETTINGS` | `DEV_SITE_URL`, `DISCORD_CLIENT_ID`, `GOOGLE_CLIENT_ID`, `GITHUB_REPO`, `SOURCE_URL` |
 
-`.env.example` explains each one. Secrets are in SSM Parameter Store, never in GitHub or in the image.
+The repository secret `OWNER_LOGINS` says who owns the game. It is a secret only so the public logs do not show it.
+
+`.env.example` explains each one. Other secrets are in SSM Parameter Store, never in GitHub or in the image.

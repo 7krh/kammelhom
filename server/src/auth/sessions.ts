@@ -1,8 +1,8 @@
-import type { SignInMethod } from '@kammelhom/engine';
-import { config } from '../config.js';
+import type { SignInMethod, StaffRole } from '@kammelhom/engine';
 import type { Accounts, Profile } from '../store/accounts.js';
 import { inSeconds, update, type Db, type Item, type Key } from '../store/db.js';
 import { randomToken, sha256 } from './crypto.js';
+import { roleInForce, type StaffSignIn } from './staff.js';
 
 /** Who a connection belongs to. Always decided by the server, never read from a game message. */
 export interface SessionUser {
@@ -11,7 +11,6 @@ export interface SessionUser {
   /** Missing for guests who picked no name: the game sends one when they join. */
   name?: string;
   avatarUrl?: string;
-  admin: boolean;
   /** Set by an admin: no table with other people, or no chat, before this time. */
   bannedUntil?: number;
   mutedUntil?: number;
@@ -25,6 +24,8 @@ interface SessionItem extends Item {
   startedAt: number;
   /** On the dev site: started with a pass from the real site. */
   viaPass?: true;
+  /** Signed in for the admin page. */
+  staff?: StaffSignIn;
   createdAt: number;
   /** The token before this one. It ends once this one is used, so a lost answer locks nobody out. */
   replaces?: string;
@@ -32,6 +33,8 @@ interface SessionItem extends Item {
 
 export interface Session {
   user: SessionUser;
+  /** Only with a sign-in for the admin page. */
+  role: StaffRole | null;
   startedAt: number;
   /** Only for sessions from a pass: when the developer must bring a new one. */
   endsAt?: number;
@@ -55,22 +58,16 @@ const sessionKey = (hash: string): Key => ({ pk: `SESSION#${hash}`, sk: 'SESSION
 export const isSignedIn = (profile: Profile | null, startedAt: number): profile is Profile =>
   profile !== null && profile.deleteAt === undefined && startedAt > (profile.signedOutAt ?? 0);
 
-/** `ADMIN_USER_IDS` holds ids of accounts here or on Discord. */
-export const isAdmin = ({ userId, methods }: Profile): boolean =>
-  config.adminUserIds.has(userId) || methods.some((m) => m.method === 'discord' && config.adminUserIds.has(m.subject));
-
 export const isBanned = (user: SessionUser): boolean => (user.bannedUntil ?? 0) > Date.now();
 export const isMuted = (user: SessionUser): boolean => (user.mutedUntil ?? 0) > Date.now();
 
-export function sessionUser(profile: Profile, method?: SignInMethod): SessionUser {
+export function sessionUser(profile: Profile): SessionUser {
   const isMember = profile.methods.length > 0;
   return {
     id: profile.userId,
     kind: isMember ? 'member' : 'guest',
     name: isMember || profile.nameChosen ? profile.displayName : undefined,
     avatarUrl: profile.avatarUrl,
-    // A mailbox or a password alone is not enough to run the game
-    admin: isMember && (method === 'discord' || method === 'google') && isAdmin(profile),
     bannedUntil: profile.bannedUntil,
     mutedUntil: profile.mutedUntil,
   };
@@ -81,8 +78,8 @@ export class Sessions {
   constructor(private db: Db, private accounts: Accounts) {}
 
   /** A new session after a sign-in, or for a guest. Returns its token. */
-  start(userId: string, method?: SignInMethod, viaPass?: true, startedAt = Date.now()): Promise<string> {
-    return this.save({ userId, method, viaPass, startedAt });
+  start(userId: string, method?: SignInMethod, viaPass?: true, startedAt = Date.now(), staff?: StaffSignIn): Promise<string> {
+    return this.save({ userId, method, viaPass, startedAt, staff });
   }
 
   /** Keeps this session when all others end. Its token stays, for the Activity, which cannot get a new one. */
@@ -90,7 +87,7 @@ export class Sessions {
     await update<SessionItem>(this.db, { pk: item.pk, sk: item.sk }, (s) => s && { ...s, startedAt });
   }
 
-  private async save(session: Pick<SessionItem, 'userId' | 'method' | 'viaPass' | 'startedAt' | 'replaces'>): Promise<string> {
+  private async save(session: Pick<SessionItem, 'userId' | 'method' | 'viaPass' | 'startedAt' | 'staff' | 'replaces'>): Promise<string> {
     const token = randomToken();
     const now = Date.now();
     const ends = session.method
@@ -112,14 +109,14 @@ export class Sessions {
     if (item.replaces) {
       this.endReplaced(item, item.replaces).catch((err: Error) => console.error('[session]', err.message));
     }
-    return { user: sessionUser(profile, item.method), startedAt: item.startedAt, endsAt, item };
+    return { user: sessionUser(profile), role: roleInForce(profile, item.staff), startedAt: item.startedAt, endsAt, item };
   }
 
   /** A new token for a session whose token is more than a day old, else null. */
   async renew({ item }: Session): Promise<string | null> {
     if (Date.now() - item.createdAt < RENEW_AFTER_MS) return null;
-    const { userId, method, viaPass, startedAt, pk } = item;
-    return this.save({ userId, method, viaPass, startedAt, replaces: pk.slice('SESSION#'.length) });
+    const { userId, method, viaPass, startedAt, staff, pk } = item;
+    return this.save({ userId, method, viaPass, startedAt, staff, replaces: pk.slice('SESSION#'.length) });
   }
 
   private async endReplaced({ replaces: _done, ...item }: SessionItem, hash: string): Promise<void> {

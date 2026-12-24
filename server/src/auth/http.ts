@@ -54,9 +54,12 @@ export const checkOrigin: RequestHandler = (req, res, next) => {
 const HTTP_STATUS: Partial<Record<OnlineError, number>> = {
   SIGN_IN_REQUIRED: 401,
   NOT_ALLOWED: 403,
+  FRESH_SIGN_IN: 403,
+  PAUSED: 403,
   NOT_FOUND: 404,
   USED_BY_OTHER: 409,
   NAME_TAKEN: 409,
+  ALREADY_DONE: 409,
   LAST_METHOD: 409,
   LIMIT: 429,
   NOT_CONFIGURED: 503,

@@ -1,6 +1,6 @@
 import React, { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { lazy } from '../../lazy';
-import type { Me, OnlineFailure, QueueStatus, QuickStatus } from '@kammelhom/engine';
+import type { Me, OnlineFailure, QueueStatus, QuickStatus, SiteNotice as Notice } from '@kammelhom/engine';
 import type { JoinAnswer, JoinParams, PublicRoomSummary, UserAccount } from '../../net/useGameSocket';
 import { dir, t } from '../../i18n';
 import { HomePage } from './HomePage';
@@ -12,6 +12,7 @@ import type { SettingsSection } from './AccountSettingsModal';
 import { OpenTableDialog } from './OpenTableDialog';
 import { PasswordDialog } from './PasswordDialog';
 import { Beginner, wasAsked } from '../help/Beginner';
+import { SiteNotice } from '../SiteNotice';
 
 // Loaded when opened, so the menu itself stays small
 const RankedScreen = lazy(() => import('../ranked/RankedScreen'));
@@ -39,6 +40,7 @@ interface LobbyScreenProps {
   /** Kept outside, so the menu opens where it was before the match. */
   page: LobbyPage;
   onPage: (page: LobbyPage) => void;
+  notice: Notice | null;
   queue: QueueStatus | null;
   quick: QuickStatus | null;
   onJoinQuick: (playerName: string) => Promise<OnlineFailure | null>;
@@ -76,6 +78,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   onDevSignInClosed,
   page,
   onPage,
+  notice,
   queue,
   quick,
   onJoinQuick,
@@ -189,6 +192,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
         onHowTo={() => setLearning(true)}
       />
 
+      <SiteNotice message={notice?.message ?? null} />
+
       <Suspense>
         {queue && <QueueBar status={queue} connected={connected} onLeave={onLeaveQueue} />}
         {quick && page !== 'home' && <QueueBar status={quick} connected={connected} onLeave={onLeaveQuick} />}
@@ -226,7 +231,6 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             <RankedScreen
               key={me?.id}
               connected={connected}
-              admin={Boolean(me?.admin)}
               searching={Boolean(queue)}
               onJoinQueue={onJoinQueue}
               onLeaveQueue={onLeaveQueue}

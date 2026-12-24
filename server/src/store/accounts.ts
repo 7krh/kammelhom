@@ -1,9 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import { validTablePreferences, type MatchKind, type SignInMethod, type TablePreferences } from '@kammelhom/engine';
+import type { StaffPost } from '../auth/staff.js';
 import type { Leagues } from '../leagues/leagues.js';
 import { isFineName } from '../net/words.js';
 import type { Skill } from '../ranked/rating.js';
+import { forgetInLog } from '../admin/log.js';
+import { forgetInReports } from '../ranked/reported.js';
 import { DayStats, dayName } from './stats.js';
 import { inSeconds, update, type Db, type Item, type Key, type Page, type Write } from './db.js';
 
@@ -82,6 +85,8 @@ export interface Profile extends Item, UserAccount {
   /** Set by an admin. */
   bannedUntil?: number;
   mutedUntil?: number;
+  /** Helps to run the game. */
+  staff?: StaffPost;
   /** The last days this account was counted as a visitor and as a player. */
   visitDay?: string;
   playDay?: string;
@@ -103,6 +108,8 @@ const GUEST_KEPT_MS = 31 * 86_400_000;
 const UNDO_MS = 7 * 86_400_000;
 const DELETIONS = 'DELETIONS';
 const PLAYERS = 'PLAYERS';
+/** Lists who has a role. What the role is, only their account says. */
+export const TEAM = 'TEAM';
 const searchName = (name: string): string => name.trim().toLowerCase() || '-';
 
 export const userPk = (userId: string): string => `USER#${userId}`;
@@ -266,6 +273,14 @@ export class Accounts {
     await update<Profile>(this.db, profileKey(userId), (p) => p && { ...p, signedOutAt: Date.now() });
   }
 
+  /** On the dev site: the role this person has on the real one. */
+  async learnRole(userId: string, post: Pick<StaffPost, 'role' | 'login'> | null): Promise<void> {
+    await update<Profile>(this.db, profileKey(userId), (p) => {
+      if (!p || (!post && !p.staff)) return null;
+      return { ...p, staff: post ? { ...post, since: Date.now(), by: '' } : undefined };
+    });
+  }
+
   updatePreferences(userId: string, patch: Partial<UserPreferences>): Promise<Profile | null> {
     return update<Profile>(this.db, profileKey(userId), (p) =>
       p && seen({ ...p, preferences: { ...p.preferences, ...validPreferences(patch) } })
@@ -358,10 +373,11 @@ export class Accounts {
    * Null if the account played, is in a season or has anything else of its own. Otherwise the checks that
    * it is still so at the moment of writing.
    */
-  private async unused({ userId, stats, deleteAt }: Profile): Promise<Write[] | null> {
+  private async unused({ userId, stats, deleteAt, bannedUntil, mutedUntil, staff }: Profile): Promise<Write[] | null> {
     const pk = userPk(userId);
     const { items } = await this.db.query(pk, { limit: 3 });
     const isClean = items.every((i) => i.sk === 'PROFILE' || i.sk === 'LEAGUES');
+    if (bannedUntil || mutedUntil || staff) return null;
     if (stats.played > 0 || deleteAt !== undefined || !isClean || (await this.leagues.hasAny(userId))) return null;
     const leagues = items.find((i) => i.sk === 'LEAGUES');
     return [
@@ -453,8 +469,9 @@ export class Accounts {
     if (profile?.methods.length === 0) return this.remove(userId);
     const now = Date.now();
     const deleteAt = now + UNDO_MS;
+    await this.db.write({ remove: { pk: TEAM, sk: userId } });
     await update<Profile>(this.db, profileKey(userId), (p) =>
-      p && { ...p, signedOutAt: now, deleteAt, gpk: DELETIONS, gsk: String(deleteAt) }
+      p && { ...p, staff: undefined, signedOutAt: now, deleteAt, gpk: DELETIONS, gsk: String(deleteAt) }
     );
   }
 
@@ -484,6 +501,8 @@ export class Accounts {
       );
       return isDone || undefined;
     });
+    await forgetInLog(this.db, userId);
+    await forgetInReports(this.db, userId);
   }
 
   /** Everything stored about the player, for them to download. */

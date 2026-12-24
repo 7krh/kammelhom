@@ -1,0 +1,170 @@
+/* The game fits its window and is not text; this is a page to scroll and copy from */
+html { scrollbar-gutter: stable; background: #dcc9a3; }
+html:has(dialog[open]) { overflow: hidden; }
+body {
+  min-height: 100dvh;
+  overflow: visible;
+  user-select: text;
+  -webkit-user-select: text;
+  background-attachment: fixed;
+  color: #f8ebcf;
+}
+:is(button, .adm-tab, .adm-nav) { user-select: none; -webkit-user-select: none; }
+
+.adm-header { position: sticky; top: 0; z-index: 20; padding-top: env(safe-area-inset-top); color: #f8ebcf; }
+.adm-dev {
+  padding: 4px 12px;
+  background: #eab43c;
+  border-bottom: 2px solid var(--line);
+  color: #2c1e04;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+}
+.adm-body { display: flex; max-width: 1440px; margin-inline: auto; }
+.adm-main {
+  flex: 1;
+  min-width: 0;
+  outline: none;
+  padding: 12px max(12px, env(safe-area-inset-right)) calc(96px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+.adm-side {
+  position: sticky;
+  top: 76px;
+  align-self: flex-start;
+  width: 232px;
+  height: calc(100dvh - 96px);
+  margin: 20px;
+  margin-inline-end: 0;
+  padding: 10px;
+  overflow-y: auto;
+  background: var(--night-700);
+  border: 2px solid var(--line);
+  border-radius: 20px;
+  box-shadow: 0 4px 0 var(--line);
+}
+@media (min-width: 1024px) { .adm-main { padding: 20px 24px 48px; } }
+
+.adm-card {
+  background: var(--night-700);
+  border: 2px solid var(--line);
+  border-radius: 18px;
+  color: #f8ebcf;
+  box-shadow: 0 3px 0 var(--line);
+}
+.adm-nav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding-inline: 12px;
+  border-radius: 12px;
+  color: var(--night-ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+.adm-nav[aria-current] { background: #f8ebcf; color: var(--night-700); }
+.adm-bottom {
+  position: fixed;
+  z-index: 20;
+  inset: auto 0 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  padding: 6px max(6px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+  background: var(--night-600);
+  border-top: 3px solid var(--line);
+}
+@media (min-width: 1024px) { .adm-bottom { display: none; } }
+.adm-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 52px;
+  border-radius: 12px;
+  color: var(--night-ink);
+  font-size: 13px;
+  font-weight: 700;
+  touch-action: manipulation;
+}
+.adm-tab[aria-current] { background: #f8ebcf; color: var(--night-700); }
+.adm-count {
+  min-width: 22px;
+  padding: 0 6px;
+  border-radius: 11px;
+  background: #eab43c;
+  color: #2c1e04;
+  font-size: 13px;
+  line-height: 22px;
+  text-align: center;
+}
+.adm-tab .adm-count { position: absolute; top: -8px; inset-inline-start: 14px; }
+
+/* Cream for the owner, then darker */
+.adm-mark {
+  display: inline-block;
+  padding: 1px 10px;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  background: var(--night-400);
+  color: #f8ebcf;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.adm-mark:is([data-role='owner'], [data-role='admin']) { background: #f8ebcf; color: var(--night-700); }
+.adm-mark[data-warn] { background: #eab43c; color: #2c1e04; }
+
+.adm-link { text-decoration: underline; text-decoration-color: var(--night-400); text-underline-offset: 4px; }
+.adm-on-sand { color: var(--night-700); }
+@media (hover: hover) {
+  .adm-nav:not([aria-current]):hover, a.online-row:hover { background: var(--night-500); }
+  a.online-row:hover, a.adm-card:hover { background: var(--night-400); }
+  .adm-link:hover { text-decoration-color: currentColor; }
+  .adm-on-sand:hover { background: rgba(42, 33, 26, 0.12); }
+}
+:is(.adm-nav, .adm-tab, .adm-press, .adm-link, .adm-plot):focus-visible { outline: 3px solid #fbbf24; outline-offset: 2px; }
+.adm-on-sand:focus-visible { outline: 3px solid var(--night-700); outline-offset: 2px; }
+a.adm-card:focus-visible { outline-color: var(--night-700); }
+
+.adm-skip {
+  position: fixed;
+  z-index: 40;
+  top: 8px;
+  inset-inline-start: 8px;
+  padding: 10px 16px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: #f8ebcf;
+  color: var(--night-700);
+  font-weight: 700;
+}
+.adm-skip:not(:focus) { transform: translateY(-200%); }
+
+.adm-toast {
+  position: fixed;
+  z-index: 30;
+  inset-inline: 12px;
+  bottom: calc(84px + env(safe-area-inset-bottom));
+  max-width: 440px;
+  margin-inline: auto;
+  pointer-events: none;
+}
+.adm-toast > * { pointer-events: auto; }
+@media (min-width: 1024px) { .adm-toast { bottom: 24px; } }
+
+@keyframes admWait { 50% { opacity: 0.55; } }
+.adm-skeleton { background: var(--night-700); opacity: 0.85; animation: admWait 1.4s ease-in-out infinite; }
+
+/* Charts: the picture is stretched, the text around it is not */
+.adm-plot { position: relative; height: 150px; border-radius: 8px; cursor: pointer; touch-action: pan-y; }
+.adm-plot svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.adm-table { width: 100%; font-size: 14px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+.adm-table :is(th, td) { padding: 8px 6px; }
+.adm-table tbody tr { border-top: 1px solid var(--night-400); }
+.adm-table :is(th, td):first-child { text-align: start; white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) { .adm-skeleton { animation: none; } }

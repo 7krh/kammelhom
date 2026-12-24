@@ -6,7 +6,7 @@ site from inside it, and nobody else can.
 | | Real site | Dev site |
 |---|---|---|
 | Signs people in | Yes: username and password, email code, Discord, Google, linked to each other | No, it asks the real site |
-| Knows who is a developer | Yes, `DEVELOPER_IDS` (Discord user ids) | No, it only believes a pass |
+| Knows who is a developer | Yes: the owner, admins and testers, see [admin.md](admin.md) | No, it only believes a pass |
 | Data | Real accounts, ranks, seasons | Its own. The same person, but nothing done on dev touches a real rank |
 | Secrets | Its own | Its own. Never a secret or a session of the real site |
 
@@ -29,7 +29,7 @@ hash, and is tied to a secret (`verifier`) that only the asking browser has. `ch
    - developer: makes a pass and redirects to `DEV_SITE_URL/api/door/callback?code=…&state=…`. The address comes only
      from the setting, never from the request.
 3. Dev `GET /api/door/callback`: checks `state`, then its server asks the real site
-   `POST /api/dev/token {code, verifier}`, which answers `{ok, person: {discordId, name, avatarUrl?}}`.
+   `POST /api/dev/token {code, verifier}`, which answers `{ok, person: {discordId, name, avatarUrl?, role, staffAt?}}`.
    Dev signs that Discord identity in to its own account, starts a session, and redirects to `/`.
    A failure shows a small page with a "try again" link, never an automatic redirect.
 
@@ -48,12 +48,13 @@ developers can open it, and only code that was merged runs on it.
 ## Rules
 
 - Dev accepts only sessions started with a pass, for 12 hours. Then it asks again, which is invisible when still signed in.
-  Removing somebody from `DEVELOPER_IDS` therefore closes dev for them within 12 hours.
+  Taking somebody's role away therefore closes dev for them within 12 hours.
 - Static files and pages opened with `frame_id` are public on dev: they are the public source code. Every other API route and
   every game connection needs the pass.
+- `door/start?to=admin` ends at dev's `/admin`. The real site then first asks for a staff sign-in from the last 15 minutes.
 - The key in `gate.js` stays as a second way in, for the pipeline and for when the real site is down.
 - `DEVELOPERS_ONLY=true` with a missing setting must keep people out, never let them in.
-- The real site without `DEV_SITE_URL` or `DEVELOPER_IDS` answers 404 on `/api/dev/*`.
+- The real site without `DEV_SITE_URL` answers 404 on `/api/dev/*`.
 
 ## What the game is told
 

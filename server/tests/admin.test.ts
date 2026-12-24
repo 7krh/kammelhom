@@ -1,110 +1,388 @@
 import type { AddressInfo } from 'node:net';
-import { FOREVER } from '@kammelhom/engine';
+import { FOREVER, STAFF_FRESH_MS, type AdminLogLine, type StaffRole } from '@kammelhom/engine';
 import type { Socket } from 'socket.io-client';
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { config } from '../src/config.js';
 import { createKammelhomServer, type KammelhomServerInstance } from '../src/app.js';
 import { Sessions } from '../src/auth/sessions.js';
 import { Leagues } from '../src/leagues/leagues.js';
 import { isFineName, withoutBadWords } from '../src/net/words.js';
-import { Accounts } from '../src/store/accounts.js';
+import { Accounts, profileKey, type Profile } from '../src/store/accounts.js';
+import { update } from '../src/store/db.js';
 import { MemoryDb } from '../src/store/memoryDb.js';
-import { ask, createClient, sleep } from './helpers.js';
+import { ask, createClient } from './helpers.js';
 
-const db = new MemoryDb();
-const accounts = new Accounts(db, new Leagues(db));
-const sessions = new Sessions(db, accounts);
+const DAY = 86_400_000;
+let db: MemoryDb;
+let accounts: Accounts;
+let sessions: Sessions;
 let server: KammelhomServerInstance;
 let url: string;
-const open: Socket[] = [];
+let open: Socket[];
 
-async function player(name: string, method: 'discord' | 'email' = 'discord') {
+/** Somebody with an account. `staffAt`: when they signed in for the admin page. */
+async function person(name: string, staffAt: number | null = Date.now(), method: 'discord' | 'google' | 'email' = 'discord') {
   const id = await accounts.signIn({ method, subject: `${method}-${name}`, label: name, name });
-  if (method === 'email') await accounts.rename(id, name);
-  const token = await sessions.start(id, method);
-  const http = async (how: string, path: string, body?: unknown) => {
-    const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
-    return (await (await fetch(`${url}/api${path}`, { method: how, headers, body: body && JSON.stringify(body) })).json()) as any;
+  const login = `${method}:${method}-${name}`;
+  const token = await sessions.start(id, method, undefined, undefined, staffAt === null ? undefined : { at: staffAt, login });
+  const http = async (how: string, path: string, body?: unknown, headers: Record<string, string> = { Cookie: `session=${token}`, Origin: url }) => {
+    const res = await fetch(`${url}/api${path}`, {
+      method: how,
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: body && JSON.stringify(body),
+    });
+    return (await res.json()) as any;
   };
-  return { id, http, connect: () => (open.push(createClient(url, token)), open.at(-1)!) };
+  return { id, token, login, http, connect: () => (open.push(createClient(url, token)), open.at(-1)!) };
 }
+type Person = Awaited<ReturnType<typeof person>>;
 
-beforeAll(async () => {
-  config.adminUserIds.add('discord-Boss');
+let owner: Person;
+const NAMES: Record<Exclude<StaffRole, 'owner'>, string> = { admin: 'Amal', moderator: 'Majed', tester: 'Talal' };
+async function staff(role: Exclude<StaffRole, 'owner'>, name = NAMES[role]) {
+  const someone = await person(name);
+  expect(await owner.http('POST', '/admin/team', { id: someone.id, role, login: `discord-${name}` })).toMatchObject({ ok: true });
+  return someone;
+}
+const reportOn = async (about: Person, by: Person, table = 'T1@1', said = ['bad words']) => {
+  await server.roomManager.ranked.matches.report(table, by.id, about.id, 'abuse', said);
+  const { reports } = await owner.http('GET', '/admin/reports');
+  return (reports as { id: string; about: { id: string } }[]).find((r) => r.about.id === about.id)!.id;
+};
+
+beforeEach(async () => {
+  vi.spyOn(console, 'log').mockImplementation(() => {});
+  [db, open] = [new MemoryDb(), []];
+  accounts = new Accounts(db, new Leagues(db));
+  sessions = new Sessions(db, accounts);
+  config.ownerLogins.add('discord:discord-Boss');
   server = createKammelhomServer({ db });
   await new Promise<void>((r) => server.httpServer.listen(0, '127.0.0.1', () => r()));
   url = `http://127.0.0.1:${(server.httpServer.address() as AddressInfo).port}`;
+  owner = await person('Boss');
 });
-afterAll(async () => {
-  config.adminUserIds.delete('discord-Boss');
+afterEach(async () => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  config.ownerLogins.clear();
+  config.developersOnly = false;
   open.forEach((s) => s.disconnect());
   await server.close();
 });
 
-it('is closed to everyone else, also to an admin who came by email', async () => {
-  const someone = await player('Someone');
-  for (const path of ['/admin/overview', '/admin/reports', '/admin/players?name=a', '/admin/log', `/admin/players/${someone.id}`]) {
-    expect(await someone.http('GET', path)).toMatchObject({ ok: false, code: 'NOT_ALLOWED' });
-    expect(await (await fetch(`${url}/api${path}`)).json()).toMatchObject({ ok: false, code: 'NOT_ALLOWED' });
-  }
-  expect(await someone.http('POST', `/admin/players/${someone.id}`, { action: 'ban', until: 0 })).toMatchObject({ code: 'NOT_ALLOWED' });
-  const boss = await player('Boss');
-  const byMail = await sessions.start(boss.id, 'email');
-  const res = await fetch(`${url}/api/admin/overview`, { headers: { Authorization: `Bearer ${byMail}` } });
-  expect(res.status).toBe(403);
+describe('who gets in', () => {
+  it('needs a sign-in for the admin page, with the login of the role', async () => {
+    const role = async (p: Person) => (await p.http('GET', '/admin/me')).role;
+    expect(await role(owner)).toBe('owner');
+    expect(await role(await person('Boss', null))).toBeNull();
+    expect(await (await person('Boss', null)).http('GET', '/admin/me')).toMatchObject({ needsSignIn: true });
+    expect(await role(await person('Boss', Date.now() - 12 * 3_600_000))).toBeNull();
+    expect(await role(await person('Someone'))).toBeNull();
+    expect(await (await person('Someone')).http('GET', '/admin/me')).toMatchObject({ needsSignIn: false });
+
+    // Whoever stole the password adds a login of their own: it opens the game, not this
+    await accounts.link(owner.id, { method: 'google', subject: 'thief', label: 'x' });
+    const login = 'google:thief';
+    const token = await sessions.start(owner.id, 'google', undefined, undefined, { at: Date.now(), login });
+    const thief = { Cookie: `session=${token}`, Origin: url };
+    expect(await owner.http('GET', '/admin/me', undefined, thief)).toMatchObject({ role: null });
+    expect(await owner.http('GET', '/admin/log', undefined, thief)).toMatchObject({ code: 'NOT_ALLOWED' });
+  });
+
+  it('refuses sessions of the Activity, and changes from other pages', async () => {
+    const id = (await person('Someone')).id;
+    expect(await owner.http('GET', '/admin/team', undefined, { Authorization: `Bearer ${owner.token}` })).toMatchObject({ code: 'NOT_ALLOWED' });
+    const body = { id, role: 'admin' };
+    for (const Origin of ['https://evil.test', undefined]) {
+      const headers = { Cookie: `session=${owner.token}`, ...(Origin && { Origin }) };
+      expect(await owner.http('POST', '/admin/team', body, headers)).toMatchObject({ code: 'NOT_ALLOWED' });
+    }
+  });
+
+  it('gives every role only what it may do', async () => {
+    const target = await person('Target', null);
+    const report = await reportOn(target, await person('Good', null));
+    const routes: [how: string, path: string, body: unknown, allowed: StaffRole[]][] = [
+      ['GET', '/admin/overview', undefined, ['tester', 'moderator', 'admin', 'owner']],
+      ['GET', '/admin/log', undefined, ['tester', 'moderator', 'admin', 'owner']],
+      ['GET', '/admin/reports', undefined, ['moderator', 'admin', 'owner']],
+      ['GET', `/admin/reports/${report}`, undefined, ['moderator', 'admin', 'owner']],
+      ['GET', '/admin/players?name=t', undefined, ['admin', 'owner']],
+      ['GET', `/admin/players/${target.id}`, undefined, ['admin', 'owner']],
+      ['GET', `/admin/players/${target.id}/matches`, undefined, ['admin', 'owner']],
+      ['POST', `/admin/players/${target.id}`, { action: 'note', text: 'x' }, ['admin', 'owner']],
+      ['GET', '/admin/seasons', undefined, ['admin', 'owner']],
+      ['POST', '/admin/seasons', {}, ['admin', 'owner']],
+      ['PATCH', '/admin/seasons/1', {}, ['admin', 'owner']],
+      ['GET', '/admin/team', undefined, ['owner']],
+      ['GET', `/admin/team/find?id=${target.id}`, undefined, ['owner']],
+      ['POST', '/admin/team', { id: target.id, role: null }, ['owner']],
+      ['POST', `/admin/reports/${report}/undo`, undefined, []],
+      ['POST', `/admin/reports/${report}/decide`, undefined, ['moderator', 'admin', 'owner']],
+    ];
+    const people = { owner, admin: await staff('admin'), moderator: await staff('moderator'), tester: await staff('tester') };
+    // More requests than one address may make at once
+    vi.useFakeTimers({ toFake: ['Date'] });
+    for (const [how, path, body, allowed] of routes) {
+      vi.advanceTimersByTime(2000);
+      expect((await target.http(how, path, body)).code, `${how} ${path} nobody`).toBe('NOT_ALLOWED');
+      for (const [role, someone] of Object.entries(people)) {
+        const { code } = await someone.http(how, path, body);
+        expect(code, `${how} ${path} ${role}`).not.toBe('LIMIT');
+        expect(code !== 'NOT_ALLOWED', `${how} ${path} ${role}`).toBe(allowed.includes(role as StaffRole));
+      }
+    }
+  });
 });
 
-it('shows a report with what was said, and bans, mutes and renames with a record', async () => {
-  const [boss, bad, good] = [await player('Boss'), await player('Badr'), await player('Good')];
-  const [a, b] = [bad.connect(), good.connect()];
-  const { roomId } = await ask<{ roomId: string }>(a, 'room:join', { settings: {} });
-  await ask(b, 'room:join', { roomId });
-  let said: string[] = [];
-  b.on('room:meta', (m: { chat: { text: string }[] }) => (said = m.chat.map((c) => c.text)));
-  expect((await ask(a, 'chat:send', 'you fuuuck')).ok).toBe(true);
-  await vi.waitFor(() => expect(said).toContain('you ***'));
-  expect((await ask(b, 'player:report', { seat: 0, reason: 'abuse' })).ok).toBe(true);
+describe('the team', () => {
+  it('ties a role to a login, and takes it away at once', async () => {
+    const mod = await staff('moderator');
+    expect((await owner.http('GET', '/admin/team')).members).toMatchObject([{ id: mod.id, name: 'Majed', role: 'moderator', by: 'Boss' }]);
+    expect(await mod.http('GET', '/admin/reports')).toMatchObject({ ok: true });
+    await owner.http('POST', '/admin/team', { id: mod.id, role: null });
+    expect(await mod.http('GET', '/admin/reports')).toMatchObject({ code: 'NOT_ALLOWED' });
+    expect((await owner.http('GET', '/admin/team')).members).toEqual([]);
+  });
 
-  const { reports } = await boss.http('GET', '/admin/reports');
-  expect(reports).toHaveLength(1);
-  expect(reports[0]).toMatchObject({ about: { id: bad.id, name: 'Badr' }, by: { name: 'Good' }, reason: 'abuse', table: 'friends', said: ['you ***'] });
+  it('gives no role without Discord or Google, none to the owner, and no second owner', async () => {
+    const byMail = await person('Mail', null, 'email');
+    expect((await owner.http('GET', `/admin/team/find?id=${byMail.id}`)).person.login).toBeNull();
+    expect(await owner.http('POST', '/admin/team', { id: byMail.id, role: 'admin' })).toMatchObject({ code: 'INVALID' });
+    expect(await owner.http('POST', '/admin/team', { id: owner.id, role: null })).toMatchObject({ code: 'NOT_ALLOWED' });
+    expect(await owner.http('POST', '/admin/team', { id: (await person('A')).id, role: 'owner' })).toMatchObject({ code: 'INVALID' });
+  });
 
-  // Muted at once, at the table where they sit
-  expect(await boss.http('POST', `/admin/players/${bad.id}`, { action: 'mute', until: Date.now() + 60_000 })).toMatchObject({ ok: true });
-  expect((await ask(a, 'chat:send', 'hello')).ok).toBe(false);
-  expect(await boss.http('POST', `/admin/players/${bad.id}`, { action: 'mute', until: 0 })).toMatchObject({ ok: true });
-  expect((await ask(a, 'chat:send', 'hello')).ok).toBe(true);
+  it('asks for a new sign-in after a while, and changes nothing on dev', async () => {
+    const { id } = await person('Someone');
+    const old = await person('Boss', Date.now() - STAFF_FRESH_MS - 1000);
+    expect(await old.http('GET', '/admin/team')).toMatchObject({ ok: true });
+    expect(await old.http('POST', '/admin/team', { id, role: 'tester', login: 'discord-Someone' })).toMatchObject({ code: 'FRESH_SIGN_IN' });
+    config.developersOnly = true;
+    expect(await owner.http('POST', '/admin/team', { id, role: 'tester' })).toMatchObject({ code: 'NOT_ALLOWED' });
+  });
 
-  // Banned: no other people, but still the computer
-  await boss.http('POST', `/admin/players/${bad.id}`, { action: 'ban', until: FOREVER });
-  await ask(a, 'room:leave');
-  expect(await ask(a, 'room:join', { roomId })).toMatchObject({ ok: false, code: 'BANNED' });
-  expect(await ask(a, 'room:join', { settings: {} })).toMatchObject({ ok: false, code: 'BANNED' });
-  expect(await ask(a, 'quick:join', {})).toMatchObject({ ok: false, code: 'BANNED' });
-  expect(await ask(a, 'queue:join')).toMatchObject({ ok: false, code: 'BANNED' });
-  expect((await ask(a, 'room:join', { soloBots: true, settings: {} })).ok).toBe(true);
-  expect(await bad.http('PATCH', '/me', { name: 'New' })).toMatchObject({ code: 'BANNED' });
+  it('never moves to another login, also not when the owner saves again', async () => {
+    const mod = await staff('moderator');
+    // Whoever took over the account swaps the logins
+    await accounts.link(mod.id, { method: 'google', subject: 'thief', label: 'Majed' });
+    await accounts.unlink(mod.id, 'discord');
+    await accounts.link(mod.id, { method: 'discord', subject: 'thief', label: 'Majed' });
+    const { person: shown } = await owner.http('GET', `/admin/team/find?id=${mod.id}`);
+    expect(shown).toMatchObject({ moved: true, login: { id: 'thief' } });
+    const give = (login: string) => owner.http('POST', '/admin/team', { id: mod.id, role: 'admin', login });
+    expect(await give('thief')).toMatchObject({ code: 'NOT_ALLOWED' });
+    await owner.http('POST', '/admin/team', { id: mod.id, role: null });
+    expect(await give('discord-Majed')).toMatchObject({ code: 'ALREADY_DONE' });
+  });
 
-  await boss.http('POST', `/admin/players/${bad.id}`, { action: 'rename', name: 'Player 5' });
-  const { player: seen, log } = await boss.http('GET', `/admin/players/${bad.id}`);
-  expect(seen).toMatchObject({ name: 'Player 5', bannedUntil: FOREVER });
-  expect(log.map((l: { action: string }) => l.action)).toEqual(['rename', 'ban', 'mute', 'mute']);
-  expect(log[0]).toMatchObject({ by: 'Boss', oldName: 'Badr' });
-  expect((await boss.http('GET', '/admin/log')).log).toHaveLength(4);
-  expect((await boss.http('GET', '/admin/players?name=player')).players.map((p: { id: string }) => p.id)).toEqual([bad.id]);
+  it('ends with the account', async () => {
+    const mod = await staff('moderator');
+    await accounts.requestDeletion(mod.id);
+    expect((await owner.http('GET', '/admin/team')).members).toEqual([]);
+    // Coming back brings the account back, not the role
+    expect(await (await person('Majed')).http('GET', '/admin/me')).toMatchObject({ role: null, needsSignIn: false });
+  });
+});
 
-  await boss.http('POST', '/admin/reports/close', { id: reports[0].id });
-  expect(await boss.http('GET', '/admin/overview')).toMatchObject({ ok: true, reports: 0 });
-  // Not even an admin bans an admin
-  expect(await boss.http('POST', `/admin/players/${boss.id}`, { action: 'ban', until: FOREVER })).toMatchObject({ code: 'NOT_ALLOWED' });
-  await sleep(0);
+describe('reports', () => {
+  it('punishes and closes together, at the table where they sit, and takes it back', async () => {
+    const [bad, good, mod] = [await person('Badr'), await person('Good'), await staff('moderator')];
+    const [a, b] = [bad.connect(), good.connect()];
+    const { roomId } = await ask<{ roomId: string }>(a, 'room:join', { settings: {} });
+    await ask(b, 'room:join', { roomId });
+    let said: string[] = [];
+    b.on('room:meta', (m: { chat: { text: string }[] }) => (said = m.chat.map((c) => c.text)));
+    expect((await ask(a, 'chat:send', 'you fuuuck')).ok).toBe(true);
+    await vi.waitFor(() => expect(said).toContain('you ***'));
+    expect((await ask(b, 'player:report', { seat: 0, reason: 'abuse' })).ok).toBe(true);
+
+    const [report] = (await mod.http('GET', '/admin/reports')).reports;
+    expect(report).toMatchObject({ about: { id: bad.id, name: 'Badr' }, reason: 'abuse', table: 'friends', said: ['you ***'] });
+    expect(report.by).toBeUndefined();
+    expect((await owner.http('GET', '/admin/reports')).reports[0].by).toMatchObject({ name: 'Good' });
+
+    const until = Date.now() + DAY;
+    const { report: done } = await mod.http('POST', `/admin/reports/${report.id}/decide`, { action: 'mute', until });
+    expect(done.decision).toMatchObject({ by: 'Majed', action: 'mute', until, canUndo: true });
+    expect((await ask(a, 'chat:send', 'hello')).ok).toBe(false);
+    expect(await owner.http('POST', `/admin/reports/${report.id}/decide`, { action: 'nothing' })).toMatchObject({ code: 'ALREADY_DONE' });
+    expect((await mod.http('GET', '/admin/reports')).reports).toEqual([]);
+    expect((await mod.http('GET', '/admin/reports?closed=1')).reports).toHaveLength(1);
+
+    expect(await owner.http('POST', `/admin/reports/${report.id}/undo`)).toMatchObject({ code: 'NOT_ALLOWED' });
+    expect(await mod.http('POST', `/admin/reports/${report.id}/undo`)).toMatchObject({ ok: true });
+    expect((await ask(a, 'chat:send', 'hello')).ok).toBe(true);
+    expect((await mod.http('GET', '/admin/reports')).reports).toHaveLength(1);
+    expect((await mod.http('GET', '/admin/log')).log.map((l: AdminLogLine) => l.action)).toEqual(['undo', 'mute']);
+  });
+
+  it('undoes only what nobody changed since', async () => {
+    const [bad, mod] = [await person('Badr'), await staff('moderator')];
+    const id = await reportOn(bad, await person('Good'));
+    await mod.http('POST', `/admin/reports/${id}/decide`, { action: 'ban', until: Date.now() + DAY });
+    await owner.http('POST', `/admin/players/${bad.id}`, { action: 'ban', until: FOREVER });
+    await mod.http('POST', `/admin/reports/${id}/undo`);
+    expect((await accounts.get(bad.id))!.bannedUntil).toBe(FOREVER);
+  });
+
+  it('lets only one of two decide', async () => {
+    const [bad, mod, admin] = [await person('Badr'), await staff('moderator'), await staff('admin')];
+    const id = await reportOn(bad, await person('Good'));
+    const answers = await Promise.all([
+      mod.http('POST', `/admin/reports/${id}/decide`, { action: 'ban', until: Date.now() + DAY }),
+      admin.http('POST', `/admin/reports/${id}/decide`, { action: 'nothing' }),
+    ]);
+    expect(answers.map((a) => a.code ?? 'ok').sort()).toEqual(['ALREADY_DONE', 'ok']);
+    expect((await owner.http('GET', `/admin/players/${bad.id}`)).log).toHaveLength(1);
+  });
+
+  it('keeps moderators to a week, and to reports that are not about them', async () => {
+    const [bad, good, mod] = [await person('Badr'), await person('Good'), await staff('moderator')];
+    const id = await reportOn(bad, good);
+    for (const until of [FOREVER, Date.now() + 8 * DAY]) {
+      expect(await mod.http('POST', `/admin/reports/${id}/decide`, { action: 'ban', until })).toMatchObject({ code: 'NOT_ALLOWED' });
+    }
+    for (const body of [{ action: 'ban', until: 0 }, { action: 'signOut' }, { action: 'rankedBan', until: Date.now() + DAY }, {}]) {
+      expect(await mod.http('POST', `/admin/reports/${id}/decide`, body)).toMatchObject({ code: 'INVALID' });
+    }
+    // About them, by them, or about someone of their rank or above
+    const other = await staff('moderator', 'Other');
+    for (const [about, by] of [[mod, good], [good, mod], [other, good], [owner, good]] as const) {
+      const hidden = await reportOn(about, by, `T-${about.id}@1`).catch(() => null);
+      expect((await mod.http('GET', '/admin/reports')).reports.map((r: { id: string }) => r.id)).toEqual([id]);
+      if (hidden) expect(await mod.http('POST', `/admin/reports/${hidden}/decide`, { action: 'nothing' })).toMatchObject({ code: 'NOT_FOUND' });
+    }
+    // A longer ban that is already there stays
+    await owner.http('POST', `/admin/players/${bad.id}`, { action: 'ban', until: FOREVER });
+    expect(await mod.http('POST', `/admin/reports/${id}/decide`, { action: 'ban', until: Date.now() + DAY })).toMatchObject({ ok: true });
+    expect((await accounts.get(bad.id))!.bannedUntil).toBe(FOREVER);
+  });
+
+  it('never tells moderators who reported, not even inside an id', async () => {
+    const [bad, good, mod] = [await person('Badr'), await person('Good'), await staff('moderator')];
+    for (let i = 0; i < 31; i++) await server.roomManager.ranked.matches.report(`T${i}@1`, good.id, bad.id, 'left');
+    const list = await mod.http('GET', '/admin/reports');
+    const { report } = await mod.http('GET', `/admin/reports/${list.reports[0].id}`);
+    expect(list.next).toBeDefined();
+    expect((await mod.http('GET', `/admin/reports?after=${list.next}`)).reports).toHaveLength(1);
+    const texts = [list, report].flatMap((v) => JSON.stringify(v).match(/[\w-]{20,}/g)!);
+    for (const text of texts) expect(text + Buffer.from(text, 'base64url').toString('latin1')).not.toContain(good.id);
+    for (const forged of ['x', Buffer.from(JSON.stringify([`REPORT#T0@1`, `${good.id}#${bad.id}`])).toString('base64url')]) {
+      expect(await mod.http('GET', `/admin/reports/${forged}`)).toMatchObject({ code: 'NOT_FOUND' });
+    }
+  });
+
+  it('stops somebody who punishes too much', async () => {
+    const [good, mod] = [await person('Good'), await staff('moderator')];
+    const codes: string[] = [];
+    for (let i = 0; i < 11; i++) {
+      const id = await reportOn(await person(`Bad${i}`, null), good, `T${i}@1`);
+      codes.push((await mod.http('POST', `/admin/reports/${id}/decide`, { action: 'mute', until: Date.now() + DAY })).code ?? 'ok');
+    }
+    expect(codes).toEqual([...Array(10).fill('ok'), 'LIMIT']);
+  });
+});
+
+describe('players', () => {
+  it('bans, renames, signs out and notes, with a record', async () => {
+    const bad = await person('Badr');
+    const a = bad.connect();
+    const act = (body: object) => owner.http('POST', `/admin/players/${bad.id}`, body);
+    await act({ action: 'ban', until: FOREVER });
+    // No other people, but still the computer
+    for (const [event, body] of [['room:join', { settings: {} }], ['quick:join', {}], ['queue:join', undefined]] as const) {
+      expect(await ask(a, event, body)).toMatchObject({ ok: false, code: 'BANNED' });
+    }
+    expect((await ask(a, 'room:join', { soloBots: true, settings: {} })).ok).toBe(true);
+    expect(await bad.http('PATCH', '/me', { name: 'New' })).toMatchObject({ code: 'BANNED' });
+
+    await act({ action: 'rename', name: 'Player 5' });
+    expect((await act({ action: 'rankedBan', until: FOREVER })).player).toMatchObject({ rankedBannedUntil: FOREVER });
+    await act({ action: 'note', text: 'Came back twice' });
+    await act({ action: 'ban', until: 0 });
+    await act({ action: 'signOut' });
+    expect(await bad.http('GET', '/me')).toMatchObject({ code: 'SIGN_IN_REQUIRED' });
+
+    const { player, log } = await owner.http('GET', `/admin/players/${bad.id}`);
+    expect(player).toMatchObject({ name: 'Player 5', methods: ['discord'] });
+    expect(JSON.stringify(player)).not.toContain('discord-Badr');
+    expect(log.map((l: AdminLogLine) => l.action)).toEqual(['signOut', 'ban', 'note', 'rankedBan', 'rename', 'ban']);
+    expect(log[4]).toMatchObject({ by: { name: 'Boss' }, byRole: 'owner', oldName: 'Badr' });
+    expect((await owner.http('GET', '/admin/players?name=player')).players.map((p: { id: string }) => p.id)).toEqual([bad.id]);
+  });
+
+  it('protects staff from their own rank and below, also from a new name', async () => {
+    const [admin, other] = [await staff('admin'), await staff('admin', 'Other')];
+    for (const id of [admin.id, other.id, owner.id]) {
+      for (const body of [{ action: 'ban', until: Date.now() + DAY }, { action: 'rename', name: 'X' }, { action: 'signOut' }]) {
+        expect(await admin.http('POST', `/admin/players/${id}`, body)).toMatchObject({ code: 'NOT_ALLOWED' });
+      }
+    }
+    expect(await owner.http('POST', `/admin/players/${admin.id}`, { action: 'mute', until: Date.now() + DAY })).toMatchObject({ ok: true });
+  });
+
+  it('hides from admins what is written about them', async () => {
+    const admin = await staff('admin');
+    await owner.http('POST', `/admin/players/${admin.id}`, { action: 'note', text: 'secret' });
+    expect((await admin.http('GET', `/admin/players/${admin.id}`)).log).toEqual([]);
+    expect(JSON.stringify(await admin.http('GET', '/admin/log'))).not.toContain('secret');
+    expect((await owner.http('GET', `/admin/players/${admin.id}`)).log[0]).toMatchObject({ text: 'secret' });
+  });
+
+  it('keeps a ban when the login moves to a new account', async () => {
+    const bad = await person('Badr');
+    await owner.http('POST', `/admin/players/${bad.id}`, { action: 'ban', until: FOREVER });
+    const guest = await accounts.createGuest();
+    expect(await accounts.link(guest, { method: 'discord', subject: 'discord-Badr', label: 'x' })).toBe('USED_BY_OTHER');
+    expect(await accounts.get(bad.id)).toMatchObject({ bannedUntil: FOREVER });
+  });
+
+  it('asks for a new sign-in before a long ban', async () => {
+    const old = await person('Boss', Date.now() - STAFF_FRESH_MS - 1000);
+    const { id } = await person('Badr');
+    expect(await old.http('POST', `/admin/players/${id}`, { action: 'ban', until: FOREVER })).toMatchObject({ code: 'FRESH_SIGN_IN' });
+    expect(await old.http('POST', `/admin/players/${id}`, { action: 'ban', until: Date.now() + DAY })).toMatchObject({ ok: true });
+  });
+});
+
+it('keeps no name of a deleted player in the history', async () => {
+  const bad = await person('Badr');
+  await owner.http('POST', `/admin/reports/${await reportOn(bad, await person('Good'))}/decide`, { action: 'rename', name: 'Player 5' });
+  await owner.http('POST', `/admin/players/${bad.id}`, { action: 'note', text: 'Badr again' });
+  await accounts.requestDeletion(bad.id);
+  await update<Profile>(db, profileKey(bad.id), (p) => p && { ...p, deleteAt: 1, gsk: '1' });
+  await accounts.removeDue();
+  const { log } = await owner.http('GET', '/admin/log');
+  expect(log).toHaveLength(2);
+  expect(JSON.stringify(log)).not.toContain('Badr');
+  const { items } = await db.queryIndex('REPORTS#CLOSED');
+  expect(items).toHaveLength(1);
+  expect(JSON.stringify(items)).not.toContain('Badr');
+});
+
+it('plans and changes seasons', async () => {
+  const current = (await server.roomManager.ranked.seasons.current())!;
+  const plan = { name: 'موسم الشتاء', startsAt: current.endsAt, endsAt: current.endsAt + 1e9 };
+  expect(await owner.http('POST', '/admin/seasons', plan)).toMatchObject({ ok: true, season: { id: 1, name: 'موسم الشتاء', test: false } });
+  expect(await owner.http('POST', '/admin/seasons', plan)).toMatchObject({ ok: false, code: 'INVALID' });
+  const change = (body: object) => owner.http('PATCH', `/admin/seasons/${current.id}`, body);
+  expect(await change({ name: 'تجربة' })).toMatchObject({ ok: true, season: { name: 'تجربة' } });
+  for (const body of [{ startsAt: 5 }, { endsAt: 'soon' }]) expect(await change(body)).toMatchObject({ code: 'INVALID' });
+  expect((await owner.http('GET', '/admin/log')).log.map((l: AdminLogLine) => l.text)).toEqual(['تجربة', 'موسم الشتاء']);
+});
+
+it('fills days without anyone with zeros', async () => {
+  const { days } = await owner.http('GET', '/admin/overview?days=5');
+  expect(days).toHaveLength(5);
+  expect(days[0]).toMatchObject({ visitors: 0, started: {} });
+  expect(days[0].day < days[4].day).toBe(true);
 });
 
 it('refuses bad names and ours, and leaves good words alone', async () => {
   for (const name of ['Fuck you', 'f.u.c.k', 'شَرْمُوطة', 'شـرمـوط', 'Admin', 'كمّلهم', 'Kammelhom Team', 'يا زب']) expect(isFineName(name), name).toBe(false);
   for (const name of ['زبدة', 'عبدالله', 'Dickson', 'كسرى', 'مكسب', 'زبيدي', 'Nigeria', 'Essex', 'أبو نايف', 'تكنيك', 'خالد 7', 'A B C']) expect(isFineName(name), name).toBe(true);
   expect(withoutBadWords('العب زين يا بطل، كسرت الكاسة')).toBe('العب زين يا بطل، كسرت الكاسة');
-  const someone = await player('Plain');
-  expect(await someone.http('PATCH', '/me', { name: 'fuck' })).toMatchObject({ code: 'BAD_NAME' });
-  expect((await accounts.get((await player('whore')).id))!.displayName).toBe('لاعب');
+  expect(await (await person('Plain')).http('PATCH', '/me', { name: 'fuck' })).toMatchObject({ code: 'BAD_NAME' });
+  expect((await accounts.get((await person('whore')).id))!.displayName).toBe('لاعب');
 });

@@ -1,0 +1,8 @@
+/* The decision stays in reach: above the bar on a phone, at the bottom of the window on a computer */
+.adm-decide { position: sticky; z-index: 10; bottom: calc(76px + env(safe-area-inset-bottom)); }
+/* The line with "undo" would cover it */
+:root:has(.adm-decide) .adm-toast { bottom: calc(168px + env(safe-area-inset-bottom)); }
+@media (min-width: 1024px) {
+  .adm-decide { bottom: 20px; }
+  :root:has(.adm-decide) .adm-toast { bottom: 124px; }
+}

@@ -7,6 +7,7 @@ import {
   advanceQuick,
   cancelOpening,
   emptyQuick,
+  endQuickSearch,
   isQuickIdle,
   joinQuick,
   joinRunning,
@@ -16,6 +17,7 @@ import {
   putBack,
   quickStarted,
   quickStatusFor,
+  searchingIn,
   skillOf,
   type Opening,
   type OpenTable,
@@ -36,6 +38,9 @@ export interface QuickHost {
   quickSkill(userId: string): Promise<Skill | undefined>;
   dropQuickTable(roomId: string): void;
   isAt(socket: Connection, roomId: string): boolean;
+  /** No new matches between people. */
+  isPaused(): boolean;
+  tellUser(userId: string, event: string, data: unknown): void;
   /** Sits down on the seat kept for this player. */
   takeSeat(socket: Connection, roomId: string, playerName: string): Promise<JoinResult>;
 }
@@ -89,6 +94,10 @@ export class Quick extends SharedQueue<QuickState> {
     return !isTold || this.seating.has(socket) || this.host.isAt(socket, start.roomId);
   }
 
+  async size(): Promise<number> {
+    return searchingIn((await this.read()).q);
+  }
+
   async leave(userId: string): Promise<void> {
     await this.change((q) => leaveQuick(q, userId));
   }
@@ -124,10 +133,12 @@ export class Quick extends SharedQueue<QuickState> {
     if (!isQuickIdle(q)) {
       const now = Date.now();
       for (const s of local) if (!this.known.has(s)) movedTo(q, userOf(s).id, s.id);
+      const ended = this.host.isPaused() ? endQuickSearch(q) : [];
       const made = advanceQuick(q, now, here);
       const next = JSON.stringify(q);
       // Somebody else changed it: their news come with the next look
       if (next !== text && !(await this.save(next, version))) return;
+      for (const userId of ended) this.host.tellUser(userId, 'queue:ended', { reason: 'paused' });
       for (const o of q.opening) if (made.includes(o) || now - o.at > OPEN_ALONE_MS) void this.open(o);
     }
     for (const s of local) this.known.add(s);

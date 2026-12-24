@@ -4,18 +4,20 @@ import { config } from '../config.js';
 import type { Profile } from '../store/accounts.js';
 import { bearerOf, fail, handle, readCookie } from './http.js';
 import type { Session, Sessions } from './sessions.js';
+import { heldRole } from './staff.js';
 
 // --- On the real site ---
 
 /** Whether this server is the real site of a dev site. */
-export const hasDevSite = !config.developersOnly && Boolean(config.devSite) && config.developerIds.size > 0;
+export const hasDevSite = !config.developersOnly && Boolean(config.devSite);
 
 export const discordIdOf = (profile: Profile): string | undefined =>
   profile.methods.find((m) => m.method === 'discord')?.subject;
 
+/** Moderators have nothing to do there. */
 export function isDeveloper(profile: Profile): boolean {
-  const discordId = discordIdOf(profile);
-  return hasDevSite && discordId !== undefined && config.developerIds.has(discordId);
+  const role = heldRole(profile);
+  return hasDevSite && discordIdOf(profile) !== undefined && role !== undefined && role !== 'moderator';
 }
 
 // --- On the dev site ---
@@ -48,7 +50,7 @@ export function developersOnly(sessions: Sessions) {
     if (!isPage || req.query.frame_id !== undefined) return next();
     if (mayEnter(req.headers, await sessions.verify(readCookie(req.headers, 'session')))) return next();
     res.setHeader('Cache-Control', 'no-store');
-    res.redirect('/api/door/start');
+    res.redirect(req.path === '/admin' ? '/api/door/start?to=admin' : '/api/door/start');
   });
 
   return { api, pages, mayEnter };

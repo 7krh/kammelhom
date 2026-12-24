@@ -35,7 +35,7 @@ export interface Offer {
 }
 
 export type Notice = { id: string; at: number; userId: string } & (
-  | { event: 'queue:ended'; data: { reason: 'removed' | 'closed' } }
+  | { event: 'queue:ended'; data: { reason: 'removed' | 'closed' | 'paused' } }
   | { event: 'ranked:start'; data: { matchId: string; roomId: string; seat: number } }
 );
 
@@ -113,6 +113,12 @@ export function failed(q: QueueState, offerId: string, blocked: string[], now: n
   if (offer) cancel(q, offer, blocked, now);
 }
 
+/** Nobody waits any more. Matches that are starting go on. */
+export function endSearch(q: QueueState, reason: 'closed' | 'paused', now: number): void {
+  for (const { userId } of q.waiting) notify(q, userId, now, { event: 'queue:ended', data: { reason } });
+  q.waiting = [];
+}
+
 /** What time alone changes. `here` are the players connected to the calling server. Returns the new matches, for it to start. */
 export function advance(
   q: QueueState,
@@ -133,10 +139,7 @@ export function advance(
   const found: Offer[] = [];
 
   if (!open) {
-    for (const { userId } of q.waiting) {
-      notify(q, userId, now, { event: 'queue:ended', data: { reason: 'closed' } });
-    }
-    q.waiting = [];
+    endSearch(q, 'closed', now);
   } else if (now >= q.matchAt) {
     const isLate = (p: Entry) => now - p.since >= QUEUE.fillMs * (p.patience ?? 1);
     const present = () => q.waiting.filter((p) => now - p.seenAt < QUEUE.presentMs);
@@ -158,7 +161,7 @@ export function advance(
   return found;
 }
 
-const searchingIn = (q: QueueState) =>
+export const searchingIn = (q: QueueState) =>
   q.waiting.length + q.offers.reduce((n, o) => n + o.players.filter((p) => !isComputer(p.userId)).length, 0);
 
 /** What one player is told. Nobody learns who the others are before the match. */

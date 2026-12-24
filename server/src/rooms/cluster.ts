@@ -4,6 +4,7 @@ import type { Ack } from '../net/listen.js';
 import type { Bus } from '../net/bus.js';
 import type { Connection } from '../net/connection.js';
 import type { JoinRequest } from '../net/parse.js';
+import type { StaffQuestion } from './staffActions.js';
 import type { PublicRoomSummary } from './types.js';
 
 /** People connected and tables open. */
@@ -21,6 +22,9 @@ type Message = { from: string } & (
   | { type: 'seated'; userId: string; roomId: string; socketId: string }
   | { type: 'bye' }
   | { type: 'queue' }
+  // From the admin page. Players never hear of these
+  | { type: 'site' }
+  | { type: 'ask'; call: number; question: StaffQuestion }
   | { type: 'user'; userId: string; event: string; data: unknown }
   // To the server that runs the table
   | { type: 'event'; socketId: string; user: SessionUser; event: string; payload: unknown; call?: number }
@@ -42,6 +46,9 @@ export interface ClusterHost {
   leaveOtherTables(userId: string, roomId: string, socketId: string): void;
   otherRoomsChanged(): void;
   queueChangedElsewhere(): void;
+  siteChangedElsewhere(): void;
+  /** Never null: that means no answer. */
+  answerStaff(question: StaffQuestion): unknown;
   /** The server that ran this player's table is gone: find the table again. */
   findAgain(socket: Connection, req: JoinRequest): void;
 }
@@ -161,6 +168,21 @@ export class Cluster {
     this.bus.sendAll({ type: 'queue', from: this.id } satisfies Message);
   }
 
+  siteChanged(): void {
+    this.bus.sendAll({ type: 'site', from: this.id } satisfies Message);
+  }
+
+  /** Asks the other servers. `silent`: how many of them did not answer in time. */
+  async askOthers<T>(question: StaffQuestion, waitMs: number): Promise<{ answers: T[]; silent: number }> {
+    const all = await Promise.all(
+      [...this.others.keys()].map(
+        (server) => new Promise<unknown>((done) => this.send(server, { type: 'ask', call: this.expect(waitMs, done), question }))
+      )
+    );
+    const answers = all.filter((a) => a !== null && a !== undefined) as T[];
+    return { answers, silent: all.length - answers.length };
+  }
+
   /** Reaches a player wherever they are connected, at a table or not. */
   tellUser(userId: string, event: string, data: unknown): void {
     this.tellHere(userId, event, data);
@@ -245,7 +267,6 @@ export class Cluster {
     this.send(to, { type: 'event', socketId, user: data.user, event, payload, call });
   }
 
-  /** `done` gets the answer, or null if none came in time. */
   private call(
     to: string,
     socket: Connection,
@@ -254,6 +275,11 @@ export class Cluster {
     waitMs: number,
     done: (result: unknown) => void
   ): void {
+    this.sendEvent(to, socket, event, payload, this.expect(waitMs, done));
+  }
+
+  /** The number of a new call. `done` gets the answer, or null if none came in time. */
+  private expect(waitMs: number, done: (result: unknown) => void): number {
     const call = this.nextCall++;
     const finish = (result: unknown) => {
       if (!this.calls.delete(call)) return;
@@ -262,7 +288,7 @@ export class Cluster {
     };
     const timer = setTimeout(() => finish(null), waitMs);
     this.calls.set(call, finish);
-    this.sendEvent(to, socket, event, payload, call);
+    return call;
   }
 
   // --- Messages from other servers ---
@@ -286,6 +312,10 @@ export class Cluster {
       }
       case 'queue':
         return this.host.queueChangedElsewhere();
+      case 'site':
+        return this.host.siteChangedElsewhere();
+      case 'ask':
+        return this.send(from, { type: 'answer', call: message.call, result: this.host.answerStaff(message.question) });
       case 'user':
         return this.tellHere(message.userId, message.event, message.data);
       case 'seated':

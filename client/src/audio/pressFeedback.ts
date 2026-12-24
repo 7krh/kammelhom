@@ -19,7 +19,7 @@ const testIds = (...ids: string[]) => ids.map((id) => `[data-testid="${id}"]`).j
 const CLOSE = `:has(.lucide-x), [aria-expanded="true"], ${testIds('page-back', 'btn-leave-room', 'btn-sawa-cancel', 'qayd-close-btn')}`;
 const OPEN = `[aria-haspopup], [aria-expanded="false"], ${testIds(
   'lobby-me', 'lobby-signin', 'lobby-howto', 'lobby-howto-phone', 'lobby-report', 'lobby-report-phone', 'lobby-settings-btn',
-  'lobby-ranked', 'lobby-leagues', 'tab-create', 'settings-report', 'change-password-open', 'league-new', 'league-manage', 'season-admin',
+  'lobby-ranked', 'lobby-leagues', 'tab-create', 'settings-report', 'change-password-open', 'league-new', 'league-manage',
   'room-report', 'room-change-rules', 'phone-chat-btn', 'topbar-score-btn', 'topbar-report', 'table-report', 'table-report-player',
 )}`;
 

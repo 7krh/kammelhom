@@ -327,19 +327,6 @@ describe('ranked pages', () => {
     expect(await get<RankedOverview>('/ranked', await enter('new'))).toMatchObject({ me: { points: 0, rank: null, placementsLeft: 5, place: null, skills: { play: null } }, cannotPlay: null });
     expect(await get('/ranked/board?season=9')).toMatchObject({ code: 'NOT_FOUND' });
     expect(await get('/ranked/history')).toMatchObject({ code: 'SIGN_IN_REQUIRED' });
-
-    const { seasons } = await get<{ seasons: { endsAt: number }[] }>('/ranked/seasons');
-    const plan = { name: 'موسم الشتاء', startsAt: seasons[0].endsAt, endsAt: seasons[0].endsAt + 1e9 };
-    const post = (c: Contestant) => get('/admin/seasons', c, { method: 'POST', body: JSON.stringify(plan) });
-    expect(await post(a)).toMatchObject({ ok: false, code: 'NOT_ALLOWED' });
-    config.adminUserIds.add('boss');
-    expect(await post(boss)).toMatchObject({ ok: true, season: { id: 1, name: 'موسم الشتاء', test: false } });
-    expect(await post(boss)).toMatchObject({ ok: false, code: 'INVALID' });
-    const rename = (body: object) => get('/admin/seasons/0', boss, { method: 'PATCH', body: JSON.stringify(body) });
-    expect(await rename({ name: 'تجربة' })).toMatchObject({ ok: true, season: { name: 'تجربة' } });
-    expect(await rename({ startsAt: 5 })).toMatchObject({ code: 'INVALID' });
-    expect(await rename({ endsAt: 'soon' })).toMatchObject({ code: 'INVALID' });
-    config.adminUserIds.delete('boss');
   });
 });
 

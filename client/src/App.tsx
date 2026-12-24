@@ -231,6 +231,7 @@ const Game: React.FC = () => {
           onDevSignInClosed={() => setDevSignIn(false)}
           page={page}
           onPage={setPage}
+          notice={game.notice}
           queue={game.queue}
           quick={game.quick}
           onJoinQuick={game.joinQuick}

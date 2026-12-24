@@ -411,7 +411,7 @@ describe('username and password, without mail', { timeout: 30_000 }, () => {
     expect(ok).toBe(true);
     expect(recoveryCode).toMatch(/^([0-9A-HJKMNP-TV-Z]{4}-){3}[0-9A-HJKMNP-TV-Z]{4}$/);
     expect(await browser.me()).toMatchObject({
-      id, name, guest: false, admin: false, methods: [{ method: 'password', label: 'Abu.Fahd_1' }],
+      id, name, guest: false, methods: [{ method: 'password', label: 'Abu.Fahd_1' }],
     });
     expect(browser.session).not.toBe(before);
     for (const secret of [PASSWORD, recoveryCode, recoveryCode.replaceAll('-', '')]) expect(stored()).not.toContain(secret);

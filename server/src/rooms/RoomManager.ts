@@ -6,9 +6,11 @@ import {
   partnerOf,
   startMatch,
   teamOf,
+  type AdminHealth,
   type Seat,
   type SeatPlayer,
 } from '@kammelhom/engine';
+import { PAUSED, Site } from '../admin/site.js';
 import { isBanned, isMuted, userOf } from '../auth/sessions.js';
 import { config } from '../config.js';
 import type { Leagues } from '../leagues/leagues.js';
@@ -55,6 +57,7 @@ import {
   seatOfUser,
 } from './seats.js';
 import { SharedTables } from './sharedTables.js';
+import { answerStaff, kindOf, noteProgress, type StaffQuestion } from './staffActions.js';
 import { createTable } from './table.js';
 import { RoomTurns, type RoomOutput } from './turns.js';
 import type { PublicRoomSummary, RoomContext } from './types.js';
@@ -84,6 +87,8 @@ const JOIN_ANSWER_MS = 1000;
 const LISTED_ROOMS = 30;
 /** How long a table waits for its players to reconnect. */
 const EMPTY_ROOM_MS = 5 * 60 * 1000;
+/** How long the admin page waits for the other servers. */
+const STAFF_ANSWER_MS = 1000;
 
 /** A seat in a running quick match, for a player the queue sent there. */
 interface TakenSeat {
@@ -113,6 +118,8 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
   private tables: SharedTables;
   private cluster: Cluster;
   private releasing = new Map<string, Promise<void>>();
+  private startedAt = Date.now();
+  readonly site: Site;
   readonly ranked: Ranked;
   readonly contests: Contests;
   readonly quick: Quick;
@@ -134,6 +141,7 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
     const serverId = randomUUID();
     this.tables = new SharedTables(shared.tables, serverId, config.tableLeaseMs, (ctx) => this.letGo(ctx));
     this.cluster = new Cluster(serverId, shared.bus, config.tableLeaseMs, this);
+    this.site = new Site(db, () => this.showSite(), () => this.cluster.siteChanged());
     this.ranked = new Ranked(db, this.accounts, shared.queue, this);
     this.contests = new Contests(this, this.tables, this.ranked, accounts, leagues);
     this.quick = new Quick(shared.quick, this.ranked, this);
@@ -147,7 +155,10 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
     const from = guestAddress(socket);
     const isCrowd = from && [...this.connections.values()].filter((s) => guestAddress(s) === from).length >= MAX_GUEST_SOCKETS;
     if (open.length >= MAX_SOCKETS_PER_ACCOUNT || isCrowd) socket.disconnect(true);
-    else this.attach(socket);
+    else {
+      this.attach(socket);
+      socket.emit('site:notice', this.site.notice);
+    }
   }
 
   attach(socket: Connection): void {
@@ -183,6 +194,35 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
   /** On all servers. */
   counts(): Counts {
     return [this.localCounts(), ...this.cluster.otherCounts()].reduce((a, b) => ({ people: a.people + b.people, tables: a.tables + b.tables }));
+  }
+
+  // --- The admin page ---
+
+  health(): AdminHealth['servers'][number] {
+    return { id: this.cluster.id.slice(0, 8), release: config.release, startedAt: this.startedAt, ...this.localCounts() };
+  }
+
+  answerStaff(question: StaffQuestion): unknown {
+    return answerStaff(this, question);
+  }
+
+  /** The answers of all servers, this one first. */
+  async askServers<T>(question: StaffQuestion): Promise<{ answers: T[]; silent: number }> {
+    const { answers, silent } = await this.cluster.askOthers<T>(question, STAFF_ANSWER_MS);
+    return { answers: [this.answerStaff(question) as T, ...answers], silent };
+  }
+
+  siteChangedElsewhere(): void {
+    void this.site.load();
+  }
+
+  isPaused(): boolean {
+    return this.site.paused;
+  }
+
+  private showSite(): void {
+    for (const socket of this.localPlayers()) socket.emit('site:notice', this.site.notice);
+    this.queueChangedElsewhere();
   }
 
   getPublicRooms(): PublicRoomSummary[] {
@@ -346,6 +386,7 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
   }
 
   async handOver(): Promise<void> {
+    this.site.close();
     this.contests.close();
     this.ranked.close();
     this.quick.close();
@@ -479,6 +520,10 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
     if (!ctx) {
       if (req.spectate || !req.mayOpen || isReservedRoom(roomId)) {
         ack({ ok: false, error: 'لا توجد جلسة بهذا الكود' });
+        return;
+      }
+      if (this.site.paused && !playsBots) {
+        ack(PAUSED);
         return;
       }
       if (this.rooms.size >= config.maxTables) {
@@ -770,9 +815,9 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
   }
 
   countStart(ctx: RoomContext): void {
+    ctx.startedAt = Date.now();
     const people = SEATS.map((s) => ctx.state.players[s]).filter((p) => !p.isBot);
-    const kind = ctx.contest?.kind ?? (ctx.quick ? 'quick' : people.length > 1 ? 'friends' : 'bots');
-    void this.accounts.countStart(kind, people.map((p) => p.id));
+    void this.accounts.countStart(kindOf(ctx), people.map((p) => p.id));
   }
 
   recordStatsIfMatchOver(ctx: RoomContext): void {
@@ -860,6 +905,7 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
   }
 
   private sendToRoom(ctx: RoomContext, withState: boolean): void {
+    noteProgress(ctx);
     if (this.rooms.get(ctx.state.roomId) === ctx) {
       this.tables.changed(ctx);
       this.turns.keepMoving(ctx);

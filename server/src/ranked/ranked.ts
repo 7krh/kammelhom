@@ -23,7 +23,7 @@ export class Ranked {
     db: Db,
     private accounts: Accounts,
     queue: QueueStore,
-    host: QueueHost
+    private host: QueueHost
   ) {
     this.seasons = new Seasons(db, config.seasonMonths);
     this.matches = new Matches(db, this.seasons);
@@ -54,6 +54,7 @@ export class Ranked {
     ]);
     if (standing.bannedUntil > now) return { ok: false, code: 'RANKED_BANNED', retryAt: standing.bannedUntil };
     if (active) return { ok: false, code: 'IN_MATCH' };
+    if (this.host.isPaused()) return { ok: false, code: 'PAUSED' };
     if (!opening.season) return { ok: false, code: 'RANKED_CLOSED', retryAt: opening.opensAt ?? undefined };
     return null;
   }
@@ -79,6 +80,10 @@ export class Ranked {
   /** A connection of this server closed. */
   lost(socket: Connection): void {
     this.queue.lost(socket);
+  }
+
+  queueSize(): Promise<number> {
+    return this.queue.size();
   }
 
   isQueued(userId: string): Promise<boolean> {

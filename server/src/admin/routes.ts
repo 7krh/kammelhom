@@ -1,173 +1,79 @@
-import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
-import {
-  FOREVER,
-  type AdminAction,
-  type AdminLogLine,
-  type AdminOverview,
-  type AdminPerson,
-  type AdminPlayer,
-  type AdminReport,
-  type MatchKind,
-} from '@kammelhom/engine';
-import { fail, handle, playerOf } from '../auth/http.js';
+import { STAFF_FRESH_MS, type AdminMe, type AdminOverview } from '@kammelhom/engine';
+import { fail, handle, sessionOf } from '../auth/http.js';
 import type { LiveSessions } from '../auth/liveSessions.js';
-import { isAdmin } from '../auth/sessions.js';
-import { cleanText } from '../net/parse.js';
-import { limitByAddress } from '../net/rateLimit.js';
-import type { Matches, ReportItem } from '../ranked/matches.js';
-import type { Counts } from '../rooms/cluster.js';
-import { profileKey, seen, type Accounts, type Profile } from '../store/accounts.js';
-import { inSeconds, type Db, type Item, type Key } from '../store/db.js';
+import { heldRole } from '../auth/staff.js';
+import { config } from '../config.js';
+import type { Reports } from '../reports/reports.js';
+import type { RoomManager } from '../rooms/RoomManager.js';
+import type { Accounts } from '../store/accounts.js';
+import type { Db } from '../store/db.js';
+import { actorOf, adminDoor, may } from './gate.js';
+import { gameRoutes } from './games.js';
+import { healthRoutes } from './health.js';
+import { AdminLog, personOf } from './log.js';
+import { Penalties } from './penalties.js';
+import { playerRoutes } from './players.js';
+import { reportRoutes } from './reports.js';
+import { seasonRoutes } from './seasons.js';
+import { siteRoutes } from './site.js';
+import { teamRoutes } from './team.js';
+import { toolRoutes } from './tools.js';
 
-type LogItem = Item & AdminLogLine;
-
-const LOG = 'ADMIN_LOG';
-const KEPT_MS = 365 * 86_400_000;
-const logOf = (userId: string): string => `${LOG}#${userId}`;
-
-const personOf = (id: string, profile: Profile | null): AdminPerson => ({
-  id,
-  name: profile?.displayName ?? '',
-  avatarUrl: profile?.avatarUrl,
-});
-
-const playerView = (p: Profile): AdminPlayer => ({
-  ...personOf(p.userId, p),
-  guest: p.methods.length === 0,
-  admin: isAdmin(p),
-  methods: p.methods.map((m) => m.method),
-  stats: p.stats,
-  createdAt: p.createdAt,
-  lastSeenAt: p.lastSeenAt,
-  bannedUntil: p.bannedUntil,
-  mutedUntil: p.mutedUntil,
-});
-
-const logLine = ({ at, by, about, action, until, oldName }: LogItem): AdminLogLine => ({ at, by, about, action, until, oldName });
-
-const tableKind = (table: string): MatchKind =>
-  !table.includes('@') ? 'ranked' : table.startsWith('QUICK-') ? 'quick' : 'friends';
-
-const reportId = ({ pk, sk }: Key): string => Buffer.from(JSON.stringify([pk, sk])).toString('base64url');
-function reportKey(id: unknown): Key | null {
-  try {
-    const [pk, sk] = JSON.parse(Buffer.from(String(id), 'base64url').toString()) as unknown[];
-    return typeof pk === 'string' && pk.startsWith('REPORT#') && typeof sk === 'string' ? { pk, sk } : null;
-  } catch {
-    return null;
-  }
+interface AdminParts {
+  db: Db;
+  accounts: Accounts;
+  rooms: RoomManager;
+  reports: Reports;
+  live: LiveSessions;
+  log: AdminLog;
 }
 
-function parseAction(body: unknown): AdminAction | null {
-  const { action, until, name } = (body ?? {}) as Record<string, unknown>;
-  if (action === 'rename') {
-    const clean = cleanText(name, 24);
-    return clean ? { action, name: clean } : null;
-  }
-  if (action !== 'ban' && action !== 'mute') return null;
-  const isTime = typeof until === 'number' && Number.isSafeInteger(until) && until >= 0 && until <= FOREVER;
-  return isTime ? { action, until } : null;
-}
-
-const textOf = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
-
-/** What the people who run the game see and do. Every action is written down together with its effect. */
-export function createAdminRouter(db: Db, accounts: Accounts, matches: Matches, live: LiveSessions, counts: () => Counts): Router {
+/** What the people who run the game see and do. Every route asks for the right it needs, see `staffCan`. */
+export function createAdminRouter({ db, accounts, rooms, reports, live, log }: AdminParts): Router {
   const router = Router();
-  router.use('/admin', limitByAddress(), (req, res, next) => {
-    res.setHeader('Cache-Control', 'no-store');
-    if (playerOf(req)?.admin) next();
-    else fail(res, 'NOT_ALLOWED');
-  });
+  const { matches, seasons } = rooms.ranked;
+  const penalties = new Penalties(db, accounts, matches, log, live);
+  router.use(...adminDoor());
 
-  router.get('/admin/overview', handle(async (_req, res) => {
-    const [days, reports] = await Promise.all([accounts.days.latest(), matches.reports()]);
+  router.get('/me', handle(async (req, res) => {
+    const session = sessionOf(req);
+    if (session?.user.kind !== 'member') return fail(res, 'SIGN_IN_REQUIRED');
+    const profile = (await accounts.get(session.user.id))!;
+    const { staff } = session.item;
     res.json({
-      ok: true, ...counts(), reports: reports.items.length, moreReports: Boolean(reports.next), days,
+      ok: true,
+      ...personOf(profile.userId, profile),
+      role: session.role,
+      needsSignIn: !session.role && heldRole(profile) !== undefined,
+      freshUntil: staff ? staff.at + STAFF_FRESH_MS : 0,
+      login: staff?.login ?? null,
+      site: config.developersOnly ? 'dev' : 'real',
+    } satisfies AdminMe & { ok: true });
+  }));
+
+  router.get('/overview', may('overview'), handle(async (req, res) => {
+    const days = Math.min(90, Math.max(1, Number(req.query.days) || 30));
+    const [range, reports] = await Promise.all([accounts.days.range(Math.floor(days)), matches.reports()]);
+    res.json({
+      ok: true, ...rooms.counts(), reports: reports.items.length, moreReports: Boolean(reports.next), days: range,
     } satisfies AdminOverview & { ok: true });
   }));
 
-  router.get('/admin/reports', handle(async (req, res) => {
-    const page = await matches.reports(textOf(req.query.after));
-    const ids = [...new Set(page.items.flatMap((r) => [r.by, r.about]))];
-    const people = new Map(await Promise.all(ids.map(async (id) => [id, personOf(id, await accounts.get(id))] as const)));
-    const view = (r: ReportItem): AdminReport => ({
-      id: reportId(r),
-      at: Date.parse(r.gsk!),
-      by: people.get(r.by)!,
-      about: people.get(r.about)!,
-      reason: r.reason,
-      table: tableKind(r.table),
-      said: r.said ?? [],
-    });
-    res.json({ ok: true, reports: page.items.map(view), next: page.next });
+  router.get('/log', handle(async (req, res) => {
+    if (!sessionOf(req)?.role) return fail(res, 'NOT_ALLOWED');
+    const after = typeof req.query.after === 'string' ? req.query.after : undefined;
+    res.json({ ok: true, ...(await log.page(actorOf(req), after)) });
   }));
 
-  router.post('/admin/reports/close', handle(async (req, res) => {
-    const key = reportKey(req.body?.id);
-    if (!key || !(await matches.closeReport(key))) return fail(res, 'NOT_FOUND');
-    res.json({ ok: true });
-  }));
-
-  router.get('/admin/players', handle(async (req, res) => {
-    const name = cleanText(req.query.name, 40);
-    if (!name) return fail(res, 'INVALID');
-    const [exact, found] = await Promise.all([accounts.get(name), accounts.find(name)]);
-    res.json({ ok: true, players: [...(exact ? [exact] : []), ...found].map(playerView) });
-  }));
-
-  router.get('/admin/players/:id', handle(async (req, res) => {
-    const id = String(req.params.id);
-    const [profile, log] = await Promise.all([
-      accounts.get(id),
-      db.queryIndex<LogItem>(logOf(id), { reverse: true, limit: 20 }),
-    ]);
-    if (!profile) return fail(res, 'NOT_FOUND');
-    res.json({ ok: true, player: playerView(profile), log: log.items.map(logLine) });
-  }));
-
-  router.post('/admin/players/:id', handle(async (req, res) => {
-    const id = String(req.params.id);
-    const asked = parseAction(req.body);
-    if (!asked) return fail(res, 'INVALID');
-    const by = playerOf(req)!;
-    for (let i = 0; i < 10; i++) {
-      const profile = await accounts.get(id);
-      if (!profile) return fail(res, 'NOT_FOUND');
-      if (isAdmin(profile) && asked.action !== 'rename') return fail(res, 'NOT_ALLOWED');
-      const now = Date.now();
-      const until = asked.action === 'rename' ? undefined : asked.until;
-      const next: Profile = { ...profile };
-      if (asked.action === 'rename') Object.assign(next, { displayName: asked.name, nameChosen: true });
-      else next[asked.action === 'ban' ? 'bannedUntil' : 'mutedUntil'] = until || undefined;
-      const line: LogItem = {
-        pk: LOG,
-        sk: `${new Date(now).toISOString()}#${randomUUID()}`,
-        gpk: logOf(id),
-        gsk: new Date(now).toISOString(),
-        ttl: inSeconds(now + KEPT_MS),
-        at: now,
-        by: by.name ?? by.id,
-        about: personOf(id, next),
-        action: asked.action,
-        until,
-        oldName: asked.action === 'rename' ? profile.displayName : undefined,
-      };
-      // Keeps when the player was last here
-      const put = { ...seen(next), lastSeenAt: profile.lastSeenAt, ttl: profile.ttl, ...profileKey(id) };
-      if (!(await db.write({ put, expect: profile.v! }, { put: line, expect: 'new' }))) continue;
-      await live.changed(id);
-      res.json({ ok: true, player: playerView(put) });
-      return;
-    }
-    fail(res, 'UNAVAILABLE');
-  }));
-
-  router.get('/admin/log', handle(async (req, res) => {
-    const page = await db.query<LogItem>(LOG, { reverse: true, limit: 30, after: textOf(req.query.after) });
-    res.json({ ok: true, log: page.items.map(logLine), next: page.next });
-  }));
+  router.use(reportRoutes(db, accounts, matches, penalties, log, live));
+  router.use(playerRoutes(accounts, matches, penalties, log));
+  router.use(seasonRoutes(seasons, log));
+  router.use(teamRoutes(db, accounts, log));
+  router.use(gameRoutes(rooms, log));
+  router.use(siteRoutes(rooms.site, log));
+  router.use(healthRoutes(rooms, reports));
+  if (config.developersOnly) router.use(toolRoutes(rooms, log));
 
   return router;
 }

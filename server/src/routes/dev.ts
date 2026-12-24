@@ -1,4 +1,5 @@
 import { Router, type Request } from 'express';
+import { STAFF_FRESH_MS } from '@kammelhom/engine';
 import { isToken } from '../auth/crypto.js';
 import { clearCookie, fail, handle, readCookie, sessionOf, setCookie } from '../auth/http.js';
 import type { Passes } from '../auth/passes.js';
@@ -18,15 +19,19 @@ export function createDevRouter(passes: Passes): Router {
 
   router.get('/dev/enter', handle(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    const [state, challenge] =
+    const [state, challenge, staff] =
       req.query.state === undefined
         ? (readCookie(req.headers, REQUEST_COOKIE) ?? '').split('.')
-        : [req.query.state, req.query.challenge];
+        : [req.query.state, req.query.challenge, req.query.staff === '1' ? 'staff' : ''];
     const session = sessionOf(req);
     const isMember = session?.user.kind === 'member';
     if (!isToken(state) || !isToken(challenge)) {
       // The button in the game, or a request that waited too long: dev starts the request, and it comes back here
       return res.redirect(isMember ? `${config.devSite}/api/door/start` : '/');
+    }
+    if (staff && Date.now() - (session?.item.staff?.at ?? 0) > STAFF_FRESH_MS) {
+      setCookie(res, REQUEST_COOKIE, `${state}.${challenge}.staff`, REQUEST_MS);
+      return res.redirect('/api/auth/discord/start?staff=1');
     }
     if (!isMember) {
       setCookie(res, REQUEST_COOKIE, `${state}.${challenge}`, REQUEST_MS);

@@ -16,6 +16,7 @@ import type { LiveSessions } from '../auth/liveSessions.js';
 import { knownMark, Passwords, type Asker, type SignedIn } from '../auth/passwords.js';
 import { authorizeUrl, identityFrom, isAvailable, newFlow, type Flow } from '../auth/providers.js';
 import type { Session, Sessions } from '../auth/sessions.js';
+import { loginOf, type StaffSignIn } from '../auth/staff.js';
 import { config } from '../config.js';
 import type { Mailer } from '../mail/mailer.js';
 import { linkedMail } from '../mail/templates.js';
@@ -55,14 +56,16 @@ export function createAuthRouter({ db, accounts, sessions, live, mailer }: AuthP
   const passwords = availableMethods(mailer).includes('password') ? new Passwords(db, accounts, codes) : null;
 
   /** Signs this browser in. The session it had ends, so nobody who knew its token comes along. */
-  async function signIn(res: Response, identity: Identity, before: Session | undefined): Promise<void> {
+  async function signIn(res: Response, identity: Identity, before: Session | undefined, staff?: StaffSignIn): Promise<void> {
     const guestId = before?.user.kind === 'guest' ? before.user.id : undefined;
     const userId = await accounts.signIn(identity, guestId);
-    await replaceSession(res, userId, identity.method, before);
+    await replaceSession(res, userId, identity.method, before, undefined, staff);
   }
 
-  async function replaceSession(res: Response, userId: string, method: SignInMethod, before?: Session, startedAt?: number): Promise<void> {
-    setSessionCookie(res, await sessions.start(userId, method, undefined, startedAt));
+  async function replaceSession(
+    res: Response, userId: string, method: SignInMethod, before?: Session, startedAt?: number, staff?: StaffSignIn
+  ): Promise<void> {
+    setSessionCookie(res, await sessions.start(userId, method, undefined, startedAt, staff));
     if (before) await sessions.end(before);
     await live.changed(userId);
   }
@@ -93,8 +96,9 @@ export function createAuthRouter({ db, accounts, sessions, live, mailer }: AuthP
     const { method } = req.params;
     const session = sessionOf(req);
     const isLink = req.query.link === '1';
-    if (!isProvider(method) || !isAvailable[method] || (isLink && !session)) return res.redirect('/?signin=failed');
-    const flow = newFlow(method, isLink ? session!.user.id : undefined);
+    const staff = !isLink && req.query.staff === '1' ? true : undefined;
+    if (!isProvider(method) || !isAvailable[method] || (isLink && !session)) return res.redirect(`${staff ? '/admin' : '/'}?signin=failed`);
+    const flow = newFlow(method, isLink ? session!.user.id : undefined, staff);
     setCookie(res, FLOW_COOKIE, Buffer.from(JSON.stringify(flow)).toString('base64url'), FLOW_MS);
     res.setHeader('Cache-Control', 'no-store');
     res.redirect(authorizeUrl(flow));
@@ -106,7 +110,8 @@ export function createAuthRouter({ db, accounts, sessions, live, mailer }: AuthP
     res.setHeader('Cache-Control', 'no-store');
     const { code, state } = req.query;
     const isOurs = flow?.method === req.params.method && typeof state === 'string' && isSame(state, flow.state);
-    if (!isOurs || typeof code !== 'string') return res.redirect('/?signin=failed');
+    const failed = `${flow?.staff ? '/admin' : '/'}?signin=failed`;
+    if (!isOurs || typeof code !== 'string') return res.redirect(failed);
     try {
       const session = sessionOf(req);
       // Someone else signed in here in the meantime
@@ -117,11 +122,11 @@ export function createAuthRouter({ db, accounts, sessions, live, mailer }: AuthP
         if (result === 'linked' && wantsDev(req)) return res.redirect('/api/dev/enter');
         return res.redirect(`/?signin=${result === 'INVALID' ? 'failed' : result}`);
       }
-      await signIn(res, identity, session);
-      res.redirect(wantsDev(req) ? '/api/dev/enter' : '/?signin=ok');
+      await signIn(res, identity, session, flow.staff && { at: Date.now(), login: loginOf(identity) });
+      res.redirect(wantsDev(req) ? '/api/dev/enter' : flow.staff ? '/admin' : '/?signin=ok');
     } catch (err) {
       console.error(`[${flow.method}] sign-in failed:`, (err as Error).message);
-      res.redirect('/?signin=failed');
+      res.redirect(failed);
     }
   });
 

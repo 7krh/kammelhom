@@ -100,6 +100,15 @@ export function leaveQuick(q: QuickState, userId: string): void {
   if (opening) cancelOpening(q, opening.roomId, [userId]);
 }
 
+/** Nobody waits any more. Returns who did. Tables that are being made go on. */
+export function endQuickSearch(q: QuickState): string[] {
+  const ended = q.waiting.map((p) => p.userId);
+  q.waiting = [];
+  return ended;
+}
+
+export const searchingIn = (q: QuickState): number => q.waiting.length + q.opening.reduce((n, o) => n + o.players.length, 0);
+
 /** A new page of a player who waits: it gets the seat. */
 export function movedTo(q: QuickState, userId: string, socketId: string): void {
   const entry = entryOf(q, userId);
@@ -206,6 +215,5 @@ export function putBack(q: QuickState, roomId: string, present: string[], absent
 
 export function quickStatusFor(q: QuickState, userId: string): QuickStatus | null {
   const entry = entryOf(q, userId);
-  const searching = q.waiting.length + q.opening.reduce((n, o) => n + o.players.length, 0);
-  return entry ? { waitingSince: entry.since, searching, fillMs: Math.round(fillAfter(entry)) } : null;
+  return entry ? { waitingSince: entry.since, searching: searchingIn(q), fillMs: Math.round(fillAfter(entry)) } : null;
 }

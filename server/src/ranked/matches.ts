@@ -13,6 +13,7 @@ import {
   type Team,
 } from '@kammelhom/engine';
 import { userPk } from '../store/accounts.js';
+import { sha256 } from '../auth/crypto.js';
 import { inSeconds, update, type Db, type Item, type Key, type Page, type Write } from '../store/db.js';
 import { COMPUTER_IDS, computerOf, computerRating, isComputer } from './computers.js';
 import type { Four } from './matchmaker.js';
@@ -29,6 +30,7 @@ import {
   type Tally,
 } from './points.js';
 import { rate, RATING_VERSION, winChance } from './rating.js';
+import { aboutPk, type AboutItem, type ReportItem } from './reported.js';
 import type { Seasons } from './seasons.js';
 
 export type Outcome = PlayedMatch['outcome'];
@@ -102,16 +104,8 @@ export interface MatchEnd {
   tallies?: Partial<Record<Seat, Tally>>;
 }
 
-export interface ReportItem extends Item {
-  table: string;
-  by: string;
-  about: string;
-  reason: PlayerReportReason;
-  /** The last chat lines of the reported player. */
-  said?: string[];
-}
-
-const REPORTS = 'REPORTS';
+export const REPORTS = 'REPORTS';
+export const CLOSED = 'REPORTS#CLOSED';
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 const REPORT_KEPT_MS = 365 * DAY;
@@ -403,31 +397,37 @@ export class Matches {
       .slice(0, BOARD_SIZE);
   }
 
-  /** The newest first, without those an admin has dealt with. */
-  reports(after?: string): Promise<Page<ReportItem>> {
-    return this.db.queryIndex<ReportItem>(REPORTS, { reverse: true, limit: 30, after });
+  /** The open ones, oldest first, or the decided ones, newest first. */
+  reports(after?: string, closed = false): Promise<Page<ReportItem>> {
+    return this.db.queryIndex<ReportItem>(closed ? CLOSED : REPORTS, { reverse: closed, limit: 30, after });
   }
 
-  /** Off the list, but kept as long as the others. */
-  async closeReport(key: Key): Promise<boolean> {
-    const closed = await update<ReportItem>(this.db, key, (r) => (r?.gpk === REPORTS ? { ...r, gpk: `${REPORTS}#CLOSED` } : null));
-    return closed !== null;
+  reportOf(key: Key): Promise<ReportItem | null> {
+    return this.db.get<ReportItem>(key);
+  }
+
+  /** The last reports about a player, newest first. */
+  async reportsAbout(userId: string): Promise<ReportItem[]> {
+    const { items } = await this.db.query<AboutItem>(aboutPk(userId), { reverse: true, limit: 10 });
+    return (await Promise.all(items.map((i) => this.reportOf(i.report)))).filter((r) => r !== null);
+  }
+
+  /** Keeps a player out of ranked, or lets them back with 0. */
+  async rankedBan(userId: string, bannedUntil: number): Promise<Write> {
+    const standing = await this.db.get<Standing>(standingKey(userId));
+    return { put: { ...(standing ?? newStanding(userId)), bannedUntil } as Standing, expect: expecting(standing) };
   }
 
   /** For a person to read. One per reporter and player in a match; a report never punishes by itself. */
   async report(table: string, by: string, about: string, reason: PlayerReportReason, said: string[] = []): Promise<void> {
     const now = Date.now();
-    await this.db.write({
-      put: {
-        pk: `REPORT#${table}`,
-        sk: `${by}#${about}`,
-        gpk: REPORTS,
-        gsk: new Date(now).toISOString(),
-        ttl: inSeconds(now + REPORT_KEPT_MS),
-        ...{ table, by, about, reason, said },
-      },
-      expect: 'new',
-    });
+    const at = new Date(now).toISOString();
+    const key = { pk: `REPORT#${table}`, sk: `${by}#${about}` };
+    const ttl = inSeconds(now + REPORT_KEPT_MS);
+    await this.db.write(
+      { put: { ...key, gpk: REPORTS, gsk: at, ttl, ...{ table, by, about, reason, said } }, expect: 'new' },
+      { put: { pk: aboutPk(about), sk: `${at}#${sha256(key.pk + key.sk)}`, ttl, report: key } as AboutItem }
+    );
   }
 }
 

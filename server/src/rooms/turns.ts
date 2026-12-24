@@ -181,6 +181,8 @@ export class RoomTurns {
     ctx.trickReveal = null;
     const res = proceedAfterRound(ctx.state, ctx.shuffle.rng);
     if (!res.ok) return;
+    for (const seat of ctx.autoRoundSeats) ctx.autoPlaySeats.delete(seat);
+    ctx.autoRoundSeats.clear();
     this.room.broadcastResult(ctx);
     if (!res.matchEnded) this.scheduleNextAction(ctx);
   }

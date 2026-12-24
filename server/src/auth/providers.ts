@@ -14,14 +14,17 @@ export interface Flow {
   nonce: string;
   /** The account that gets this sign-in method. */
   linkTo?: string;
+  /** For the admin page. */
+  staff?: true;
 }
 
-export const newFlow = (method: Flow['method'], linkTo?: string): Flow => ({
+export const newFlow = (method: Flow['method'], linkTo?: string, staff?: true): Flow => ({
   method,
   state: randomToken(),
   verifier: randomToken(),
   nonce: randomToken(),
   linkTo,
+  staff,
 });
 
 const redirectUri = (method: Flow['method']) => `${config.publicUrl}/api/auth/${method}/callback`;
@@ -41,8 +44,8 @@ export function authorizeUrl(flow: Flow): string {
     state: flow.state,
     code_challenge: sha256(flow.verifier, 'base64url'),
     code_challenge_method: 'S256',
-    // Whoever adds a method should see which account it is
-    prompt: isGoogle ? 'select_account' : flow.linkTo ? 'consent' : 'none',
+    // Whoever adds a method, or signs in for the admin page, should see which account it is
+    prompt: isGoogle ? 'select_account' : flow.linkTo || flow.staff ? 'consent' : 'none',
   });
   if (isGoogle) params.set('nonce', flow.nonce);
   return `${isGoogle ? 'https://accounts.google.com/o/oauth2/v2/auth' : 'https://discord.com/oauth2/authorize'}?${params}`;

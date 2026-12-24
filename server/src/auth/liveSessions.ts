@@ -54,7 +54,7 @@ export class LiveSessions {
         if (kept && socket.data.startedAt === kept.from) socket.data.startedAt = kept.to;
         const { startedAt, endsAt = Infinity, user } = socket.data as { startedAt: number; endsAt?: number; user: SessionUser };
         if (startedAt !== ended && endsAt > Date.now() && isSignedIn(profile, startedAt)) {
-          Object.assign(user, { ...sessionUser(profile), admin: user.admin });
+          Object.assign(user, sessionUser(profile));
         } else {
           socket.emit('session:ended', {});
           socket.disconnect(true);

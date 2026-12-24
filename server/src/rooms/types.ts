@@ -92,6 +92,10 @@ export interface RoomContext {
   passwordTries: TokenBucket;
   discordInstanceId?: string;
   createdAt: number;
+  /** When the match began, or the table before its first one. */
+  startedAt: number;
+  /** The last thing that moved the match on: `step` changes with it. */
+  progress: { step: string; at: number };
   statsRecorded: boolean;
   /** What the match counts for. Null at friendly tables. */
   contest: Contest | null;
@@ -120,6 +124,8 @@ export interface RoomContext {
   decision: { humanEndsAt?: number; botMovesAt?: number };
   afkUntilBySeat: Partial<Record<Seat, number>>;
   autoPlaySeats: Set<Seat>;
+  /** Auto-play that ends with the round. Test tools only. */
+  autoRoundSeats: Set<Seat>;
   sawaTappedSeats: Set<Seat>;
   trickReveal: RoomMetaPayload['trickReveal'];
   chat: ChatMessage[];

@@ -3,6 +3,7 @@ import { isSame, isToken, randomToken, sha256 } from '../auth/crypto.js';
 import { clearCookie, fail, handle, readCookie, sessionOf, setCookie, setSessionCookie } from '../auth/http.js';
 import type { DevPerson } from '../auth/passes.js';
 import type { Sessions } from '../auth/sessions.js';
+import { loginOf } from '../auth/staff.js';
 import { config } from '../config.js';
 import { limitByAddress } from '../net/rateLimit.js';
 import type { Accounts } from '../store/accounts.js';
@@ -38,22 +39,27 @@ export function createDoorRouter(accounts: Accounts, sessions: Sessions): Router
   const router = Router();
   router.use('/door', limitByAddress());
 
-  async function startSession({ discordId, name, avatarUrl }: DevPerson): Promise<string> {
-    const userId = await accounts.signIn({ method: 'discord', subject: discordId, label: name, name, avatarUrl });
-    return sessions.start(userId, 'discord', true);
+  async function startSession({ discordId, name, avatarUrl, role, staffAt }: DevPerson): Promise<string> {
+    const identity = { method: 'discord' as const, subject: discordId };
+    const userId = await accounts.signIn({ ...identity, label: name, name, avatarUrl });
+    await accounts.learnRole(userId, role && role !== 'owner' ? { role, login: loginOf(identity) } : null);
+    // Until the real site has this version too, it does not say how they signed in
+    const at = role === undefined ? Date.now() : staffAt;
+    return sessions.start(userId, 'discord', true, undefined, at ? { at, login: loginOf(identity) } : undefined);
   }
 
-  router.get('/door/start', (_req, res) => {
+  router.get('/door/start', (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     if (!config.realSite) return showPage(res, 503, 'The dev site is not set up yet.');
     const [state, verifier] = [randomToken(), randomToken()];
-    setCookie(res, DOOR_COOKIE, `${state}.${verifier}`, DOOR_MS);
-    const params = new URLSearchParams({ state, challenge: sha256(verifier, 'base64url') });
+    const toAdmin = req.query.to === 'admin';
+    setCookie(res, DOOR_COOKIE, `${state}.${verifier}.${toAdmin ? 'admin' : ''}`, DOOR_MS);
+    const params = new URLSearchParams({ state, challenge: sha256(verifier, 'base64url'), ...(toAdmin && { staff: '1' }) });
     res.redirect(`${config.realSite}/api/dev/enter?${params}`);
   });
 
   router.get('/door/callback', async (req, res) => {
-    const [ourState, verifier] = (readCookie(req.headers, DOOR_COOKIE) ?? '').split('.');
+    const [ourState, verifier, to] = (readCookie(req.headers, DOOR_COOKIE) ?? '').split('.');
     clearCookie(res, DOOR_COOKIE);
     res.setHeader('Cache-Control', 'no-store');
     const { code, state } = req.query;
@@ -64,7 +70,7 @@ export function createDoorRouter(accounts: Accounts, sessions: Sessions): Router
         setSessionCookie(res, await startSession(person));
         const before = sessionOf(req);
         if (before) await sessions.end(before);
-        return res.redirect('/');
+        return res.redirect(to === 'admin' ? '/admin' : '/');
       }
     } catch (err) {
       console.error('[door] sign-in failed:', (err as Error).message);

@@ -8,6 +8,8 @@ const WHOLE = new Set([
   'كس', 'كسك', 'كسها', 'كسم', 'زب', 'زبي', 'زبك', 'زبه', 'طيز', 'طيزك', 'نيك', 'نيكك', 'انيك', 'انيكك', 'ينيك', 'ينيكك', 'تنيك',
   'منيك', 'متناك', 'متناكه', 'قحب', 'خنيث', 'ديوث', 'عرص', 'معرص', 'سكس',
 ]);
+/** Added on the admin page, written like `plain` writes them. */
+let extra = new Set<string>();
 const OURS = ['kammelhom', 'كملهم'];
 const OURS_WHOLE = new Set(['admin', 'administrator', 'moderator', 'support', 'official', 'ادمن', 'الادمن', 'المشرف', 'الاداره']);
 
@@ -23,12 +25,20 @@ const plain = (text: string): string =>
     .replace(/./gu, (c) => LOOKALIKES[c] ?? c);
 
 const WORD = /[\p{L}\p{M}\p{N}\p{Cf}@$]+/gu;
+/** Letters held down: "fuuuck" */
+const spellings = (clean: string): string[] => [clean, clean.replace(/(.)\1{2,}/gu, '$1'), clean.replace(/(.)\1{2,}/gu, '$1$1')];
+
+/** Whether `text` can be one of the added words: a single word that has at least two letters. */
+export const isOneWord = (text: string): boolean => text.match(WORD)?.[0] === text && [...plain(text)].length >= 2;
+
+export function setExtraWords(words: readonly string[]): void {
+  extra = new Set(words.flatMap((w) => spellings(plain(w))));
+}
 
 function isBad(word: string): boolean {
-  const clean = plain(word);
-  // Letters held down: "fuuuck"
-  return [clean, clean.replace(/(.)\1{2,}/gu, '$1'), clean.replace(/(.)\1{2,}/gu, '$1$1')].some(
-    (w) => ANYWHERE.some((bad) => w.includes(bad)) || WHOLE.has(w) || WHOLE.has(w.replace(/^(يا|ال)/, ''))
+  const isWhole = (w: string) => WHOLE.has(w) || extra.has(w);
+  return spellings(plain(word)).some(
+    (w) => ANYWHERE.some((bad) => w.includes(bad)) || isWhole(w) || isWhole(w.replace(/^(يا|ال)/, ''))
   );
 }
 

@@ -1,3 +1,4 @@
+import type { DiscordSDK as Sdk } from '@discord/embedded-app-sdk';
 import type { SiteConfig } from '@kammelhom/engine';
 import { guestName } from './guestName';
 
@@ -14,6 +15,21 @@ export interface DiscordIdentity {
   dev?: { realGame?: string };
   /** For the links below the menu. Set on the website only. */
   siteApp?: { discordClientId?: string; sourceUrl?: string };
+}
+
+/** Set once Discord answered. Never on dev or after coming back from it. */
+let discord: Sdk | null = null;
+
+/** Inside Discord only Discord itself can open another page. False when that is not possible here. */
+export async function openOutsideDiscord(url: string): Promise<boolean> {
+  if (!discord) return false;
+  try {
+    // `opened: false`: the player said no to Discord's question
+    await discord.commands.openExternalLink({ url });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function isRunningInsideDiscord(): boolean {
@@ -205,6 +221,7 @@ export async function initDiscordIdentity(): Promise<DiscordIdentity> {
     discordSdk.ready(),
     new Promise((_, fail) => setTimeout(() => fail(new Error('Discord did not answer')), DISCORD_WAIT_MS)),
   ]);
+  discord = discordSdk;
 
   const { code } = await discordSdk.commands.authorize({
     client_id: clientId,

@@ -4,6 +4,8 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
+import { adminPage, guardPage } from './admin/page.js';
+import { AdminLog } from './admin/log.js';
 import { createAdminRouter } from './admin/routes.js';
 import { developersOnly, hasDevSite } from './auth/developers.js';
 import { checkOrigin, findSession, isAllowedOrigin, playerOf, readCookie } from './auth/http.js';
@@ -63,6 +65,7 @@ export function createKammelhomServer(options?: {
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     next();
   });
+  app.use('/api/admin/site', express.json({ limit: '40kb' })); // its list of words can be long
   app.use(express.json({ limit: '10kb' }));
 
   const httpServer = http.createServer(app);
@@ -131,12 +134,14 @@ export function createKammelhomServer(options?: {
       res.type('html').send(page);
     };
     app.get('/index.html', sendPage);
+    app.use(adminPage(clientDistPath));
     app.use(
       express.static(clientDistPath, {
         index: false,
         setHeaders: (res, filePath) => {
           const normalized = filePath.replace(/\\/g, '/');
-          if (/\/assets\/[^/]+-[\w-]{8}\.(js|css)$/.test(normalized)) {
+          if (normalized.endsWith('/admin.html')) guardPage(res);
+          else if (/\/assets\/[^/]+-[\w-]{8}\.(js|css)$/.test(normalized)) {
             // The name changes with the content
             res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
           } else {
@@ -176,7 +181,8 @@ export function createKammelhomServer(options?: {
   });
 
   api.use(createRankedRouter(roomManager.ranked, accounts));
-  api.use(createAdminRouter(db, accounts, roomManager.ranked.matches, live, () => roomManager.counts()));
+  const log = new AdminLog(db, accounts);
+  api.use('/admin', createAdminRouter({ db, accounts, rooms: roomManager, reports, live, log }));
 
   const chores = setInterval(() => {
     Promise.all([accounts.removeDue(), reports.sendWaiting()]).catch((err: Error) => {

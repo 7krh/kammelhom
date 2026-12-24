@@ -121,6 +121,11 @@ export class Reports {
     return crash.count > 1;
   }
 
+  /** How many are not on GitHub yet. */
+  async waiting(): Promise<number> {
+    return (await this.db.queryIndex(WAITING, { limit: 500 })).items.length;
+  }
+
   /** Sends the reports whose turn it is. */
   async sendWaiting(now = Date.now()): Promise<void> {
     if (!this.github) return;

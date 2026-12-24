@@ -14,11 +14,11 @@ const COMMON = {
   DISCORD_CLIENT_SECRET: '',
   DISCORD_ONLY: 'false',
   DEVELOPERS_ONLY: '',
-  DEVELOPER_IDS: '',
+  OWNER_LOGINS: '',
   DEV_SITE_URL: '',
   REAL_SITE_URL: '',
 };
-const REAL_ENV = { PUBLIC_URL: REAL, DISCORD_CLIENT_SECRET: 'secret', DEVELOPER_IDS: '42, 43', DEV_SITE_URL: `${DEV}/` };
+const REAL_ENV = { PUBLIC_URL: REAL, DISCORD_CLIENT_SECRET: 'secret', OWNER_LOGINS: 'discord:42, discord:43', DEV_SITE_URL: `${DEV}/` };
 const DEV_ENV = { PUBLIC_URL: DEV, DEVELOPERS_ONLY: 'true', REAL_SITE_URL: `${REAL}/` };
 
 const HOUR = 3_600_000;
@@ -232,6 +232,52 @@ describe('in a browser', () => {
   });
 });
 
+describe('the admin page', () => {
+  /** Signs in at Discord as whoever `discordId` is, and comes back. */
+  async function signInAt(browser: Browser, from: string) {
+    const there = new URL(await browser.go(from, 'https://discord.com'));
+    return browser.go(`${REAL}/api/auth/discord/callback?code=c&state=${there.searchParams.get('state')}`);
+  }
+  const roleAt = async (site: Site, session?: string) =>
+    ((await (await fetch(`${site.url}/api/admin/me`, { headers: { cookie: `session=${session}` } })).json()) as { role?: string }).role;
+
+  it('opens after a sign-in made for it, and only then', async () => {
+    const browser = await developer();
+    expect(await roleAt(real, browser.jar(REAL).get('session'))).toBeNull();
+    expect(await signInAt(browser, `${REAL}/api/auth/discord/start?staff=1`)).toBe(`${REAL}/admin`);
+    expect(await roleAt(real, browser.jar(REAL).get('session'))).toBe('owner');
+    expect((await browser.open(`${REAL}/api/auth/discord/callback?code=c&state=x`)).next).toBe(`${REAL}/?signin=failed`);
+  });
+
+  it('lets staff into dev with the role they have on the real site', async () => {
+    const plain = await developer();
+    await plain.go(`${DEV}/`);
+    expect(await roleAt(dev, plain.devSession)).toBeNull();
+
+    const browser = await developer();
+    dev.config.ownerLogins.add('discord:42');
+    expect(await signInAt(browser, `${DEV}/api/door/start?to=admin`)).toBe(`${DEV}/admin`);
+    expect(await roleAt(dev, browser.devSession)).toBe('owner');
+
+    discordId = '7';
+    const id = await real.accounts.signIn({ method: 'discord', subject: '7', label: 'x', name: 'Talal' });
+    await real.accounts.learnRole(id, { role: 'tester', login: 'discord:7' });
+    const tester = new Browser();
+    expect(await signInAt(tester, `${DEV}/api/door/start?to=admin`)).toBe(`${DEV}/admin`);
+    expect(await roleAt(dev, tester.devSession)).toBe('tester');
+    // Taken away: dev closes, and coming back brings no role
+    await real.accounts.learnRole(id, null);
+    expect(await tester.go(`${DEV}/api/door/start`)).toBe(`${REAL}/`);
+  });
+
+  it('is closed to moderators on dev', async () => {
+    discordId = '7';
+    const id = await real.accounts.signIn({ method: 'discord', subject: '7', label: 'x', name: 'Majed' });
+    await real.accounts.learnRole(id, { role: 'moderator', login: 'discord:7' });
+    expect(await signInAt(new Browser(), `${DEV}/api/door/start?to=admin`)).toBe(`${REAL}/`);
+  });
+});
+
 describe('in the Activity', () => {
   it('swaps a pass for a session', async () => {
     const origin = 'https://111.discordsays.com';
@@ -267,7 +313,7 @@ describe('a pass', () => {
     const pass = await newPass();
     const answers = await Promise.all(Array.from({ length: 8 }, () => post(real, '/dev/token', pass)));
     expect(answers.filter((a) => a.ok)).toHaveLength(1);
-    expect(answers.find((a) => a.ok)!.person).toEqual({ discordId: '42', name: 'Saad' });
+    expect(answers.find((a) => a.ok)!.person).toEqual({ discordId: '42', name: 'Saad', role: 'owner' });
   });
 
   it('ends after 60 seconds, also when the database still has it', async () => {
@@ -283,9 +329,9 @@ describe('a pass', () => {
 
   it('is worth nothing once its owner is no developer or signed out everywhere', async () => {
     const first = await newPass();
-    real.config.developerIds.delete('42');
+    real.config.ownerLogins.delete('discord:42');
     expect((await post(dev, '/door/pass', first)).status).toBe(403);
-    real.config.developerIds.add('42');
+    real.config.ownerLogins.add('discord:42');
     const second = await newPass();
     await real.accounts.signOutEverywhere(await real.accounts.signIn({ method: 'discord', subject: '42', label: 'x' }));
     expect((await post(dev, '/door/pass', second)).status).toBe(403);
@@ -363,7 +409,7 @@ describe('settings', () => {
   });
 
   it('keeps everybody out of a dev site that does not know the real one', async () => {
-    dev = await startSite({ ...DEV_ENV, REAL_SITE_URL: 'unset', DEVELOPER_IDS: '42', DEV_SITE_URL: DEV });
+    dev = await startSite({ ...DEV_ENV, REAL_SITE_URL: 'unset', OWNER_LOGINS: 'discord:42', DEV_SITE_URL: DEV });
     const session = await dev.sessionFor('discord', '42');
     expect(await isOpen(session)).toBe(false);
     expect(await connect(session)).toBeNull();
@@ -376,9 +422,9 @@ describe('settings', () => {
     expect((await get(dev, '/api/dev/enter', undefined, { 'x-dev-door': 'open' })).status).toBe(404);
   });
 
-  it('gives no passes on a real site without a dev site or developers', async () => {
-    for (const missing of [{ DEV_SITE_URL: '' }, { DEVELOPER_IDS: 'unset' }]) {
-      real = await startSite({ ...REAL_ENV, ...missing });
+  it('gives no passes on a real site without a dev site', async () => {
+    {
+      real = await startSite({ ...REAL_ENV, DEV_SITE_URL: '' });
       const session = await real.sessionFor('discord', '42');
       expect((await get(real, '/api/dev/enter', session)).status).toBe(404);
       for (const path of ['pass', 'token']) {

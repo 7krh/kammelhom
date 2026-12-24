@@ -5,11 +5,13 @@ import { describe, expect, it } from 'vitest';
 import '../online/english';
 import { toEnglish } from './index';
 
+import.meta.glob('../admin/english/*.ts', { eager: true });
+
 const ROOT = path.resolve(process.cwd(), '..');
 const SOURCES = ['client/src', 'server/src', 'packages/engine/src'];
 const ARABIC = /[\u0600-\u06ff]/;
 /** Texts matched in code, printed in the server log, or sent by mail or to Discord, and names that have their English beside them. */
-const NOT_SHOWN = [/gameAudio\.ts$/, /server\/src\/index\.ts$/, /net\/words\.ts$/, /i18n\//, /online\/english\.ts$/, /characters\.ts$/, /server\/src\/mail\//, /server\/src\/discord\//, /\/dev\//, /__tests__/];
+const NOT_SHOWN = [/gameAudio\.ts$/, /server\/src\/index\.ts$/, /net\/words\.ts$/, /i18n\//, /online\/english\.ts$/, /admin\/english\//, /characters\.ts$/, /server\/src\/mail\//, /server\/src\/discord\//, /\/dev\//, /__tests__/];
 /** Card rank names that no screen shows, and the button that switches back to Arabic. */
 const UNUSED = new Set(['ولد', 'بنت', 'شايب', 'أكة', 'العربية', 'ع']);
 

@@ -23,6 +23,11 @@ variable "settings" {
   type        = map(string)
   default     = {}
 }
+variable "owner_logins" {
+  description = "Who owns the game, see OWNER_LOGINS in .env.example. A secret only so the logs of the pipeline do not show it"
+  type        = string
+  default     = ""
+}
 variable "mail_from" {
   type    = string
   default = ""
@@ -50,7 +55,7 @@ module "game" {
   hosts           = ["dev."]
   mail_from       = var.mail_from
   servers         = { min = 1, max = 3, cpu_percent = 60 }
-  settings        = merge({ DISCORD_ONLY = "false" }, var.settings)
+  settings        = merge({ DISCORD_ONLY = "false" }, var.settings, { OWNER_LOGINS = var.owner_logins })
 }
 
 output "url" { value = module.game.url }

@@ -1,16 +1,14 @@
-import React, { Suspense, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Download, FlaskConical, LogOut, ShieldCheck, Trash2 } from 'lucide-react';
 import type { Me, SignInMethod } from '@kammelhom/engine';
 import { api } from '../../online/api';
+import { openOutsideDiscord } from '../../discord/sdk';
 import { openDevSite } from '../../online/devSite';
 import { explain } from '../../online/text';
 import { t } from '../../i18n';
-import { lazy } from '../../lazy';
 import { ConfirmDialog, LABEL, Problem, useAction } from '../lobby/OnlineParts';
 import { ChangePassword } from './Password';
 import { METHOD_NAMES, MethodMark, SignInMethods } from './SignIn';
-
-const AdminPanel = lazy(() => import('../admin/AdminPanel'));
 
 interface AccountPanelProps {
   me: Me;
@@ -25,12 +23,60 @@ const row =
 
 const startAgain = () => window.location.reload();
 
+/** Opens the admin page in the browser. */
+const AdminLink: React.FC<{ url: string; inDiscord: boolean }> = ({ url, inDiscord }) => {
+  const [stuck, setStuck] = useState(false);
+  const [copied, setCopied] = useState<boolean | null>(null);
+  const address = useRef<HTMLElement>(null);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+    } catch {
+      window.getSelection()?.selectAllChildren(address.current!); // not allowed inside Discord
+      setCopied(false);
+    }
+  };
+  return (
+    <section className="flex flex-col gap-2.5">
+      <a
+        href={url}
+        target="_blank"
+        rel="noopener"
+        data-testid="account-admin"
+        onClick={async (e) => {
+          if (!inDiscord) return;
+          e.preventDefault();
+          setStuck(!(await openOutsideDiscord(url)));
+        }}
+        className="btn-go h-12 px-4 rounded-xl text-base font-bold flex items-center justify-center gap-2.5 cursor-pointer"
+      >
+        <ShieldCheck className="w-5 h-5" />
+        {t('لوحة الإدارة')}
+      </a>
+      {stuck && (
+        <>
+          <p className="text-sm font-semibold text-[#d9c7a4]">{t('ما نقدر نفتحها من هنا. انسخ الرابط وافتحه في المتصفح.')}</p>
+          <code ref={address} dir="ltr" className="lobby-field select-all rounded-xl p-3 text-center text-sm font-bold break-all">
+            {url}
+          </code>
+          <button type="button" data-testid="account-admin-copy" onClick={() => void copy()} className="btn-sand h-11 rounded-xl text-sm font-bold cursor-pointer">
+            {t('نسخ الرابط')}
+          </button>
+          <p role="status" className="text-sm font-bold text-[#f0c662] empty:hidden">
+            {copied === null ? null : copied ? t('تم نسخ الرابط') : t('ما قدرنا ننسخه، انسخه بنفسك')}
+          </p>
+        </>
+      )}
+    </section>
+  );
+};
+
 /** The player's own account: name, ways to sign in, data. */
 const AccountPanel: React.FC<AccountPanelProps> = ({ me, inDiscord, onChanged }) => {
   const [name, setName] = useState(me.name);
   const [question, setQuestion] = useState<Question | null>(null);
   const [changing, setChanging] = useState(false);
-  const [managing, setManaging] = useState(false);
   const naming = useAction();
   const other = useAction();
   const dev = useAction();
@@ -174,17 +220,7 @@ const AccountPanel: React.FC<AccountPanelProps> = ({ me, inDiscord, onChanged })
         </section>
       )}
 
-      {me.admin && (
-        <button
-          type="button"
-          data-testid="account-admin"
-          onClick={() => setManaging(true)}
-          className="btn-go h-12 px-4 rounded-xl text-base font-bold flex items-center justify-center gap-2.5 cursor-pointer"
-        >
-          <ShieldCheck className="w-5 h-5" />
-          {t('لوحة الإدارة')}
-        </button>
-      )}
+      {me.adminUrl && <AdminLink url={me.adminUrl} inDiscord={inDiscord} />}
 
       {me.canOpenDev && (
         <section className="flex flex-col gap-2.5">
@@ -233,7 +269,6 @@ const AccountPanel: React.FC<AccountPanelProps> = ({ me, inDiscord, onChanged })
         <Problem error={other.error} />
       </section>
 
-      <Suspense>{managing && <AdminPanel onClose={() => setManaging(false)} />}</Suspense>
       {changing && (
         <ChangePassword
           username={me.methods.find((m) => m.method === 'password')?.label ?? ''}

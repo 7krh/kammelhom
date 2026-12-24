@@ -46,6 +46,8 @@ function loadSessionSecret(): string {
 export const config = {
   port: Number(process.env.PORT || 3001),
   nodeEnv,
+  /** The commit this server was built from. */
+  release: setting('RELEASE') || 'dev',
   sessionSecret: loadSessionSecret(),
   /** The DynamoDB table. Without it, everything is kept in a file in `dataDir`. */
   tableName: setting('TABLE_NAME'),
@@ -86,13 +88,13 @@ export const config = {
   githubToken: setting('GITHUB_ISSUES_TOKEN'),
   /** Shows a link to the code below the menu. Set it only when the repository is public. */
   sourceUrl: setting('SOURCE_URL'),
-  /** Account ids, separated by commas. */
-  /** Who runs the game: ids of accounts here or on Discord. */
-  adminUserIds: idsIn('ADMIN_USER_IDS'),
+  /** Who owns the game, such as `discord:123,google:456`: one person's logins. Everyone else gets a role in the admin page. */
+  ownerLogins: idsIn('OWNER_LOGINS'),
+  /** A channel only the owner sees: new roles, and staff who punish too much. */
+  discordStaffChannel: setting('DISCORD_STAFF_CHANNEL'),
   /** For the dev site: only people with a pass from the real site get in. */
   developersOnly: process.env.DEVELOPERS_ONLY === 'true',
   realSite: siteIn('REAL_SITE_URL'),
-  /** For the real site: these Discord ids get passes for the dev site. */
-  developerIds: idsIn('DEVELOPER_IDS'),
+  /** For the real site: owner, admins and testers get passes for the dev site. */
   devSite: siteIn('DEV_SITE_URL'),
 };
