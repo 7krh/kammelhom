@@ -144,7 +144,7 @@ describe('changes by staff', () => {
     expect(await Promise.all(ids.map((id) => about(matches, id)))).not.toEqual(before);
     expect(await matches.undo(matchId, () => [])).toBe(true);
     expect(await Promise.all(ids.map((id) => about(matches, id)))).toEqual(before);
-    expect((await matches.history('a')).items[0]).toMatchObject({ outcome: 'void', pointsAfter: before[0].points });
+    expect((await matches.history('a')).items.find((m) => m.id === matchId)).toMatchObject({ outcome: 'void', pointsAfter: before[0].points });
     expect(await matches.undo(matchId, () => [])).toBe(false);
 
     const second = await played(matches, start, 1);
