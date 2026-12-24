@@ -18,7 +18,7 @@ export interface ReportItem extends Item {
 export interface DecisionItem {
   by: string;
   at: number;
-  action: 'nothing' | 'ban' | 'mute' | 'rename';
+  action: 'nothing' | 'warn' | 'ban' | 'mute' | 'rename';
   until?: number;
   before?: Partial<Changed>;
   after?: Partial<Changed>;

@@ -19,6 +19,7 @@ import { COMPUTER_IDS, computerOf, computerRating, isComputer } from './computer
 import type { Four } from './matchmaker.js';
 import {
   afterMatch,
+  movedTo,
   newRating,
   placementsLeft,
   pointsAt,
@@ -71,6 +72,8 @@ export interface MatchItem extends Item {
   /** By seat. */
   players: { userId: string; joinedAt: number; mu: number; sigma: number; change?: Change }[];
   score?: [us: number, them: number];
+  /** Staff took it back. `players` still say what it had changed. */
+  undoneAt?: number;
   /** Rebuilds every deal of the match. */
   seed?: string;
 }
@@ -343,6 +346,80 @@ export class Matches {
     );
   }
 
+  // --- Changes by staff ---
+
+  /** Sets the points of this season. Null without a rank. */
+  async movePoints(userId: string, points: number): Promise<{ write: Write; points: [before: number, after: number] } | null> {
+    const now = Date.now();
+    const season = await this.seasons.current(now);
+    const { rating, item } = season ? await this.rating(userId, season.id) : { rating: null, item: null };
+    if (!season || !item || !rating || placementsLeft(rating) > 0) return null;
+    this.boards.delete(season.id);
+    return {
+      write: { put: ratingItem(userId, season.id, movedTo(rating, points, now)), expect: item.v! },
+      points: [pointsAt(rating, now), points],
+    };
+  }
+
+  /** Starts this season again, as if they had never played ranked. */
+  async resetRank(userId: string): Promise<Write | null> {
+    const season = await this.seasons.current();
+    const item = season && (await this.rating(userId, season.id)).item;
+    if (!season || !item) return null;
+    this.boards.delete(season.id);
+    return { put: ratingItem(userId, season.id, { ...newRating(), resetAt: Date.now() }), expect: item.v! };
+  }
+
+  async canUndo(match: MatchItem): Promise<boolean> {
+    if (match.status === 'active' || match.undoneAt || !match.players.some((p) => p.change && p.change.outcome !== 'void')) return false;
+    return (await this.seasons.current())?.id === match.seasonId;
+  }
+
+  /**
+   * Takes a match back for all four: the points and what it said about their skill. Matches played since then stay.
+   * False when there is nothing to take back.
+   */
+  async undo(matchId: string, more: () => Write[]): Promise<boolean> {
+    for (let i = 0; i < 10; i++) {
+      const now = Date.now();
+      const match = await this.get(matchId);
+      if (!match || !(await this.canUndo(match))) return false;
+      const writes = await Promise.all(match.players.map(async (p, seat): Promise<Write[]> => {
+        const { userId, change } = p;
+        if (!change || change.outcome === 'void') return [];
+        const { rating, item } = await this.rating(userId, match.seasonId);
+        const played = isComputer(userId)
+          ? null
+          : await this.db.get<PlayedItem>({ pk: userPk(userId), sk: `PLAYED#${matchId}` });
+        const writes: Write[] = [];
+        if (played) writes.push({ put: { ...played, outcome: 'void', pointsAfter: played.pointsBefore } as PlayedItem, expect: played.v! });
+        // Deleted or reset since then: nothing of this match is left
+        if (!item || rating.games === 0 || (rating.resetAt ?? 0) > (match.endedAt ?? 0)) return writes;
+        const partner = match.players[partnerOf(seat as Seat)];
+        const [x, y] = match.players.filter((o) => o !== p && o !== partner);
+        const won = change.outcome === 'win';
+        const learned = isComputer(userId) ? 0 : rate(p, partner, [x, y], won).mu - p.mu;
+        // The first matches of a season move no points one by one
+        const moved = change.rankBefore === null && !isComputer(userId) ? 0 : change.pointsAfter - change.pointsBefore;
+        const back: Rating = {
+          ...rating,
+          mu: rating.mu - learned,
+          points: Math.max(0, pointsAt(rating, now) - moved),
+          games: rating.games - 1,
+          wins: Math.max(0, rating.wins - (won ? 1 : 0)),
+          streak: 0,
+        };
+        if (placementsLeft(back) > 0 && !isComputer(userId)) back.points = 0;
+        return [...writes, { put: ratingItem(userId, match.seasonId, back), expect: item.v! }];
+      }));
+      if (await this.db.write({ put: { ...match, undoneAt: now } as MatchItem, expect: match.v! }, ...writes.flat(), ...more())) {
+        this.boards.delete(match.seasonId);
+        return true;
+      }
+    }
+    throw new Error(`too many writers for match ${matchId}`);
+  }
+
   // --- Reading ---
 
   async history(userId: string, after?: string): Promise<Page<PlayedMatch>> {
@@ -440,12 +517,12 @@ function outcomeFor(seat: Seat, end: MatchEnd): Outcome {
 }
 
 function ratingItem(userId: string, seasonId: number, rating: Rating): RatingItem {
-  const { mu, sigma, points, games, wins, streak, shield, lastAt, tally, best } = rating;
+  const { mu, sigma, points, games, wins, streak, shield, lastAt, tally, best, resetAt } = rating;
   return {
     ...ratingKey(userId, seasonId),
     ...((isComputer(userId) || placementsLeft(rating) === 0) && { gpk: boardOf(seasonId), gsk: sortable(points) }),
     ratingVersion: RATING_VERSION,
-    ...{ userId, seasonId, mu, sigma, points, games, wins, streak, shield, lastAt, tally, best },
+    ...{ userId, seasonId, mu, sigma, points, games, wins, streak, shield, lastAt, tally, best, resetAt },
   };
 }
 

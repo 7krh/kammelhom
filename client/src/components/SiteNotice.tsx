@@ -9,6 +9,9 @@ const CLOSED = 'kammelhom_notice_closed';
 
 const ABOUT: Record<StaffMessage['kind'], string> = {
   tell: 'رسالة لك من الإدارة',
+  warn: 'إنذار من الإدارة',
+  points: 'تعدّلت نقاطك في التنافسي',
+  resetRank: 'بدت رتبتك من جديد',
   ban: 'انوقف لعبك مع الناس',
   mute: 'انمنعت من الكتابة',
   rankedBan: 'انمنعت من التنافسي',

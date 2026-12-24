@@ -5,7 +5,7 @@ import type { Accounts, Profile } from '../store/accounts.js';
 import { inSeconds, update, type Db, type Item, type Page } from '../store/db.js';
 import type { Actor } from './gate.js';
 
-export type LogEntry = Pick<AdminLogLine, 'until' | 'oldName' | 'text' | 'role' | 'game'> & {
+export type LogEntry = Pick<AdminLogLine, 'until' | 'oldName' | 'text' | 'role' | 'game' | 'points'> & {
   action: LogAction;
   about?: string;
   report?: string;
@@ -99,13 +99,13 @@ export class AdminLog {
     const people = new Map(await Promise.all(ids.map(async (id) => [id, personOf(id, await this.accounts.get(id))] as const)));
     return items.map((l) => {
       const old = l as OldLine;
-      const { at, byRole, action, until, oldName, text, role, game } = l;
+      const { at, byRole, action, until, oldName, text, role, game, points } = l;
       return {
         at,
         by: l.byId ? people.get(l.byId)! : { id: '', name: old.by ?? '' },
         byRole,
         about: l.aboutId ? people.get(l.aboutId) : old.about,
-        action, until, oldName, text, role, game,
+        action, until, oldName, text, role, game, points,
       };
     });
   }

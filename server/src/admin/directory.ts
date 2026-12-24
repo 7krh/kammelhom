@@ -17,6 +17,8 @@ const SHOWN: Record<PlayerFilter, (p: AdminPlayer) => boolean> = {
   guests: (p) => p.guest,
   banned: (p) => running(p.bannedUntil),
   muted: (p) => running(p.mutedUntil),
+  warned: (p) => p.warnings !== undefined,
+  followed: (p) => p.followed === true,
   team: (p) => p.role !== undefined,
 };
 const ORDER: Record<PlayerSort, (a: AdminPlayer, b: AdminPlayer) => number> = {

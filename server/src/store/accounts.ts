@@ -90,6 +90,10 @@ export interface Profile extends Item, UserAccount {
   mutedUntil?: number;
   /** From staff, until the player closes it. */
   told?: StaffMessage;
+  /** When staff warned them. */
+  warnings?: number[];
+  /** Staff keep an eye on them. */
+  followed?: true;
   /** Staff took the picture away, and a new one from Discord or Google stays hidden too. */
   pictureHidden?: true;
   /** Helps to run the game. */
@@ -590,7 +594,7 @@ export class Accounts {
       items.push(...page.items);
       after = page.next;
     } while (after);
-    const own = items.map(({ pk: _pk, gpk: _gpk, gsk: _gsk, v: _v, ttl: _ttl, ...rest }) => rest);
+    const own = items.map(({ pk: _pk, gpk: _gpk, gsk: _gsk, v: _v, ttl: _ttl, followed: _followed, ...rest }: Item & { followed?: true }) => rest);
     return [...own, ...(await gamesFor(this.db, userId))];
   }
 }

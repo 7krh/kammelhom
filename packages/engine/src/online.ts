@@ -33,7 +33,7 @@ export interface Me {
 }
 
 /** `kind`: what it is about. A penalty comes with its end. */
-export interface StaffMessage { id: string; kind: 'tell' | 'ban' | 'mute' | 'rankedBan'; text: string; until?: number }
+export interface StaffMessage { id: string; kind: 'tell' | 'warn' | 'ban' | 'mute' | 'rankedBan' | 'points' | 'resetRank'; text: string; until?: number }
 
 export type MatchKind = 'quick' | 'ranked' | 'league' | 'friends' | 'bots';
 

@@ -31,6 +31,8 @@ export interface Rating extends Skill {
   tally: Tally;
   /** The best quality of one match, in percent. */
   best: number;
+  /** Staff started this season again for them. Older matches no longer count. */
+  resetAt?: number;
 }
 
 export interface MatchNews {
@@ -94,6 +96,14 @@ export function pointsAt({ points, lastAt }: Pick<Rating, 'points' | 'lastAt'>, 
   const days = Math.floor((now - lastAt) / DAY) - FADE_AFTER_DAYS;
   return points <= TOP || lastAt === 0 || days <= 0 ? points : Math.max(TOP, points - FADE_PER_DAY * days);
 }
+
+/** Points set by hand. The hidden skill moves as far, or the next matches would pull them back. */
+export const movedTo = (rating: Rating, points: number, now: number): Rating => ({
+  ...rating,
+  mu: rating.mu + ((points - pointsAt(rating, now)) / TOP) * 780,
+  points,
+  lastAt: now,
+});
 
 const add = (a: Share, b: Share): Share => [a[0] + b[0], a[1] + b[1]];
 const cardsOf = (t: Tally): Share => add(t.play, t.help);

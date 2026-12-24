@@ -29,6 +29,12 @@ const ACTIONS: Record<LogAction, string> = {
   showPicture: 'رجوع صور',
   kick: 'تطليع من جلسات',
   watch: 'مشاهدة جلسات',
+  warn: 'إنذارات',
+  follow: 'متابعة لاعبين',
+  unfollow: 'شيل المتابعة',
+  points: 'تعديل نقاط',
+  resetRank: 'تصفير رتب',
+  undoMatch: 'إلغاء صكات تنافسية',
   endGame: 'إنهاء جلسات',
   tool: 'أدوات التجربة',
 };
@@ -39,7 +45,7 @@ export const endOf = (until: number) => (until >= FOREVER ? t('للأبد') : t(
 export const nameIn = (name: string) => `\u2068${playerName(name)}\u2069`;
 
 /** Who did what to whom, in one sentence. */
-function sentence({ action, by, about, until = 0, oldName, text, role }: AdminLogLine): string {
+function sentence({ action, by, about, until = 0, oldName, text, role, points }: AdminLogLine): string {
   const who = nameIn(by.name);
   const whom = nameIn(about?.name ?? '');
   switch (action) {
@@ -79,6 +85,18 @@ function sentence({ action, by, about, until = 0, oldName, text, role }: AdminLo
       return t('{0} سمح لـ{1} بصورة', who, whom);
     case 'kick':
       return t('{0} طلّع {1} من جلسته', who, whom);
+    case 'warn':
+      return t('{0} أعطى {1} إنذار', who, whom);
+    case 'follow':
+      return t('{0} حط {1} تحت المتابعة', who, whom);
+    case 'unfollow':
+      return t('{0} شال {1} من المتابعة', who, whom);
+    case 'points':
+      return t('{0} غيّر نقاط {1} من {2} إلى {3}', who, whom, points?.[0] ?? 0, points?.[1] ?? 0);
+    case 'resetRank':
+      return t('{0} صفّر رتبة {1}', who, whom);
+    case 'undoMatch':
+      return t('{0} ألغى نتيجة صكة تنافسية', who);
     case 'watch':
       return t('{0} شاهد جلسة', who);
     case 'endGame':

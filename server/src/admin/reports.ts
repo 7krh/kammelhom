@@ -17,7 +17,7 @@ import type { Db, Key, Write } from '../store/db.js';
 import type { LiveSessions } from '../auth/liveSessions.js';
 import { actorOf, isFresh, may, type Actor } from './gate.js';
 import { personOf, type AdminLog } from './log.js';
-import { parseAction, type Failed, type Penalties } from './penalties.js';
+import { parseAction, warningsOf, type Failed, type Penalties } from './penalties.js';
 
 const tableKind = (table: string): MatchKind =>
   !table.includes('@') ? 'ranked' : table.startsWith('QUICK-') ? 'quick' : 'friends';
@@ -100,9 +100,10 @@ export function reportRoutes(
       log.about(report.about),
     ]);
     const { methods = [], stats = { played: 0, wins: 0, losses: 0 }, createdAt = 0, bannedUntil, mutedUntil } = about ?? {};
+    const warnings = about ? warningsOf(about) : [];
     const detail: AdminReportDetail = {
       ...shown,
-      player: { guest: methods.length === 0, role: about ? heldRole(about) : undefined, stats, createdAt, bannedUntil, mutedUntil },
+      player: { guest: methods.length === 0, role: about ? heldRole(about) : undefined, stats, createdAt, bannedUntil, mutedUntil, warnings },
       earlier: others.filter((r) => r.pk !== report.pk || r.sk !== report.sk).map(earlier),
       log: lines,
     };
@@ -126,8 +127,8 @@ export function reportRoutes(
       if (!(await db.write(decided(report, { ...decision, action: 'nothing' }), { put: line, expect: 'new' }))) return fail(res, 'ALREADY_DONE');
     } else {
       const asked = parseAction(req.body);
-      if (!asked || (asked.action !== 'ban' && asked.action !== 'mute' && asked.action !== 'rename')) return fail(res, 'INVALID');
-      if (asked.action !== 'rename' && asked.until <= Date.now()) return fail(res, 'INVALID');
+      if (!asked || (asked.action !== 'ban' && asked.action !== 'mute' && asked.action !== 'rename' && asked.action !== 'warn')) return fail(res, 'INVALID');
+      if ('until' in asked && asked.until <= Date.now()) return fail(res, 'INVALID');
       const { action } = asked;
       const failed = await penalties.act(actor, report.about, asked, {
         isFresh: isFresh(req),
@@ -138,6 +139,8 @@ export function reportRoutes(
           if (now?.gpk !== REPORTS) return { code: 'ALREADY_DONE' };
           return [decided(now, {
             ...decision,
+            // The same moment, so taking it back finds the warning
+            at: (action === 'warn' && after.warnings?.at(-1)) || decision.at,
             action,
             until: action === 'ban' ? after.bannedUntil : action === 'mute' ? after.mutedUntil : undefined,
             before: changedPart(before, after),
@@ -164,6 +167,7 @@ export function reportRoutes(
         // Leaves alone what somebody changed since
         if (back && k in after && (back[k] ?? null) === after[k]) Object.assign(back, { [k]: before[k] ?? undefined });
       }
+      if (back && decision.action === 'warn') back.warnings = back.warnings?.filter((at) => at !== decision.at);
       if (back?.told?.kind === decision.action) back.told = undefined;
       const isDone = await db.write(
         { put: { ...open, gpk: REPORTS } as ReportItem, expect: report.v! },

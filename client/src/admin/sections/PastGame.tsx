@@ -1,9 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { SUIT_SYMBOLS, type FinishedGameDetail, type FinishedRound, type RoundOutcome } from '@kammelhom/engine';
-import { useApi } from '../../online/api';
+import { api, useApi } from '../../online/api';
 import { count, dayAndTime, playerName, span } from '../../online/text';
 import { t } from '../../i18n';
-import { Card, Failed, KIND_NAMES, Loading, Page, Person, QUIET, Row } from '../ui';
+import { Button, Card, ConfirmBox, Failed, KIND_NAMES, Loading, Page, Person, QUIET, Row, showDone } from '../ui';
 import { href } from '../route';
 import { Facts } from './Report';
 import { REASONS } from './Reports';
@@ -30,6 +30,7 @@ const contractOf = ({ mode, trump, double, outcome }: FinishedRound): string =>
 
 const PastGame: React.FC<{ id: string }> = ({ id }) => {
   const { data, error, reload } = useApi<{ game: FinishedGameDetail }>(`/admin/past-games/${encodeURIComponent(id)}`);
+  const [asking, setAsking] = useState(false);
   const game = data?.game;
   const buyerName = (seat: number) => {
     const p = game!.people.find((x) => x.seat === seat);
@@ -85,6 +86,8 @@ const PastGame: React.FC<{ id: string }> = ({ id }) => {
                   [t('خاصة'), game.private && game.kind === 'friends' ? t('نعم') : undefined],
                 ]}
               />
+              {game.undone && <p className="text-sm font-bold text-[#f0c662]">{t('انلغت نتيجتها، وما تأثرت نقاط أحد.')}</p>}
+              {game.canUndo && <Button data-testid="admin-undo-match" onClick={() => setAsking(true)}>{t('الغِ نتيجتها')}</Button>}
             </Card>
             <Card title={t('بلاغات من هذي الصكة')}>
               {game.reports.length === 0 ? (
@@ -123,6 +126,21 @@ const PastGame: React.FC<{ id: string }> = ({ id }) => {
             )}
           </Card>
         </div>
+      )}
+      {asking && (
+        <ConfirmBox
+          title={t('إلغاء نتيجة هذي الصكة؟')}
+          verb={t('ألغها')}
+          request={() => api('POST', `/admin/past-games/${encodeURIComponent(id)}/undo`)}
+          onClose={() => setAsking(false)}
+          onDone={() => {
+            setAsking(false);
+            showDone(t('انلغت النتيجة'));
+            void reload();
+          }}
+        >
+          <p>{t('ترجع نقاط الأربعة كأنهم ما لعبوها: اللي خسر ترجع له نقاطه، واللي فاز تنشال منه. ما ينفع ترجّعها بعدين.')}</p>
+        </ConfirmBox>
       )}
     </Page>
   );

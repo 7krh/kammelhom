@@ -1,11 +1,12 @@
 import { Router } from 'express';
-import type { AdminPerson, FinishedGame, FinishedGameDetail, FinishedGames as Found, MatchKind } from '@kammelhom/engine';
+import { staffCan, type AdminPerson, type FinishedGame, type FinishedGameDetail, type FinishedGames as Found, type MatchKind } from '@kammelhom/engine';
 import { fail, handle } from '../auth/http.js';
-import type { FinishedGames } from '../games/finished.js';
+import type { FinishedGames, GameItem } from '../games/finished.js';
 import type { Matches } from '../ranked/matches.js';
 import type { Accounts, Profile } from '../store/accounts.js';
-import { actorOf, may } from './gate.js';
-import { personOf } from './log.js';
+import type { Write } from '../store/db.js';
+import { actorOf, isFresh, may, type Actor } from './gate.js';
+import { personOf, type AdminLog } from './log.js';
 import { mayJudge, reportId } from './reports.js';
 
 const KINDS: readonly MatchKind[] = ['quick', 'ranked', 'league', 'friends'];
@@ -13,8 +14,11 @@ const KINDS: readonly MatchKind[] = ['quick', 'ranked', 'league', 'friends'];
 const REPORTED_AFTER_MS = 30 * 60_000;
 const textOf = (v: unknown): string | undefined => (typeof v === 'string' && v.length > 0 && v.length <= 400 ? v : undefined);
 
+/** Nobody takes back a match they played in. */
+const mayUndo = ({ id, role }: Actor, { people }: GameItem) => staffCan(role, 'ranks') && !people.some((p) => p.id === id);
+
 /** Finished games: who played with whom, and how it went. */
-export function pastGameRoutes(accounts: Accounts, finished: FinishedGames, matches: Matches): Router {
+export function pastGameRoutes(accounts: Accounts, finished: FinishedGames, matches: Matches, log: AdminLog): Router {
   const router = Router();
   router.use('/past-games', may('pastGames'));
 
@@ -76,9 +80,22 @@ export function pastGameRoutes(accounts: Accounts, finished: FinishedGames, matc
       target: found.target,
       rounds: found.rounds,
       points: changes?.length ? (Object.fromEntries(changes) as FinishedGameDetail['points']) : undefined,
+      undone: match?.undoneAt !== undefined || undefined,
+      canUndo: mayUndo(actorOf(req), found) && match !== null && (await matches.canUndo(match)),
       reports: shown.filter((r) => r !== null),
     };
     res.json({ ok: true, game });
+  }));
+
+  router.post('/past-games/:id/undo', may('ranks'), handle(async (req, res) => {
+    const found = await finished.get(String(req.params.id));
+    if (!found?.matchId) return fail(res, 'NOT_FOUND');
+    const actor = actorOf(req);
+    if (!mayUndo(actor, found)) return fail(res, 'NOT_ALLOWED');
+    if (!isFresh(req)) return fail(res, 'FRESH_SIGN_IN');
+    const line = (): Write[] => [{ put: log.line(actor, { action: 'undoMatch', game: found.id }), expect: 'new' }];
+    if (!(await matches.undo(found.matchId, line))) return fail(res, 'ALREADY_DONE');
+    res.json({ ok: true });
   }));
 
   return router;

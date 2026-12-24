@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  FOREVER, MODERATOR_LONGEST_MS, STAFF_RANKS,
+  FOREVER, MODERATOR_LONGEST_MS, STAFF_RANKS, WARNINGS_FULL,
   type AdminDecision, type AdminReport, type AdminReportDetail, type EarlierReport, type ReportDecision, type StaffRole,
 } from '@kammelhom/engine';
 import { api, useApi } from '../../online/api';
@@ -11,6 +11,7 @@ import {
   showDone, showUndo, useAction, useStaff,
 } from '../ui';
 import { go, href } from '../route';
+import { ReadyReplies } from './ReadyReplies';
 import { LogLines, endOf, nameIn } from './History';
 import { REASONS, ReportList, SPLIT, loadReports, nextAfter } from './Reports';
 import './report.css';
@@ -18,6 +19,7 @@ import '../english/sections';
 
 const RESULTS: Record<ReportDecision['action'], string> = {
   nothing: 'ما كان فيه شيء',
+  warn: 'انعطى إنذار',
   ban: 'انوقف',
   mute: 'انمنع من الكتابة',
   rename: 'تغيّر اسمه',
@@ -77,6 +79,7 @@ export const running = (until?: number) => until !== undefined && until > Date.n
 const doneText = (name: string, { action, until = 0 }: ReportDecision): string => {
   if (action === 'ban') return t('انوقف {0} {1}', nameIn(name), endOf(until));
   if (action === 'mute') return t('انمنع {0} من الكتابة {1}', nameIn(name), endOf(until));
+  if (action === 'warn') return t('انرسل إنذار إلى {0}', nameIn(name));
   return action === 'rename' ? t('تغيّر الاسم إلى {0}', nameIn(name)) : t('تسكّر البلاغ عن {0}', nameIn(name));
 };
 
@@ -86,8 +89,9 @@ const Decide: React.FC<{ report: AdminReportDetail; onDone: (report: AdminReport
   const { role } = useStaff();
   const { busy, error, run } = useAction();
   const [picked, setPicked] = useState<'ban' | 'mute' | null>(null);
-  const [asking, setAsking] = useState<'forever' | 'rename' | null>(null);
+  const [asking, setAsking] = useState<'forever' | 'rename' | 'warn' | null>(null);
   const [name, setName] = useState('');
+  const [words, setWords] = useState('');
 
   const send = async (decision: AdminDecision) => {
     const answer = await api<Saved>('POST', `/admin/reports/${encodeURIComponent(report.id)}/decide`, decision);
@@ -125,12 +129,13 @@ const Decide: React.FC<{ report: AdminReportDetail; onDone: (report: AdminReport
           <Button className={face} disabled={busy} onClick={() => setPicked(null)}>{t('رجوع')}</Button>
         </div>
       ) : (
-        <div className="grid gap-2 grid-cols-[1.35fr_1.15fr_1fr_1.15fr]">
+        <div className="grid gap-2 grid-cols-6 sm:grid-cols-5 [&>*]:col-span-2 [&>:nth-child(-n+2)]:col-span-3 sm:[&>:nth-child(n)]:col-span-1">
           <Button kind="main" className={face} disabled={busy} data-testid="admin-decide-nothing" onClick={() => void decide({ action: 'nothing' })}>
             {t('ما فيه شيء')}
           </Button>
           {report.about.name && (
             <>
+              <Button className={face} disabled={busy} data-testid="admin-decide-warn" onClick={() => setAsking('warn')}>{t('إنذار')}</Button>
               <Button className={face} disabled={busy} data-testid="admin-decide-mute" onClick={() => setPicked('mute')}>{t('منع كتابة')}</Button>
               <Button className={face} disabled={busy} data-testid="admin-decide-ban" onClick={() => setPicked('ban')}>{t('إيقاف')}</Button>
               <Button className={face} disabled={busy} data-testid="admin-decide-rename" onClick={() => setAsking('rename')}>{t('غيّر الاسم')}</Button>
@@ -140,6 +145,18 @@ const Decide: React.FC<{ report: AdminReportDetail; onDone: (report: AdminReport
       )}
       {asking === 'forever' && (
         <BanForGood name={report.about.name} request={() => send({ action: 'ban', until: FOREVER })} {...boxed} />
+      )}
+      {asking === 'warn' && (
+        <ConfirmBox
+          title={t('إنذار إلى {0}', nameIn(report.about.name))}
+          verb={t('أرسله')}
+          disabled={!words.trim()}
+          request={() => send({ action: 'warn', text: words.trim() })}
+          {...boxed}
+        >
+          <ReadyReplies onPick={setWords} />
+          <Field label={t('الرسالة')} hint={t('يشوفها اللاعب، وينحسب عليه 90 يوم.')} lines={2} maxLength={300} value={words} onChange={setWords} />
+        </ConfirmBox>
       )}
       {asking === 'rename' && (
         <ConfirmBox
@@ -212,6 +229,7 @@ const Evidence: React.FC<{ report: AdminReportDetail }> = ({ report }) => {
             [t('عمر الحساب'), player.createdAt > 0 && span(Date.now() - player.createdAt)],
             [t('الحساب'), player.guest ? t('ضيف') : t('عنده حساب')],
             [t('لعب'), count(player.stats.played, 'match')],
+            [t('إنذارات'), player.warnings?.length ? t('{0} من {1}', player.warnings.length, WARNINGS_FULL) : undefined],
             [t('موقوف'), running(player.bannedUntil)],
             [t('ممنوع من الكتابة'), running(player.mutedUntil)],
             [t('اللي بلّغ'), by && <Person person={by} small />],

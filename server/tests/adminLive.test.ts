@@ -308,6 +308,18 @@ it('keeps staff out of a ranked match they play in, and saves it for the search'
   expect(await owner('GET', '/past-games?day=yesterday')).toMatchObject({ code: 'INVALID' });
   expect(await (await staff('moderator'))('GET', '/past-games')).toMatchObject(refused);
 
+  // Only the owner takes a match back, and only once
+  expect((await owner('GET', `/past-games/${game.id}`)).game.canUndo).toBe(true);
+  expect((await admin('GET', `/past-games/${game.id}`)).game.canUndo).toBe(false);
+  expect(await admin('POST', `/past-games/${game.id}/undo`)).toMatchObject(refused);
+  expect(await owner('POST', `/past-games/${game.id}/undo`)).toEqual({ ok: true });
+  expect(await owner('POST', `/past-games/${game.id}/undo`)).toMatchObject({ code: 'ALREADY_DONE' });
+  expect((await owner('GET', `/past-games/${game.id}`)).game).toMatchObject({ undone: true, canUndo: false });
+  expect(await owner('GET', '/players/r2/more')).toMatchObject({ ok: true, rank: null, leagues: [] });
+  const { friends } = await owner('GET', '/players/r2/more');
+  expect(friends).toHaveLength(3);
+  expect(friends.map((f: any) => f.together + f.against)).toEqual([1, 1, 1]);
+
   // A deleted player leaves an id without a name, and can take their own games along before
   const accounts = new Accounts(db, new Leagues(db));
   expect((await accounts.export('r4')).filter((i) => i.sk === 'GAME')).toMatchObject([{ kind: 'ranked' }]);

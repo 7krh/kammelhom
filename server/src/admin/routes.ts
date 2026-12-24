@@ -73,7 +73,7 @@ export function createAdminRouter({ db, accounts, rooms, reports, live, log }: A
   router.use(seasonRoutes(seasons, log));
   router.use(teamRoutes(db, accounts, log));
   router.use(gameRoutes(accounts, rooms, penalties, log));
-  router.use(pastGameRoutes(accounts, rooms.games, matches));
+  router.use(pastGameRoutes(accounts, rooms.games, matches, log));
   router.use(siteRoutes(rooms.site, log));
   router.use(healthRoutes(rooms, reports));
   if (config.devSite) router.use(devSiteRoutes(log));

@@ -1,4 +1,4 @@
-import type { DayNumbers, MatchKind, Me, NewSeason, PlayedMatch, PlayerReportReason, Season, SignInMethod } from './online.js';
+import type { DayNumbers, League, MatchKind, Me, NewSeason, OnlineError, PlayedMatch, PlayerReportReason, Season, SignInMethod } from './online.js';
 import type { ClientMatchView, DoubleLevel, GameMode, RoundOutcome, Seat, Suit, Team } from './types.js';
 
 /** What the admin page and the server say to each other, under /api/admin. Only with a staff sign-in. */
@@ -11,16 +11,17 @@ export const STAFF_RANKS: readonly StaffRole[] = ['tester', 'moderator', 'admin'
  * `punish`: decide reports. `players`: find anybody and act on them. `log`: everybody's actions, not only one's own.
  * `tools`: test tools, which exist only on the dev site.
  * `watch`: look at a running game as a spectator, unseen. `pastGames`: search finished ones.
+ * `ranks`: change ranked points and undo ranked matches.
  * `devSite`: turn the dev site on and off, from the real site.
  */
 export type StaffAction =
-  | 'overview' | 'health' | 'reports' | 'players' | 'games' | 'endGames' | 'seasons' | 'site' | 'log' | 'team' | 'tools' | 'devSite' | 'watch' | 'pastGames';
+  | 'overview' | 'health' | 'reports' | 'players' | 'games' | 'endGames' | 'seasons' | 'site' | 'log' | 'team' | 'tools' | 'devSite' | 'watch' | 'pastGames' | 'ranks';
 
 const ADMIN: readonly StaffAction[] = [
   'overview', 'health', 'reports', 'players', 'games', 'endGames', 'seasons', 'site', 'log', 'tools', 'watch', 'pastGames',
 ];
 const ALLOWED: Record<StaffRole, readonly StaffAction[]> = {
-  owner: [...ADMIN, 'team', 'devSite'],
+  owner: [...ADMIN, 'team', 'devSite', 'ranks'],
   admin: ADMIN,
   moderator: ['overview', 'reports', 'games', 'watch'],
   tester: ['overview', 'health', 'tools'],
@@ -33,6 +34,11 @@ export const FOREVER = Date.UTC(2100, 0, 1);
 export const MODERATOR_LONGEST_MS = 7 * 86_400_000;
 /** Roles, seasons and penalties longer than a moderator may give need a staff sign-in this recent, else FRESH_SIGN_IN. */
 export const STAFF_FRESH_MS = 15 * 60_000;
+/** Warnings count for this long. After `WARNINGS_FULL` of them the page proposes a penalty; nothing happens by itself. */
+export const WARNING_MS = 90 * 86_400_000;
+export const WARNINGS_FULL = 3;
+/** How many players one request may act on. */
+export const MANY_PLAYERS = 20;
 /** How long the one who decided a report can take it back. */
 export const UNDO_MS = 10 * 60_000;
 
@@ -74,22 +80,22 @@ export interface AdminReport {
   game?: string;
   decision?: ReportDecision;
 }
-export interface ReportDecision { by: string; at: number; action: 'nothing' | 'ban' | 'mute' | 'rename'; until?: number; canUndo: boolean }
+export interface ReportDecision { by: string; at: number; action: 'nothing' | 'warn' | 'ban' | 'mute' | 'rename'; until?: number; canUndo: boolean }
 export interface EarlierReport { at: number; reason: PlayerReportReason; action?: ReportDecision['action'] }
 /** GET /admin/reports?after=&closed=1  { reports: AdminReport[], next? }  open ones oldest first, closed ones newest first */
 /** GET /admin/reports/:id  { report: AdminReportDetail } */
 export interface AdminReportDetail extends AdminReport {
-  player: Pick<AdminPlayer, 'guest' | 'role' | 'stats' | 'createdAt' | 'bannedUntil' | 'mutedUntil'>;
+  player: Pick<AdminPlayer, 'guest' | 'role' | 'stats' | 'createdAt' | 'bannedUntil' | 'mutedUntil' | 'warnings'>;
   earlier: EarlierReport[];
   log: AdminLogLine[];
 }
 /** POST /admin/reports/:id/decide  { report }  ALREADY_DONE if somebody else was faster */
-export type AdminDecision = { action: 'nothing' } | { action: 'ban' | 'mute'; until: number } | { action: 'rename'; name: string };
+export type AdminDecision = { action: 'nothing' } | { action: 'warn'; text: string } | { action: 'ban' | 'mute'; until: number } | { action: 'rename'; name: string };
 // POST /admin/reports/:id/undo  { report }
 
 // --- Players ---
 
-export type PlayerFilter = 'all' | 'online' | 'members' | 'guests' | 'banned' | 'muted' | 'team';
+export type PlayerFilter = 'all' | 'online' | 'members' | 'guests' | 'banned' | 'muted' | 'warned' | 'followed' | 'team';
 export type PlayerSort = 'seen' | 'new' | 'played' | 'name';
 /**
  * GET /admin/players?show=&sort=&name=&after=  everybody, a page at a time. `name` is any part of it, or a whole account id.
@@ -107,6 +113,10 @@ export interface AdminPlayer extends AdminPerson {
   bannedUntil?: number;
   mutedUntil?: number;
   pictureHidden?: boolean;
+  /** When they were warned, as long as it counts. */
+  warnings?: number[];
+  /** On the list of players the staff keep an eye on. Players never see it. */
+  followed?: boolean;
   rankedBannedUntil?: number;
   online?: boolean;
   /** Sits at a table of this kind now, and its code. */
@@ -120,11 +130,26 @@ export type AdminAction =
   | { action: 'note'; text: string }
   /** Shown to this player in the menu until they close it. */
   | { action: 'tell'; text: string }
+  /** Like `tell`, and it counts. ALREADY_DONE for both while the player has not read what a penalty or a warning said. */
+  | { action: 'warn'; text: string }
+  | { action: 'follow' | 'unfollow' }
+  /** Of the running season, only with `ranks`. The player reads `text`. NOT_FOUND without a rank. */
+  | { action: 'points'; points: number; text: string }
+  | { action: 'resetRank'; text: string }
   /** Also hides the next picture from Discord or Google. `showPicture` allows it again, from the next sign-in. */
   | { action: 'hidePicture' | 'showPicture' }
   | { action: 'signOut' }
   /** Out of the table where they sit now, as if they left. NOT_FOUND if they sit at none. */
   | { action: 'kick' };
+/** POST /admin/players/many { ids, what }  { failed }  the same for up to MANY_PLAYERS players */
+export type ManyAction = Extract<AdminAction, { action: 'ban' | 'mute' | 'rankedBan' | 'warn' | 'tell' | 'follow' | 'unfollow' }>;
+export interface ManyDone { failed: { id: string; code: OnlineError }[] }
+/** GET /admin/players/:id/more  `rank`: null without a match this season. `friends`: from the finished games that are kept. */
+export interface AdminPlayerMore {
+  rank: { season: string; points: number; games: number; wins: number; placementsLeft: number } | null;
+  leagues: Pick<League, 'name' | 'mine' | 'members' | 'status'>[];
+  friends: { person: AdminPerson; together: number; against: number }[];
+}
 /** GET /admin/players/:id/matches?after=  ranked matches */
 export interface AdminMatches { matches: PlayedMatch[]; next?: string }
 
@@ -184,11 +209,16 @@ export interface FinishedRound {
 export interface FinishedGameDetail extends FinishedGame {
   target: number;
   rounds: FinishedRound[];
+  /** Ranked: staff took it back, and nobody won or lost points. */
+  undone?: boolean;
+  canUndo?: boolean;
   /** Ranked: points before and after, by account id. */
   points?: Record<string, [before: number, after: number]>;
   /** Only those the reader may judge. */
   reports: { id: string; at: number; about: AdminPerson; reason: PlayerReportReason; action?: ReportDecision['action'] }[];
 }
+
+// POST /admin/past-games/:id/undo  { ok }  with `ranks`, a ranked match of the running season
 
 // POST /admin/games/:id/say { text }  { ok }  a line in the chat of the table
 // POST /admin/games/:id/end  { ok }  NOT_FOUND if no server runs it. Nobody wins
@@ -279,7 +309,9 @@ export interface AdminLogLine {
   /** A note, a reason, a message, the name of a season, or what was paused. */
   text?: string;
   role?: StaffRole | null;
+  /** Ranked points before and after. */
+  points?: [before: number, after: number];
   /** The finished game it was about. */
   game?: string;
 }
-export type LogAction = AdminAction['action'] | 'nothing' | 'undo' | 'role' | 'season' | 'message' | 'pause' | 'words' | 'say' | 'endGame' | 'tool' | 'devSite' | 'watch';
+export type LogAction = AdminAction['action'] | 'nothing' | 'undo' | 'role' | 'season' | 'message' | 'pause' | 'words' | 'say' | 'endGame' | 'tool' | 'devSite' | 'watch' | 'undoMatch';

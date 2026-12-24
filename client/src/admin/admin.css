@@ -199,3 +199,22 @@ a.adm-card:focus-visible { outline-color: var(--night-700); }
 .adm-table :is(th, td):first-child { text-align: start; white-space: nowrap; }
 
 @media (prefers-reduced-motion: reduce) { .adm-skeleton { animation: none; } }
+
+/* Picking several players */
+.adm-many { position: sticky; z-index: 10; bottom: calc(76px + env(safe-area-inset-bottom)); }
+@media (min-width: 1024px) {
+  .adm-many { bottom: 20px; }
+}
+.adm-tick {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border-radius: 7px;
+  border: 2px solid #140d08;
+  background: var(--night-900);
+  color: #140d08;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.adm-pick[aria-pressed='true'] .adm-tick { background: #f0c662; }

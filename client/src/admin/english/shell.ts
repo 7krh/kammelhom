@@ -199,4 +199,10 @@ addEnglish({
   'ما لقينا جلسة بهذا البحث': 'No game matches this search',
   'الكل': 'All',
   'ما لقينا أحد بهذا الاسم': 'Nobody has this name',
+  'اسمك ما يناسب اللعبة، غيّره لو سمحت.': 'Your name does not fit the game. Please change it.',
+  'ردود جاهزة': 'Ready replies',
+  'شفنا بلاغك وتصرفنا، شكراً لك.': 'We looked at your report and acted on it. Thank you.',
+  'كلامك في الدردشة ما يناسب اللعبة.': 'What you wrote in the chat does not fit the game.',
+  'لا تطلع من الصكة قبل تخلص، تخرب على الباقين.': 'Please do not leave before the match ends. It spoils it for the others.',
+  'وصلتنا بلاغات عنك، نتمنى تلعب بنظافة.': 'We got reports about you. Please play fair.',
 });

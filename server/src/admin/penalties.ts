@@ -1,6 +1,8 @@
 import {
   FOREVER,
   MODERATOR_LONGEST_MS,
+  WARNING_MS,
+  staffCan,
   type AdminAction,
   type OnlineError,
   type StaffMessage,
@@ -23,18 +25,32 @@ const HOUR_MS = 3_600_000;
 /** What one person may do to others in an hour, so a stolen account cannot ban everybody or end every game. */
 const PER_HOUR = { admin: 30, moderator: 10 };
 
+const MOST_POINTS = 10_000;
+/** The warnings that still count. */
+export const warningsOf = ({ warnings = [] }: Pick<Profile, 'warnings'>): number[] => warnings.filter((at) => at > Date.now() - WARNING_MS);
+
 export function parseAction(body: unknown): AdminAction | null {
-  const { action, until, name, text, reason } = (body ?? {}) as Record<string, unknown>;
+  const { action, until, name, text, reason, points } = (body ?? {}) as Record<string, unknown>;
   switch (action) {
     case 'rename': {
       const clean = cleanText(name, 24);
       return clean ? { action, name: clean } : null;
     }
     case 'note':
-    case 'tell': {
+    case 'tell':
+    case 'warn':
+    case 'resetRank': {
       const clean = cleanText(text, 300);
       return clean ? { action, text: clean } : null;
     }
+    case 'points': {
+      const clean = cleanText(text, 300);
+      return clean && typeof points === 'number' && Number.isInteger(points) && points >= 0 && points <= MOST_POINTS
+        ? { action, points, text: clean }
+        : null;
+    }
+    case 'follow':
+    case 'unfollow':
     case 'signOut':
     case 'hidePicture':
     case 'showPicture':
@@ -76,13 +92,15 @@ export class Penalties {
   /** Null when it was done. */
   async act(actor: Actor, id: string, asked: AdminAction, { isFresh, report, neverShorter, also }: Options): Promise<Failed | null> {
     const wanted = 'until' in asked ? asked.until : 0;
-    const isGood = wanted <= Date.now() && ['ban', 'mute', 'rankedBan', 'note', 'showPicture'].includes(asked.action);
+    const isGood = wanted <= Date.now() && ['ban', 'mute', 'rankedBan', 'note', 'showPicture', 'follow', 'unfollow'].includes(asked.action);
     const isLong = wanted > Date.now() + MODERATOR_LONGEST_MS + 60_000;
     if (isLong && actor.role === 'moderator') return { code: 'NOT_ALLOWED' };
     const about = await this.accounts.get(id);
     if (!about) return { code: 'NOT_FOUND' };
     if (!isAbove(actor.role, about)) return { code: 'NOT_ALLOWED' };
-    if (isLong && !isFresh) return { code: 'FRESH_SIGN_IN' };
+    const isRank = asked.action === 'points' || asked.action === 'resetRank';
+    if (isRank && !staffCan(actor.role, 'ranks')) return { code: 'NOT_ALLOWED' };
+    if ((isLong || isRank) && !isFresh) return { code: 'FRESH_SIGN_IN' };
     if (!isGood) {
       // Whoever reported somebody leaves the decision to others, also here
       const isParty = !report && actor.role !== 'owner' && (await this.matches.reportsAbout(id)).some((r) => r.by === actor.id && !r.decision);
@@ -108,7 +126,8 @@ export class Penalties {
       if (!before) return { code: 'NOT_FOUND' };
       if (!isAbove(actor.role, before)) return { code: 'NOT_ALLOWED' };
       // The reason for a penalty stays until it was read
-      if (asked.action === 'tell' && before.told && before.told.kind !== 'tell') return { code: 'ALREADY_DONE' };
+      const isUnread = before.told !== undefined && before.told.kind !== 'tell';
+      if ((asked.action === 'tell' || asked.action === 'warn') && isUnread) return { code: 'ALREADY_DONE' };
       const after = { ...before };
       const already = (asked.action === 'ban' ? before.bannedUntil : asked.action === 'mute' ? before.mutedUntil : 0) ?? 0;
       const until = neverShorter ? Math.max(wanted, already) : wanted;
@@ -118,7 +137,13 @@ export class Penalties {
       else if (asked.action === 'mute') after.mutedUntil = until || undefined;
       else if (asked.action === 'hidePicture') Object.assign(after, { pictureHidden: true, avatarUrl: undefined });
       else if (asked.action === 'showPicture') delete after.pictureHidden;
-      const isTold = asked.action === 'tell' || (text !== undefined && until > Date.now());
+      else if (asked.action === 'warn') after.warnings = [...warningsOf(before), Date.now()];
+      else if (asked.action === 'follow') after.followed = true;
+      else if (asked.action === 'unfollow') delete after.followed;
+      const moved = asked.action === 'points' ? await this.matches.movePoints(id, asked.points) : null;
+      const reset = asked.action === 'resetRank' ? await this.matches.resetRank(id) : null;
+      if (isRank && !moved && !reset) return { code: 'NOT_FOUND' };
+      const isTold = asked.action === 'tell' || asked.action === 'warn' || (isRank && !isUnread) || (text !== undefined && until > Date.now());
       if (!isTold && 'until' in asked && until <= Date.now() && before.told?.kind === asked.action) after.told = undefined;
       if (isTold) after.told = { id: randomUUID(), kind: asked.action as StaffMessage['kind'], text: text!, until: until || undefined };
       const more = (await also?.(before, after)) ?? [];
@@ -129,12 +154,14 @@ export class Penalties {
         action: asked.action,
         until: 'until' in asked ? until : undefined,
         text,
+        points: moved?.points,
         oldName: asked.action === 'rename' ? before.displayName : undefined,
       });
       const isDone = await this.db.write(
         // Keeps when the player was last here
         { put: { ...seen(after), lastSeenAt: before.lastSeenAt, ttl: before.ttl, ...profileKey(id) } as Profile, expect: before.v! },
         { put: line, expect: 'new' },
+        ...(moved ? [moved.write] : reset ? [reset] : []),
         ...(asked.action === 'rankedBan' ? [await this.matches.rankedBan(id, until)] : []),
         ...more
       );

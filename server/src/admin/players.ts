@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import type { AdminPlayer, AdminPlayers } from '@kammelhom/engine';
+import { MANY_PLAYERS, type AdminPlayer, type AdminPlayerMore, type AdminPlayers, type ManyDone } from '@kammelhom/engine';
 import { fail, handle } from '../auth/http.js';
 import { heldRole, isAbove } from '../auth/staff.js';
 import { cleanText } from '../net/parse.js';
@@ -9,7 +9,8 @@ import type { Accounts, Profile } from '../store/accounts.js';
 import { Directory } from './directory.js';
 import { actorOf, isFresh, may } from './gate.js';
 import { personOf, type AdminLog } from './log.js';
-import { parseAction, type Penalties } from './penalties.js';
+import { placementsLeft, pointsAt } from '../ranked/points.js';
+import { parseAction, warningsOf, type Penalties } from './penalties.js';
 import { earlier } from './reports.js';
 
 export const playerView = (p: Profile): AdminPlayer => ({
@@ -23,7 +24,14 @@ export const playerView = (p: Profile): AdminPlayer => ({
   bannedUntil: p.bannedUntil,
   mutedUntil: p.mutedUntil,
   pictureHidden: p.pictureHidden,
+  warnings: warningsOf(p).length > 0 ? warningsOf(p) : undefined,
+  followed: p.followed,
 });
+
+const FOR_MANY = ['ban', 'mute', 'rankedBan', 'warn', 'tell', 'follow', 'unfollow'];
+/** Who they play with is read from this many of their last games. */
+const LAST_GAMES = 150;
+const FRIENDS = 8;
 
 export function playerRoutes(
   accounts: Accounts, matches: Matches, penalties: Penalties, log: AdminLog, rooms: RoomManager
@@ -54,9 +62,63 @@ export function playerRoutes(
     res.json({ ok: true, player, log: lines, reports: reports.map(earlier) });
   }));
 
+  router.get('/players/:id/more', handle(async (req, res) => {
+    const id = String(req.params.id);
+    const now = Date.now();
+    const season = await matches.seasons.current(now);
+    const [rated, { leagues }] = await Promise.all([season && matches.rating(id, season.id), rooms.leagues.list(id)]);
+    const met = new Map<string, { together: number; against: number }>();
+    let after: string | undefined;
+    for (let read = 0; read < LAST_GAMES; ) {
+      const page = await rooms.games.find({ player: id, after });
+      for (const { people } of page.items) {
+        const seat = people.find((p) => p.id === id)?.seat ?? 0;
+        for (const p of people.filter((o) => o.id !== id)) {
+          const known = met.get(p.id) ?? { together: 0, against: 0 };
+          known[p.seat % 2 === seat % 2 ? 'together' : 'against']++;
+          met.set(p.id, known);
+        }
+      }
+      read += page.items.length;
+      after = page.next;
+      if (!after) break;
+    }
+    const most = [...met].sort(([, a], [, b]) => b.together + b.against - a.together - a.against).slice(0, FRIENDS);
+    const more: AdminPlayerMore = {
+      rank: season && rated?.item && rated.rating.games > 0
+        ? {
+            season: season.name,
+            points: pointsAt(rated.rating, now),
+            games: rated.rating.games,
+            wins: rated.rating.wins,
+            placementsLeft: placementsLeft(rated.rating),
+          }
+        : null,
+      // Without the code, which lets anybody in
+      leagues: leagues.map(({ name, mine, members, status }) => ({ name, mine, members, status })),
+      friends: await Promise.all(most.map(async ([other, times]) => ({ person: personOf(other, await accounts.get(other)), ...times }))),
+    };
+    res.json({ ok: true, ...more });
+  }));
+
   router.get('/players/:id/matches', handle(async (req, res) => {
     const page = await matches.history(String(req.params.id), typeof req.query.after === 'string' ? req.query.after : undefined);
     res.json({ ok: true, matches: page.items, next: page.next });
+  }));
+
+  router.post('/players/many', handle(async (req, res) => {
+    const asked = parseAction(req.body?.what);
+    const ids: unknown = req.body?.ids;
+    const isList = Array.isArray(ids) && ids.length > 0 && ids.length <= MANY_PLAYERS && ids.every((id) => typeof id === 'string');
+    if (!asked || !FOR_MANY.includes(asked.action) || !isList) return fail(res, 'INVALID');
+    const failed: ManyDone['failed'] = [];
+    // One after the other, so the limit for an hour counts right
+    for (const id of new Set(ids as string[])) {
+      const problem = await penalties.act(actorOf(req), id, asked, { isFresh: isFresh(req) });
+      if (problem) failed.push({ id, code: problem.code });
+    }
+    directory.forget();
+    res.json({ ok: true, failed });
   }));
 
   router.post('/players/:id', handle(async (req, res) => {

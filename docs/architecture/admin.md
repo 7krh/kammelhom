@@ -48,6 +48,23 @@ a friend. Nobody ends or empties a match that counts and that they play in. Priv
 `server/src/games/finished.ts` saves every match between people for 90 days: `GAME#<id>` with its rounds, listed by day in
 the index, and one `PLAYED_BY#<user>` line per person. They hold ids only. Matches from before 2026-12-24 are not there.
 
+## Warnings
+
+A warning is a message the player has to close, and it counts for 90 days (`WARNING_MS`). After three the page proposes
+a penalty; nothing happens by itself. A new message waits until the last warning or penalty was read. The watch list is a
+mark on the account that players never see, also not in their download.
+
+## Points and undone matches
+
+Only the owner changes them (`ranks`), with a new sign-in and never for themselves.
+
+- **Points:** the hidden skill moves as far as the points, or the next matches would pull them back.
+- **Reset:** the season starts again, as if they had never played ranked.
+- **Undo:** all four lose or get back what the match had changed, and later matches stay. One of the first matches of a
+  season only lowers the count, because points come after the last of them. It skips whoever was reset since.
+
+The totals of matches played and won in the profile stay as they are.
+
 ## Bans and logins
 
 A running ban follows the login. When an account is deleted or a login is taken off it, `BANNED#<keyed hash>` keeps the

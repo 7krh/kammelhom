@@ -411,7 +411,7 @@ describe('players', () => {
     const list = (query: string) => owner.http('GET', `/admin/players${query}`);
     const names = async (query: string) => ((await list(query)).players as { name: string }[]).map((p) => p.name);
     expect(await names('?sort=name')).toEqual(expect.arrayContaining(['Badr', 'Boss', 'Majed', 'Nabil', 'لاعب']));
-    expect((await list('')).counts).toEqual({ all: 5, online: 0, members: 4, guests: 1, banned: 1, muted: 0, team: 2 });
+    expect((await list('')).counts).toEqual({ all: 5, online: 0, members: 4, guests: 1, banned: 1, muted: 0, warned: 0, followed: 0, team: 2 });
     expect(await names('?show=banned')).toEqual(['Badr']);
     expect(await names('?name=BI')).toEqual(['Nabil']);
     expect(await names(`?name=${bad.id}`)).toEqual(['Badr']);
@@ -480,6 +480,77 @@ describe('players', () => {
     const { id } = await person('Badr');
     expect(await old.http('POST', `/admin/players/${id}`, { action: 'ban', until: FOREVER })).toMatchObject({ code: 'FRESH_SIGN_IN' });
     expect(await old.http('POST', `/admin/players/${id}`, { action: 'ban', until: Date.now() + DAY })).toMatchObject({ ok: true });
+  });
+});
+
+describe('warnings, the watch list and many at once', () => {
+  it('counts warnings, waits until one was read, and takes it back with its report', async () => {
+    const [player, by] = [await person('Badr'), await person('Yara')];
+    const moderator = await staff('moderator');
+    const warn = { action: 'warn', text: 'Please play fair' };
+    const id = await reportOn(player, by);
+    expect(await moderator.http('POST', `/admin/reports/${id}/decide`, warn)).toMatchObject({ ok: true, report: { decision: { action: 'warn' } } });
+    expect((await player.http('GET', '/me')).told).toMatchObject({ kind: 'warn', text: 'Please play fair' });
+    expect(await owner.http('POST', `/admin/players/${player.id}`, warn)).toMatchObject({ code: 'ALREADY_DONE' });
+    expect((await owner.http('GET', `/admin/players/${player.id}`)).player.warnings).toHaveLength(1);
+    expect(await moderator.http('POST', `/admin/reports/${id}/undo`)).toMatchObject({ ok: true });
+    expect((await owner.http('GET', `/admin/players/${player.id}`)).player.warnings).toBeUndefined();
+    expect((await player.http('GET', '/me')).told).toBeUndefined();
+
+    expect(await owner.http('POST', `/admin/players/${player.id}`, warn)).toMatchObject({ player: { warnings: [expect.any(Number)] } });
+    await update<Profile>(db, profileKey(player.id), (p) => p && { ...p, warnings: [Date.now() - 91 * DAY], told: undefined });
+    expect((await owner.http('GET', `/admin/players/${player.id}`)).player.warnings).toBeUndefined();
+  });
+
+  it('keeps the watch list from the player', async () => {
+    const player = await person('Badr');
+    expect(await owner.http('POST', `/admin/players/${player.id}`, { action: 'follow' })).toMatchObject({ player: { followed: true } });
+    expect((await owner.http('GET', '/admin/players?show=followed')).players).toMatchObject([{ id: player.id }]);
+    expect(JSON.stringify([await accounts.export(player.id), await player.http('GET', '/me')])).not.toContain('followed');
+    expect((await owner.http('POST', `/admin/players/${player.id}`, { action: 'unfollow' })).player.followed).toBeUndefined();
+  });
+
+  it('acts on up to 20, says on whom it failed, and keeps ranks for the owner', async () => {
+    const [a, b] = [await person('Badr'), await person('Yara')];
+    const admin = await staff('admin');
+    const many = (ids: string[], what: unknown, who = admin) => who.http('POST', '/admin/players/many', { ids, what });
+    const mute = { action: 'mute', until: Date.now() + DAY };
+    expect(await many([a.id, b.id, a.id, owner.id, 'nobody'], mute)).toEqual({
+      ok: true,
+      failed: [{ id: owner.id, code: 'NOT_ALLOWED' }, { id: 'nobody', code: 'NOT_FOUND' }],
+    });
+    for (const p of [a, b]) expect((await accounts.get(p.id))!.mutedUntil).toBe(mute.until);
+    for (const [ids, what] of [[[], mute], [Array(21).fill(a.id), mute], [[a.id], { action: 'rename', name: 'x' }], [[a.id], { action: 'points', points: 5, text: 'x' }], ['x', mute]]) {
+      expect(await many(ids as string[], what)).toMatchObject({ code: 'INVALID' });
+    }
+    expect(await many([a.id], mute, await staff('moderator'))).toMatchObject({ code: 'NOT_ALLOWED' });
+
+    const reset = { action: 'resetRank', text: 'Cheating' };
+    expect(await admin.http('POST', `/admin/players/${a.id}`, reset)).toMatchObject({ code: 'NOT_ALLOWED' });
+    expect(await owner.http('POST', `/admin/players/${owner.id}`, reset)).toMatchObject({ code: 'NOT_ALLOWED' });
+    expect(await owner.http('POST', `/admin/players/${a.id}`, reset)).toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('changes points with a reason the player reads', async () => {
+    const four = await Promise.all(['Badr', 'Yara', 'Reem', 'Saad'].map((n) => person(n)));
+    const { matches, seasons } = server.roomManager.ranked;
+    for (let i = 0; i < 6; i++) {
+      const matchId = `M${i}`;
+      const seats = four.map(({ id }) => ({ userId: id, since: 1, mu: 1000, sigma: 250 }));
+      await matches.start(matchId, seats as never, 4, (await seasons.current())!);
+      await matches.finish(matchId, { winner: 'us', left: [], score: [160, 90], seed: 's' });
+    }
+    const [{ id, http }] = four;
+    const { rank } = await owner.http('GET', `/admin/players/${id}/more`);
+    expect(rank).toMatchObject({ games: 6, wins: 6, placementsLeft: 0 });
+    const what = { action: 'points', points: rank.points + 50, text: 'A mistake of ours' };
+    expect(await owner.http('POST', `/admin/players/${id}`, what)).toMatchObject({ ok: true });
+    expect((await owner.http('GET', `/admin/players/${id}/more`)).rank.points).toBe(rank.points + 50);
+    expect((await http('GET', '/me')).told).toMatchObject({ kind: 'points', text: 'A mistake of ours' });
+    const [line] = (await owner.http('GET', '/admin/log')).log as AdminLogLine[];
+    expect(line).toMatchObject({ action: 'points', points: [rank.points, rank.points + 50] });
+    expect(await owner.http('POST', `/admin/players/${id}`, { action: 'resetRank', text: 'x' })).toMatchObject({ ok: true });
+    expect((await owner.http('GET', `/admin/players/${id}/more`)).rank).toBeNull();
   });
 });
 

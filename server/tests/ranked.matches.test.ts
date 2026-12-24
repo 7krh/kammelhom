@@ -125,6 +125,69 @@ describe('recording a ranked result', () => {
   });
 });
 
+describe('changes by staff', () => {
+  const played = async (matches: Matches, start: () => Promise<{ matchId: string }>, times: number) => {
+    let last = '';
+    for (let i = 0; i < times; i++) await matches.finish((last = (await start()).matchId), end());
+    return last;
+  };
+  const about = async (matches: Matches, id: string) => {
+    const { points, mu, games, wins } = (await matches.rating(id, 0)).rating;
+    return { points, mu: Math.round(mu * 1000), games, wins };
+  };
+
+  it('take a match back for all four, once, also with matches after it', async () => {
+    const { matches, start } = setup();
+    await played(matches, start, 6);
+    const before = await Promise.all(ids.map((id) => about(matches, id)));
+    const matchId = await played(matches, start, 1);
+    expect(await Promise.all(ids.map((id) => about(matches, id)))).not.toEqual(before);
+    expect(await matches.undo(matchId, () => [])).toBe(true);
+    expect(await Promise.all(ids.map((id) => about(matches, id)))).toEqual(before);
+    expect((await matches.history('a')).items[0]).toMatchObject({ outcome: 'void', pointsAfter: before[0].points });
+    expect(await matches.undo(matchId, () => [])).toBe(false);
+
+    const second = await played(matches, start, 1);
+    const change = (await matches.get(second))!.players[0].change!;
+    await played(matches, start, 1);
+    const now = await about(matches, 'a');
+    await matches.undo(second, () => []);
+    expect((await about(matches, 'a')).points).toBe(now.points - (change.pointsAfter - change.pointsBefore));
+  });
+
+  it('take back one of the first matches without touching points, and leave a fresh start alone', async () => {
+    const { matches, start } = setup();
+    const first = await played(matches, start, 1);
+    const last = await played(matches, start, 6);
+    const { points, games } = await about(matches, 'a');
+    await matches.undo(first, () => []);
+    expect(await about(matches, 'a')).toMatchObject({ points, games: games - 1 });
+
+    const { put } = (await matches.resetRank('a')) as { put: Item };
+    expect(put).toMatchObject({ games: 0, points: 0 });
+    expect(put.gpk).toBeUndefined();
+    await setPut(matches, put);
+    await matches.undo(last, () => []);
+    expect(await about(matches, 'a')).toMatchObject({ points: 0, games: 0 });
+  });
+
+  it('move the points and the skill together, and need a rank', async () => {
+    const { db, matches, start } = setup();
+    expect(await matches.movePoints('a', 500)).toBeNull();
+    await played(matches, start, 1);
+    expect(await matches.movePoints('a', 500)).toBeNull();
+    await played(matches, start, 5);
+    const before = await about(matches, 'a');
+    const moved = (await matches.movePoints('a', before.points + 100))!;
+    expect(moved.points).toEqual([before.points, before.points + 100]);
+    await db.write(moved.write);
+    const after = await about(matches, 'a');
+    expect(after.points).toBe(before.points + 100);
+    expect(after.mu).toBeGreaterThan(before.mu);
+  });
+  const setPut = (matches: Matches, put: Item) => (matches as unknown as { db: MemoryDb }).db.write({ put });
+});
+
 describe('computer players', () => {
   const [weak, strong] = ['bot:' + CHARACTERS[0].id, 'bot:' + CHARACTERS.at(-1)!.id];
 

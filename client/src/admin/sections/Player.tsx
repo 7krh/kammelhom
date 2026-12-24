@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FOREVER, type AdminAction, type AdminLogLine, type AdminMatches, type AdminPlayer, type EarlierReport, type PlayedMatch } from '@kammelhom/engine';
+import { FOREVER, WARNINGS_FULL, type AdminAction, type AdminLogLine, type AdminMatches, type AdminPlayer, type EarlierReport, type PlayedMatch } from '@kammelhom/engine';
 import { api, useApi, usePages } from '../../online/api';
 import { count, day, dayAndTime, playerName } from '../../online/text';
 import { t } from '../../i18n';
@@ -8,6 +8,8 @@ import {
   Avatar, Button, Card, ConfirmBox, DAY, Failed, KIND_NAMES, ROLE_NAMES, Field, Loading, More, Page, Problem, QUIET, RoleMark, showDone, useAction, useStaff,
 } from '../ui';
 import { href } from '../route';
+import { PlayerMore } from './PlayerMore';
+import { ReadyReplies } from './ReadyReplies';
 import { pastList } from '../gameList';
 import { LogLines, nameIn } from './History';
 import { BanForGood, EarlierReports, Facts, isBelow, running, untilOf } from './Report';
@@ -16,7 +18,7 @@ import '../english/sections';
 type Timed = Extract<AdminAction, { until: number }>['action'];
 
 const HOUR = 3_600_000;
-const LENGTHS = [
+export const LENGTHS = [
   ['ساعة', HOUR],
   ['يوم', DAY],
   ['3 أيام', 3 * DAY],
@@ -41,11 +43,20 @@ const Actions: React.FC<{ player: AdminPlayer; onChanged: () => void }> = ({ pla
   const [note, setNote] = useState('');
   const [reason, setReason] = useState('');
   const [message, setMessage] = useState('');
+  const [unread, setUnread] = useState(false);
   const send: Act = (what) => api('POST', `/admin/players/${encodeURIComponent(player.id)}`, what);
   const act = async (what: AdminAction) => {
     const answer = await run(send(what));
     if (answer) onChanged();
     return answer;
+  };
+  const write = async (action: 'tell' | 'warn') => {
+    const answer = await send({ action, text: message.trim() });
+    setUnread(!answer.ok && answer.code === 'ALREADY_DONE');
+    if (!answer.ok) return answer.code === 'ALREADY_DONE' ? undefined : void run(Promise.resolve(answer));
+    setMessage('');
+    showDone(action === 'warn' ? t('انرسل الإنذار') : t('انرسلت الرسالة'));
+    onChanged();
   };
   const why = reason.trim() || undefined;
   const punish = async (action: Timed, until: number) => {
@@ -69,21 +80,29 @@ const Actions: React.FC<{ player: AdminPlayer; onChanged: () => void }> = ({ pla
           <Button onClick={() => setAsking('kick')}>{t('طلّعه من الجلسة')}</Button>
         </Card>
       )}
-      <Card title={t('أرسل له رسالة')}>
+      <Card title={t('رسالة أو إنذار')}>
         <form
           className="flex flex-col gap-2"
-          onSubmit={async (e) => {
+          onSubmit={(e) => {
             e.preventDefault();
-            if (!(await act({ action: 'tell', text: message.trim() }))) return;
-            setMessage('');
-            showDone(t('انرسلت الرسالة'));
+            void write('tell');
           }}
         >
+          <ReadyReplies onPick={setMessage} />
           <Field label={t('الرسالة')} hint={t('تطلع له في القائمة لين يسكّرها.')} lines={2} maxLength={300} value={message} onChange={setMessage} />
-          <Button type="submit" disabled={busy || !message.trim()} className="self-start">{t('أرسلها')}</Button>
+          <div className="grid grid-cols-2 gap-2">
+            <Button type="submit" disabled={busy || !message.trim()}>{t('أرسلها رسالة')}</Button>
+            <Button disabled={busy || !message.trim()} data-testid="admin-warn" onClick={() => void write('warn')}>{t('أرسلها إنذار')}</Button>
+          </div>
         </form>
+        {unread && <p role="alert" className="text-sm font-bold text-[#f0c662]">{t('ما قرأ آخر إنذار أو عقوبة للحين. انتظر لين يقرأها.')}</p>}
+        <p className={QUIET}>{t('الإنذار ينحسب عليه 90 يوم.')}</p>
       </Card>
       <Card title={t('العقوبات')}>
+        {(player.warnings?.length ?? 0) >= WARNINGS_FULL && (
+          <p className="text-sm font-bold text-[#f0c662]">{t('وصل {0} إنذارات، يمكن حان وقت عقوبة.', player.warnings!.length)}</p>
+        )}
+        <ReadyReplies onPick={setReason} />
         <Field label={t('السبب (اختياري)')} hint={t('يشوفه اللاعب مع العقوبة.')} maxLength={200} value={reason} onChange={setReason} />
         {PENALTIES.map(({ action, name: label, key }) => {
           const until = running(player[key]);
@@ -134,6 +153,9 @@ const Actions: React.FC<{ player: AdminPlayer; onChanged: () => void }> = ({ pla
           <Field label={t('ملاحظة')} hint={t('تشوفها الإدارة بس.')} lines={2} maxLength={300} value={note} onChange={setNote} />
           <Button type="submit" disabled={busy || !note.trim()} className="self-start">{t('احفظ الملاحظة')}</Button>
         </form>
+        <Button disabled={busy} data-testid="admin-follow" onClick={() => void act({ action: player.followed ? 'unfollow' : 'follow' })}>
+          {player.followed ? t('شيله من المتابعة') : t('حطه تحت المتابعة')}
+        </Button>
         {player.pictureHidden ? (
           <Button disabled={busy} onClick={() => void act({ action: 'showPicture' })}>{t('اسمح له بصورة')}</Button>
         ) : (
@@ -277,6 +299,7 @@ const Player: React.FC<{ id?: string }> = ({ id = '' }) => {
               <div className="flex items-center gap-3">
                 <Avatar name={playerName(player.name)} url={player.avatarUrl} className="w-14 h-14 text-xl" />
                 <bdi className="flex-1 min-w-0 text-lg font-bold truncate">{playerName(player.name)}</bdi>
+                {player.followed && <span className="adm-mark" data-warn>{t('تحت المتابعة')}</span>}
                 {player.role && <RoleMark role={player.role} />}
               </div>
               <Facts
@@ -287,6 +310,7 @@ const Player: React.FC<{ id?: string }> = ({ id = '' }) => {
                   [t('لعب'), count(player.stats.played, 'match')],
                   [t('فاز'), count(player.stats.wins, 'match')],
                   [t('خسر'), count(player.stats.losses, 'match')],
+                  [t('إنذارات'), player.warnings && t('{0} من {1}', player.warnings.length, WARNINGS_FULL)],
                   [t('موقوف'), running(player.bannedUntil)],
                   [t('ممنوع من الكتابة'), running(player.mutedUntil)],
                   [t('ممنوع من التنافسي'), running(player.rankedBannedUntil)],
@@ -308,6 +332,7 @@ const Player: React.FC<{ id?: string }> = ({ id = '' }) => {
             )}
           </div>
           <div className="flex flex-col gap-4 min-w-0">
+            <PlayerMore player={player} mayAct={Boolean(mayAct)} onChanged={() => void reload()} />
             <Card title={t('البلاغات عنه')}><EarlierReports reports={data.reports} /></Card>
             <Card title={t('وش صار معه')}>
               {data.log.length > 0 ? <LogLines lines={data.log} /> : <p className={QUIET}>{t('ما صار شيء للحين')}</p>}
