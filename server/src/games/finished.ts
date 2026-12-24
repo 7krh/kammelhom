@@ -1,8 +1,9 @@
-import type { FinishedRound, MatchKind, Seat, Team } from '@kammelhom/engine';
+import type { FinishedRound, MatchKind, ReplayRound, Seat, Team } from '@kammelhom/engine';
 import { kindOf } from '../rooms/staffActions.js';
 import { SEATS } from '../rooms/seats.js';
 import type { RoomContext } from '../rooms/types.js';
 import { dayName } from '../store/stats.js';
+import { roundsOf } from './replays.js';
 import { inSeconds, type Db, type Item, type Page, type Write } from '../store/db.js';
 
 /** Finished games stay this long. The privacy page says so too. */
@@ -27,6 +28,8 @@ export type RowItem = Item & Row;
 export type GameItem = RowItem & { target: number; rounds: FinishedRound[]; table: string; matchId?: string };
 
 const gameKey = (id: string) => ({ pk: `GAME#${id}`, sk: 'GAME' });
+const replayKey = (id: string) => ({ pk: `GAME#${id}`, sk: 'REPLAY' });
+type ReplayItem = Item & { rounds: ReplayRound[] };
 const playedBy = (userId: string) => `PLAYED_BY#${userId}`;
 const dayOf = (day: string) => `GAMES#${day}`;
 
@@ -92,24 +95,30 @@ export class FinishedGames {
     if (this.saved.get(ctx) === id) return;
     this.saved.set(ctx, id);
     const game = gameOf(ctx);
-    if (game) void this.save(game);
+    if (game) void this.save(game, { ...replayKey(id), ttl: game.ttl, rounds: structuredClone(roundsOf(ctx)) });
   }
 
-  private async save(game: GameItem, tries = 0): Promise<void> {
+  private async save(game: GameItem, replay: ReplayItem, tries = 0): Promise<void> {
     const { gpk: _gpk, gsk: _gsk, target: _target, rounds: _rounds, table: _table, matchId: _matchId, ...row } = game;
     try {
       await this.db.write(
         { put: game, expect: 'new' },
+        { put: replay },
         ...game.people.map(({ id }): Write => ({ put: { ...row, pk: playedBy(id), sk: game.id } as RowItem }))
       );
     } catch (err) {
       console.error('[games] not saved:', (err as Error).message);
-      if (tries < RETRY_MS.length) setTimeout(() => void this.save(game, tries + 1), RETRY_MS[tries]).unref();
+      if (tries < RETRY_MS.length) setTimeout(() => void this.save(game, replay, tries + 1), RETRY_MS[tries]).unref();
     }
   }
 
   get(id: string): Promise<GameItem | null> {
     return this.db.get<GameItem>(gameKey(id));
+  }
+
+  /** Null for games from before it was kept. */
+  async replay(id: string): Promise<ReplayRound[] | null> {
+    return (await this.db.get<ReplayItem>(replayKey(id)))?.rounds ?? null;
   }
 
   /** Newest first. A page may be short: `next` goes on. */

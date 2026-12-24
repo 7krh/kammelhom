@@ -7,6 +7,7 @@ import { isFineName } from '../net/words.js';
 import type { Skill } from '../ranked/rating.js';
 import { keyedHash } from '../auth/crypto.js';
 import { forgetGames, gamesFor } from '../games/finished.js';
+import { forgetNetworks, networksFor } from '../net/networks.js';
 import { newStanding, standingKey, type Standing } from '../ranked/standing.js';
 import { forgetInLog } from '../admin/log.js';
 import { forgetInReports } from '../ranked/reported.js';
@@ -589,6 +590,7 @@ export class Accounts {
     await forgetInLog(this.db, userId);
     await forgetInReports(this.db, userId);
     await forgetGames(this.db, userId);
+    await forgetNetworks(this.db, userId);
   }
 
   /** Everything stored about the player, for them to download. */
@@ -601,7 +603,7 @@ export class Accounts {
       after = page.next;
     } while (after);
     const own = items.map(({ pk: _pk, gpk: _gpk, gsk: _gsk, v: _v, ttl: _ttl, followed: _followed, ...rest }: Item & { followed?: true }) => rest);
-    return [...own, ...(await gamesFor(this.db, userId))];
+    return [...own, ...(await gamesFor(this.db, userId)), ...(await networksFor(this.db, userId))];
   }
 }
 

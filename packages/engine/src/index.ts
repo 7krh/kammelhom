@@ -13,3 +13,4 @@ export * from './emotes.js';
 export * from './preferences.js';
 export * from './online.js';
 export * from './staff.js';
+export * from './replay.js';

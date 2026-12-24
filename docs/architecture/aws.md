@@ -18,7 +18,7 @@ flowchart TB
 |---|---|
 | ECS Fargate | Players stay connected for a long time and a clock is always running, which does not suit Lambda |
 | Valkey | Tables change every second and are useless after the match |
-| DynamoDB | One transaction saves a result and four ratings, and it costs very little when few people play |
+| DynamoDB | One transaction saves a result and four ratings, and it costs very little when few people play. It takes at most 200 reads and 100 writes a second, so a flood cannot run up a big bill |
 | Stockholm | Cheaper than Frankfurt, and a turn-based game can live with about 100 ms |
 
 ## How a match survives

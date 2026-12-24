@@ -8,6 +8,7 @@ import type { Reports } from '../reports/reports.js';
 import type { RoomManager } from '../rooms/RoomManager.js';
 import type { Accounts } from '../store/accounts.js';
 import type { Db } from '../store/db.js';
+import type { Networks } from '../net/networks.js';
 import { actorOf, adminDoor, may } from './gate.js';
 import { gameRoutes } from './games.js';
 import { healthRoutes } from './health.js';
@@ -30,10 +31,11 @@ interface AdminParts {
   reports: Reports;
   live: LiveSessions;
   log: AdminLog;
+  networks: Networks;
 }
 
 /** What the people who run the game see and do. Every route asks for the right it needs, see `staffCan`. */
-export function createAdminRouter({ db, accounts, rooms, reports, live, log }: AdminParts): Router {
+export function createAdminRouter({ db, accounts, rooms, reports, live, log, networks }: AdminParts): Router {
   const router = Router();
   const { matches, seasons } = rooms.ranked;
   const penalties = new Penalties(db, accounts, matches, log, live, rooms);
@@ -70,7 +72,7 @@ export function createAdminRouter({ db, accounts, rooms, reports, live, log }: A
   }));
 
   router.use(reportRoutes(db, accounts, matches, penalties, log, live));
-  router.use(playerRoutes(accounts, matches, penalties, log, rooms));
+  router.use(playerRoutes(accounts, matches, penalties, log, rooms, networks));
   router.use(seasonRoutes(seasons, log));
   router.use(teamRoutes(db, accounts, log));
   router.use(gameRoutes(accounts, rooms, penalties, log));

@@ -1,0 +1,174 @@
+import React, { useEffect, useState } from 'react';
+import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
+import { SUIT_SYMBOLS, sortHand, unpackCards, type ReplayRound, type RoundOutcome, type Seat } from '@kammelhom/engine';
+import { t } from '../../i18n';
+import { PlayingCard } from '../cards/PlayingCard';
+import { momentAt, placeOf, stepsOf } from './steps';
+import '../../online/english';
+import './replay.css';
+
+const SEATS: readonly Seat[] = [0, 1, 2, 3];
+const STEP_MS = 1000;
+const QUIET = 'text-sm font-semibold text-[#d9c7a4]';
+const SAID: Record<ReplayRound['bids'][number]['action'], string> = {
+  hokm: 'حكم', sun: 'صن', ashkal: 'أشكل', pass: 'بس', wala: 'ولا', hokm2: 'حكم ثاني', confirm_hokm: 'حكم', to_sun: 'صن', qablak: 'قبلك',
+  double: 'دبل', hokm_open: 'مفتوح', hokm_close: 'مقفول', triple: 'ثري', four: 'فور', qahwa: 'قهوة', name_suit: 'حكم', kasho: 'كاشو',
+};
+const PROJECTS = { sira: 'سرا', '50': 'خمسين', '100': 'مية', '400': 'أربع مية' } as const;
+const DOUBLES: Record<string, string> = { 2: 'دبل', 3: 'ثري', 4: 'فور', gahwa: 'قهوة' };
+const OUTCOMES: Partial<Record<RoundOutcome, string>> = { khosara: 'خسران', kaboot: 'كبوت', qayd_valid: 'قيد صحيح', qayd_false: 'قيد غلط', sawa: 'سوا' };
+
+const contractOf = ({ mode, trump, double }: ReplayRound): string =>
+  mode === null
+    ? t('ما اشترى أحد')
+    : [mode === 'sun' ? t('صن') : `${t('حكم')}${trump ? ` ${SUIT_SYMBOLS[trump]}` : ''}`, DOUBLES[double] && t(DOUBLES[double])].filter(Boolean).join(' · ');
+
+interface ReplayProps {
+  rounds: ReplayRound[];
+  /** By seat. Without a name it is a computer. */
+  names: Partial<Record<Seat, string>>;
+  /** The seat drawn below. */
+  below?: Seat;
+}
+
+/** A finished match with open cards, step by step. */
+export const Replay: React.FC<ReplayProps> = ({ rounds, names, below = 0 }) => {
+  const [at, setAt] = useState({ round: 0, step: 0 });
+  const [playing, setPlaying] = useState(false);
+  const round = rounds[at.round];
+  const last = stepsOf(round);
+  const isEnd = at.step >= last && at.round === rounds.length - 1;
+
+  const move = (by: 1 | -1) =>
+    setAt(({ round: r, step }) => {
+      const next = step + by;
+      if (next < 0) return r === 0 ? { round: r, step } : { round: r - 1, step: stepsOf(rounds[r - 1]) };
+      if (next > stepsOf(rounds[r])) return r === rounds.length - 1 ? { round: r, step } : { round: r + 1, step: 0 };
+      return { round: r, step: next };
+    });
+  const go = (r: number) => setAt({ round: r, step: 0 });
+
+  useEffect(() => {
+    if (!playing) return;
+    if (isEnd) return setPlaying(false);
+    const id = window.setTimeout(() => move(1), STEP_MS);
+    return () => window.clearTimeout(id);
+  });
+
+  const now = momentAt(round, at.step);
+  const wrong = new Set(unpackCards(round.wrong).map((c) => c.id));
+  const nameOf = (seat: Seat) => names[seat] ?? t('كمبيوتر');
+  const mine = below % 2;
+  const sides = (both: readonly [number, number]) => (
+    <span className="font-bold text-[#f8ebcf]">{t('لنا')} {both[mine]} · {t('لهم')} {both[1 - mine]}</span>
+  );
+  const marked = (id: string) => (wrong.has(id) && now.played.has(id) ? true : undefined);
+  const isOver = at.step >= last;
+  const floor = round.floor ? unpackCards(round.floor)[0] : undefined;
+
+  return (
+    <div className="flex flex-col gap-3 min-w-0" data-testid="replay">
+      <div className="flex items-center gap-2">
+        <button type="button" aria-label={t('الجولة اللي قبل')} disabled={at.round === 0} onClick={() => go(at.round - 1)} className="btn-night w-11 h-11 rounded-xl flex items-center justify-center cursor-pointer">
+          <ChevronRight className="w-5 h-5 ltr:rotate-180" />
+        </button>
+        <div className="flex-1 min-w-0 text-center leading-snug">
+          <div className="text-base font-bold">{t('الجولة {0} من {1}', at.round + 1, rounds.length)}</div>
+          <div className={QUIET}>
+            {contractOf(round)}
+            {round.buyer !== null && <> · {t('اشترى {0}', `\u2068${nameOf(round.buyer)}\u2069`)}</>}
+          </div>
+        </div>
+        <button type="button" aria-label={t('الجولة اللي بعد')} disabled={at.round === rounds.length - 1} data-testid="replay-next-round" onClick={() => go(at.round + 1)} className="btn-night w-11 h-11 rounded-xl flex items-center justify-center cursor-pointer">
+          <ChevronLeft className="w-5 h-5 ltr:rotate-180" />
+        </button>
+      </div>
+
+      <div className="rp-table" dir="ltr">
+        {SEATS.map((seat) => (
+          <div key={seat} className="rp-seat" data-place={placeOf(seat, below)}>
+            <span className="rp-name" data-turn={now.turn === seat || now.wonBy === seat || undefined}>
+              <bdi className="truncate">{nameOf(seat)}</bdi>
+            </span>
+            <div className="rp-hand">
+              {sortHand(unpackCards(round.hands[seat]), round.mode, round.trump).map((card) => (
+                <span key={card.id} className="rp-card" data-played={now.played.has(card.id) || undefined} data-wrong={marked(card.id)}>
+                  <PlayingCard card={card} size="xs" />
+                </span>
+              ))}
+            </div>
+          </div>
+        ))}
+        <div className="rp-mid">
+          {at.step <= round.bids.length && floor && (
+            <span className="rp-card" style={{ transform: 'translate(-50%, -50%)' }}><PlayingCard card={floor} size="sm" /></span>
+          )}
+          {now.trick.map(({ seat, card }) => (
+            <span key={card.id} className="rp-card" data-place={placeOf(seat, below)} data-wrong={marked(card.id)}>
+              <PlayingCard card={card} size="sm" />
+            </span>
+          ))}
+          {SEATS.map((seat) => {
+            const bid = now.said[seat];
+            return bid && (
+              <span key={seat} className="rp-said" data-place={placeOf(seat, below)}>
+                {t(SAID[bid.action])}{bid.suit && ` ${SUIT_SYMBOLS[bid.suit]}`}
+              </span>
+            );
+          })}
+        </div>
+      </div>
+
+      <input
+        type="range"
+        className="rp-bar"
+        aria-label={t('وين وصلت في الجولة')}
+        min={0}
+        max={last}
+        value={at.step}
+        onChange={(e) => {
+          setPlaying(false);
+          setAt({ round: at.round, step: Number(e.target.value) });
+        }}
+      />
+      <div className="grid grid-cols-3 gap-2">
+        <button type="button" disabled={at.round === 0 && at.step === 0} data-testid="replay-back" onClick={() => { setPlaying(false); move(-1); }} className="btn-night h-12 rounded-xl text-sm font-bold cursor-pointer">
+          {t('رجّع')}
+        </button>
+        <button
+          type="button"
+          data-testid="replay-play"
+          onClick={() => {
+            if (isEnd) go(0);
+            setPlaying(!playing);
+          }}
+          className="btn-sand h-12 rounded-xl text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
+        >
+          {playing ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+          {playing ? t('وقّف') : t('شغّل')}
+        </button>
+        <button type="button" disabled={isEnd} data-testid="replay-next" onClick={() => { setPlaying(false); move(1); }} className="btn-night h-12 rounded-xl text-sm font-bold cursor-pointer">
+          {t('قدّم')}
+        </button>
+      </div>
+
+      <div className={`${QUIET} flex flex-col gap-1`} role="status">
+        <span>{t('الأكلات')}: {sides(now.won)}</span>
+        {round.projects.length > 0 && at.step > round.bids.length && (
+          <span>{t('المشاريع')}: {round.projects.map(({ seat, type }) => `\u2068${nameOf(seat)}\u2069 ${t(PROJECTS[type])}`).join(' · ')}</span>
+        )}
+        {[...now.played].some((id) => wrong.has(id)) && <span className="font-bold text-[#f0c662]">{t('الورقة المحددة بالذهبي مخالفة للقوانين')}</span>}
+        {isOver && round.qayd && <span>{t('قيد {0}', `\u2068${nameOf(round.qayd.by)}\u2069`)}</span>}
+        {isOver && (round.end ? (
+          <span>
+            {t('نتيجة الجولة')}: {sides(round.end.points)}
+            {OUTCOMES[round.end.outcome] && ` · ${t(OUTCOMES[round.end.outcome]!)}`}
+            <span className="block">{t('المجموع')}: {sides(round.end.total)}</span>
+          </span>
+        ) : (
+          <span>{t('وقفت الصكة هنا')}</span>
+        ))}
+      </div>
+    </div>
+  );
+};

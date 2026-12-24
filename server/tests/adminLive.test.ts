@@ -343,7 +343,26 @@ it('saves a friendly game that everybody left, once, and none against computers 
   await openTable(solo, { soloBots: true });
   for (const c of [guest, host, solo]) await ask(c.socket, 'room:leave', {});
   await vi.waitFor(async () => expect((await owner('GET', '/past-games')).games).toMatchObject([{ kind: 'friends', winner: null, people: [{ left: true }, { left: true }] }]));
-});
+
+  // They may look at it card by card, and nobody else
+  const mine = async (session: string, path = '') =>
+    (await (await fetch(`${b.url}/api/me/games${path}`, { headers: { Cookie: `session=${session}` } })).json()) as any;
+  const [game] = (await mine(host.session)).games;
+  expect(game).toMatchObject({ kind: 'friends', seat: 0, people: [{ name: 'name-of-guest' }, { name: 'name-of-host' }] });
+  expect(JSON.stringify(game)).not.toMatch(/"(host|guest)"/);
+  const { replay } = await mine(guest.session, `/${game.id}`);
+  expect(replay).toMatchObject([{ n: 1, tricks: [], hands: [expect.stringMatching(/^(..){5}$/), expect.any(String), expect.any(String), expect.any(String)] }]);
+  expect(await mine(solo.session)).toEqual({ ok: true, games: [] });
+  expect(await mine(solo.session, `/${game.id}`)).toMatchObject({ code: 'NOT_FOUND' });
+  expect(await owner('GET', `/past-games/${game.id}/replay`)).toEqual({ ok: true, replay });
+  expect(await (await staff('moderator'))('GET', `/past-games/${game.id}/replay`)).toMatchObject({ code: 'NOT_ALLOWED' });
+
+  // Only the owner sees who shares a network
+  expect(await owner('GET', '/players/host/networks')).toMatchObject({ networks: [{ others: expect.arrayContaining([expect.objectContaining({ id: 'guest' })]) }] });
+  const admin = await staff('admin');
+  expect(await admin('GET', '/players/host/networks')).toMatchObject({ code: 'NOT_ALLOWED' });
+  expect(await admin('GET', '/odd-pairs')).toEqual({ ok: true, pairs: [] });
+}, 15_000);
 
 it('keeps the message and the words, checks them, and stays with the last ones when the database is away', async () => {
   const { a, b, db, player, staff } = await twoServers();

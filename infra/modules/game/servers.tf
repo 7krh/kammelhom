@@ -1,5 +1,10 @@
 # --- Accounts, ratings, seasons and results ---
 
+locals {
+  max_reads  = 200
+  max_writes = 100
+}
+
 resource "aws_dynamodb_table" "game" {
   name                        = var.name
   billing_mode                = "PAY_PER_REQUEST"
@@ -25,12 +30,22 @@ resource "aws_dynamodb_table" "game" {
       key_type       = "RANGE"
     }
     projection_type = "ALL"
+    on_demand_throughput {
+      max_read_request_units  = local.max_reads
+      max_write_request_units = local.max_writes
+    }
   }
   ttl {
     attribute_name = "ttl"
     enabled        = true
   }
   point_in_time_recovery { enabled = var.backups }
+
+  # Every request costs money: far above what the game needs, and a flood of them stays under about $20 a day
+  on_demand_throughput {
+    max_read_request_units  = local.max_reads
+    max_write_request_units = local.max_writes
+  }
 }
 
 # --- Secrets ---

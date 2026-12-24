@@ -3,8 +3,9 @@ import type { AdminReport, PlayerReportReason } from '@kammelhom/engine';
 import { api, type Failure } from '../../online/api';
 import { playerName, span } from '../../online/text';
 import { t } from '../../i18n';
-import { Avatar, Choice, Choices, Empty, Failed, KIND_NAMES, Loading, More, Page, Problem, QUIET, Row } from '../ui';
+import { Avatar, Choice, Choices, Empty, Failed, KIND_NAMES, Loading, More, Page, Problem, QUIET, Row, useStaff } from '../ui';
 import { href } from '../route';
+import { OddPairsCard } from './Signs';
 import '../english/sections';
 
 export const REASONS: Record<PlayerReportReason, string> = {
@@ -129,8 +130,11 @@ export const ReportList: React.FC<{ id?: string }> = ({ id }) => {
 
 export const SPLIT = 'grid gap-4 lg:grid-cols-[minmax(290px,2fr)_5fr] items-start';
 
+const OddPairs: React.FC = () => (useStaff().can('players') ? <OddPairsCard /> : null);
+
 const Reports: React.FC = () => (
   <Page title={t('البلاغات')} onRefresh={() => loadReports()}>
+    <OddPairs />
     <div className={SPLIT}>
       <ReportList />
       <div className="adm-card hidden lg:block"><Empty>{t('اختر بلاغ عشان تشوفه هنا')}</Empty></div>

@@ -1,4 +1,5 @@
 import type { DayNumbers, League, MatchKind, Me, NewSeason, OnlineError, PlayedMatch, PlayerReportReason, ProblemReport, Season, SignInMethod } from './online.js';
+import type { ReplayRound } from './replay.js';
 import type { ClientMatchView, DoubleLevel, GameMode, RoundOutcome, Seat, Suit, Team } from './types.js';
 
 /** What the admin page and the server say to each other, under /api/admin. Only with a staff sign-in. */
@@ -13,16 +14,17 @@ export const STAFF_RANKS: readonly StaffRole[] = ['tester', 'moderator', 'admin'
  * `watch`: look at a running game as a spectator, unseen. `pastGames`: search finished ones.
  * `settings`: how the game itself plays, and posts on Discord.
  * `ranks`: change ranked points and undo ranked matches.
+ * `networks`: from which country and network somebody plays, and who else does.
  * `devSite`: turn the dev site on and off, from the real site.
  */
 export type StaffAction =
-  | 'overview' | 'health' | 'reports' | 'players' | 'games' | 'endGames' | 'seasons' | 'site' | 'log' | 'team' | 'tools' | 'devSite' | 'watch' | 'pastGames' | 'ranks' | 'settings';
+  | 'overview' | 'health' | 'reports' | 'players' | 'games' | 'endGames' | 'seasons' | 'site' | 'log' | 'team' | 'tools' | 'devSite' | 'watch' | 'pastGames' | 'ranks' | 'settings' | 'networks';
 
 const ADMIN: readonly StaffAction[] = [
   'overview', 'health', 'reports', 'players', 'games', 'endGames', 'seasons', 'site', 'log', 'tools', 'watch', 'pastGames',
 ];
 const ALLOWED: Record<StaffRole, readonly StaffAction[]> = {
-  owner: [...ADMIN, 'team', 'devSite', 'ranks', 'settings'],
+  owner: [...ADMIN, 'team', 'devSite', 'ranks', 'settings', 'networks'],
   admin: ADMIN,
   moderator: ['overview', 'reports', 'games', 'watch'],
   tester: ['overview', 'health', 'tools'],
@@ -219,10 +221,28 @@ export interface FinishedGameDetail extends FinishedGame {
   reports: { id: string; at: number; about: AdminPerson; reason: PlayerReportReason; action?: ReportDecision['action'] }[];
 }
 
+/** GET /admin/past-games/:id/replay. Null for games from before it was kept. */
+export interface GameReplay { replay: ReplayRound[] | null }
+
 // POST /admin/past-games/:id/undo  { ok }  with `ranks`, a ranked match of the running season
 
 // POST /admin/games/:id/say { text }  { ok }  a line in the chat of the table
 // POST /admin/games/:id/end  { ok }  NOT_FOUND if no server runs it. Nobody wins
+
+// --- Signs that something is wrong. Nothing happens by itself ---
+
+/** `others`: accounts that played from the same network. `crowded`: too many to mean anything. */
+export interface AdminNetwork { country?: string; firstAt: number; lastAt: number; others: AdminPerson[]; crowded: boolean }
+/** GET /admin/players/:id/networks, with `networks`. Players of the Activity have none. */
+export interface AdminNetworks { networks: AdminNetwork[] }
+
+/** So many ranked matches against each other, and so much of them won by one side, look arranged. */
+export const DUELS_MANY = 8;
+export const DUELS_ONE_SIDED = 0.9;
+export interface OddPair { id: string; winner: AdminPerson; loser: AdminPerson; games: number; wins: number; sameNetwork?: boolean }
+/** GET /admin/odd-pairs, with `players`. `sameNetwork` only with `networks` */
+export interface OddPairs { pairs: OddPair[] }
+// POST /admin/odd-pairs/ok { id }  { ok }  counts them from zero again
 
 // --- Seasons ---
 

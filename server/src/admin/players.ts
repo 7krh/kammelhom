@@ -1,10 +1,11 @@
 import { Router } from 'express';
-import { MANY_PLAYERS, type AdminPlayer, type AdminPlayerMore, type AdminPlayers, type ManyDone } from '@kammelhom/engine';
+import { MANY_PLAYERS, staffCan, type AdminNetworks, type OddPairs, type AdminPlayer, type AdminPlayerMore, type AdminPlayers, type ManyDone } from '@kammelhom/engine';
 import { fail, handle } from '../auth/http.js';
 import { heldRole, isAbove } from '../auth/staff.js';
 import { cleanText } from '../net/parse.js';
 import type { RoomManager } from '../rooms/RoomManager.js';
 import type { Matches } from '../ranked/matches.js';
+import type { Networks } from '../net/networks.js';
 import type { Accounts, Profile } from '../store/accounts.js';
 import { Directory } from './directory.js';
 import { actorOf, isFresh, may } from './gate.js';
@@ -34,11 +35,12 @@ const LAST_GAMES = 150;
 const FRIENDS = 8;
 
 export function playerRoutes(
-  accounts: Accounts, matches: Matches, penalties: Penalties, log: AdminLog, rooms: RoomManager
+  accounts: Accounts, matches: Matches, penalties: Penalties, log: AdminLog, rooms: RoomManager, networks: Networks
 ): Router {
   const router = Router();
   const directory = new Directory(accounts, rooms);
   router.use('/players', may('players'));
+  const person = async (id: string) => personOf(id, await accounts.get(id));
 
   async function full(id: string): Promise<AdminPlayer | null> {
     const [profile, online] = await Promise.all([accounts.get(id), directory.online()]);
@@ -99,6 +101,28 @@ export function playerRoutes(
       friends: await Promise.all(most.map(async ([other, times]) => ({ person: personOf(other, await accounts.get(other)), ...times }))),
     };
     res.json({ ok: true, ...more });
+  }));
+
+  router.get('/players/:id/networks', may('networks'), handle(async (req, res) => {
+    const found = await networks.of(String(req.params.id));
+    const named = await Promise.all(found.map(async (n) => ({ ...n, others: await Promise.all(n.others.map(person)) })));
+    res.json({ ok: true, networks: named } satisfies AdminNetworks & { ok: true });
+  }));
+
+  router.get('/odd-pairs', may('players'), handle(async (req, res) => {
+    const maySee = staffCan(actorOf(req).role, 'networks');
+    const pairs = await Promise.all((await matches.oddPairs()).map(async ({ winner, loser, ...rest }) => ({
+      ...rest,
+      winner: await person(winner),
+      loser: await person(loser),
+      sameNetwork: maySee ? await networks.shared(winner, loser) : undefined,
+    })));
+    res.json({ ok: true, pairs } satisfies OddPairs & { ok: true });
+  }));
+
+  router.post('/odd-pairs/ok', may('players'), handle(async (req, res) => {
+    if (!(await matches.clearPair(String(req.body?.id)))) return fail(res, 'NOT_FOUND');
+    res.json({ ok: true });
   }));
 
   router.get('/players/:id/matches', handle(async (req, res) => {

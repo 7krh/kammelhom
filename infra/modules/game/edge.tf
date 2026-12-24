@@ -1,6 +1,7 @@
 data "aws_cloudfront_cache_policy" "off" { name = "Managed-CachingDisabled" }
 data "aws_cloudfront_cache_policy" "on" { name = "Managed-CachingOptimized" }
-data "aws_cloudfront_origin_request_policy" "all" { name = "Managed-AllViewer" }
+# Also tells the servers the country of the player
+data "aws_cloudfront_origin_request_policy" "all" { name = "Managed-AllViewerAndCloudFrontHeaders-2022-06" }
 
 locals {
   hosts = var.domain == "" ? [] : [for host in var.hosts : "${host}${var.domain}"]

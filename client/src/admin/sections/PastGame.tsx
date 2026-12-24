@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
-import { SUIT_SYMBOLS, type FinishedGameDetail, type FinishedRound, type RoundOutcome } from '@kammelhom/engine';
+import React, { Suspense, useState } from 'react';
+import { SUIT_SYMBOLS, type FinishedGameDetail, type FinishedRound, type GameReplay, type Seat, type RoundOutcome } from '@kammelhom/engine';
 import { api, useApi } from '../../online/api';
 import { count, dayAndTime, playerName, span } from '../../online/text';
 import { t } from '../../i18n';
+import { lazy } from '../../lazy';
 import { Button, Card, ConfirmBox, Failed, KIND_NAMES, Loading, Page, Person, QUIET, Row, showDone } from '../ui';
 import { href } from '../route';
 import { Facts } from './Report';
@@ -28,9 +29,21 @@ const contractOf = ({ mode, trump, double, outcome }: FinishedRound): string =>
     outcome !== 'gahwa' && OUTCOMES[outcome] && t(OUTCOMES[outcome]),
   ].filter(Boolean).join(' · ');
 
+const Replay = lazy(() => import('../../components/replay/Replay').then((m) => ({ default: m.Replay })));
+
+const Watched: React.FC<{ game: FinishedGameDetail }> = ({ game }) => {
+  const { data, error, reload } = useApi<GameReplay>(`/admin/past-games/${encodeURIComponent(game.id)}/replay`);
+  if (!data) return error ? <Failed error={error} onRetry={() => void reload()} /> : <Loading rows={2} />;
+  if (!data.replay?.length) return <p className={QUIET}>{t('هذي الصكة ما انحفظت أوراقها')}</p>;
+  // Whoever left first sat there first
+  const names = Object.fromEntries([...game.people].sort((a, b) => Number(!a.left) - Number(!b.left)).map((p) => [p.seat, playerName(p.name)]));
+  return <Suspense fallback={<Loading rows={2} />}><Replay rounds={data.replay} names={names as Partial<Record<Seat, string>>} /></Suspense>;
+};
+
 const PastGame: React.FC<{ id: string }> = ({ id }) => {
   const { data, error, reload } = useApi<{ game: FinishedGameDetail }>(`/admin/past-games/${encodeURIComponent(id)}`);
   const [asking, setAsking] = useState(false);
+  const [watching, setWatching] = useState(false);
   const game = data?.game;
   const buyerName = (seat: number) => {
     const p = game!.people.find((x) => x.seat === seat);
@@ -104,6 +117,10 @@ const PastGame: React.FC<{ id: string }> = ({ id }) => {
               )}
             </Card>
           </div>
+          <div className="flex flex-col gap-4 min-w-0">
+          <Card title={t('شف الصكة')} testId="admin-replay">
+            {watching ? <Watched game={game} /> : <Button kind="main" data-testid="admin-open-replay" onClick={() => setWatching(true)}>{t('اعرض الأوراق')}</Button>}
+          </Card>
           <Card title={t('الجولات')}>
             {game.rounds.length === 0 ? (
               <p className={QUIET}>{t('وقفت قبل تخلص أول جولة')}</p>
@@ -125,6 +142,7 @@ const PastGame: React.FC<{ id: string }> = ({ id }) => {
               </ol>
             )}
           </Card>
+          </div>
         </div>
       )}
       {asking && (

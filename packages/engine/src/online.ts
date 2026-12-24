@@ -1,4 +1,5 @@
-import type { BotLevel, MatchSettings } from './types.js';
+import type { ReplayRound } from './replay.js';
+import type { BotLevel, MatchSettings, Seat, Team } from './types.js';
 
 /** What the server and the game say to each other about accounts, ranked play and seasons. */
 
@@ -85,6 +86,23 @@ export interface ProblemReport {
   /** Filled in by the game. */
   details: { version: string; screen: string; language: string; device: string; error?: string };
 }
+
+// --- Finished games ---
+
+/** One of the player's own games with people. `score` and `winner` go by seats: `us` are 0 and 2. */
+export interface MyGame {
+  id: string;
+  kind: MatchKind;
+  seat: Seat;
+  people: { seat: Seat; name: string; avatarUrl?: string; left?: boolean }[];
+  score: [us: number, them: number];
+  winner: Team | null;
+  endedAt: number;
+}
+/** GET /me/games?after= */
+export interface MyGames { games: MyGame[]; next?: string }
+/** GET /me/games/:id. `replay` is null for games from before it was kept. */
+export interface MyGameDetail extends MyGame { replay: ReplayRound[] | null }
 
 // --- Ranked ---
 

@@ -17,6 +17,8 @@ import { Leagues } from './leagues/leagues.js';
 import { createLeagueRouter } from './leagues/routes.js';
 import { createMailer, type Mailer } from './mail/mailer.js';
 import { addressOf } from './net/address.js';
+import { Networks } from './net/networks.js';
+import { createGamesRouter } from './games/routes.js';
 import { MemoryBus } from './net/bus.js';
 import { createGitHub } from './reports/github.js';
 import { Reports } from './reports/reports.js';
@@ -176,13 +178,16 @@ export function createKammelhomServer(options?: {
   });
 
   const roomManager = new RoomManager(io, db, accounts, leagues, { ...shared, bus: live.bus });
+  const networks = new Networks(db);
   io.on('connection', (socket) => {
+    networks.note(socket.data.user.id, socket.request);
     roomManager.attachSocket(socket);
   });
 
   api.use(createRankedRouter(roomManager.ranked, accounts));
+  api.use(createGamesRouter(roomManager.games, accounts));
   const log = new AdminLog(db, accounts);
-  api.use('/admin', createAdminRouter({ db, accounts, rooms: roomManager, reports, live, log }));
+  api.use('/admin', createAdminRouter({ db, accounts, rooms: roomManager, reports, live, log, networks }));
 
   const chores = setInterval(() => {
     Promise.all([accounts.removeDue(), reports.sendWaiting()]).catch((err: Error) => {

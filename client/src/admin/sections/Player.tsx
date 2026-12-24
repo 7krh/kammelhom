@@ -9,6 +9,7 @@ import {
 } from '../ui';
 import { href } from '../route';
 import { PlayerMore } from './PlayerMore';
+import { PlayerNetworks } from './Signs';
 import { ReadyReplies } from './ReadyReplies';
 import { pastList } from '../gameList';
 import { LogLines, nameIn } from './History';
@@ -348,6 +349,7 @@ const Player: React.FC<{ id?: string }> = ({ id = '' }) => {
               ))}
             </div>
             {tab === 'about' && <PlayerMore player={player} mayAct={Boolean(mayAct)} onChanged={again} />}
+            {tab === 'about' && can('networks') && <PlayerNetworks id={player.id} />}
             {tab === 'games' && (
               <>
                 {can('pastGames') && (

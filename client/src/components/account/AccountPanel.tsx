@@ -1,5 +1,6 @@
-import React, { useRef, useState } from 'react';
-import { Download, FlaskConical, LogOut, ShieldCheck, Trash2 } from 'lucide-react';
+import React, { Suspense, useRef, useState } from 'react';
+import { lazy } from '../../lazy';
+import { Download, FlaskConical, History, LogOut, ShieldCheck, Trash2 } from 'lucide-react';
 import type { Me, SignInMethod } from '@kammelhom/engine';
 import { api } from '../../online/api';
 import { openOutsideDiscord } from '../../discord/sdk';
@@ -72,11 +73,14 @@ const AdminLink: React.FC<{ url: string; inDiscord: boolean }> = ({ url, inDisco
   );
 };
 
+const MyGames = lazy(() => import('../replay/MyGames'));
+
 /** The player's own account: name, ways to sign in, data. */
 const AccountPanel: React.FC<AccountPanelProps> = ({ me, inDiscord, onChanged }) => {
   const [name, setName] = useState(me.name);
   const [question, setQuestion] = useState<Question | null>(null);
   const [changing, setChanging] = useState(false);
+  const [looking, setLooking] = useState(false);
   const naming = useAction();
   const other = useAction();
   const dev = useAction();
@@ -240,6 +244,10 @@ const AccountPanel: React.FC<AccountPanelProps> = ({ me, inDiscord, onChanged })
 
       <section>
         <h3 className={`${LABEL} mb-1`}>{t('بياناتك')}</h3>
+        <button type="button" data-testid="account-games" onClick={() => setLooking(true)} className={row}>
+          <History className="w-5 h-5" />
+          {t('شف صكاتي')}
+        </button>
         <button type="button" data-testid="account-download" disabled={other.busy} onClick={() => void download()} className={row}>
           <Download className="w-5 h-5" />
           {t('نزّل بياناتي')}
@@ -269,6 +277,7 @@ const AccountPanel: React.FC<AccountPanelProps> = ({ me, inDiscord, onChanged })
         <Problem error={other.error} />
       </section>
 
+      {looking && <Suspense fallback={null}><MyGames onClose={() => setLooking(false)} /></Suspense>}
       {changing && (
         <ChangePassword
           username={me.methods.find((m) => m.method === 'password')?.label ?? ''}

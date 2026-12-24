@@ -60,6 +60,7 @@ import {
 } from './seats.js';
 import { SharedTables } from './sharedTables.js';
 import { FinishedGames } from '../games/finished.js';
+import { noteRound } from '../games/replays.js';
 import { answerStaff, kindOf, noteProgress, type StaffQuestion } from './staffActions.js';
 import { createTable } from './table.js';
 import { RoomTurns, type RoomOutput } from './turns.js';
@@ -927,6 +928,7 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
 
   private sendToRoom(ctx: RoomContext, withState: boolean): void {
     noteProgress(ctx);
+    noteRound(ctx);
     if (this.rooms.get(ctx.state.roomId) === ctx) {
       this.tables.changed(ctx);
       this.turns.keepMoving(ctx);

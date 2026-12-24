@@ -1,4 +1,4 @@
-import type { Contest, MatchState, Seat, TrickPlay } from '@kammelhom/engine';
+import type { Contest, MatchState, ReplayRound, Seat, TrickPlay } from '@kammelhom/engine';
 import type { MatchShuffle } from '../fair/shuffle.js';
 import type { TokenBucket } from '../net/rateLimit.js';
 import type { Tally } from '../ranked/points.js';
@@ -100,6 +100,8 @@ export interface RoomContext {
   /** What the match counts for. Null at friendly tables. */
   contest: Contest | null;
   contestRecorded: boolean;
+  /** The rounds that ended, card by card. */
+  replay: ReplayRound[];
   /** Who played when the match started. Set for contests only. */
   starters: Partial<Record<Seat, string>>;
   /** Ranked only: how the cards of each person were. */

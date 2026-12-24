@@ -1,5 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import {
+  DUELS_MANY,
+  DUELS_ONE_SIDED,
   partnerOf,
   rankAt,
   teamOf,
@@ -86,7 +88,13 @@ interface PairItem extends Item {
   winsTogether: number;
   /** Seconds between their queue joins, for the last matches. */
   joinGaps: number[];
+  /** Matches against each other, and how many the first of the two ids won. */
+  duels?: { games: number; firstWon: number };
 }
+/** Pairs whose matches against each other look arranged, by season. */
+const oddPairs = (seasonId: number) => `ODD_PAIRS#${seasonId}`;
+const isOdd = ({ games, firstWon }: { games: number; firstWon: number }) =>
+  games >= DUELS_MANY && Math.max(firstWon, games - firstWon) / games >= DUELS_ONE_SIDED;
 
 /** What follows a player from match to match. */
 /** How a match ended. Without a winner it is void, and only those who left lose. */
@@ -334,8 +342,16 @@ export class Matches {
         const before = await this.db.get<PairItem>(key);
         const together = teamOf(a) === teamOf(b);
         const gap = inSeconds(Math.abs(match.players[a].joinedAt - match.players[b].joinedAt));
+        const duels = { ...(before?.duels ?? { games: 0, firstWon: 0 }) };
+        if (!together) {
+          const firstSeat = match.players[a].userId === low ? a : b;
+          duels.games++;
+          if (teamOf(firstSeat) === winner) duels.firstWon++;
+        }
         const item: PairItem = {
           ...key,
+          ...(isOdd(duels) && { gpk: oddPairs(match.seasonId), gsk: `${low}#${high}` }),
+          duels,
           partners: (before?.partners ?? 0) + (together ? 1 : 0),
           opponents: (before?.opponents ?? 0) + (together ? 0 : 1),
           winsTogether: (before?.winsTogether ?? 0) + (together && teamOf(a) === winner ? 1 : 0),
@@ -344,6 +360,27 @@ export class Matches {
         return { put: item, expect: expecting(before) };
       })
     );
+  }
+
+  /** Only the running season. */
+  async oddPairs(): Promise<{ id: string; winner: string; loser: string; games: number; wins: number }[]> {
+    const season = await this.seasons.current();
+    if (!season) return [];
+    const { items } = await this.db.queryIndex<PairItem>(oddPairs(season.id), { limit: 30 });
+    return items.map(({ gsk, duels }) => {
+      const [first, second] = gsk!.split('#');
+      const { games, firstWon } = duels!;
+      const isFirst = firstWon * 2 > games;
+      return { id: gsk!, winner: isFirst ? first : second, loser: isFirst ? second : first, games, wins: isFirst ? firstWon : games - firstWon };
+    });
+  }
+
+  /** Somebody looked at them and it was fine: counts from zero again. */
+  async clearPair(id: string): Promise<boolean> {
+    const season = await this.seasons.current();
+    const key: Key = { pk: `PAIR#${id}`, sk: String(season?.id) };
+    const cleared = await update<PairItem>(this.db, key, (p) => p && { ...p, gpk: undefined, gsk: undefined, duels: { games: 0, firstWon: 0 } });
+    return cleared !== null;
   }
 
   // --- Changes by staff ---

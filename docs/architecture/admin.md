@@ -48,6 +48,19 @@ a friend. Nobody ends or empties a match that counts and that they play in. Priv
 `server/src/games/finished.ts` saves every match between people for 90 days: `GAME#<id>` with its rounds, listed by day in
 the index, and one `PLAYED_BY#<user>` line per person. They hold ids only. Matches from before 2026-12-24 are not there.
 
+**Replays:** `replayOf` in the engine writes each round down as it ends (two letters per card), and the table carries them
+along, also to another server. When the match is over they are saved beside it as `GAME#<id>` / `REPLAY`, about 2 KB. The
+four players find theirs under `GET /me/games`, without anybody's account id. Matches from before this have no cards.
+
+## Signs, never proof
+
+Nothing happens by itself because of these.
+
+- **Networks** (`net/networks.ts`, owner only): the country CloudFront tells us, and a keyed code of the address. The
+  address is never kept, and the rest goes after 30 days. Players of the Activity come through Discord, so they have none.
+- **Odd pairs:** two people who met at least 8 times against each other in a season, and one won 90% or more. They show
+  above the reports until somebody says it is fine, which starts their count again.
+
 ## Settings, plans and posts
 
 They live in one item, `SITE`, and every server keeps a copy. A change reaches the others at once, and at the latest
