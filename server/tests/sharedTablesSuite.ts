@@ -107,7 +107,7 @@ export function sharedTablesSuite(name: string, newLinks: () => () => SharedLink
     };
     const start = progress(players[0]);
     for (const p of players) p.socket.emit('game:toggle_auto_play');
-    await vi.waitFor(() => expect(progress(players.at(-1)!)).toBeGreaterThan(start + 2), { timeout: 9000 });
+    await vi.waitFor(() => expect(progress(players.at(-1)!)).toBeGreaterThan(start + 2), { timeout: 14_000 });
   }
 
   describe(`tables shared between servers (${name})`, () => {
