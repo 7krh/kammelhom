@@ -3,6 +3,7 @@ import { Card, SUIT_NAMES_AR } from '@kammelhom/engine';
 import { DEFAULT_CARD_BACK } from './cardAssets';
 import { PlayingCardFace } from './PlayingCardFace';
 import { t } from '../../i18n';
+import { isStill } from '../../animations/cardMotion';
 
 export interface PlayingCardProps {
   card?: Card;
@@ -57,7 +58,7 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
   const resolvedFront = frontImage;
 
   // 3D only while turning over: a card at rest in a 3D layer is drawn soft.
-  const [turning, setTurning] = useState(flipOnEnter && !faceDown);
+  const [turning, setTurning] = useState(flipOnEnter && !faceDown && !isStill());
   const flat = !faceDown && !turning;
 
   const altText = faceDown

@@ -356,6 +356,17 @@ export function pointsLost(round: RoundState, seat: Seat, legalCards: Card[], ca
   return Math.min(12, (best - tried.find((o) => o.card.id === cardId)!.sum) / worlds);
 }
 
+/**
+ * The card that does better on average than the one that was played, and by how many points. Judged from what the
+ * player could see: `round` must not show cards that were hidden from them. Null when there was no choice.
+ */
+export function betterCard(round: RoundState, seat: Seat, legalCards: Card[], cardId: string, worlds: number, rng: Rng): { card: Card; by: number } | null {
+  if (legalCards.length < 2 || !legalCards.some((c) => c.id === cardId)) return null;
+  const tried = tryCards(round, seat, legalCards, worlds, rng);
+  const best = tried.reduce((a, b) => (b.sum > a.sum ? b : a));
+  return { card: best.card, by: (best.sum - tried.find((o) => o.card.id === cardId)!.sum) / worlds };
+}
+
 /** What buying brings the buyer's team on average, in points, seen from `seat` holding five cards. */
 export function contractValue(
   round: RoundState, seat: Seat, buyer: Seat, mode: GameMode, trumpSuit: Suit | null, worlds: number, rng: Rng,

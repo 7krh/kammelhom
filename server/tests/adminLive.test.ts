@@ -1,5 +1,5 @@
 import type { AddressInfo } from 'node:net';
-import { FOREVER, PLAY_MODES, type AdminHealth, type LiveGame, type SiteNotice, type SiteState, type StaffRole } from '@kammelhom/engine';
+import { FOREVER, PLAY_MODES, statesOf, type AdminHealth, type LiveGame, type SiteNotice, type SiteState, type StaffRole } from '@kammelhom/engine';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ErrorLog } from '../src/admin/errorLog.js';
 import { createKammelhomServer } from '../src/app.js';
@@ -354,7 +354,12 @@ it('saves a friendly game that everybody left, once, and none against computers 
   expect(replay).toMatchObject([{ n: 1, tricks: [], hands: [expect.stringMatching(/^(..){5}$/), expect.any(String), expect.any(String), expect.any(String)] }]);
   expect(await mine(solo.session)).toEqual({ ok: true, games: [] });
   expect(await mine(solo.session, `/${game.id}`)).toMatchObject({ code: 'NOT_FOUND' });
-  expect(await owner('GET', `/past-games/${game.id}/replay`)).toEqual({ ok: true, replay });
+  const seen = await owner('GET', `/past-games/${game.id}/replay`);
+  expect(seen).toMatchObject({ ok: true, replay });
+  expect(seen.cast).toEqual([{ name: 'name-of-host' }, { name: 'name-of-guest' }]);
+  const states = statesOf(seen.film[0]);
+  expect(states[0].state).toMatchObject({ phase: 'bidding_r1', players: { 0: { id: 'p0', name: '' }, 1: { id: 'p1' }, 2: { id: 'c2', isBot: true } } });
+  expect(JSON.stringify(seen)).not.toMatch(/"(host|guest)"/);
   expect(await (await staff('moderator'))('GET', `/past-games/${game.id}/replay`)).toMatchObject({ code: 'NOT_ALLOWED' });
 
   // Only the owner sees who shares a network

@@ -1,3 +1,4 @@
+import { gzipSync } from 'node:zlib';
 import type { IncomingHttpHeaders } from 'node:http';
 import type { CookieOptions, Request, RequestHandler, Response } from 'express';
 import type { OnlineError, OnlineFailure } from '@kammelhom/engine';
@@ -97,3 +98,11 @@ export const findSession = (sessions: Sessions): RequestHandler =>
     if (session) sessionsOfRequests.set(req, session);
     next();
   });
+
+/** Nothing in front of the servers packs answers, so a long one does it here. */
+export function sendLarge(req: Request, res: Response, answer: object): void {
+  if (!req.acceptsEncodings('gzip')) return void res.json(answer);
+  res.setHeader('Content-Encoding', 'gzip');
+  res.setHeader('Vary', 'Accept-Encoding');
+  res.type('json').send(gzipSync(JSON.stringify(answer)));
+}

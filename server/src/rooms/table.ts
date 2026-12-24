@@ -1,5 +1,6 @@
 import type { Contest } from '@kammelhom/engine';
 import { MatchShuffle } from '../fair/shuffle.js';
+import { newFilm } from '../games/film.js';
 import { TokenBucket } from '../net/rateLimit.js';
 import { keepHost, SEATS } from './seats.js';
 import type { RoomContext } from './types.js';
@@ -23,6 +24,7 @@ export function createTable(start: TableStart): RoomContext {
     contest: start.contest ?? null,
     contestRecorded: false,
     replay: [],
+    film: newFilm(),
     starters: {},
     judged: {},
     away: {},
@@ -76,6 +78,7 @@ const freeze = (ctx: RoomContext) => ({
     statsRecorded: ctx.statsRecorded,
     contestRecorded: ctx.contestRecorded,
     replay: ctx.replay,
+    film: ctx.film,
     starters: ctx.starters,
     judged: ctx.judged,
     away: ctx.away,

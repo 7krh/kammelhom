@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { Suspense, useState } from 'react';
 import type { MyGame, MyGameDetail, Seat } from '@kammelhom/engine';
 import { useApi, usePages } from '../../online/api';
 import { dayAndTime, playerName } from '../../online/text';
 import { t } from '../../i18n';
+import { lazy } from '../../lazy';
 import { Empty, Failed, Loading } from '../lobby/OnlineParts';
 import { LobbyDialog } from '../lobby/LobbyParts';
 import { Replay } from './Replay';
@@ -11,10 +12,13 @@ const KINDS: Record<MyGame['kind'], string> = { quick: 'لعب سريع', ranked
 const rowsOf = (page: { games: MyGame[] }) => page.games;
 const isMine = (g: MyGame) => (g.winner === 'us' ? 0 : 1) === g.seat % 2;
 
-const One: React.FC<{ id: string }> = ({ id }) => {
+const ReplayTable = lazy(() => import('./ReplayTable'));
+
+const One: React.FC<{ id: string; onClose: () => void }> = ({ id, onClose }) => {
   const { data, error, reload } = useApi<MyGameDetail>(`/me/games/${encodeURIComponent(id)}`);
   if (!data) return error ? <Failed error={error} onRetry={() => void reload()} /> : <Loading />;
   if (!data.replay?.length) return <Empty>{t('هذي الصكة ما انحفظت أوراقها')}</Empty>;
+  if (data.film) return <Suspense fallback={<Loading />}><ReplayTable saved={{ ...data, film: data.film }} seat={data.seat} onClose={onClose} /></Suspense>;
   // Whoever left first sat there first
   const names = Object.fromEntries([...data.people].sort((a, b) => Number(!a.left) - Number(!b.left)).map((p) => [p.seat, playerName(p.name)]));
   return <Replay rounds={data.replay} names={names as Partial<Record<Seat, string>>} below={data.seat} />;
@@ -61,7 +65,7 @@ const MyGames: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           <button type="button" data-testid="my-games-back" onClick={() => setOpen(null)} className="lobby-quiet self-start h-11 px-3 rounded-xl text-sm font-bold cursor-pointer">
             {t('كل صكاتي')}
           </button>
-          <One id={open} />
+          <One id={open} onClose={() => setOpen(null)} />
         </div>
       )}
     </LobbyDialog>

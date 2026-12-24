@@ -48,7 +48,8 @@ export function replayOf({ round, history }: MatchState): ReplayRound | null {
   if (!round || round.hands[0].length + round.initialHands[0].length === 0) return null;
   const { summary, floorCard, qaydResult } = round;
   const tricks: ReplayRound['tricks'] = round.completedTricks.map((t) => ({
-    lead: t.leadSeat,
+    // Sawa puts the rest down in the order of the seats, whoever called it
+    lead: t.plays[0].seat,
     cards: packCards(t.plays.map((p) => p.card)),
     won: t.winnerSeat,
   }));

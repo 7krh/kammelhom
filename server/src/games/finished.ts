@@ -1,8 +1,9 @@
-import type { FinishedRound, MatchKind, ReplayRound, Seat, Team } from '@kammelhom/engine';
+import type { FinishedRound, MatchKind, ReplayRound, SavedReplay, Seat, Team } from '@kammelhom/engine';
 import { kindOf } from '../rooms/staffActions.js';
 import { SEATS } from '../rooms/seats.js';
 import type { RoomContext } from '../rooms/types.js';
 import { dayName } from '../store/stats.js';
+import { finishedFilm, record, unpack } from './film.js';
 import { roundsOf } from './replays.js';
 import { inSeconds, type Db, type Item, type Page, type Write } from '../store/db.js';
 
@@ -29,7 +30,8 @@ export type GameItem = RowItem & { target: number; rounds: FinishedRound[]; tabl
 
 const gameKey = (id: string) => ({ pk: `GAME#${id}`, sk: 'GAME' });
 const replayKey = (id: string) => ({ pk: `GAME#${id}`, sk: 'REPLAY' });
-type ReplayItem = Item & { rounds: ReplayRound[] };
+/** `film` is missing for matches from before it was recorded. */
+type ReplayItem = Item & { rounds: ReplayRound[]; film?: { people: string[]; deals: string[] } };
 const playedBy = (userId: string) => `PLAYED_BY#${userId}`;
 const dayOf = (day: string) => `GAMES#${day}`;
 
@@ -89,13 +91,29 @@ export class FinishedGames {
 
   constructor(private db: Db) {}
 
+  /** Call it whenever something is sent to the table. Never throws: a match must go on without it. */
+  film(ctx: RoomContext): void {
+    // Nobody can look at a game against computers later
+    if (kindOf(ctx) === 'bots' && ctx.leftSeats.size === 0) return;
+    const id = recordId(ctx);
+    if (this.saved.get(ctx) === id) return;
+    try {
+      record(ctx, id);
+    } catch (err) {
+      console.error('[games] step not recorded:', (err as Error).message);
+    }
+  }
+
   /** Never throws and never waits: a result must not depend on it. Doing it twice changes nothing. */
   record(ctx: RoomContext): void {
     const id = recordId(ctx);
     if (this.saved.get(ctx) === id) return;
+    this.film(ctx);
     this.saved.set(ctx, id);
     const game = gameOf(ctx);
-    if (game) void this.save(game, { ...replayKey(id), ttl: game.ttl, rounds: structuredClone(roundsOf(ctx)) });
+    if (!game) return;
+    const film = finishedFilm(ctx.film);
+    void this.save(game, { ...replayKey(id), ttl: game.ttl, rounds: structuredClone(roundsOf(ctx)), ...(film && { film }) });
   }
 
   private async save(game: GameItem, replay: ReplayItem, tries = 0): Promise<void> {
@@ -116,9 +134,14 @@ export class FinishedGames {
     return this.db.get<GameItem>(gameKey(id));
   }
 
-  /** Null for games from before it was kept. */
-  async replay(id: string): Promise<ReplayRound[] | null> {
-    return (await this.db.get<ReplayItem>(replayKey(id)))?.rounds ?? null;
+  /** `nameOf` looks up the name and picture of an account. */
+  async replay(id: string, nameOf: (id: string) => Promise<SavedReplay['cast'][number]>): Promise<SavedReplay> {
+    const saved = await this.db.get<ReplayItem>(replayKey(id));
+    return {
+      replay: saved?.rounds ?? null,
+      film: saved?.film ? unpack(saved.film.deals) : null,
+      cast: await Promise.all((saved?.film?.people ?? []).map(nameOf)),
+    };
   }
 
   /** Newest first. A page may be short: `next` goes on. */

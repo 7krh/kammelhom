@@ -18,6 +18,7 @@ import {
   firstDealDelayMs,
   getCardOrigin,
   restDealDelayMs,
+  isStill,
   measureThenMove,
   stageScaleOf,
 } from '../../animations/cardMotion';
@@ -163,8 +164,9 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
   getRelativePosition,
 }) => {
   const round = match.round;
-  const lastDealKeyRef = useRef<string>('');
-  const lastCompletionKeyRef = useRef<string>('');
+  const dealt = isStill() ? `${match.roomId}-${round?.dealNumber}` : '';
+  const lastDealKeyRef = useRef<string>(dealt);
+  const lastCompletionKeyRef = useRef<string>(match.phase === 'playing' ? dealt : '');
   const [dealWave, setDealWave] = useState<'idle' | 'first' | 'rest'>('idle');
   const [floorRevealed, setFloorRevealed] = useState<boolean>(true);
   /** The trick the viewer just took: it leaves the table at once, not when the server answers. */

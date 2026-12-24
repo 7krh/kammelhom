@@ -52,6 +52,11 @@ the index, and one `PLAYED_BY#<user>` line per person. They hold ids only. Match
 along, also to another server. When the match is over they are saved beside it as `GAME#<id>` / `REPLAY`, about 2 KB. The
 four players find theirs under `GET /me/games`, without anybody's account id. Matches from before this have no cards.
 
+`server/src/games/film.ts` also records the table itself: every state sent to the room, as differences, with the time and
+without names, 5 to 20 KB packed. `ReplayTable.tsx` plays that on the real `GameTable`, from any seat. Longer than 300 KB
+packed, or older than 2026-12-25, and only the simple list of cards is shown. "A better card" (`hints.ts`) is worked out
+in the browser from what that player could see, never from the other hands.
+
 ## Signs, never proof
 
 Nothing happens by itself because of these.

@@ -1,3 +1,4 @@
+import type { FilmDeal } from './film.js';
 import type { ReplayRound } from './replay.js';
 import type { BotLevel, MatchSettings, Seat, Team } from './types.js';
 
@@ -101,8 +102,10 @@ export interface MyGame {
 }
 /** GET /me/games?after= */
 export interface MyGames { games: MyGame[]; next?: string }
-/** GET /me/games/:id. `replay` is null for games from before it was kept. */
-export interface MyGameDetail extends MyGame { replay: ReplayRound[] | null }
+/** A finished game to watch. Both are null for games from before they were kept. `cast`: `p0` of the film, then `p1`. */
+export interface SavedReplay { replay: ReplayRound[] | null; film: FilmDeal[] | null; cast: { name: string; avatarUrl?: string }[] }
+/** GET /me/games/:id */
+export interface MyGameDetail extends MyGame, SavedReplay {}
 
 // --- Ranked ---
 

@@ -142,6 +142,7 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
           ) : (
             <button
               type="button"
+              data-testid="match-over-rematch"
               onClick={onRematch}
               className="btn-go w-full py-5 rounded-3xl font-bold text-[36px] cursor-pointer"
             >

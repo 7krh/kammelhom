@@ -53,6 +53,7 @@ import { WaitingRoom } from './WaitingRoom';
 import { useSocial } from '../social/useSocial';
 import { WonPiles, tricksWon } from './WonPiles';
 import { t } from '../../i18n';
+import { isStill } from '../../animations/cardMotion';
 
 const ReportDialog = lazy(() => import('../report/ReportDialog'));
 
@@ -100,6 +101,10 @@ interface GameTableProps {
   /** Null until the match has been counted. */
   rankedResult?: RankedResult | null;
   onReportPlayer?: (seat: Seat, reason: PlayerReportReason) => Promise<{ ok: true } | OnlineFailure>;
+  /** In a replay: every hand lies open. */
+  openHands?: Record<Seat, Card[]>;
+  /** In a replay: a tap on a player goes to their place. */
+  onSeat?: (seat: Seat) => void;
 }
 
 export const GameTable: React.FC<GameTableProps> = ({
@@ -134,6 +139,8 @@ export const GameTable: React.FC<GameTableProps> = ({
   onNotify,
   rankedResult = null,
   onReportPlayer,
+  openHands,
+  onSeat,
 }) => {
   const [showScoreboard, setShowScoreboard] = useState(false);
   const [showChatDrawer, setShowChatDrawer] = useState(false);
@@ -148,7 +155,7 @@ export const GameTable: React.FC<GameTableProps> = ({
     () => createEmptyProjectCounts()
   );
   const [thrownCard, setThrownCard] = useState<Card | null>(null);
-  const shownVsMatchRef = useRef<string>('');
+  const shownVsMatchRef = useRef<string>(isStill() ? match.roomId : '');
 
   // Show the VS entrance once per match start
   useEffect(() => {
@@ -417,6 +424,8 @@ export const GameTable: React.FC<GameTableProps> = ({
                     tentativeSuit={tentativeSuit}
                     doubleLevel={round?.doubleLevel ?? 1}
                     cardCount={cardsHeld(seatTop)}
+                    openCards={openHands && cardsHeld(seatTop) > 0 ? openHands[seatTop] : undefined}
+                    onPress={onSeat && (() => onSeat(seatTop))}
                     callout={latestCalloutBySeat[seatTop]}
                     said={said[seatTop]}
                     wonTrick={trickWinner === seatTop}
@@ -447,6 +456,8 @@ export const GameTable: React.FC<GameTableProps> = ({
                     tentativeSuit={tentativeSuit}
                     doubleLevel={round?.doubleLevel ?? 1}
                     cardCount={cardsHeld(seatLeft)}
+                    openCards={openHands && cardsHeld(seatLeft) > 0 ? openHands[seatLeft] : undefined}
+                    onPress={onSeat && (() => onSeat(seatLeft))}
                     callout={latestCalloutBySeat[seatLeft]}
                     said={said[seatLeft]}
                     wonTrick={trickWinner === seatLeft}
@@ -477,6 +488,8 @@ export const GameTable: React.FC<GameTableProps> = ({
                     tentativeSuit={tentativeSuit}
                     doubleLevel={round?.doubleLevel ?? 1}
                     cardCount={cardsHeld(seatRight)}
+                    openCards={openHands && cardsHeld(seatRight) > 0 ? openHands[seatRight] : undefined}
+                    onPress={onSeat && (() => onSeat(seatRight))}
                     callout={latestCalloutBySeat[seatRight]}
                     said={said[seatRight]}
                     wonTrick={trickWinner === seatRight}

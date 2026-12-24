@@ -1,5 +1,5 @@
 import React, { Suspense, useState } from 'react';
-import { SUIT_SYMBOLS, type FinishedGameDetail, type FinishedRound, type GameReplay, type Seat, type RoundOutcome } from '@kammelhom/engine';
+import { SUIT_SYMBOLS, type FinishedGameDetail, type FinishedRound, type SavedReplay, type Seat, type RoundOutcome } from '@kammelhom/engine';
 import { api, useApi } from '../../online/api';
 import { count, dayAndTime, playerName, span } from '../../online/text';
 import { t } from '../../i18n';
@@ -31,10 +31,13 @@ const contractOf = ({ mode, trump, double, outcome }: FinishedRound): string =>
 
 const Replay = lazy(() => import('../../components/replay/Replay').then((m) => ({ default: m.Replay })));
 
-const Watched: React.FC<{ game: FinishedGameDetail }> = ({ game }) => {
-  const { data, error, reload } = useApi<GameReplay>(`/admin/past-games/${encodeURIComponent(game.id)}/replay`);
+const ReplayTable = lazy(() => import('../../components/replay/ReplayTable'));
+
+const Watched: React.FC<{ game: FinishedGameDetail; onClose: () => void }> = ({ game, onClose }) => {
+  const { data, error, reload } = useApi<SavedReplay>(`/admin/past-games/${encodeURIComponent(game.id)}/replay`);
   if (!data) return error ? <Failed error={error} onRetry={() => void reload()} /> : <Loading rows={2} />;
   if (!data.replay?.length) return <p className={QUIET}>{t('هذي الصكة ما انحفظت أوراقها')}</p>;
+  if (data.film) return <Suspense fallback={<Loading rows={2} />}><ReplayTable saved={{ ...data, film: data.film }} onClose={onClose} /></Suspense>;
   // Whoever left first sat there first
   const names = Object.fromEntries([...game.people].sort((a, b) => Number(!a.left) - Number(!b.left)).map((p) => [p.seat, playerName(p.name)]));
   return <Suspense fallback={<Loading rows={2} />}><Replay rounds={data.replay} names={names as Partial<Record<Seat, string>>} /></Suspense>;
@@ -119,7 +122,7 @@ const PastGame: React.FC<{ id: string }> = ({ id }) => {
           </div>
           <div className="flex flex-col gap-4 min-w-0">
           <Card title={t('شف الصكة')} testId="admin-replay">
-            {watching ? <Watched game={game} /> : <Button kind="main" data-testid="admin-open-replay" onClick={() => setWatching(true)}>{t('اعرض الأوراق')}</Button>}
+            {watching ? <Watched game={game} onClose={() => setWatching(false)} /> : <Button kind="main" data-testid="admin-open-replay" onClick={() => setWatching(true)}>{t('اعرض الأوراق')}</Button>}
           </Card>
           <Card title={t('الجولات')}>
             {game.rounds.length === 0 ? (

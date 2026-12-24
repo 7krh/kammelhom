@@ -31,6 +31,11 @@ export function stageScaleOf(el: Element): number {
   return stage.getBoundingClientRect().width / stage.offsetWidth || 1;
 }
 
+let still = false;
+/** While a table appears in the middle of a match, its cards lie where they are instead of flying there. */
+export const holdStill = (on: boolean): void => void (still = on);
+export const isStill = (): boolean => still;
+
 let waiting: { read: () => () => void; cancelled: boolean }[] = [];
 
 /**
@@ -38,6 +43,7 @@ let waiting: { read: () => () => void; cancelled: boolean }[] = [];
  * move make the browser lay the whole table out again for every card. Returns how to call it off.
  */
 export function measureThenMove(read: () => () => void): () => void {
+  if (still) return () => {};
   if (waiting.length === 0) {
     queueMicrotask(() => {
       const jobs = waiting.filter((job) => !job.cancelled);

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Bot, User } from 'lucide-react';
 import {
   Callout,
+  Card,
   DoubleLevel,
   GameMode,
   SUIT_SYMBOLS,
@@ -35,6 +36,9 @@ interface SeatBadgeProps {
   said?: SaidNow;
   /** The trick on the table is theirs. */
   wonTrick?: boolean;
+  /** Their hand for everybody to see, instead of card backs. */
+  openCards?: Card[];
+  onPress?: () => void;
 }
 
 /** How long it says who just sat down. */
@@ -63,6 +67,8 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
   callout,
   said,
   wonTrick = false,
+  openCards,
+  onPress,
 }) => {
   const visibleBacks = Math.min(cardCount, 8);
   const displaySuit = trumpSuit ?? (isTentativeHokm ? tentativeSuit : null);
@@ -84,7 +90,15 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
   return (
     <div className="relative select-none" style={{ width: SEAT_WIDTH, height: SEAT_HEIGHT }}>
       {/* Fanned Original Kammelhom Card Backs peeking behind nameplate */}
-      {visibleBacks > 0 && (
+      {openCards && (
+        <div data-testid="open-hand" className="seat-open-hand" data-place={position} dir="ltr">
+          {openCards.map((c) => (
+            <span key={c.id} data-red={c.suit === 'hearts' || c.suit === 'diamonds' || undefined}>{c.rank}{SUIT_SYMBOLS[c.suit]}</span>
+          ))}
+        </div>
+      )}
+      {onPress && <button type="button" aria-label={t('شف من مكان {0}', nameOf(player))} onClick={onPress} className="absolute inset-0 z-50 cursor-pointer" />}
+      {!openCards && visibleBacks > 0 && (
         <div className="absolute left-1/2 top-1 pointer-events-none">
           {Array.from({ length: visibleBacks }).map((_, i) => {
             const mid = (visibleBacks - 1) / 2;

@@ -1,6 +1,6 @@
 import { Router } from 'express';
-import { staffCan, type AdminPerson, type GameReplay, type FinishedGame, type FinishedGameDetail, type FinishedGames as Found, type MatchKind } from '@kammelhom/engine';
-import { fail, handle } from '../auth/http.js';
+import { staffCan, type AdminPerson, type SavedReplay, type FinishedGame, type FinishedGameDetail, type FinishedGames as Found, type MatchKind } from '@kammelhom/engine';
+import { fail, handle, sendLarge } from '../auth/http.js';
 import type { FinishedGames, GameItem } from '../games/finished.js';
 import type { Matches } from '../ranked/matches.js';
 import type { Accounts, Profile } from '../store/accounts.js';
@@ -88,7 +88,11 @@ export function pastGameRoutes(accounts: Accounts, finished: FinishedGames, matc
   }));
 
   router.get('/past-games/:id/replay', handle(async (req, res) => {
-    res.json({ ok: true, replay: await finished.replay(String(req.params.id)) } satisfies GameReplay & { ok: true });
+    const face = async (id: string) => {
+      const { name, avatarUrl } = personOf(id, await accounts.get(id));
+      return { name, avatarUrl };
+    };
+    sendLarge(req, res, { ok: true, ...(await finished.replay(String(req.params.id), face)) } satisfies SavedReplay & { ok: true });
   }));
 
   router.post('/past-games/:id/undo', may('ranks'), handle(async (req, res) => {

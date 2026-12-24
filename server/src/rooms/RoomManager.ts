@@ -929,6 +929,7 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
   private sendToRoom(ctx: RoomContext, withState: boolean): void {
     noteProgress(ctx);
     noteRound(ctx);
+    this.games.film(ctx);
     if (this.rooms.get(ctx.state.roomId) === ctx) {
       this.tables.changed(ctx);
       this.turns.keepMoving(ctx);

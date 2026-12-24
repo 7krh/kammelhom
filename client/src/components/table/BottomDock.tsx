@@ -596,7 +596,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
         >
           <div className="flex items-center gap-2.5 min-w-0 land:max-w-full">
             {isSpectator && (
-              <span className="shrink-0 rounded-xl border-4 border-[var(--line)] bg-[#e3d0a6] px-3 text-[27px] font-bold text-[var(--night-700)]">
+              <span data-testid="spectator-tag" className="shrink-0 rounded-xl border-4 border-[var(--line)] bg-[#e3d0a6] px-3 text-[27px] font-bold text-[var(--night-700)]">
                 {t('مشاهد')}
               </span>
             )}
@@ -704,7 +704,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
           }
         >
           {isSpectator ? (
-            <div className="text-center text-[30px] font-bold text-[var(--night-ink)]">
+            <div data-testid="spectator-note" className="text-center text-[30px] font-bold text-[var(--night-ink)]">
               {t('أنت مشاهد')}
             </div>
           ) : isAfkReplaced ? (

@@ -1,5 +1,4 @@
 import type { DayNumbers, League, MatchKind, Me, NewSeason, OnlineError, PlayedMatch, PlayerReportReason, ProblemReport, Season, SignInMethod } from './online.js';
-import type { ReplayRound } from './replay.js';
 import type { ClientMatchView, DoubleLevel, GameMode, RoundOutcome, Seat, Suit, Team } from './types.js';
 
 /** What the admin page and the server say to each other, under /api/admin. Only with a staff sign-in. */
@@ -221,8 +220,7 @@ export interface FinishedGameDetail extends FinishedGame {
   reports: { id: string; at: number; about: AdminPerson; reason: PlayerReportReason; action?: ReportDecision['action'] }[];
 }
 
-/** GET /admin/past-games/:id/replay. Null for games from before it was kept. */
-export interface GameReplay { replay: ReplayRound[] | null }
+// GET /admin/past-games/:id/replay  SavedReplay
 
 // POST /admin/past-games/:id/undo  { ok }  with `ranks`, a ranked match of the running season
 

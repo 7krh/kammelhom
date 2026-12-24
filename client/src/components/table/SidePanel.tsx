@@ -67,6 +67,7 @@ const TopbarButton: React.FC<{
 
 /** Quick play tables have no code to share. */
 const isQuick = (roomId: string) => roomId.startsWith('QUICK-');
+const isReplay = (roomId: string) => roomId.startsWith('REPLAY-');
 
 const contestName = (contest: Contest) => (contest.kind === 'ranked' ? t('تنافسي') : contest.name);
 
@@ -192,7 +193,7 @@ export const TableTopbar: React.FC<TableTopbarProps> = ({
                   <bdi className="max-w-[75%] truncate">{contestName(contest)}</bdi>
                 ) : (
                   <span>
-                    {isQuick(match.roomId) ? t('لعب سريع') : <>{t('جلسة')} <bdi>{match.roomId}</bdi></>}
+                    {isReplay(match.roomId) ? t('إعادة الصكة') : isQuick(match.roomId) ? t('لعب سريع') : <>{t('جلسة')} <bdi>{match.roomId}</bdi></>}
                   </span>
                 )}
               </>

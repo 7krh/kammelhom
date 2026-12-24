@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import type { MyGame, MyGameDetail, MyGames } from '@kammelhom/engine';
 import { personOf } from '../admin/log.js';
-import { fail, handle, sessionOf } from '../auth/http.js';
+import { fail, handle, sendLarge, sessionOf } from '../auth/http.js';
 import { limitByAddress } from '../net/rateLimit.js';
 import type { Accounts } from '../store/accounts.js';
 import type { FinishedGames } from './finished.js';
@@ -14,14 +14,15 @@ export function createGamesRouter(games: FinishedGames, accounts: Accounts): Rou
   router.use('/me/games', limitByAddress());
 
   /** Names and pictures only: nobody gets the account id of another player. */
+  const faceOf = async (id: string) => {
+    const { name, avatarUrl } = personOf(id, await accounts.get(id));
+    return { name, avatarUrl };
+  };
   const view = async (g: Row, me: string): Promise<MyGame> => ({
     id: g.id,
     kind: g.kind,
     seat: g.people.find((p) => p.id === me)!.seat,
-    people: await Promise.all(g.people.map(async ({ id, seat, left }) => {
-      const { name, avatarUrl } = personOf(id, await accounts.get(id));
-      return { seat, name, avatarUrl, left };
-    })),
+    people: await Promise.all(g.people.map(async ({ id, seat, left }) => ({ seat, ...(await faceOf(id)), left }))),
     score: g.score,
     winner: g.winner,
     endedAt: g.endedAt,
@@ -41,7 +42,7 @@ export function createGamesRouter(games: FinishedGames, accounts: Accounts): Rou
     const id = String(req.params.id);
     const game = await games.get(id);
     if (!game?.people.some((p) => p.id === me)) return fail(res, 'NOT_FOUND');
-    res.json({ ok: true, ...(await view(game, me)), replay: await games.replay(id) } satisfies MyGameDetail & { ok: true });
+    sendLarge(req, res, { ok: true, ...(await view(game, me)), ...(await games.replay(id, faceOf)) } satisfies MyGameDetail & { ok: true });
   }));
 
   return router;
