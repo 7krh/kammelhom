@@ -27,12 +27,11 @@ export const REFERENCE_STAGES: Record<LayoutMode, { width: number; height: numbe
 const LANDSCAPE_BELOW = 500;
 
 /**
- * Discord and small laptops leave a computer's window short. There the stage gives up empty space, so
- * everything on it can be bigger: down to this height, for windows between these two.
+ * Discord and small laptops leave a computer's window short. There the stage gives up empty space, so that
+ * cards and buttons stay as big as in a browser on a full screen: this scale, down to this stage height.
  */
-const TABLET_MIN_HEIGHT = 1100;
-const SHORT_WINDOW = 740;
-const TALL_WINDOW = 800;
+const TABLET_MIN_HEIGHT = 990;
+const FULL_SCREEN_SCALE = 0.77;
 
 /**
  * Selects Phone Portrait, Desktop/Tablet or a phone held sideways from the container's
@@ -67,9 +66,10 @@ export function computeStageMetrics(width: number, height: number): StageDimensi
         )
       : mode === 'tablet'
         ? Math.round(
-            TABLET_MIN_HEIGHT +
-              (reference.height - TABLET_MIN_HEIGHT) *
-                Math.min(1, Math.max(0, (height - SHORT_WINDOW) / (TALL_WINDOW - SHORT_WINDOW)))
+            Math.min(
+              reference.height,
+              Math.max(TABLET_MIN_HEIGHT, height / Math.min(FULL_SCREEN_SCALE, width / designWidth))
+            )
           )
         : reference.height;
   const scale = Math.min(width / designWidth, height / designHeight);
@@ -145,7 +145,10 @@ export function handTop(region: StageRegion): number {
 /** Where a player's pile of won tricks lies: beside the seat, or in the gap above the viewer's hand. */
 export function pilePoint(region: StageRegion, position: Position): { x: number; y: number } {
   const { playgroundCenterX: cx, playgroundCenterY: cy, seatScale } = region;
-  if (position === 'bottom') return { x: cx, y: (cy + region.rugHeight / 2 + handTop(region)) / 2 };
+  if (position === 'bottom') {
+    const gap = (cy + region.rugHeight / 2 + handTop(region)) / 2;
+    return { x: cx, y: Math.min(gap, handTop(region) + 10 - region.pileH / 2) };
+  }
   if (position === 'top') return { x: cx, y: region.topSeatTop + (SEAT_HEIGHT + 44) * seatScale };
   const y = cy + 11 * seatScale;
   return position === 'left'
@@ -224,21 +227,21 @@ export function getStageRegion(stage: Pick<StageDimensions, 'mode' | 'designWidt
         rugWidth: 640,
         bottomPanelLeft: 170,
         bottomPanelWidth: 1080,
-        dockHeight: 202,
-        handOverlap: 90 + 26 * tight,
+        dockHeight: 202 - 20 * tight,
+        handOverlap: 90 + 46 * tight,
         seatScale: 0.74,
         handCardW: 206,
         handCardH: 306,
         handWidth: 1080,
-        topGap: 14 - 4 * tight,
-        bottomGap: 58 - 20 * tight,
+        topGap: 14 - 24 * tight,
+        bottomGap: 58 - 36 * tight,
       };
   const { topGap, bottomGap, ...sizes } = base;
   // Held sideways the hand stands beside the dock and runs off the bottom edge instead.
   const handTop = canvasH - (landscape ? 0 : base.dockHeight) - base.handCardH + base.handOverlap;
   // Spare height on tall phones is shared between the gaps above and below the seats.
   const spare = phone ? canvasH - PHONE_MIN_HEIGHT : 0;
-  const topSeatTop = base.topbarHeight + (landscape ? -54 : phone ? 6 + Math.round(spare * 0.1) : -10 - 34 * tight);
+  const topSeatTop = base.topbarHeight + (landscape ? -54 : phone ? 6 + Math.round(spare * 0.1) : -10 - 62 * tight);
   const topSeatBottom = topSeatTop + SEAT_HEIGHT * base.seatScale;
   const room = handTop - topSeatBottom;
   const rugHeight = Math.min(715, Math.floor(room - topGap - bottomGap));
