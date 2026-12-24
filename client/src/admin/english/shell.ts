@@ -190,4 +190,13 @@ addEnglish({
   'بدأ، ياخذ كم دقيقة': 'Started, it takes a few minutes',
   'توقف أي صكة فيه. الحسابات تبقى، والموقع الأصلي ما يتأثر.': 'Any match on it stops. Accounts stay, and the real site is not affected.',
   'يرجع بنفس الحسابات والنسخة اللي كانت فيه.': 'It comes back with the same accounts and version.',
+  'أي جلسات؟': 'Which games?',
+  'شغالة الحين': 'Running now',
+  'النوع': 'Kind',
+  'شاهد': 'Watch',
+  'اسم لاعب أو كود الجلسة': 'Player name or game code',
+  'الواقفة بس': 'Stuck only',
+  'ما لقينا جلسة بهذا البحث': 'No game matches this search',
+  'الكل': 'All',
+  'ما لقينا أحد بهذا الاسم': 'Nobody has this name',
 });

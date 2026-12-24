@@ -1,4 +1,5 @@
 import type { DayNumbers, MatchKind, Me, NewSeason, PlayedMatch, PlayerReportReason, Season, SignInMethod } from './online.js';
+import type { ClientMatchView, DoubleLevel, GameMode, RoundOutcome, Seat, Suit, Team } from './types.js';
 
 /** What the admin page and the server say to each other, under /api/admin. Only with a staff sign-in. */
 
@@ -9,18 +10,19 @@ export const STAFF_RANKS: readonly StaffRole[] = ['tester', 'moderator', 'admin'
 /**
  * `punish`: decide reports. `players`: find anybody and act on them. `log`: everybody's actions, not only one's own.
  * `tools`: test tools, which exist only on the dev site.
+ * `watch`: look at a running game as a spectator, unseen. `pastGames`: search finished ones.
  * `devSite`: turn the dev site on and off, from the real site.
  */
 export type StaffAction =
-  | 'overview' | 'health' | 'reports' | 'players' | 'games' | 'endGames' | 'seasons' | 'site' | 'log' | 'team' | 'tools' | 'devSite';
+  | 'overview' | 'health' | 'reports' | 'players' | 'games' | 'endGames' | 'seasons' | 'site' | 'log' | 'team' | 'tools' | 'devSite' | 'watch' | 'pastGames';
 
 const ADMIN: readonly StaffAction[] = [
-  'overview', 'health', 'reports', 'players', 'games', 'endGames', 'seasons', 'site', 'log', 'tools',
+  'overview', 'health', 'reports', 'players', 'games', 'endGames', 'seasons', 'site', 'log', 'tools', 'watch', 'pastGames',
 ];
 const ALLOWED: Record<StaffRole, readonly StaffAction[]> = {
   owner: [...ADMIN, 'team', 'devSite'],
   admin: ADMIN,
-  moderator: ['overview', 'reports', 'games'],
+  moderator: ['overview', 'reports', 'games', 'watch'],
   tester: ['overview', 'health', 'tools'],
 };
 export const staffCan = (role: StaffRole, action: StaffAction): boolean => ALLOWED[role].includes(action);
@@ -68,6 +70,8 @@ export interface AdminReport {
   table: MatchKind;
   /** The last chat lines of the reported player. */
   said: string[];
+  /** The finished game it is from, for those who may search them. It may still be running. */
+  game?: string;
   decision?: ReportDecision;
 }
 export interface ReportDecision { by: string; at: number; action: 'nothing' | 'ban' | 'mute' | 'rename'; until?: number; canUndo: boolean }
@@ -105,8 +109,9 @@ export interface AdminPlayer extends AdminPerson {
   pictureHidden?: boolean;
   rankedBannedUntil?: number;
   online?: boolean;
-  /** Sits at a table of this kind now. */
+  /** Sits at a table of this kind now, and its code. */
   playing?: MatchKind;
+  room?: string;
 }
 /** `until`: 0 lifts it, FOREVER never ends. POST /admin/players/:id  { player } */
 export type AdminAction =
@@ -126,7 +131,10 @@ export interface AdminMatches { matches: PlayedMatch[]; next?: string }
 // --- Live games ---
 
 export interface LiveGame {
+  /** The code of the table. Empty for moderators at private tables of friends, which are not theirs to enter. */
   id: string;
+  /** What it is called among the finished games, once it began. */
+  record?: string;
   kind: MatchKind;
   private: boolean;
   phase: 'waiting' | 'playing' | 'finished';
@@ -141,6 +149,47 @@ export interface LiveGame {
 }
 /** GET /admin/games. `silent`: servers that did not answer in time. */
 export interface AdminGames { games: LiveGame[]; silent: number }
+/**
+ * GET /admin/games/:id/watch  what a spectator sees, never a hidden card. Ask again for news: nobody at the table notices.
+ * NOT_ALLOWED: the reader plays in it, or it is a private table and the reader a moderator.
+ */
+export interface WatchedGame { match: ClientMatchView; meta: unknown; game: LiveGame }
+
+// --- Finished games, kept for 90 days ---
+
+/** Between at least two people. `winner` is null when nobody won. */
+export interface FinishedGame {
+  id: string;
+  kind: MatchKind;
+  private: boolean;
+  people: (AdminPerson & { seat: Seat; left?: boolean })[];
+  computers: number;
+  score: [us: number, them: number];
+  winner: Team | null;
+  startedAt: number;
+  endedAt: number;
+}
+/** GET /admin/past-games?player=&with=&day=&kind=&after=  `player` and `with` are account ids, `day` like 2026-12-24 */
+export interface FinishedGames { games: FinishedGame[]; next?: string }
+export interface FinishedRound {
+  mode: GameMode;
+  trump: Suit | null;
+  buyer: Seat;
+  double: DoubleLevel;
+  points: [us: number, them: number];
+  total: [us: number, them: number];
+  outcome: RoundOutcome;
+}
+/** GET /admin/past-games/:id  { game } */
+export interface FinishedGameDetail extends FinishedGame {
+  target: number;
+  rounds: FinishedRound[];
+  /** Ranked: points before and after, by account id. */
+  points?: Record<string, [before: number, after: number]>;
+  /** Only those the reader may judge. */
+  reports: { id: string; at: number; about: AdminPerson; reason: PlayerReportReason; action?: ReportDecision['action'] }[];
+}
+
 // POST /admin/games/:id/say { text }  { ok }  a line in the chat of the table
 // POST /admin/games/:id/end  { ok }  NOT_FOUND if no server runs it. Nobody wins
 
@@ -230,5 +279,7 @@ export interface AdminLogLine {
   /** A note, a reason, a message, the name of a season, or what was paused. */
   text?: string;
   role?: StaffRole | null;
+  /** The finished game it was about. */
+  game?: string;
 }
-export type LogAction = AdminAction['action'] | 'nothing' | 'undo' | 'role' | 'season' | 'message' | 'pause' | 'words' | 'say' | 'endGame' | 'tool' | 'devSite';
+export type LogAction = AdminAction['action'] | 'nothing' | 'undo' | 'role' | 'season' | 'message' | 'pause' | 'words' | 'say' | 'endGame' | 'tool' | 'devSite' | 'watch';

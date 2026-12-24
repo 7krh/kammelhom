@@ -32,6 +32,7 @@ import {
 import { rate, RATING_VERSION, winChance } from './rating.js';
 import { aboutPk, type AboutItem, type ReportItem } from './reported.js';
 import type { Seasons } from './seasons.js';
+import { newStanding, standingKey, type Standing } from './standing.js';
 
 export type Outcome = PlayedMatch['outcome'];
 
@@ -85,14 +86,6 @@ interface PairItem extends Item {
 }
 
 /** What follows a player from match to match. */
-interface Standing extends Item {
-  partners: string[];
-  /** When they left a match, for the last seven days. */
-  leaves: number[];
-  /** Set by hand after a review. */
-  bannedUntil: number;
-}
-
 /** How a match ended. Without a winner it is void, and only those who left lose. */
 export interface MatchEnd {
   winner: Team | null;
@@ -116,7 +109,6 @@ const ACTIVE = 'MATCHES#ACTIVE';
 const SEATS: Seat[] = [0, 1, 2, 3];
 const matchKey = (matchId: string): Key => ({ pk: `MATCH#${matchId}`, sk: 'MATCH' });
 const activeKey = (userId: string): Key => ({ pk: userPk(userId), sk: 'ACTIVE' });
-const standingKey = (userId: string): Key => ({ pk: userPk(userId), sk: 'RANKED' });
 const ratingKey = (userId: string, seasonId: number): Key => ({
   pk: userPk(userId),
   sk: `RATING#${String(seasonId).padStart(4, '0')}`,
@@ -125,13 +117,6 @@ const boardOf = (seasonId: number) => `LADDER#${seasonId}`;
 /** Sort keys are text: same length and never negative, so 950 comes before 1000. */
 const sortable = (n: number) => String(n + 1_000_000).padStart(8, '0');
 const expecting = (item: Item | null): 'new' | number => item?.v ?? 'new';
-
-const newStanding = (userId: string): Standing => ({
-  ...standingKey(userId),
-  partners: [],
-  leaves: [],
-  bannedUntil: 0,
-});
 
 /** Ordered by time, so a player's history reads newest first. */
 export const newMatchId = (now = Date.now()): string =>
@@ -406,6 +391,11 @@ export class Matches {
     return this.db.get<ReportItem>(key);
   }
 
+  /** All reports from one table. */
+  async reportsAt(table: string): Promise<ReportItem[]> {
+    return (await this.db.query<ReportItem>(`REPORT#${table}`)).items;
+  }
+
   /** The last reports about a player, newest first. */
   async reportsAbout(userId: string): Promise<ReportItem[]> {
     const { items } = await this.db.query<AboutItem>(aboutPk(userId), { reverse: true, limit: 10 });
@@ -419,13 +409,13 @@ export class Matches {
   }
 
   /** For a person to read. One per reporter and player in a match; a report never punishes by itself. */
-  async report(table: string, by: string, about: string, reason: PlayerReportReason, said: string[] = []): Promise<void> {
+  async report(table: string, by: string, about: string, reason: PlayerReportReason, said: string[] = [], game?: string): Promise<void> {
     const now = Date.now();
     const at = new Date(now).toISOString();
     const key = { pk: `REPORT#${table}`, sk: `${by}#${about}` };
     const ttl = inSeconds(now + REPORT_KEPT_MS);
     await this.db.write(
-      { put: { ...key, gpk: REPORTS, gsk: at, ttl, ...{ table, by, about, reason, said } }, expect: 'new' },
+      { put: { ...key, gpk: REPORTS, gsk: at, ttl, ...{ table, by, about, reason, said, game } }, expect: 'new' },
       { put: { pk: aboutPk(about), sk: `${at}#${sha256(key.pk + key.sk)}`, ttl, report: key } as AboutItem }
     );
   }

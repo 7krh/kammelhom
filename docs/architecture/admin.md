@@ -37,6 +37,22 @@ On the real site, the owner turns the dev site on and off under Servers. The ser
 GitHub, which needs `GITHUB_SWITCH_TOKEN`: a fine-grained token for this repository with "Actions: read and write", kept
 in the parameter `/kammelhom-prod/GITHUB_SWITCH_TOKEN` on AWS. Without it the page links to the job instead.
 
+## Watching a game
+
+`GET /admin/games/:id/watch` answers with what a spectator sees, and the page asks again every second. Nobody joins the
+table, so no player notices and no seat or timer is touched. Hidden cards are for no role: staff play too, and could tell
+a friend. Nobody watches, ends or empties a match they play in. Private tables of friends are for admins and the owner.
+
+## Finished games
+
+`server/src/games/finished.ts` saves every match between people for 90 days: `GAME#<id>` with its rounds, listed by day in
+the index, and one `PLAYED_BY#<user>` line per person. They hold ids only. Matches from before 2026-12-24 are not there.
+
+## Bans and logins
+
+A running ban follows the login. When an account is deleted or a login is taken off it, `BANNED#<keyed hash>` keeps the
+penalties until they end, and the next account of that login gets them. Guests have no login, so this cannot stop them.
+
 ## The list of players
 
 `GET /admin/players` reads everybody (up to 5000), keeps the list for 15 seconds, and filters and sorts it in memory.

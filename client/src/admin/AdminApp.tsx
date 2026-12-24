@@ -30,6 +30,7 @@ const LISTS: Partial<Record<Section, View>> = {
 const DETAILS: Partial<Record<Section, View>> = {
   reports: lazy(() => import('./sections/Report')),
   players: lazy(() => import('./sections/Player')),
+  games: lazy(() => import('./sections/GamePage')),
 };
 
 /** A part that did not load, usually because a new version came out meanwhile. */

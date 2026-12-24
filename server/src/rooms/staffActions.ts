@@ -1,9 +1,11 @@
-import { teamOf, type LiveGame, type MatchKind, type OnlineError, type Seat, type ToolUse } from '@kammelhom/engine';
+import { teamOf, type LiveGame, type MatchKind, type OnlineError, type Seat, type ToolUse, type WatchedGame } from '@kammelhom/engine';
+import { recordId } from '../games/finished.js';
 import { userOf } from '../auth/sessions.js';
 import { isPlaying, isRanked } from './contestRules.js';
 import type { RoomManager } from './RoomManager.js';
 import { countHumanPlayers, SEATS, seatOfUser } from './seats.js';
 import type { RoomContext } from './types.js';
+import { buildMeta, buildSpectatorView } from './views.js';
 
 /** What the admin page asks every server. Each one answers for the tables it runs. */
 export type StaffQuestion =
@@ -12,18 +14,27 @@ export type StaffQuestion =
   | { what: 'end'; roomId: string; by: string }
   | { what: 'say'; roomId: string; text: string }
   | { what: 'online' }
-  | { what: 'kick'; userId: string }
+  | { what: 'kick'; userId: string; by: string }
+  /** Whether both play in a match that counts for something. */
+  | { what: 'together'; userId: string; by: string }
+  | { what: 'watch'; roomId: string; by: string }
   /** Staff wrote something for this player. */
   | { what: 'told'; userId: string }
   | { what: 'tool'; userId: string; use: ToolUse };
 export type GamesAnswer = LiveGame[];
-export type OnlineAnswer = { id: string; playing?: MatchKind }[];
-export type KickAnswer = { kicked: boolean };
+export type OnlineAnswer = { here: string[]; playing: { id: string; kind: MatchKind; room: string }[] };
+export type KickAnswer = { kicked: boolean; ownMatch?: true; record?: string };
+/** `none`: this server does not run the table. */
+export type WatchAnswer = 'none' | { ownMatch: true } | WatchedGame;
 export type SayAnswer = { said: boolean };
 /** The kind of table that was ended. `ownMatch`: it counts for whoever asked, so somebody else must end it. */
 export type EndAnswer = { ended: MatchKind | null; ownMatch?: true };
 /** `none`: the tester plays at no table of this server. */
 export type ToolAnswer = 'done' | 'none' | Extract<OnlineError, 'NOT_ALLOWED' | 'INVALID'>;
+
+/** Nobody uses staff rights in a match that counts for themselves, also after leaving it. */
+const playsIn = (ctx: RoomContext, userId: string): boolean => seatOfUser(ctx, userId) !== undefined || ctx.leftSeats.has(userId);
+const isOwnMatch = (ctx: RoomContext, userId: string): boolean => (ctx.contest !== null || ctx.quick !== null) && playsIn(ctx, userId);
 
 /** Turns take at most 30 seconds and a Qayd review 35. */
 const STUCK_MS = 90_000;
@@ -60,6 +71,7 @@ function liveGame(rooms: RoomManager, ctx: RoomContext): LiveGame {
   const isLate = Date.now() - progress.at > STUCK_MS;
   return {
     id: state.roomId,
+    record: state.phase === 'waiting' ? undefined : recordId(ctx),
     kind: kindOf(ctx),
     private: ctx.isPrivate,
     phase: state.phase === 'waiting' ? 'waiting' : isPlaying(ctx) ? 'playing' : 'finished',
@@ -75,7 +87,7 @@ function liveGame(rooms: RoomManager, ctx: RoomContext): LiveGame {
 function end(rooms: RoomManager, roomId: string, by: string): EndAnswer {
   const ctx = rooms.rooms.get(roomId);
   if (!ctx || ctx.state.phase === 'match_over') return { ended: null };
-  if (ctx.contest && seatOfUser(ctx, by) !== undefined) return { ended: null, ownMatch: true };
+  if (isOwnMatch(ctx, by)) return { ended: null, ownMatch: true };
   const ended = kindOf(ctx);
   if (ctx.state.phase === 'waiting') {
     if (ctx.quick) ctx.quick.closing = true;
@@ -92,19 +104,29 @@ function end(rooms: RoomManager, roomId: string, by: string): EndAnswer {
 }
 
 function online(rooms: RoomManager): OnlineAnswer {
-  const playing = new Map<string, MatchKind>();
-  for (const ctx of rooms.rooms.values()) {
-    for (const s of SEATS) if (!ctx.state.players[s].isBot) playing.set(ctx.state.players[s].id, kindOf(ctx));
-  }
-  return [...new Set(rooms.localPlayers().map((s) => userOf(s).id))].map((id) => ({ id, playing: playing.get(id) }));
+  const playing = [...rooms.rooms.values()].flatMap((ctx) =>
+    SEATS.map((s) => ctx.state.players[s])
+      .filter((p) => !p.isBot)
+      .map(({ id }) => ({ id, kind: kindOf(ctx), room: ctx.state.roomId }))
+  );
+  return { here: [...new Set(rooms.localPlayers().map((s) => userOf(s).id))], playing };
 }
 
-function kick(rooms: RoomManager, userId: string): KickAnswer {
+function watch(rooms: RoomManager, roomId: string, by: string): WatchAnswer {
+  const ctx = rooms.rooms.get(roomId);
+  if (!ctx) return 'none';
+  if (playsIn(ctx, by)) return { ownMatch: true };
+  return { match: buildSpectatorView(ctx.state), meta: buildMeta(ctx, true), game: liveGame(rooms, ctx) };
+}
+
+function kick(rooms: RoomManager, userId: string, by: string): KickAnswer {
   const ctx = [...rooms.rooms.values()].find((r) => r.state.phase !== 'match_over' && seatOfUser(r, userId) !== undefined);
   if (!ctx) return { kicked: false };
+  if (isOwnMatch(ctx, by)) return { kicked: false, ownMatch: true };
+  const record = ctx.state.phase === 'waiting' ? undefined : recordId(ctx);
   ctx.removed.push(userId);
   rooms.putOut(ctx, seatOfUser(ctx, userId)!, 'الإدارة طلعتك من الجلسة');
-  return { kicked: true };
+  return { kicked: true, record };
 }
 
 function say(rooms: RoomManager, roomId: string, text: string): SayAnswer {
@@ -159,7 +181,11 @@ export function answerStaff(rooms: RoomManager, question: StaffQuestion): unknow
     case 'online':
       return online(rooms);
     case 'kick':
-      return kick(rooms, question.userId);
+      return kick(rooms, question.userId, question.by);
+    case 'together':
+      return [...rooms.rooms.values()].some((r) => isPlaying(r) && isOwnMatch(r, question.by) && seatOfUser(r, question.userId) !== undefined);
+    case 'watch':
+      return watch(rooms, question.roomId, question.by);
     case 'told':
       rooms.tellUser(question.userId, 'staff:told', {});
       return true;

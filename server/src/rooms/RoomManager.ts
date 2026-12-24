@@ -58,6 +58,7 @@ import {
   seatOfUser,
 } from './seats.js';
 import { SharedTables } from './sharedTables.js';
+import { FinishedGames } from '../games/finished.js';
 import { answerStaff, kindOf, noteProgress, type StaffQuestion } from './staffActions.js';
 import { createTable } from './table.js';
 import { RoomTurns, type RoomOutput } from './turns.js';
@@ -121,6 +122,7 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
   private releasing = new Map<string, Promise<void>>();
   private startedAt = Date.now();
   readonly site: Site;
+  readonly games: FinishedGames;
   readonly ranked: Ranked;
   readonly contests: Contests;
   readonly quick: Quick;
@@ -143,6 +145,7 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
     this.tables = new SharedTables(shared.tables, serverId, config.tableLeaseMs, (ctx) => this.letGo(ctx));
     this.cluster = new Cluster(serverId, shared.bus, config.tableLeaseMs, this);
     this.site = new Site(db, () => this.showSite(), () => this.cluster.siteChanged());
+    this.games = new FinishedGames(db);
     this.ranked = new Ranked(db, this.accounts, shared.queue, this);
     this.contests = new Contests(this, this.tables, this.ranked, accounts, leagues);
     this.quick = new Quick(shared.quick, this.ranked, this);
@@ -753,6 +756,7 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
   }
 
   private remove(ctx: RoomContext): void {
+    if (isPlaying(ctx)) this.games.record(ctx); // everybody left
     this.turns.clearAllTimers(ctx);
     this.rooms.delete(ctx.state.roomId);
     this.tables.remove(ctx.state.roomId);
@@ -829,6 +833,7 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
 
   recordStatsIfMatchOver(ctx: RoomContext): void {
     this.contests.recordIfOver(ctx);
+    if (ctx.state.phase === 'match_over') this.games.record(ctx);
     if (ctx.statsRecorded || ctx.state.phase !== 'match_over' || !ctx.state.winnerTeam) return;
     ctx.statsRecorded = true;
     void this.accounts.days.add({ finished: 1 });

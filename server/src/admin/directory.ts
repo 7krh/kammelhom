@@ -39,9 +39,11 @@ export class Directory {
     this.known = null;
   }
 
-  async online(): Promise<Map<string, Pick<AdminPlayer, 'online' | 'playing'>>> {
+  async online(): Promise<Map<string, Pick<AdminPlayer, 'online' | 'playing' | 'room'>>> {
     const { answers } = await this.rooms.askServers<OnlineAnswer>({ what: 'online' });
-    return new Map(answers.flat().map(({ id, playing }) => [id, { online: true, playing }]));
+    // A player's connection and table can be on two servers
+    const tables = new Map(answers.flatMap((a) => a.playing).map((p) => [p.id, p]));
+    return new Map(answers.flatMap((a) => a.here).map((id) => [id, { online: true, playing: tables.get(id)?.kind, room: tables.get(id)?.room }]));
   }
 
   private players(): Promise<AdminPlayer[]> {

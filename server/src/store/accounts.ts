@@ -5,6 +5,9 @@ import type { StaffPost } from '../auth/staff.js';
 import type { Leagues } from '../leagues/leagues.js';
 import { isFineName } from '../net/words.js';
 import type { Skill } from '../ranked/rating.js';
+import { keyedHash } from '../auth/crypto.js';
+import { forgetGames, gamesFor } from '../games/finished.js';
+import { newStanding, standingKey, type Standing } from '../ranked/standing.js';
 import { forgetInLog } from '../admin/log.js';
 import { forgetInReports } from '../ranked/reported.js';
 import { DayStats, dayName } from './stats.js';
@@ -95,6 +98,18 @@ export interface Profile extends Item, UserAccount {
   visitDay?: string;
   playDay?: string;
 }
+
+/** Penalties that still run when a login leaves its account. Whoever uses that login next has them again. */
+interface KeptBans extends Item {
+  bannedUntil?: number;
+  mutedUntil?: number;
+  rankedUntil?: number;
+}
+const bansKey = ({ method, subject }: Pick<LinkedMethod, 'method' | 'subject'>): Key => ({
+  pk: `BANNED#${keyedHash(`${method}:${subject}`)}`,
+  sk: 'BANNED',
+});
+const later = (a = 0, b = 0): number | undefined => Math.max(a, b) || undefined;
 
 const DEFAULT_PREFERENCES: UserPreferences = {
   voiceActor: 'voice-1',
@@ -346,10 +361,11 @@ export class Accounts {
       const owner = await this.owner(identity);
       if (!owner) {
         if (guestId && (await this.link(guestId, identity)) === 'linked') return guestId;
-        const profile = withIdentity(newProfile(randomUUID()), identity);
+        const { profile, writes } = await this.withBans(withIdentity(newProfile(randomUUID()), identity), identity);
         const isDone = await this.db.write(
           { put: profile, expect: 'new' },
-          { put: { ...identityKey(identity), userId: profile.userId } as IdentityItem, expect: 'new' }
+          { put: { ...identityKey(identity), userId: profile.userId } as IdentityItem, expect: 'new' },
+          ...writes
         );
         return isDone ? profile.userId : undefined;
       }
@@ -375,9 +391,11 @@ export class Accounts {
       if (!me || me.deleteAt !== undefined) return 'INVALID';
       if (owner?.userId === userId) return 'linked';
       if (me.methods.some((m) => m.method === identity.method)) return 'INVALID'; // one of each kind
+      const banned = await this.withBans(withIdentity(me, identity), identity);
       const writes: Write[] = [
-        { put: withIdentity(me, identity), expect: me.v! },
+        { put: banned.profile, expect: me.v! },
         { put: { ...identityKey(identity), userId } as IdentityItem, expect: owner?.v ?? 'new' },
+        ...banned.writes,
       ];
       const other = owner && (await this.get(owner.userId));
       if (other) {
@@ -408,6 +426,37 @@ export class Accounts {
     ];
   }
 
+  /** Notes the penalties of `profile` for these of its logins. A username is no person: somebody else may take it next. */
+  private async keepBans(profile: Profile, logins: LinkedMethod[]): Promise<Write[]> {
+    const now = Date.now();
+    const running = (until: number | undefined) => ((until ?? 0) > now ? until : undefined);
+    const ranked = await this.db.get<Standing>(standingKey(profile.userId));
+    const bans = {
+      bannedUntil: running(profile.bannedUntil),
+      mutedUntil: running(profile.mutedUntil),
+      rankedUntil: running(ranked?.bannedUntil),
+    };
+    const last = Math.max(...Object.values(bans).map((until) => until ?? 0));
+    if (last === 0) return [];
+    return logins
+      .filter((m) => m.method !== 'password')
+      .map((m): { put: KeptBans } => ({ put: { ...bansKey(m), ...bans, ttl: inSeconds(last) } }));
+  }
+
+  /** Gives the account what `keepBans` noted for this login, and the writes that belong to it. */
+  private async withBans(profile: Profile, login: Identity): Promise<{ profile: Profile; writes: Write[] }> {
+    const kept = await this.db.get<KeptBans>(bansKey(login));
+    if (!kept) return { profile, writes: [] };
+    const writes: Write[] = [{ remove: bansKey(login), expect: kept.v! }];
+    if (kept.rankedUntil) {
+      const standing = await this.db.get<Standing>(standingKey(profile.userId));
+      const next = standing ?? newStanding(profile.userId);
+      writes.push({ put: { ...next, bannedUntil: later(next.bannedUntil, kept.rankedUntil)! } as Standing, expect: standing?.v ?? 'new' });
+    }
+    const bannedUntil = later(profile.bannedUntil, kept.bannedUntil);
+    return { profile: { ...profile, bannedUntil, mutedUntil: later(profile.mutedUntil, kept.mutedUntil) }, writes };
+  }
+
   unlink(userId: string, method: SignInMethod): Promise<'unlinked' | 'NOT_FOUND' | 'LAST_METHOD'> {
     return retry(async () => {
       const profile = await this.get(userId);
@@ -419,7 +468,8 @@ export class Accounts {
       if (rest.method === 'password' && more.length === 0 && !(await this.passwordOf(rest.subject))?.recovery) return 'LAST_METHOD';
       const isDone = await this.db.write(
         { put: withoutMethod(profile, method), expect: profile.v! },
-        { remove: identityKey(linked) }
+        { remove: identityKey(linked) },
+        ...(await this.keepBans(profile, [linked]))
       );
       return isDone ? 'unlinked' : undefined;
     });
@@ -453,10 +503,13 @@ export class Accounts {
       if (owner) return 'NAME_TAKEN';
       if (mail && (await this.owner(mail))) return 'EMAIL_TAKEN';
       if (!me || me.deleteAt !== undefined || me.methods.some((m) => m.method === identity.method)) return 'INVALID';
+      const named = withIdentity(me, identity);
+      const { profile, writes } = mail ? await this.withBans(withIdentity(named, mail), mail) : { profile: named, writes: [] };
       const isDone = await this.db.write(
-        { put: mail ? withIdentity(withIdentity(me, identity), mail) : withIdentity(me, identity), expect: me.v ?? 'new' },
+        { put: profile, expect: me.v ?? 'new' },
         { put: { ...identityKey(identity), userId: me.userId, ...secrets } as PasswordItem, expect: 'new' },
-        ...(mail ? [{ put: { ...identityKey(mail), userId: me.userId } as IdentityItem, expect: 'new' as const }] : [])
+        ...(mail ? [{ put: { ...identityKey(mail), userId: me.userId } as IdentityItem, expect: 'new' as const }] : []),
+        ...writes
       );
       return isDone ? me : undefined;
     });
@@ -518,12 +571,14 @@ export class Accounts {
       const nobody: Profile = { ...newProfile(userId, 'لاعب محذوف'), createdAt: 0, lastSeenAt: 0, deleteAt: 0, ttl: undefined };
       const isDone = await this.db.write(
         others.items.length > 1 ? { put: nobody, expect: profile.v! } : { remove: profile, expect: profile.v! },
-        ...profile.methods.map((m) => ({ remove: identityKey(m) }))
+        ...profile.methods.map((m) => ({ remove: identityKey(m) })),
+        ...(await this.keepBans(profile, profile.methods))
       );
       return isDone || undefined;
     });
     await forgetInLog(this.db, userId);
     await forgetInReports(this.db, userId);
+    await forgetGames(this.db, userId);
   }
 
   /** Everything stored about the player, for them to download. */
@@ -535,7 +590,8 @@ export class Accounts {
       items.push(...page.items);
       after = page.next;
     } while (after);
-    return items.map(({ pk: _pk, gpk: _gpk, gsk: _gsk, v: _v, ttl: _ttl, ...rest }) => rest);
+    const own = items.map(({ pk: _pk, gpk: _gpk, gsk: _gsk, v: _v, ttl: _ttl, ...rest }) => rest);
+    return [...own, ...(await gamesFor(this.db, userId))];
   }
 }
 

@@ -8,6 +8,7 @@ import {
   Avatar, Button, Card, ConfirmBox, DAY, Failed, KIND_NAMES, ROLE_NAMES, Field, Loading, More, Page, Problem, QUIET, RoleMark, showDone, useAction, useStaff,
 } from '../ui';
 import { href } from '../route';
+import { pastList } from '../gameList';
 import { LogLines, nameIn } from './History';
 import { BanForGood, EarlierReports, Facts, isBelow, running, untilOf } from './Report';
 import '../english/sections';
@@ -34,7 +35,8 @@ type Act = (what: AdminAction) => ReturnType<typeof api>;
 
 const Actions: React.FC<{ player: AdminPlayer; onChanged: () => void }> = ({ player, onChanged }) => {
   const { busy, error, run } = useAction();
-  const [asking, setAsking] = useState<'forever' | 'rename' | 'signOut' | 'kick' | 'hidePicture' | null>(null);
+  const [forever, setForever] = useState<Timed | null>(null);
+  const [asking, setAsking] = useState<'rename' | 'signOut' | 'kick' | 'hidePicture' | null>(null);
   const [name, setName] = useState(player.name);
   const [note, setNote] = useState('');
   const [reason, setReason] = useState('');
@@ -49,7 +51,10 @@ const Actions: React.FC<{ player: AdminPlayer; onChanged: () => void }> = ({ pla
   const punish = async (action: Timed, until: number) => {
     if (await act({ action, until, reason: why })) setReason('');
   };
-  const close = () => setAsking(null);
+  const close = () => {
+    setAsking(null);
+    setForever(null);
+  };
   const done = (text: string) => () => {
     close();
     showDone(text);
@@ -60,6 +65,7 @@ const Actions: React.FC<{ player: AdminPlayer; onChanged: () => void }> = ({ pla
     <>
       {player.playing && (
         <Card title={t('يلعب الحين: {0}', t(KIND_NAMES[player.playing]))}>
+          {player.room && <Button kind="main" href={href('games', player.room)}>{t('شاهد جلسته')}</Button>}
           <Button onClick={() => setAsking('kick')}>{t('طلّعه من الجلسة')}</Button>
         </Card>
       )}
@@ -94,7 +100,7 @@ const Actions: React.FC<{ player: AdminPlayer; onChanged: () => void }> = ({ pla
                     <Button
                       key={term}
                       disabled={busy}
-                      onClick={() => (action === 'ban' && ms === FOREVER ? setAsking('forever') : void punish(action, untilOf(ms)))}
+                      onClick={() => (ms === FOREVER ? setForever(action) : void punish(action, untilOf(ms)))}
                     >
                       {t(term)}
                     </Button>
@@ -136,7 +142,18 @@ const Actions: React.FC<{ player: AdminPlayer; onChanged: () => void }> = ({ pla
         {/* A guest who is signed out can never come back */}
         {!player.guest && <Button onClick={() => setAsking('signOut')}>{t('طلّعه من كل أجهزته')}</Button>}
       </Card>
-      {asking === 'forever' && (
+      {forever && forever !== 'ban' && (
+        <ConfirmBox
+          title={forever === 'mute' ? t('منع {0} من الكتابة للأبد؟', nameIn(player.name)) : t('منع {0} من التنافسي للأبد؟', nameIn(player.name))}
+          verb={t('امنعه')}
+          request={() => send({ action: forever, until: FOREVER, reason: why })}
+          onDone={done(t('انمنع {0}', nameIn(player.name)))}
+          onClose={close}
+        >
+          <p>{t('يبقى ممنوع لين تشيله عنه.')}</p>
+        </ConfirmBox>
+      )}
+      {forever === 'ban' && (
         <BanForGood
           name={player.name}
           request={() => send({ action: 'ban', until: FOREVER, reason: why })}
@@ -295,6 +312,16 @@ const Player: React.FC<{ id?: string }> = ({ id = '' }) => {
             <Card title={t('وش صار معه')}>
               {data.log.length > 0 ? <LogLines lines={data.log} /> : <p className={QUIET}>{t('ما صار شيء للحين')}</p>}
             </Card>
+            {can('pastGames') && (
+              <Card title={t('صكاته مع الناس')}>
+                <Button
+                  href={href('games', 'past')}
+                  onOpen={() => void Object.assign(pastList, { player: { id: player.id, name: player.name, avatarUrl: player.avatarUrl }, with: null, day: '', kind: '' })}
+                >
+                  {t('شف كل صكاته')}
+                </Button>
+              </Card>
+            )}
             <Card title={t('صكاته التنافسية')}>
               {isOpen ? <Matches id={player.id} /> : <Button onClick={() => setIsOpen(true)}>{t('اعرضها')}</Button>}
             </Card>

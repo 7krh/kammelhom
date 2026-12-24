@@ -9,6 +9,8 @@ export interface ReportItem extends Item {
   reason: PlayerReportReason;
   /** The last chat lines of the reported player. */
   said?: string[];
+  /** Among the finished games. */
+  game?: string;
   decision?: DecisionItem;
 }
 

@@ -28,6 +28,7 @@ const ACTIONS: Record<LogAction, string> = {
   hidePicture: 'شيل صور',
   showPicture: 'رجوع صور',
   kick: 'تطليع من جلسات',
+  watch: 'مشاهدة جلسات',
   endGame: 'إنهاء جلسات',
   tool: 'أدوات التجربة',
 };
@@ -78,6 +79,8 @@ function sentence({ action, by, about, until = 0, oldName, text, role }: AdminLo
       return t('{0} سمح لـ{1} بصورة', who, whom);
     case 'kick':
       return t('{0} طلّع {1} من جلسته', who, whom);
+    case 'watch':
+      return t('{0} شاهد جلسة', who);
     case 'endGame':
       return t('{0} أنهى جلسة', who);
     case 'devSite':
@@ -90,18 +93,22 @@ function sentence({ action, by, about, until = 0, oldName, text, role }: AdminLo
 /** Some lines hold a code instead of words. */
 function textOf({ action, text = '' }: AdminLogLine): string {
   if (action === 'devSite') return '';
-  if (action === 'endGame') return t(KIND_NAMES[text as MatchKind]);
+  if (action === 'endGame' || action === 'watch') return t(KIND_NAMES[text as MatchKind]);
   return action === 'pause' ? t(MODE_NAMES[text as PlayMode] ?? text) : text;
 }
 
-/** `linked`: a line opens the player it is about. */
+/** `linked`: a line opens the player it is about, or the game. */
 export const LogLines: React.FC<{ lines: AdminLogLine[]; linked?: boolean }> = ({ lines, linked }) => {
   const { can } = useStaff();
+  const target = ({ about, game }: AdminLogLine) => {
+    if (about?.name && can('players')) return href('players', about.id);
+    return game && can('pastGames') ? href('games', `past-${game}`) : undefined;
+  };
   return (
     <ul className="flex flex-col gap-2">
       {lines.map((l, i) => (
         <li key={`${l.at}-${i}`}>
-          <Row href={linked && l.about?.name && can('players') ? href('players', l.about.id) : undefined} testId="admin-log-line">
+          <Row href={linked ? target(l) : undefined} testId="admin-log-line">
             <span className="flex-1 min-w-0 leading-snug break-words">
               <span className="block text-base font-bold">{sentence(l)}</span>
               {l.text && <span dir="auto" className="block text-sm font-semibold whitespace-pre-line">{textOf(l)}</span>}

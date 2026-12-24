@@ -1,14 +1,18 @@
-import React, { useState } from 'react';
-import { TriangleAlert } from 'lucide-react';
-import type { AdminGames, LiveGame } from '@kammelhom/engine';
+import React, { useEffect, useState } from 'react';
+import { Eye, TriangleAlert } from 'lucide-react';
+import type { AdminGames, LiveGame, MatchKind } from '@kammelhom/engine';
 import { api, useApi } from '../../online/api';
 import { count, span } from '../../online/text';
 import { t } from '../../i18n';
 import { Button, ConfirmBox, Empty, Failed, Field, KIND_NAMES, Loading, Page, Person, QUIET, showDone, useEvery, useStaff } from '../ui';
+import { href } from '../route';
+import { findLive, liveList } from '../gameList';
 
 const PHASES: Record<LiveGame['phase'], string> = { waiting: 'تنتظر لاعبين', playing: 'يلعبون', finished: 'خلصت' };
 
-const Game: React.FC<{ game: LiveGame; onEnd?: () => void; onSay?: () => void }> = ({ game, onEnd, onSay }) => (
+const Game: React.FC<{ game: LiveGame; onEnd?: () => void; onSay?: () => void; watch?: string }> = ({
+  game, onEnd, onSay, watch,
+}) => (
   <article data-testid="admin-game" className="adm-card p-3.5 flex flex-col gap-3">
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0 leading-snug">
@@ -43,14 +47,71 @@ const Game: React.FC<{ game: LiveGame; onEnd?: () => void; onSay?: () => void }>
       ))}
       {game.computers > 0 && <li className={`${QUIET} flex items-center`}>{t('كمبيوتر: {0}', game.computers)}</li>}
     </ul>
-    {(onEnd || onSay) && (
+    {(onEnd || onSay || watch) && (
       <div className="mt-auto grid grid-flow-col auto-cols-fr gap-2">
+        {watch && <Button kind="main" href={watch} icon={<Eye className="w-4 h-4" />} className="!px-2">{t('شاهد')}</Button>}
         {onSay && <Button onClick={onSay}>{t('اكتب لهم')}</Button>}
         {onEnd && <Button onClick={onEnd}>{t('أنهِ الجلسة')}</Button>}
       </div>
     )}
   </article>
 );
+
+/** The running games and the finished ones, for those who may see both. */
+export const GameTabs: React.FC<{ now: 'live' | 'past' }> = ({ now }) => {
+  const { can } = useStaff();
+  if (!can('pastGames')) return null;
+  return (
+    <div role="group" aria-label={t('أي جلسات؟')} className="grid grid-cols-2 gap-2">
+      {([['live', 'شغالة الحين', href('games')], ['past', 'خلصت', href('games', 'past')]] as const).map(([id, name, to]) => (
+        <a
+          key={id}
+          href={to}
+          aria-current={now === id ? 'page' : undefined}
+          className={`${now === id ? 'btn-sand' : 'btn-night'} min-h-11 rounded-xl text-sm font-bold flex items-center justify-center`}
+        >
+          {t(name)}
+        </a>
+      ))}
+    </div>
+  );
+};
+
+export const KindSelect: React.FC<{ value: MatchKind | ''; kinds: MatchKind[]; onChange: (kind: MatchKind | '') => void }> = ({ value, kinds, onChange }) => (
+  <label className="flex flex-col gap-1.5 min-w-0 text-sm font-bold text-[#d9c7a4]">
+    {t('النوع')}
+    <select
+      value={value}
+      onChange={(e) => onChange(e.target.value as MatchKind | '')}
+      className="lobby-field h-12 min-w-0 rounded-xl px-3.5 text-base font-semibold cursor-pointer"
+    >
+      <option value="">{t('الكل')}</option>
+      {kinds.map((k) => <option key={k} value={k}>{t(KIND_NAMES[k])}</option>)}
+    </select>
+  </label>
+);
+
+export const EndGame: React.FC<{ game: LiveGame; onDone: () => void; onClose: () => void }> = ({ game, onDone, onClose }) => {
+  const finish = (text: string) => {
+    showDone(text);
+    onDone();
+  };
+  return (
+    <ConfirmBox
+      title={t('تنهي الجلسة؟')}
+      verb={t('أنهِ الجلسة')}
+      request={async () => {
+        const answer = await api('POST', `/admin/games/${encodeURIComponent(game.id)}/end`);
+        if (!answer.ok && answer.code === 'NOT_FOUND') finish(t('ما لقينا الجلسة، يمكن خلصت'));
+        return answer;
+      }}
+      onDone={() => finish(t('انتهت الجلسة'))}
+      onClose={onClose}
+    >
+      <p>{t('توقف الصكة على {0} الحين، وما يفوز أحد. ما تقدر ترجعها.', count(game.people.length, 'player'))}</p>
+    </ConfirmBox>
+  );
+};
 
 const Games: React.FC = () => {
   const { data, error, reload } = useApi<AdminGames>('/admin/games');
@@ -59,16 +120,40 @@ const Games: React.FC = () => {
   const [text, setText] = useState('');
   const { can } = useStaff();
   useEvery(15_000, reload);
-  const done = (text: string) => {
+  const [asked, setAsked] = useState({ ...liveList });
+  useEffect(() => void Object.assign(liveList, asked), [asked]);
+  const done = (text?: string) => {
     setEnding(null);
     setWriting(null);
     setText('');
-    showDone(text);
+    if (text) showDone(text);
     void reload();
   };
-  const games = data && [...data.games].sort((a, b) => Number(b.stuck) - Number(a.stuck) || b.startedAt - a.startedAt);
+  const games = data && findLive(data.games, asked);
   return (
     <Page title={t('الجلسات')} onRefresh={reload}>
+      <GameTabs now="live" />
+      <div className="adm-card p-3.5 sm:p-4 grid grid-cols-2 sm:grid-cols-[1fr_auto_auto] gap-3 items-end">
+        <Field
+          label={t('اسم لاعب أو كود الجلسة')}
+          className="col-span-2 sm:col-span-1"
+          type="search"
+          autoComplete="off"
+          maxLength={40}
+          data-testid="admin-game-search"
+          value={asked.text}
+          onChange={(text) => setAsked((a) => ({ ...a, text }))}
+        />
+        <KindSelect value={asked.kind} kinds={['quick', 'ranked', 'league', 'friends', 'bots']} onChange={(kind) => setAsked((a) => ({ ...a, kind }))} />
+        <button
+          type="button"
+          aria-pressed={asked.stuck}
+          onClick={() => setAsked((a) => ({ ...a, stuck: !a.stuck }))}
+          className={`${asked.stuck ? 'btn-sand' : 'btn-night'} h-12 px-4 rounded-xl text-sm font-bold cursor-pointer`}
+        >
+          {t('الواقفة بس')}
+        </button>
+      </div>
       {error && <Failed error={error} onRetry={() => void reload()} />}
       {!games && !error && <Loading />}
       {data && data.silent > 0 && (
@@ -76,10 +161,16 @@ const Games: React.FC = () => {
           {t('سيرفرات ما ردّت: {0}. يمكن فيه جلسات ما تطلع هنا.', data.silent)}
         </p>
       )}
-      {games?.length === 0 && <div className="adm-card"><Empty>{t('ما فيه أحد يلعب الحين')}</Empty></div>}
+      {games?.length === 0 && <div className="adm-card"><Empty>{data!.games.length === 0 ? t('ما فيه أحد يلعب الحين') : t('ما لقينا جلسة بهذا البحث')}</Empty></div>}
       <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
-        {games?.map((g) => (
-          <Game key={g.id} game={g} onEnd={can('endGames') && g.phase !== 'finished' ? () => setEnding(g) : undefined} onSay={can('endGames') ? () => setWriting(g) : undefined} />
+        {games?.map((g, i) => (
+          <Game
+            key={g.id || i}
+            game={g}
+            watch={g.id && can('watch') ? href('games', g.id) : undefined}
+            onEnd={can('endGames') && g.phase !== 'finished' ? () => setEnding(g) : undefined}
+            onSay={can('endGames') ? () => setWriting(g) : undefined}
+          />
         ))}
       </div>
       {writing && (
@@ -94,21 +185,7 @@ const Games: React.FC = () => {
           <Field label={t('الرسالة')} hint={t('تطلع في دردشة الجلسة باسم الإدارة.')} lines={2} maxLength={200} value={text} onChange={setText} />
         </ConfirmBox>
       )}
-      {ending && (
-        <ConfirmBox
-          title={t('تنهي الجلسة؟')}
-          verb={t('أنهِ الجلسة')}
-          request={async () => {
-            const answer = await api('POST', `/admin/games/${encodeURIComponent(ending.id)}/end`);
-            if (!answer.ok && answer.code === 'NOT_FOUND') done(t('ما لقينا الجلسة، يمكن خلصت'));
-            return answer;
-          }}
-          onDone={() => done(t('انتهت الجلسة'))}
-          onClose={() => setEnding(null)}
-        >
-          <p>{t('توقف الصكة على {0} الحين، وما يفوز أحد. ما تقدر ترجعها.', count(ending.people.length, 'player'))}</p>
-        </ConfirmBox>
-      )}
+      {ending && <EndGame game={ending} onDone={() => done()} onClose={() => setEnding(null)} />}
     </Page>
   );
 };

@@ -51,7 +51,7 @@ export const StaffNote: React.FC<{ told: StaffMessage; onClosed: () => void }> =
 export const SiteNotice: React.FC<{ message: SiteMessage | null }> = ({ message }) => {
   const lang = useLang();
   const [closed, setClosed] = useState(() => localStorage.getItem(CLOSED));
-  const id = JSON.stringify([message?.ar, message?.en]);
+  const id = JSON.stringify([message?.ar, message?.en, message?.until]);
   if (!message || closed === id) return null;
   return (
     <aside aria-label={t('رسالة من كمّلهم')} data-testid="site-notice" className="lobby-in shrink-0 w-full max-w-6xl mx-auto px-3 sm:px-5 lg:px-8 pt-3">

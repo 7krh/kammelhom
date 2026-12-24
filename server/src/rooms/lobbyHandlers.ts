@@ -3,6 +3,7 @@ import type { MatchSettings } from '@kammelhom/engine';
 import { isMuted, userOf } from '../auth/sessions.js';
 import { withoutBadWords } from '../net/words.js';
 import { accountView } from '../store/accounts.js';
+import { recordId, tableKey } from '../games/finished.js';
 import type { Connection } from '../net/connection.js';
 import type { Listen } from '../net/listen.js';
 import {
@@ -186,9 +187,8 @@ export function registerLobbyHandlers(on: Listen, socket: Connection, rooms: Roo
       // The one who left is still the one meant, not the bot in their place
       const reported = ctx.starters[about] ?? (player.isBot ? undefined : player.id);
       if (!reported) return ack({ ok: false, code: 'NOT_FOUND' });
-      const table = ctx.contest?.kind === 'ranked' ? ctx.contest.matchId : `${ctx.state.roomId}@${ctx.createdAt}`;
       const said = ctx.chat.filter((m) => m.seat === about).slice(-10).map((m) => m.text);
-      await rooms.ranked.matches.report(table, user.id, reported, reason, said);
+      await rooms.ranked.matches.report(tableKey(ctx), user.id, reported, reason, said, recordId(ctx));
       ack({ ok: true });
     },
     'talk'

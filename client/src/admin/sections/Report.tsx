@@ -217,6 +217,7 @@ const Evidence: React.FC<{ report: AdminReportDetail }> = ({ report }) => {
             [t('اللي بلّغ'), by && <Person person={by} small />],
           ]}
         />
+        {report.game && <Button href={href('games', `past-${report.game}`)} className="self-start">{t('افتح الصكة')}</Button>}
       </Card>
       <div className="grid gap-4 xl:grid-cols-2 items-start">
         <Card title={t('بلاغات قبل')}><EarlierReports reports={earlier} /></Card>

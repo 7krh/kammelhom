@@ -351,6 +351,58 @@ describe('players', () => {
     expect((await owner.http('GET', '/admin/players?name=player')).players.map((p: { id: string }) => p.id)).toEqual([bad.id]);
   });
 
+  it('keeps a ban when the login leaves the account, and only for the login of a person', async () => {
+    const bad = await person('Badr');
+    const until = Date.now() + 30 * DAY;
+    for (const action of ['ban', 'rankedBan']) await owner.http('POST', `/admin/players/${bad.id}`, { action, until });
+    await owner.http('POST', `/admin/players/${bad.id}`, { action: 'mute', until: Date.now() + 1000 });
+    const discord = { method: 'discord' as const, subject: 'discord-Badr', label: 'x' };
+    const google = { method: 'google' as const, subject: 'g', label: 'g' };
+    const standing = (id: string) => server.roomManager.ranked.matches.standing(id);
+
+    // Deleted, and a week later signed in again
+    await accounts.requestDeletion(bad.id);
+    await accounts.removeDue(Date.now() + 8 * DAY);
+    const again = await accounts.signIn(discord);
+    expect(again).not.toBe(bad.id);
+    expect(await accounts.get(again)).toMatchObject({ bannedUntil: until });
+    expect((await standing(again)).bannedUntil).toBe(until);
+
+    // Taken off the account, which stays banned too
+    expect(await accounts.link(again, google)).toBe('linked');
+    expect(await accounts.unlink(again, 'discord')).toBe('unlinked');
+    expect((await accounts.get(again))!.bannedUntil).toBe(until);
+    const third = await accounts.signIn(discord, await accounts.createGuest());
+    expect((await accounts.get(third))!.bannedUntil).toBe(until);
+    // Lifted there, it does not come back
+    await owner.http('POST', `/admin/players/${third}`, { action: 'ban', until: 0 });
+    await owner.http('POST', `/admin/players/${third}`, { action: 'rankedBan', until: 0 });
+    await accounts.requestDeletion(third);
+    await accounts.removeDue(Date.now() + 8 * DAY);
+    expect((await accounts.get(await accounts.signIn(discord)))!.bannedUntil).toBeUndefined();
+  });
+
+  it('keeps the reason of a penalty until it was read, and takes it away with the penalty', async () => {
+    const bad = await person('Badr');
+    const act = (body: object) => owner.http('POST', `/admin/players/${bad.id}`, body);
+    const told = async () => (await bad.http('GET', '/me')).told;
+    await act({ action: 'ban', until: Date.now() + DAY, reason: 'x' });
+    expect(await act({ action: 'tell', text: 'hello' })).toMatchObject({ code: 'ALREADY_DONE' });
+    await act({ action: 'mute', until: 0 });
+    expect(await told()).toMatchObject({ kind: 'ban' });
+    await act({ action: 'ban', until: 0 });
+    expect(await told()).toBeUndefined();
+    expect(await act({ action: 'tell', text: 'hello' })).toMatchObject({ ok: true });
+  });
+
+  it('leaves whoever staff reported to others, also outside the report', async () => {
+    const [bad, admin] = [await person('Badr'), await staff('admin')];
+    await reportOn(bad, admin);
+    const ban = { action: 'ban', until: Date.now() + DAY };
+    expect(await admin.http('POST', `/admin/players/${bad.id}`, ban)).toMatchObject({ code: 'NOT_ALLOWED' });
+    expect(await owner.http('POST', `/admin/players/${bad.id}`, ban)).toMatchObject({ ok: true });
+  });
+
   it('lists everybody, with filters, order and part of a name', async () => {
     const [bad, ,] = [await person('Badr', null), await person('Nabil', null), await staff('moderator')];
     await update<Profile>(db, profileKey(owner.id), (p) => p && { ...p, createdAt: 1 });

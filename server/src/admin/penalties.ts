@@ -20,7 +20,7 @@ import type { Actor } from './gate.js';
 import type { AdminLog } from './log.js';
 
 const HOUR_MS = 3_600_000;
-/** Penalties one person may give in an hour, so a stolen account cannot ban everybody. */
+/** What one person may do to others in an hour, so a stolen account cannot ban everybody or end every game. */
 const PER_HOUR = { admin: 30, moderator: 10 };
 
 export function parseAction(body: unknown): AdminAction | null {
@@ -76,24 +76,30 @@ export class Penalties {
   /** Null when it was done. */
   async act(actor: Actor, id: string, asked: AdminAction, { isFresh, report, neverShorter, also }: Options): Promise<Failed | null> {
     const wanted = 'until' in asked ? asked.until : 0;
+    const isGood = wanted <= Date.now() && ['ban', 'mute', 'rankedBan', 'note', 'showPicture'].includes(asked.action);
     const isLong = wanted > Date.now() + MODERATOR_LONGEST_MS + 60_000;
     if (isLong && actor.role === 'moderator') return { code: 'NOT_ALLOWED' };
     const about = await this.accounts.get(id);
     if (!about) return { code: 'NOT_FOUND' };
     if (!isAbove(actor.role, about)) return { code: 'NOT_ALLOWED' };
     if (isLong && !isFresh) return { code: 'FRESH_SIGN_IN' };
-    const isPenalty = wanted > Date.now() || !['ban', 'mute', 'rankedBan', 'note', 'showPicture'].includes(asked.action);
-    if (isPenalty && (actor.role === 'admin' || actor.role === 'moderator')) {
-      const retryAt = await overLimit(this.db, 'staff-penalties', actor.id, PER_HOUR[actor.role], HOUR_MS);
-      if (retryAt) {
-        alertOwner(`⚠️ ${await this.nameOf(actor)} (${actor.role}) reached the limit of ${PER_HOUR[actor.role]} penalties in an hour.`);
-        return { code: 'LIMIT', retryAt };
-      }
+    if (!isGood) {
+      // Whoever reported somebody leaves the decision to others, also here
+      const isParty = !report && actor.role !== 'owner' && (await this.matches.reportsAbout(id)).some((r) => r.by === actor.id && !r.decision);
+      if (isParty) return { code: 'NOT_ALLOWED' };
+      const limited = await this.limited(actor);
+      if (limited) return limited;
+    }
+    if (asked.action === 'signOut') {
+      const { answers } = await this.rooms.askServers<boolean>({ what: 'together', userId: id, by: actor.id });
+      if (answers.includes(true)) return { code: 'NOT_ALLOWED' };
     }
     if (asked.action === 'kick') {
-      const { answers } = await this.rooms.askServers<KickAnswer>({ what: 'kick', userId: id });
-      if (!answers.some((a) => a.kicked)) return { code: 'NOT_FOUND' };
-      await this.log.add(actor, { about: id, action: 'kick' });
+      const { answers, silent } = await this.rooms.askServers<KickAnswer>({ what: 'kick', userId: id, by: actor.id });
+      if (answers.some((a) => a.ownMatch)) return { code: 'NOT_ALLOWED' };
+      const done = answers.find((a) => a.kicked);
+      if (!done) return { code: silent > 0 ? 'UNAVAILABLE' : 'NOT_FOUND' };
+      await this.log.add(actor, { about: id, action: 'kick', game: done.record });
       return null;
     }
     const text = 'text' in asked ? asked.text : 'reason' in asked ? asked.reason : undefined;
@@ -101,6 +107,8 @@ export class Penalties {
       const before = await this.accounts.get(id);
       if (!before) return { code: 'NOT_FOUND' };
       if (!isAbove(actor.role, before)) return { code: 'NOT_ALLOWED' };
+      // The reason for a penalty stays until it was read
+      if (asked.action === 'tell' && before.told && before.told.kind !== 'tell') return { code: 'ALREADY_DONE' };
       const after = { ...before };
       const already = (asked.action === 'ban' ? before.bannedUntil : asked.action === 'mute' ? before.mutedUntil : 0) ?? 0;
       const until = neverShorter ? Math.max(wanted, already) : wanted;
@@ -111,6 +119,7 @@ export class Penalties {
       else if (asked.action === 'hidePicture') Object.assign(after, { pictureHidden: true, avatarUrl: undefined });
       else if (asked.action === 'showPicture') delete after.pictureHidden;
       const isTold = asked.action === 'tell' || (text !== undefined && until > Date.now());
+      if (!isTold && 'until' in asked && until <= Date.now() && before.told?.kind === asked.action) after.told = undefined;
       if (isTold) after.told = { id: randomUUID(), kind: asked.action as StaffMessage['kind'], text: text!, until: until || undefined };
       const more = (await also?.(before, after)) ?? [];
       if (!Array.isArray(more)) return more;
@@ -136,6 +145,16 @@ export class Penalties {
       return null;
     }
     return { code: 'UNAVAILABLE' };
+  }
+
+  /** Counts one more thing this person did to others. The owner has no limit. */
+  async limited(actor: Actor): Promise<Failed | null> {
+    if (actor.role !== 'admin' && actor.role !== 'moderator') return null;
+    const max = PER_HOUR[actor.role];
+    const retryAt = await overLimit(this.db, 'staff-penalties', actor.id, max, HOUR_MS);
+    if (!retryAt) return null;
+    alertOwner(`⚠️ ${await this.nameOf(actor)} (${actor.role}) reached the limit of ${max} actions in an hour.`);
+    return { code: 'LIMIT', retryAt };
   }
 
   private async nameOf({ id }: Actor): Promise<string> {

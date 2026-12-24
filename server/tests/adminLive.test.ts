@@ -14,8 +14,9 @@ import { update } from '../src/store/db.js';
 import { MemoryDb } from '../src/store/memoryDb.js';
 import { MemoryQueueStore } from '../src/store/queueStore.js';
 import { MemoryTableStore } from '../src/store/tableStore.js';
+import { dayName } from '../src/store/stats.js';
 import { ask, createClient } from './helpers.js';
-import { connectAs, newMember, playRanked, type Contestant } from './rankedHelpers.js';
+import { connectAs, finishNow, newMember, playRanked, type Contestant } from './rankedHelpers.js';
 
 const cleanups: (() => unknown)[] = [];
 afterEach(async () => {
@@ -81,7 +82,10 @@ it('lists the tables of both servers without a single card, and says when one is
   const solo = await openTable(ali, { soloBots: true });
   const secret = await openTable(badr, { isPrivate: true });
   const moderator = await staff('moderator');
-  const answer = await moderator('GET', '/games');
+  // The code of a private table would let a moderator in
+  expect((await moderator('GET', '/games')).games.map((g: LiveGame) => g.id)).toEqual(['', '']);
+  const admin = await staff('admin');
+  const answer = await admin('GET', '/games');
   expect(answer).toMatchObject({ ok: true, silent: 0 });
   const games = new Map((answer.games as LiveGame[]).map((g) => [g.id, g]));
   expect(games.get(solo.roomId)).toMatchObject({
@@ -93,12 +97,13 @@ it('lists the tables of both servers without a single card, and says when one is
   expect(text).not.toMatch(/-(spades|hearts|clubs|diamonds)|"(hands|round|suit|rank|seed)"/);
   expect(text).not.toContain(ctx.shuffle.seed);
   for (const g of answer.games) {
-    expect(Object.keys(g).sort()).toEqual(['computers', 'id', 'kind', 'lastMoveAt', 'people', 'phase', 'private', 'score', 'startedAt', 'stuck']);
+    const keys = ['computers', 'id', 'kind', 'lastMoveAt', 'people', 'phase', 'private', 'record', 'score', 'startedAt', 'stuck'];
+    expect(Object.keys(g).sort()).toEqual(keys.filter((k) => k !== 'record' || g.phase !== 'waiting'));
   }
 
   // Nothing moved for two minutes. Without a clock, that is only a person who thinks
   ctx.progress.at -= 120_000;
-  const stuck = async () => ((await moderator('GET', '/games')).games as LiveGame[]).find((g) => g.id === solo.roomId)!.stuck;
+  const stuck = async () => ((await admin('GET', '/games')).games as LiveGame[]).find((g) => g.id === solo.roomId)!.stuck;
   expect(await stuck()).toBe(true);
   a.rooms.turns.clearAllTimers(ctx);
   ctx.state.settings.turnTimeoutSec = 0;
@@ -109,7 +114,7 @@ it('lists the tables of both servers without a single card, and says when one is
 
   b.link.up = false;
   const start = Date.now();
-  expect(await moderator('GET', '/games')).toMatchObject({ ok: true, silent: 1, games: [{ id: solo.roomId }] });
+  expect(await admin('GET', '/games')).toMatchObject({ ok: true, silent: 1, games: [{ id: solo.roomId }] });
   expect(Date.now() - start).toBeLessThan(2000);
 });
 
@@ -217,7 +222,8 @@ it('shows who is online, takes a player out of a game, and writes to players and
   const { roomId } = await openTable(host);
   await ask(bad.socket, 'room:join', { roomId });
   const { answers } = await a.rooms.askServers<OnlineAnswer>({ what: 'online' });
-  expect(answers.flat().sort((x, y) => x.id.localeCompare(y.id))).toEqual([{ id: 'bad', playing: 'friends' }, { id: 'host', playing: 'friends' }]);
+  expect(answers.flatMap((x) => x.here).sort()).toEqual(['bad', 'host']);
+  expect(answers.flatMap((x) => x.playing)).toEqual(['host', 'bad'].map((id) => ({ id, kind: 'friends', room: roomId })));
 
   expect(await admin('POST', `/games/${roomId}/say`, { text: 'لحظة' })).toEqual({ ok: true });
   await vi.waitFor(() => expect(host.meta?.chat.at(-1)?.text).toBe('الإدارة: لحظة'));
@@ -232,6 +238,99 @@ it('shows who is online, takes a player out of a game, and writes to players and
   const news = new Promise((done) => bad.socket.once('staff:told', done));
   await admin('POST', '/players/bad', { action: 'tell', text: 'انتبه لكلامك' });
   await news;
+});
+
+it('lets staff watch any table unseen, without a hidden card, but never their own match', async () => {
+  const { a, b, player, staff } = await twoServers();
+  const [admin, moderator, tester] = [await staff('admin'), await staff('moderator'), await staff('tester')];
+  const [host, guest] = [await player(b, 'host'), await player(b, 'guest')];
+  const { roomId } = await openTable(host, { isPrivate: true, password: 'open-sesame' });
+  await ask(guest.socket, 'room:join', { roomId, password: 'open-sesame' });
+  for (const seat of [2, 3]) await ask(host.socket, 'room:set_seat', { seat, to: 'bot' });
+  expect(await ask(host.socket, 'game:start', {})).toMatchObject({ ok: true });
+  const ctx = ctxOf(b.rooms, roomId);
+  const chat = ctx.chat.length;
+
+  const seen = await admin('GET', `/games/${roomId}/watch`, undefined, a);
+  expect(seen).toMatchObject({ ok: true, match: { roomId }, meta: { isSpectator: true, spectators: [] }, game: { id: roomId, kind: 'friends' } });
+  const text = JSON.stringify(seen);
+  for (const secret of [ctx.shuffle.seed, 'open-sesame', 'deckRemaining', 'initialHands', 'availableProjects']) expect(text).not.toContain(secret);
+  const open = JSON.stringify([seen.match.round.floorCard, seen.match.round.currentTrick, seen.match.round.completedTricks]);
+  for (const card of Object.values(ctx.state.round!.hands).flat()) if (!open.includes(card.id)) expect(text).not.toContain(`"${card.id}"`);
+  for (let i = 0; i < 3; i++) await admin('GET', `/games/${roomId}/watch`);
+  expect([ctx.chat.length, ctx.spectators.size]).toEqual([chat, 0]);
+  const { log } = await admin('GET', '/log');
+  expect(log.map((l: any) => l.action)).toEqual(['watch']);
+  expect(log[0].game).toBeTruthy();
+
+  const refused = { ok: false, code: 'NOT_ALLOWED' };
+  expect(await moderator('GET', `/games/${roomId}/watch`)).toMatchObject(refused);
+  expect(await tester('GET', `/games/${roomId}/watch`)).toMatchObject(refused);
+  expect(await admin('GET', '/games/NOPE/watch')).toMatchObject({ code: 'NOT_FOUND' });
+  const own = async () => (await a.rooms.askServers({ what: 'watch', roomId, by: 'guest' })).answers;
+  expect(await own()).toContainEqual({ ownMatch: true });
+  await ask(guest.socket, 'room:leave', {});
+  expect(await own()).toContainEqual({ ownMatch: true });
+
+  b.link.up = false;
+  expect(await admin('GET', `/games/${roomId}/watch`)).toMatchObject({ code: 'UNAVAILABLE' });
+}, 20_000);
+
+it('keeps staff out of a ranked match they play in, and saves it for the search', async () => {
+  const { a, b, db, player, staff } = await twoServers();
+  const four: Contestant[] = [];
+  for (const id of ['staff-admin', 'r2', 'r3', 'r4']) four.push(await player(b, id));
+  const seated = await playRanked(four);
+  const admin = await staff('admin');
+  const owner = await staff('owner');
+  const refused = { ok: false, code: 'NOT_ALLOWED' };
+  for (const id of ['r2', 'r3']) {
+    expect(await admin('POST', `/players/${id}`, { action: 'kick' })).toMatchObject(refused);
+    expect(await admin('POST', `/players/${id}`, { action: 'signOut' })).toMatchObject(refused);
+  }
+  const { roomId, matchId } = seated[0].start!;
+  const rooms = a.rooms.rooms.has(roomId) ? a.rooms : b.rooms;
+  finishNow(rooms, ctxOf(rooms, roomId), 160, 90);
+  await rooms.ranked.matches.report(matchId, 'r2', 'r3', 'abuse', ['x']);
+
+  let game: any;
+  await vi.waitFor(async () => {
+    [game] = (await owner('GET', '/past-games')).games;
+    expect(game).toMatchObject({ kind: 'ranked', winner: 'us', score: [160, 90], computers: 0 });
+  });
+  expect(game.people.map((p: any) => p.id).sort()).toEqual(['r2', 'r3', 'r4', 'staff-admin']);
+  await vi.waitFor(async () => {
+    const detail = (await owner('GET', `/past-games/${game.id}`)).game;
+    expect(Object.keys(detail.points)).toHaveLength(4);
+    expect(detail.reports).toMatchObject([{ about: { id: 'r3' }, reason: 'abuse' }]);
+  });
+  const found = async (query: string) => (await owner('GET', `/past-games?${query}`)).games.length;
+  expect(await Promise.all(['player=r2', 'player=r2&with=r3', 'player=r2&with=nobody', 'player=nobody', 'kind=quick', 'day=2020-01-01'].map(found))).toEqual([1, 1, 0, 0, 0, 0]);
+  expect(await found(`day=${dayName(game.startedAt)}&kind=ranked`)).toBe(1);
+  expect(await owner('GET', '/past-games?day=yesterday')).toMatchObject({ code: 'INVALID' });
+  expect(await (await staff('moderator'))('GET', '/past-games')).toMatchObject(refused);
+
+  // A deleted player leaves an id without a name, and can take their own games along before
+  const accounts = new Accounts(db, new Leagues(db));
+  expect((await accounts.export('r4')).filter((i) => i.sk === 'GAME')).toMatchObject([{ kind: 'ranked' }]);
+  expect(JSON.stringify((await accounts.export('r4')).filter((i) => i.sk === 'GAME'))).not.toContain('r2');
+  await accounts.requestDeletion('r4');
+  await accounts.removeDue(Date.now() + 8 * 86_400_000);
+  expect(await found('player=r4')).toBe(0);
+  expect(await found('player=r2')).toBe(1);
+}, 25_000);
+
+it('saves a friendly game that everybody left, once, and none against computers alone', async () => {
+  const { b, player, staff } = await twoServers();
+  const owner = await staff('owner');
+  const [host, guest, solo] = [await player(b, 'host'), await player(b, 'guest'), await player(b, 'solo')];
+  const { roomId } = await openTable(host);
+  await ask(guest.socket, 'room:join', { roomId });
+  for (const seat of [2, 3]) await ask(host.socket, 'room:set_seat', { seat, to: 'bot' });
+  await ask(host.socket, 'game:start', {});
+  await openTable(solo, { soloBots: true });
+  for (const c of [guest, host, solo]) await ask(c.socket, 'room:leave', {});
+  await vi.waitFor(async () => expect((await owner('GET', '/past-games')).games).toMatchObject([{ kind: 'friends', winner: null, people: [{ left: true }, { left: true }] }]));
 });
 
 it('keeps the message and the words, checks them, and stays with the last ones when the database is away', async () => {

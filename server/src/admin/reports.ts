@@ -1,6 +1,7 @@
 import { Router, type Request } from 'express';
 import {
   UNDO_MS,
+  staffCan,
   type AdminReport,
   type AdminReportDetail,
   type EarlierReport,
@@ -22,14 +23,14 @@ const tableKind = (table: string): MatchKind =>
   !table.includes('@') ? 'ranked' : table.startsWith('QUICK-') ? 'quick' : 'friends';
 
 /** Sealed, because the key says who reported. */
-const reportId = ({ pk, sk }: Key): string => seal(JSON.stringify({ pk, sk }));
+export const reportId = ({ pk, sk }: Key): string => seal(JSON.stringify({ pk, sk }));
 function reportKey(id: string): Key | null {
   const key = JSON.parse(unseal(id) ?? 'null') as Key | null;
   return key?.pk?.startsWith('REPORT#') ? key : null;
 }
 
 /** Nobody judges a report they are part of, or one about staff of their own rank or above. */
-const mayJudge = ({ id, role }: Actor, { by, about }: ReportItem, player: Profile | null): boolean =>
+export const mayJudge = ({ id, role }: Actor, { by, about }: ReportItem, player: Profile | null): boolean =>
   id !== about && (role === 'owner' || id !== by) && (!player || isAbove(role, player));
 
 export const earlier = (r: ReportItem): EarlierReport => ({ at: Date.parse(r.gsk!), reason: r.reason, action: r.decision?.action });
@@ -55,6 +56,7 @@ export function reportRoutes(
       reason: r.reason,
       table: tableKind(r.table),
       said: r.said ?? [],
+      game: staffCan(actor.role, 'pastGames') ? r.game : undefined,
       decision: decision && {
         by: (await accounts.get(decision.by))?.displayName ?? '',
         at: decision.at,
@@ -162,6 +164,7 @@ export function reportRoutes(
         // Leaves alone what somebody changed since
         if (back && k in after && (back[k] ?? null) === after[k]) Object.assign(back, { [k]: before[k] ?? undefined });
       }
+      if (back?.told?.kind === decision.action) back.told = undefined;
       const isDone = await db.write(
         { put: { ...open, gpk: REPORTS } as ReportItem, expect: report.v! },
         { put: log.line(actor, { action: 'undo', about: report.about, report: reportId(report) }), expect: 'new' },
