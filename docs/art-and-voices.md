@@ -7,7 +7,7 @@ do not lose a week on something that does not fit.
 ## The look
 
 Warm sand, dark brown wood, cream and a little gold, with Sadu weaving. Red belongs to the cards and the rug, not to the
-menus. The best check is to hold your picture next to [the game](https://d274n3q1xv17wr.cloudfront.net).
+menus. The best check is to hold your picture next to [the game](https://kammelhom.app).
 
 | Sand | Cream | Gold | Brown | Darkest |
 |---|---|---|---|---|

@@ -8,6 +8,16 @@ function handler(event) {
   var key = '${key}';
   var awake = ${awake};
   var host = '${host}';
+  // With a domain, the cloudfront.net address leads nowhere
+  var asked = request.headers.host.value;
+  if (host && asked !== host && asked !== 'www.' + host) {
+    return {
+      statusCode: 404,
+      statusDescription: 'Not Found',
+      headers: { 'content-type': { value: 'text/plain; charset=utf-8' }, 'cache-control': { value: 'no-store' } },
+      body: 'Not found',
+    };
+  }
   var inside = '/activity-' + key;
   var fromDiscord = key && (request.uri === inside || request.uri.indexOf(inside + '/') === 0);
   if (${closed} || (!awake && fromDiscord)) {
@@ -31,10 +41,10 @@ function handler(event) {
   delete request.headers['x-origin-secret'];
   // API Gateway sees CloudFront as the visitor
   request.headers['x-viewer-address'] = { value: event.viewer.ip };
-  // Pages opened at www or the old address move to the domain. Inside Discord (frame_id) they must stay in the frame
+  // Pages opened at www move to the domain. Inside Discord (frame_id) they must stay in the frame
   var accept = request.headers.accept ? request.headers.accept.value : '';
   var isPage = request.method === 'GET' && accept.indexOf('text/html') !== -1 && !fromDiscord && !request.querystring.frame_id;
-  if (host && request.headers.host.value !== host && isPage) {
+  if (host && asked !== host && isPage) {
     var query = request.rawQueryString();
     return redirect('https://' + host + request.uri + (query ? '?' + query : ''));
   }

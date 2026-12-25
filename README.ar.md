@@ -6,7 +6,7 @@
 
 **لعبة بلوت مجانية على المتصفح وديسكورد، بدون إعلانات.**
 
-### [▶ العب الحين](https://d274n3q1xv17wr.cloudfront.net) · [أضفها لديسكورد](https://discord.com/oauth2/authorize?client_id=1582105128461410447)
+### [▶ العب الحين](https://kammelhom.app) · [أضفها لديسكورد](https://discord.com/oauth2/authorize?client_id=1582105128461410447)
 
 العربية · [English](README.md)
 

@@ -81,7 +81,6 @@ resource "aws_cloudfront_distribution" "this" {
 
   aliases = local.hosts
 
-  # The cloudfront.net address never changes and keeps working beside the domain
   origin {
     origin_id   = "game"
     domain_name = var.awake ? module.live[0].origin.domain : "asleep.invalid" # the gate answers, and no such place exists
@@ -171,7 +170,7 @@ resource "aws_cloudfront_distribution" "this" {
     response_headers_policy_id = aws_cloudfront_response_headers_policy.pages.id
 
     dynamic "function_association" {
-      for_each = local.closed ? aws_cloudfront_function.gate : []
+      for_each = local.closed || var.domain != "" ? aws_cloudfront_function.gate : []
       content {
         event_type   = "viewer-request"
         function_arn = function_association.value.arn
