@@ -1,16 +1,17 @@
-# --- Orders wait here for a game server, jobs for the worker. What fails 5 times is put aside for 14 days ---
+# --- Orders wait here for a game server, jobs for the worker. What fails 5 times is put aside ---
 
 locals {
   queues = {
-    orders = { seconds_hidden = 30, wait = 20 }
-    jobs   = { seconds_hidden = 120, wait = 0 } # longer than the worker may run
+    orders = { seconds_hidden = 30, wait = 20, failed_days = 14 }
+    # Hidden for longer than the worker may run. Failed mail holds addresses, so it goes soon after the 4 days below
+    jobs = { seconds_hidden = 120, wait = 0, failed_days = 5 }
   }
 }
 
 resource "aws_sqs_queue" "failed" {
   for_each                  = local.queues
   name                      = "${var.name}-${each.key}-failed"
-  message_retention_seconds = 14 * 86400
+  message_retention_seconds = each.value.failed_days * 86400
   sqs_managed_sse_enabled   = true
 }
 

@@ -53,9 +53,12 @@ export function gameRoutes(db: Db, accounts: Accounts, live: LiveSide, penalties
     if (!text) return fail(res, 'INVALID');
     const game = await table(res, String(req.params.id), actorOf(req));
     if (!game) return;
-    const { answers } = await live.ask<SayAnswer>({ what: 'say', roomId: game.id, text });
-    if (!answers.some((a) => a.said)) return fail(res, 'NOT_FOUND');
+    const { answers, silent } = await live.ask<SayAnswer>({ what: 'say', roomId: game.id, text });
+    const said = answers.some((a) => a.said);
+    if (!said && silent === 0) return fail(res, 'NOT_FOUND');
+    // Written down all the same: whoever did not answer may still do it
     await log.add(actorOf(req), { action: 'say', text, game: game.record });
+    if (!said) return fail(res, 'UNAVAILABLE');
     res.json({ ok: true });
   }));
 
@@ -69,9 +72,10 @@ export function gameRoutes(db: Db, accounts: Accounts, live: LiveSide, penalties
     const { answers, silent } = await live.ask<EndAnswer>({ what: 'end', roomId: game.id, by: by.id });
     if (answers.some((a) => a.ownMatch)) return fail(res, 'NOT_ALLOWED');
     const kind = answers.find((a) => a.ended)?.ended;
-    // It may run on a server that did not answer
-    if (!kind) return fail(res, silent > 0 ? 'UNAVAILABLE' : 'NOT_FOUND');
-    await log.add(by, { action: 'endGame', text: kind, game: game.record });
+    if (!kind && silent === 0) return fail(res, 'NOT_FOUND');
+    // It may run on a server that did not answer, and still end
+    await log.add(by, { action: 'endGame', text: kind ?? game.kind, game: game.record });
+    if (!kind) return fail(res, 'UNAVAILABLE');
     res.json({ ok: true });
   }));
 

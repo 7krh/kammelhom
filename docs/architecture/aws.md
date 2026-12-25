@@ -73,7 +73,7 @@ access. The dev site goes to sleep when nobody uses it.
 
 ## Settings
 
-`infra/bootstrap` is applied once by hand. After that, each site reads one JSON object from a repository variable:
+`infra/bootstrap` is applied by hand, once and again whenever it changes, before the push that needs it. After that, each site reads one JSON object from a repository variable:
 
 | Variable | Holds |
 |---|---|

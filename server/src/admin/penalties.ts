@@ -108,8 +108,10 @@ export class Penalties {
       if (limited) return limited;
     }
     if (asked.action === 'signOut') {
-      const { answers } = await this.live.ask<boolean>({ what: 'together', userId: id, by: actor.id });
+      const { answers, silent } = await this.live.ask<boolean>({ what: 'together', userId: id, by: actor.id });
       if (answers.includes(true)) return { code: 'NOT_ALLOWED' };
+      // They may be in one match on a server that did not answer. With no server up, nobody plays
+      if (silent > 0 && !(await this.live.now()).offline) return { code: 'UNAVAILABLE' };
     }
     if (asked.action === 'kick') {
       const { answers, silent } = await this.live.ask<KickAnswer>({ what: 'kick', userId: id, by: actor.id });

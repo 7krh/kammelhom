@@ -177,8 +177,28 @@ it('asks the live games through the queue, and does not wait for a server that i
   expect(orders).toEqual([]);
   await newMember(db, 'ali');
   expect(read(await later(eventOf('POST', '/api/admin/players/ali', { cookies, body: { action: 'kick' } }))).code).toBe('UNAVAILABLE');
-  expect(orders.map((o) => [o.until, o.order])).toEqual([[undefined, { what: 'ask', question: { what: 'kick', userId: 'ali', by: 'boss' } }]]);
+  expect(orders).toEqual([]); // never days later, at another table
   expect(read(await web('players')(eventOf('GET', '/api/live')))).toEqual({ ok: true, offline: true, people: 0, tables: 0 });
+});
+
+it('is careful when the game server does not answer in time', async () => {
+  const cookies = await owner();
+  await beat();
+  await newMember(db, 'ali');
+  const admin = web('admin');
+  const post = async (path: string, body?: unknown) => read(await admin(eventOf('POST', `/api/admin${path}`, { cookies, body })));
+  // Perhaps they play against each other
+  expect((await post('/players/ali', { action: 'signOut' })).code).toBe('UNAVAILABLE');
+  const game = { id: 'T1', kind: 'quick', private: false, phase: 'playing', people: [], computers: 4, score: [0, 0], startedAt: 1, lastMoveAt: 1, stuck: false };
+  onOrder = (o) => (o.order.what === 'ask' && o.order.question.what === 'games' ? [game] : undefined);
+  expect((await post('/games/T1/say', { text: 'hello' })).code).toBe('UNAVAILABLE');
+  expect((await post('/games/T1/end', {})).code).toBe('UNAVAILABLE');
+  const log = read(await admin(eventOf('GET', '/api/admin/log', { cookies })));
+  expect(JSON.stringify(log)).toMatch(/endGame.*say|say.*endGame/);
+  // With no server up nobody plays
+  await beat(Date.now() - 60_000);
+  const later = web('admin');
+  expect(read(await later(eventOf('POST', '/api/admin/players/ali', { cookies, body: { action: 'signOut' } }))).ok).toBe(true);
 });
 
 it('changes the site, tells the servers, and packs a long answer', async () => {

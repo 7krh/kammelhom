@@ -11,7 +11,7 @@ const LONGEST_PAUSE_MS = 400;
 const FRESH_MS = 3000;
 
 /** Still right when a server comes back later. Everything else is only for the table as staff see it now. */
-const isLasting = ({ what }: StaffQuestion): boolean => what === 'kick' || what === 'told';
+const isLasting = ({ what }: StaffQuestion): boolean => what === 'told';
 
 /** The live games as seen from a Lambda: orders go through a queue, answers and signs of life through the database. */
 export class LiveQueued implements LiveSide {
