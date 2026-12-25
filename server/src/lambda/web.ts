@@ -77,7 +77,7 @@ export function createWeb(
 
   return async (event) => {
     // Neither header may reach the app, where it could end up in a log
-    const { 'x-edge-secret': secret = '', 'x-viewer-address': viewer = '', ...headers } = event.headers;
+    const { 'x-origin-secret': secret = '', 'x-viewer-address': viewer = '', ...headers } = event.headers;
     if (!isSame(secret, edgeSecret)) return refusal(403, 'NOT_ALLOWED');
     if (!isIP(viewer)) {
       // Without it, nobody can be limited

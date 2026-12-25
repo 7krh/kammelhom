@@ -19,7 +19,7 @@ function handler(event) {
     };
   }
   delete request.headers['x-dev-door'];
-  delete request.headers['x-edge-secret'];
+  delete request.headers['x-origin-secret'];
   // API Gateway sees CloudFront as the visitor
   request.headers['x-viewer-address'] = { value: event.viewer.ip };
   // Pages opened at www or the old address move to the domain. Inside Discord (frame_id) they must stay in the frame

@@ -106,7 +106,7 @@ resource "aws_cloudfront_distribution" "this" {
     origin_id   = "api"
     domain_name = local.api_host
     custom_header {
-      name  = "x-edge-secret"
+      name  = "x-origin-secret"
       value = random_password.edge.result
     }
     custom_origin_config {

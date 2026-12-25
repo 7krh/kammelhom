@@ -67,7 +67,7 @@ function eventOf(method: string, path: string, { body, cookies, headers, query =
     cookies,
     headers: {
       host: 'abc.execute-api.eu-north-1.amazonaws.com',
-      'x-edge-secret': SECRET,
+      'x-origin-secret': SECRET,
       'x-viewer-address': '203.0.113.7',
       'x-forwarded-for': '198.51.100.1, 10.0.0.1',
       ...(text && { 'content-type': 'application/json', 'content-length': String(text.length) }),
@@ -95,7 +95,7 @@ async function owner(): Promise<string[]> {
 it('answers nobody who comes around CloudFront', async () => {
   const handler = web('players');
   for (const secret of ['', 'wrong', `${SECRET}x`]) {
-    const res = await handler(eventOf('GET', '/api/health', { headers: { 'x-edge-secret': secret } }));
+    const res = await handler(eventOf('GET', '/api/health', { headers: { 'x-origin-secret': secret } }));
     expect(res.statusCode).toBe(403);
   }
   expect(read(await handler(eventOf('GET', '/api/health')))).toMatchObject({ ok: true });
@@ -273,7 +273,7 @@ it('runs as the one packed file, and refuses to start without its secrets', () =
     const { handler } = await import('./dist-lambda/players/index.mjs').catch((err) => (console.error(err.message), process.exit(1)));
     const event = ${JSON.stringify(eventOf('GET', '/api/config'))};
     const good = await handler(event);
-    event.headers['x-edge-secret'] = 'wrong';
+    event.headers['x-origin-secret'] = 'wrong';
     console.log(good.statusCode, good.body, (await handler(event)).statusCode);`;
   const run = (env: Record<string, string>) =>
     spawnSync(process.execPath, ['--input-type=module', '-e', code], { cwd, encoding: 'utf8', env: { ...process.env, TABLE_NAME: 't', AWS_REGION: 'eu-north-1', ...env } });
