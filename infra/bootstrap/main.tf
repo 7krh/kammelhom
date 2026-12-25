@@ -38,7 +38,7 @@ variable "monthly_budget_usd" {
 variable "domain" {
   description = "Such as example.com, bought anywhere. Write it here as the default, so a later apply does not forget it"
   type        = string
-  default     = ""
+  default     = "kammelhom.app"
 }
 
 data "aws_caller_identity" "me" {}
