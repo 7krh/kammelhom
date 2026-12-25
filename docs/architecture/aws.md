@@ -5,18 +5,24 @@ a server crash or a release.
 
 ```mermaid
 flowchart TB
-  B["Browser"] --> CF
-  D["Discord"] --> CF
-  CF["CloudFront"] --> ALB["Load balancer, private"]
-  ALB --> G1["Game server"]
-  ALB --> G2["Game server"]
-  G1 & G2 <--> V[("Valkey: live tables, queue, messages")]
-  G1 & G2 --> DB[("DynamoDB: accounts, ranks, results")]
+  B["Browser or Discord"] --> CF["CloudFront"]
+  CF --> S3["S3: pages, cards, sounds"]
+  CF --> GW["API Gateway"]
+  GW --> P["Lambda: accounts, ranks"]
+  GW --> A["Lambda: admin"]
+  CF --> ALB["Load balancer, private"]
+  ALB --> G["Game servers"]
+  A & P -- orders --> Q[["SQS"]] --> G
+  A & P & G -- jobs --> J[["SQS"]] --> W["Lambda: mail, reports, chores"]
+  G <--> V[("Valkey: live tables, queue, messages")]
+  P & A & W & G --> DB[("DynamoDB: accounts, ranks, results")]
 ```
 
 | Part | Why |
 |---|---|
 | ECS Fargate | Players stay connected for a long time and a clock is always running, which does not suit Lambda |
+| S3 and Lambda | The menu, accounts, ranks and the admin page keep working when no game server does |
+| SQS | Orders such as removing a player wait for a game server, and slow jobs never hold up an answer |
 | Valkey | Tables change every second and are useless after the match |
 | DynamoDB | One transaction saves a result and four ratings, and it costs very little when few people play. It takes at most 200 reads and 100 writes a second, so a flood cannot run up a big bill |
 | Stockholm | Cheaper than Frankfurt, and a turn-based game can live with about 100 ms |
@@ -47,9 +53,18 @@ sequenceDiagram
 - `e2e/kill-server.mjs` kills a server in the middle of a match and checks that all four players go on.
 - If Valkey loses its data and the server dies at the same moment, the match is lost. No rank changes.
 
+## Two doors
+
+The game servers answer the same API as the Lambdas, at `/server/api/`. The game asks `/api/` first. When that is full or broken it
+uses the other one (`client/src/online/doors.ts`). A request that changes something is only repeated when it surely never ran.
+
+When no game server is up, the play buttons say so and come back by themselves. Staff watch live games over a connection of
+their own (`server/src/live/staffSocket.ts`), and see only what a spectator may see.
+
 ## From a push to the players
 
-1. A push to `main` runs the checks, builds one image and puts it on the dev site.
+1. A push to `main` runs the checks, builds one image and puts it on the dev site. The pages and the Lambdas come out of that
+   image too (`infra/deploy.sh`).
 2. Four players sit down at a table on dev (`e2e/live-check.mjs`).
 3. **Actions > Release** puts that same image on the real site. It refuses anything that did not pass on dev.
 
