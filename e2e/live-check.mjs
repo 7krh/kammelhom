@@ -28,12 +28,28 @@ async function connect(player, roomId, rejoin) {
 
 try {
   if (key) {
-    check((await fetch(`${url}/api/me`, { headers: { 'x-dev-door': 'open' } })).status === 403, 'strangers are refused');
+    for (const path of ['/api/me', '/server/api/me', '/api/admin/overview']) {
+      check((await fetch(url + path, { headers: { 'x-dev-door': 'open' } })).status === 403, `strangers are refused at ${path}`);
+    }
     const door = await fetch(url, { headers: { accept: 'text/html' }, redirect: 'manual' });
     check(door.headers.get('location') === '/api/door/start', 'and are sent to the real site for a pass');
   }
   const page = await fetch(url, { headers });
   check(page.ok && (await page.text()).includes('/assets/'), 'the page opens');
+
+  const admin = await fetch(`${url}/admin`, { headers });
+  check(admin.ok && (await admin.text()).includes('/assets/'), 'the admin page opens');
+  check([401, 403].includes((await fetch(`${url}/api/admin/overview`, { headers })).status), 'but answers only staff');
+  for (const door of ['/api', '/server/api']) {
+    const health = await fetch(`${url}${door}/health`, { headers });
+    check(health.ok && (await health.json()).ok, `${door} answers`);
+  }
+  let live;
+  for (let i = 0; i < 12 && live?.offline !== false; i++) {
+    if (i) await new Promise((r) => setTimeout(r, 5_000));
+    live = await (await fetch(`${url}/api/live`, { headers })).json();
+  }
+  check(live.offline === false, 'the pages know that the game server is up');
 
   const roomId = `CHECK-${Date.now()}`;
   const players = [];

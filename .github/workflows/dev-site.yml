@@ -42,7 +42,17 @@ jobs:
             --query 'sum(Datapoints[].Sum)' --output text)
           echo "Bytes in two hours: $bytes"
           # An idle balancer still counts about 4,000 of its own
-          if awk "BEGIN { exit !(${bytes/None/0} < 50000) }"; then echo "action=sleep" >> "$GITHUB_OUTPUT"; fi
+          if awk "BEGIN { exit !(${bytes/None/0} >= 50000) }"; then exit 0; fi
+          # The menu and the admin page do not go through the balancer. One visit asks several times
+          for name in players admin; do
+            calls=$(aws cloudwatch get-metric-statistics --namespace AWS/Lambda --metric-name Invocations \
+              --dimensions "Name=FunctionName,Value=kammelhom-dev-$name" --statistics Sum --period 7200 \
+              --start-time "$(date -u -d '2 hours ago' +%FT%TZ)" --end-time "$(date -u +%FT%TZ)" \
+              --query 'sum(Datapoints[].Sum)' --output text)
+            echo "Calls to $name in two hours: $calls"
+            if awk "BEGIN { exit !(${calls/None/0} >= 20) }"; then exit 0; fi
+          done
+          echo "action=sleep" >> "$GITHUB_OUTPUT"
 
   change:
     needs: decide
