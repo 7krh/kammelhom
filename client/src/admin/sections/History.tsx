@@ -41,6 +41,10 @@ const ACTIONS: Record<LogAction, string> = {
   endGame: 'إنهاء جلسات',
   tool: 'أدوات التجربة',
   restart: 'إعادة تشغيل السيرفر',
+  answer: 'ردود الدعم',
+  closeTicket: 'رسايل دعم تقفلت',
+  openTicket: 'رسايل دعم انفتحت',
+  publish: 'نشر على GitHub',
 };
 
 /** "للأبد", or "إلى" with the day and time. */
@@ -115,6 +119,14 @@ function sentence({ action, by, about, until = 0, oldName, text, role, points }:
       return text === 'wake' ? t('{0} شغّل موقع التجربة', who) : t('{0} طفّى موقع التجربة', who);
     case 'restart':
       return t('{0} أعاد تشغيل سيرفر اللعب', who);
+    case 'answer':
+      return t('{0} رد على {1} في الدعم', who, whom);
+    case 'closeTicket':
+      return t('{0} قفل رسالة {1} في الدعم', who, whom);
+    case 'openTicket':
+      return t('{0} فتح رسالة {1} في الدعم', who, whom);
+    case 'publish':
+      return t('{0} نشر على GitHub شيء كتبه {1}', who, whom);
     case 'tool':
       return t('{0} استخدم أداة تجربة', who);
   }

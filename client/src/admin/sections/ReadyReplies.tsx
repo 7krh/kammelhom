@@ -11,7 +11,7 @@ const REPLIES = [
 ] as const;
 
 /** Fills the field beside it. It can still be changed before it is sent. */
-export const ReadyReplies: React.FC<{ onPick: (text: string) => void }> = ({ onPick }) => (
+export const ReadyReplies: React.FC<{ replies?: readonly string[]; onPick: (text: string) => void }> = ({ replies = REPLIES.map((r) => t(r)), onPick }) => (
   <select
     aria-label={t('ردود جاهزة')}
     data-testid="admin-replies"
@@ -20,6 +20,6 @@ export const ReadyReplies: React.FC<{ onPick: (text: string) => void }> = ({ onP
     className="lobby-field h-11 w-full rounded-xl px-3.5 text-sm font-bold cursor-pointer"
   >
     <option value="">{t('ردود جاهزة')}</option>
-    {REPLIES.map((r) => <option key={r} value={t(r)}>{t(r)}</option>)}
+    {replies.map((r) => <option key={r} value={r}>{r}</option>)}
   </select>
 );

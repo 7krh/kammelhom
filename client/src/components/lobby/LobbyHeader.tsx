@@ -1,11 +1,11 @@
 import React from 'react';
 import type { Me } from '@kammelhom/engine';
-import { BookOpen, LogIn, MessageSquareWarning, Settings, Undo2, Volume2, VolumeX } from 'lucide-react';
+import { LogIn, Settings, Undo2, Volume2, VolumeX } from 'lucide-react';
 import { setLang, t, useLang } from '../../i18n';
 import { useLiveResting } from '../../net/resting';
 import type { UserAccount } from '../../net/useGameSocket';
 import { toggleMuted, useMuted } from '../settings/useMuted';
-import { Avatar } from './LobbyParts';
+import { Avatar, NewDot } from './LobbyParts';
 
 interface LobbyHeaderProps {
   name: string;
@@ -16,9 +16,9 @@ interface LobbyHeaderProps {
   /** Absent when signed in, or when there is no way to. */
   onSignIn?: () => void;
   onAccount: () => void;
+  /** Support has an answer they have not read. It is in the settings. */
+  unread: boolean;
   onSettings: () => void;
-  onReport: () => void;
-  onHowTo: () => void;
 }
 
 const button = 'btn-night h-11 min-w-11 rounded-xl flex items-center justify-center gap-1.5 text-sm font-bold whitespace-nowrap cursor-pointer';
@@ -32,9 +32,8 @@ export const LobbyHeader: React.FC<LobbyHeaderProps> = ({
   dev,
   onSignIn,
   onAccount,
+  unread,
   onSettings,
-  onReport,
-  onHowTo,
 }) => {
   const lang = useLang();
   const muted = useMuted();
@@ -106,20 +105,6 @@ export const LobbyHeader: React.FC<LobbyHeaderProps> = ({
           )}
           <button
             type="button"
-            data-testid="lobby-howto"
-            aria-label={t('كيف تلعب')}
-            onClick={onHowTo}
-            className={`${button} lg:px-3 max-sm:hidden`}
-          >
-            <BookOpen className="w-5 h-5" />
-            <span className="hidden lg:inline">{t('كيف تلعب')}</span>
-          </button>
-          <button type="button" data-testid="lobby-report" onClick={onReport} className={`${button} px-3 max-sm:hidden`}>
-            <MessageSquareWarning className="w-5 h-5" />
-            {t('بلاغ أو اقتراح')}
-          </button>
-          <button
-            type="button"
             data-testid="lobby-language-btn"
             onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}
             lang={lang === 'ar' ? 'en' : 'ar'}
@@ -132,10 +117,11 @@ export const LobbyHeader: React.FC<LobbyHeaderProps> = ({
           <button
             type="button"
             data-testid="lobby-settings-btn"
-            aria-label={t('الإعدادات')}
+            aria-label={unread ? `${t('الإعدادات')} (${t('وصلك رد')})` : t('الإعدادات')}
             onClick={onSettings}
-            className={`${button} lg:px-3`}
+            className={`${button} relative lg:px-3`}
           >
+            {unread && <NewDot className="absolute -top-1 -end-1" />}
             <Settings className="w-5 h-5" />
             <span className="hidden lg:inline">{t('الإعدادات')}</span>
           </button>

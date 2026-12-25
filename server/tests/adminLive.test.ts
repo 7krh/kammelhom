@@ -478,9 +478,9 @@ it('collects what went wrong without private details, and what players sent', as
   await fetch(`${a.url}/api/report`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Origin: a.url },
-    body: JSON.stringify({ kind: 'bug', text: 'The cards are stuck', details: {} }),
+    body: JSON.stringify({ kind: 'crash', text: 'The cards are stuck', details: { error: 'TypeError: x' } }),
   });
-  expect((await tester('GET', '/problems')).problems).toMatchObject([{ kind: 'bug', text: 'The cards are stuck' }]);
+  expect((await tester('GET', '/problems')).problems).toMatchObject([{ kind: 'crash', text: 'The cards are stuck' }]);
 });
 
 it('posts on Discord for the owner only, and says when it cannot', async () => {

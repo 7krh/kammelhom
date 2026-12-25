@@ -117,7 +117,7 @@ const Overview: React.FC = () => {
         error ? <Failed error={error} onRetry={() => void reload()} /> : <Loading />
       ) : (
         <>
-          <div className="grid grid-cols-3 gap-2.5">
+          <div className={`grid gap-2.5 ${data.tickets === undefined ? 'grid-cols-3' : 'grid-cols-2 sm:grid-cols-4'}`}>
             <Tile
               label={t('متصلين الحين')}
               value={(counts ?? overview ?? data).people}
@@ -126,6 +126,7 @@ const Overview: React.FC = () => {
             />
             <Tile label={t('جلسات شغالة')} value={(counts ?? overview ?? data).tables} href={can('games') ? href('games') : undefined} />
             <Tile label={t('بلاغات جديدة')} value={`${data.reports}${data.moreReports ? '+' : ''}`} href={can('reports') ? href('reports') : undefined} />
+            {data.tickets !== undefined && <Tile label={t('ينتظرون رد الدعم')} value={data.tickets} href={href('support')} />}
           </div>
           {data.days.length === 0 ? (
             <div className="adm-card"><Empty>{t('ما فيه أرقام للحين')}</Empty></div>

@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { openApiPage } from '../discord/sdk';
 
 export const SECTIONS = [
-  'overview', 'reports', 'players', 'games', 'seasons', 'site', 'health', 'team', 'history', 'tools',
+  'overview', 'reports', 'support', 'players', 'games', 'seasons', 'site', 'health', 'team', 'history', 'tools',
 ] as const;
 export type Section = (typeof SECTIONS)[number];
 /** `section` is null when the address names none, or one that does not exist. */

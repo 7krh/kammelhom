@@ -1,4 +1,4 @@
-import type { DayNumbers, League, MatchKind, Me, NewSeason, OnlineError, PlayedMatch, PlayerReportReason, ProblemReport, Season, SignInMethod } from './online.js';
+import type { DayNumbers, League, MatchKind, Me, NewSeason, OnlineError, PlayedMatch, PlayerReportReason, ProblemReport, Season, SignInMethod, TicketKind } from './online.js';
 import type { ClientMatchView, DoubleLevel, GameMode, RoundOutcome, Seat, Suit, Team } from './types.js';
 
 /** What the admin page and the server say to each other, under /api/admin. Only with a staff sign-in. */
@@ -16,12 +16,13 @@ export const STAFF_RANKS: readonly StaffRole[] = ['tester', 'moderator', 'admin'
  * `networks`: from which country and network somebody plays, and who else does.
  * `devSite`: turn the dev site on and off, from the real site.
  * `restart`: start all game servers again.
+ * `support`: read and answer what players write to the team.
  */
 export type StaffAction =
-  | 'overview' | 'health' | 'reports' | 'players' | 'games' | 'endGames' | 'seasons' | 'site' | 'log' | 'team' | 'tools' | 'devSite' | 'watch' | 'pastGames' | 'ranks' | 'settings' | 'networks' | 'restart';
+  | 'overview' | 'health' | 'reports' | 'players' | 'games' | 'endGames' | 'seasons' | 'site' | 'log' | 'team' | 'tools' | 'devSite' | 'watch' | 'pastGames' | 'ranks' | 'settings' | 'networks' | 'restart' | 'support';
 
 const ADMIN: readonly StaffAction[] = [
-  'overview', 'health', 'reports', 'players', 'games', 'endGames', 'seasons', 'site', 'log', 'tools', 'watch', 'pastGames',
+  'overview', 'health', 'reports', 'players', 'games', 'endGames', 'seasons', 'site', 'log', 'tools', 'watch', 'pastGames', 'support',
 ];
 const ALLOWED: Record<StaffRole, readonly StaffAction[]> = {
   owner: [...ADMIN, 'team', 'devSite', 'ranks', 'settings', 'networks', 'restart'],
@@ -70,6 +71,8 @@ export interface AdminOverview {
   tables: number;
   reports: number;
   moreReports: boolean;
+  /** Players who wait for an answer. Only with `support`. */
+  tickets?: number;
   days: DayNumbers[];
   /** No game server gave a sign of life lately. `seenAt`: when one last did. */
   offline?: boolean;
@@ -104,6 +107,42 @@ export interface AdminReportDetail extends AdminReport {
 /** POST /admin/reports/:id/decide  { report }  ALREADY_DONE if somebody else was faster */
 export type AdminDecision = { action: 'nothing' } | { action: 'warn'; text: string } | { action: 'ban' | 'mute'; until: number } | { action: 'rename'; name: string };
 // POST /admin/reports/:id/undo  { report }
+
+// --- Support ---
+
+export interface AdminTicket {
+  id: string;
+  kind: TicketKind;
+  by: AdminPerson;
+  guest: boolean;
+  /** How it begins. */
+  text: string;
+  /** Since when it waits, or when it was finished. */
+  at: number;
+}
+/** GET /admin/support?closed=1&after=  { tickets, next? }  waiting ones oldest first, finished ones newest first */
+/** GET /admin/support/:id  { ticket } */
+export interface AdminTicketDetail extends AdminTicket {
+  waiting: boolean;
+  lines: { at: number; text: string; /** Who of the team wrote it. */ staff?: string }[];
+  /** Players never see these. */
+  notes: { at: number; by: string; text: string }[];
+  details: ProblemReport['details'];
+  /** Missing when the account is gone. */
+  player?: AdminPlayer;
+  /** The player asked to delete the account. */
+  leaving?: true;
+  /** It was made public. The link comes a moment later. */
+  published?: true;
+  issue?: string;
+  /** Give it back with every action. ALREADY_DONE if it changed meanwhile. */
+  v: number;
+}
+// All answer { ticket }:
+// POST /admin/support/:id/answer { v, text }   finishes it, until the player writes again
+// POST /admin/support/:id/close | /reopen { v }
+// POST /admin/support/:id/note { v, text }
+// POST /admin/support/:id/publish { v, text }  owner, fresh sign-in. The first line becomes the title on GitHub
 
 // --- Players ---
 
@@ -397,4 +436,4 @@ export interface AdminLogLine {
   /** The finished game it was about. */
   game?: string;
 }
-export type LogAction = AdminAction['action'] | 'nothing' | 'undo' | 'role' | 'season' | 'message' | 'pause' | 'words' | 'say' | 'endGame' | 'tool' | 'devSite' | 'watch' | 'undoMatch' | 'play' | 'plan' | 'discord' | 'restart';
+export type LogAction = AdminAction['action'] | 'nothing' | 'undo' | 'role' | 'season' | 'message' | 'pause' | 'words' | 'say' | 'endGame' | 'tool' | 'devSite' | 'watch' | 'undoMatch' | 'play' | 'plan' | 'discord' | 'restart' | 'answer' | 'closeTicket' | 'openTicket' | 'publish';

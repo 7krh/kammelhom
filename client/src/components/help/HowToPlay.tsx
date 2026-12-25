@@ -5,8 +5,9 @@ import { PlayingCard } from '../cards/PlayingCard';
 import { LobbyDialog } from '../lobby/LobbyParts';
 
 interface HowToPlayProps {
-  canPlay: boolean;
-  onTry: () => void;
+  canPlay?: boolean;
+  /** Not at a table. */
+  onTry?: () => void;
   onClose: () => void;
 }
 
@@ -133,15 +134,17 @@ const HowToPlay: React.FC<HowToPlayProps> = ({ canPlay, onTry, onClose }) => {
           />
         </Section>
 
-        <button
-          type="button"
-          data-testid="howto-try"
-          disabled={!canPlay}
-          onClick={onTry}
-          className="btn-go h-12 mb-1 rounded-xl font-bold cursor-pointer"
-        >
-          {t('جرّب ضد الكمبيوتر')}
-        </button>
+        {onTry && (
+          <button
+            type="button"
+            data-testid="howto-try"
+            disabled={!canPlay}
+            onClick={onTry}
+            className="btn-go h-12 mb-1 rounded-xl font-bold cursor-pointer"
+          >
+            {t('جرّب ضد الكمبيوتر')}
+          </button>
+        )}
       </div>
     </LobbyDialog>
   );

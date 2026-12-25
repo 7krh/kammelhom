@@ -55,7 +55,7 @@ export class ErrorBoundary extends React.Component<
         </div>
         {reporting && (
           <Suspense>
-            <ReportDialog screen="crash" error={error} onClose={() => this.setState({ reporting: false })} />
+            <ReportDialog error={error} onClose={() => this.setState({ reporting: false })} />
           </Suspense>
         )}
       </div>

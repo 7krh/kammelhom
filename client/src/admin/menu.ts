@@ -1,5 +1,5 @@
 import {
-  Activity, CalendarDays, ChartColumn, FlaskConical, Flag, History, Megaphone, Settings, ShieldCheck, Spade, Users,
+  Activity, CalendarDays, ChartColumn, FlaskConical, Flag, History, LifeBuoy, Megaphone, Settings, ShieldCheck, Spade, Users,
   type LucideIcon,
 } from 'lucide-react';
 import type { StaffAction } from '@kammelhom/engine';
@@ -16,6 +16,7 @@ const GROUPS: Group[] = [
     items: [
       { section: 'players', name: 'اللاعبين', icon: Users, needs: 'players' },
       { section: 'reports', name: 'البلاغات', icon: Flag, needs: 'reports' },
+      { section: 'support', name: 'الدعم', icon: LifeBuoy, needs: 'support' },
     ],
   },
   {
@@ -67,7 +68,7 @@ const THINGS: Thing[] = [
   { section: 'site', name: 'كلمات ممنوعة', needs: 'site', at: 'admin-words' },
   { section: 'site', name: 'منشور في ديسكورد', needs: 'settings', at: 'admin-discord' },
   { section: 'health', name: 'أخطاء السيرفرات', needs: 'health', at: 'admin-errors' },
-  { section: 'health', name: 'مشاكل واقتراحات اللاعبين', needs: 'health', at: 'admin-problems' },
+  { section: 'health', name: 'اللي راح لـ GitHub', needs: 'health', at: 'admin-problems' },
 ];
 
 /** Letters that people write in more than one way become one sign. Only for comparing. */

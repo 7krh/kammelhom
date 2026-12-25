@@ -8,6 +8,7 @@ import { createGitHub, type GitHub } from '../reports/github.js';
 import { Reports } from '../reports/reports.js';
 import { Accounts } from '../store/accounts.js';
 import type { Db } from '../store/db.js';
+import { tellAboutTickets } from '../support/news.js';
 import { lambdaDb } from './db.js';
 
 /** Does what waits in the jobs queue. What fails stays there and comes again. The options are for tests. */
@@ -30,7 +31,7 @@ export function createWorker(
       case 'crashCount':
         return reports.sayCount(job.issue, job.count);
       case 'chores':
-        await Promise.all([accounts.removeDue(), reports.sendWaiting()]);
+        await Promise.all([accounts.removeDue(), reports.sendWaiting(), tellAboutTickets(db)]);
         return;
       default:
         throw new Error('unknown job');

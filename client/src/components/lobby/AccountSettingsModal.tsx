@@ -1,15 +1,16 @@
 import React, { Suspense, useState } from 'react';
 import { lazy } from '../../lazy';
 import { DEFAULT_TABLE_PREFERENCES, type Me } from '@kammelhom/engine';
-import { CircleUserRound, MessageSquareWarning, Palette, RotateCcw, Smile, Spade, Volume2 } from 'lucide-react';
+import { CircleUserRound, LifeBuoy, Palette, RotateCcw, Spade, Volume2 } from 'lucide-react';
 import { soundEngine } from '../../audio/sounds';
 import { UserAccount, UserPreferences } from '../../net/useGameSocket';
 import { t } from '../../i18n';
 import { LookSettings } from '../settings/LookSettings';
 import { PlaySettings } from '../settings/PlaySettings';
-import { SocialSettings } from '../settings/SocialSettings';
 import { SoundSettings } from '../settings/SoundSettings';
-import { Avatar, Choice, LobbyDialog, SiteLinks } from './LobbyParts';
+import { SupportSettings } from '../settings/SupportSettings';
+import type { SupportStart } from '../support/SupportWindow';
+import { Avatar, Choice, LobbyDialog, NewDot } from './LobbyParts';
 import '../../styles/settings.css';
 
 const AccountPanel = lazy(() => import('../account/AccountPanel'));
@@ -18,8 +19,8 @@ const SECTIONS = [
   ['sound', 'الصوت', Volume2],
   ['play', 'اللعب', Spade],
   ['look', 'الشكل', Palette],
-  ['social', 'التعابير', Smile],
   ['account', 'الحساب', CircleUserRound],
+  ['support', 'الدعم', LifeBuoy],
 ] as const;
 export type SettingsSection = (typeof SECTIONS)[number][0];
 
@@ -40,7 +41,8 @@ interface AccountSettingsModalProps {
   me: Me | null;
   inDiscord: boolean;
   onReloadMe: () => void;
-  onReport: () => void;
+  onSupport: (start: SupportStart) => void;
+  onHowTo: () => void;
   account: UserAccount | null;
   fallbackName: string;
   fallbackAvatarUrl?: string;
@@ -56,7 +58,8 @@ const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
   me,
   inDiscord,
   onReloadMe,
-  onReport,
+  onSupport,
+  onHowTo,
   account,
   fallbackName,
   fallbackAvatarUrl,
@@ -82,6 +85,7 @@ const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
     onUpdatePrefs(patch);
   };
 
+  const unread = Boolean(me?.unreadTickets);
   const displayName = me && me.name !== 'لاعب' ? me.name : t(account?.displayName || fallbackName || 'لاعب');
   const avatarUrl = me?.avatarUrl || account?.avatarUrl || fallbackAvatarUrl;
   const stats = account?.stats ?? { played: 0, wins: 0, losses: 0 };
@@ -119,10 +123,11 @@ const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
               setResetting(false);
               onSection(id);
             }}
-            className="max-sm:flex-col max-sm:gap-0.5 max-sm:py-1.5 max-sm:text-xs sm:justify-start sm:gap-2.5 sm:px-3 sm:text-base"
+            className="relative max-sm:flex-col max-sm:gap-0.5 max-sm:py-1.5 max-sm:text-xs sm:justify-start sm:gap-2.5 sm:px-3 sm:text-base"
           >
             <Icon className="w-5 h-5 shrink-0" />
             {t(label)}
+            {id === 'support' && unread && <NewDot className="max-sm:absolute max-sm:top-1 max-sm:end-1" />}
           </Choice>
         ))}
       </nav>
@@ -131,7 +136,7 @@ const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
         {section === 'sound' && <SoundSettings prefs={prefs} onSave={save} />}
         {section === 'play' && <PlaySettings prefs={prefs} onSave={save} />}
         {section === 'look' && <LookSettings onSave={save} />}
-        {section === 'social' && <SocialSettings prefs={prefs} onSave={save} />}
+        {section === 'support' && <SupportSettings unread={unread} inDiscord={inDiscord} onSupport={onSupport} onHowTo={onHowTo} />}
 
         {section === 'account' ? (
           <>
@@ -159,9 +164,18 @@ const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
                 </button>
               </div>
             )}
-            {!inDiscord && <SiteLinks className="-my-2 text-[#d9c7a4]" />}
+            <button
+              type="button"
+              data-testid="account-support"
+              data-sound="open"
+              onClick={() => onSupport('account')}
+              className="lobby-quiet self-start min-h-11 px-2 -mx-2 -mt-2 rounded-lg flex items-center gap-1.5 text-sm font-bold cursor-pointer"
+            >
+              <LifeBuoy className="w-4 h-4 shrink-0" />
+              {t('عندك مشكلة في حسابك؟')}
+            </button>
           </>
-        ) : (
+        ) : section === 'support' ? null : (
           <div className="mt-auto pt-3 border-t-2 border-[var(--line)]">
             {resetting ? (
               <div role="group" aria-labelledby="reset-question" className="flex flex-col gap-3">
@@ -186,16 +200,7 @@ const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
                 </div>
               </div>
             ) : (
-              <div className="-mx-2 flex flex-wrap justify-between text-sm font-bold">
-                <button
-                  type="button"
-                  data-testid="settings-report"
-                  onClick={onReport}
-                  className="lobby-quiet min-h-11 px-2 rounded-lg flex items-center gap-1.5 cursor-pointer"
-                >
-                  <MessageSquareWarning className="w-4 h-4 shrink-0" />
-                  {t('بلاغ أو اقتراح')}
-                </button>
+              <div className="-mx-2 flex text-sm font-bold">
                 <button
                   type="button"
                   data-testid="settings-reset"
@@ -203,7 +208,7 @@ const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
                   className="lobby-quiet min-h-11 px-2 rounded-lg flex items-center gap-1.5 cursor-pointer"
                 >
                   <RotateCcw className="w-4 h-4 shrink-0" />
-                  {t('الإعدادات الأصلية')}
+                  {t('رجّع كل الإعدادات')}
                 </button>
               </div>
             )}

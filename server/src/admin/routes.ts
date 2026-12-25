@@ -1,11 +1,12 @@
 import { Router } from 'express';
-import { STAFF_FRESH_MS, type AdminMe, type AdminOverview } from '@kammelhom/engine';
+import { STAFF_FRESH_MS, staffCan, type AdminMe, type AdminOverview } from '@kammelhom/engine';
 import { fail, handle, sessionOf } from '../auth/http.js';
 import { config } from '../config.js';
 import type { Reports } from '../reports/reports.js';
 import type { LiveNow, LiveSide } from '../live/liveSide.js';
 import type { Accounts } from '../store/accounts.js';
 import type { Db } from '../store/db.js';
+import { WAITING } from '../support/tickets.js';
 import type { FinishedGames } from '../games/finished.js';
 import type { Leagues } from '../leagues/leagues.js';
 import type { RankedInfo } from '../ranked/info.js';
@@ -19,6 +20,7 @@ import { playerRoutes } from './players.js';
 import { reportRoutes } from './reports.js';
 import { seasonRoutes } from './seasons.js';
 import { siteRoutes, type Site } from './site.js';
+import { supportRoutes } from './support.js';
 import { discordRoutes } from './discord.js';
 import { devSiteRoutes } from './devSite.js';
 import { pastGameRoutes } from './pastGames.js';
@@ -67,9 +69,15 @@ export function createAdminRouter(parts: AdminParts): Router {
 
   router.get('/overview', may('overview'), handle(async (req, res) => {
     const days = Math.min(90, Math.max(1, Number(req.query.days) || 30));
-    const [range, reports, { people, tables, offline, seenAt }] = await Promise.all([accounts.days.range(Math.floor(days)), matches.reports(), live.now()]);
+    const [range, reports, { people, tables, offline, seenAt }, waitingTickets] = await Promise.all([
+      accounts.days.range(Math.floor(days)),
+      matches.reports(),
+      live.now(),
+      staffCan(actorOf(req).role, 'support') ? db.queryIndex(WAITING, { limit: 100 }) : undefined,
+    ]);
     res.json({
       ok: true, people, tables, offline, seenAt, reports: reports.items.length, moreReports: Boolean(reports.next), days: range,
+      tickets: waitingTickets?.items.length,
     } satisfies AdminOverview & { ok: true });
   }));
 
@@ -85,6 +93,7 @@ export function createAdminRouter(parts: AdminParts): Router {
   router.use(teamRoutes(db, accounts, log));
   router.use(gameRoutes(db, accounts, live, penalties, log));
   router.use(pastGameRoutes(accounts, games, matches, log));
+  router.use(supportRoutes(db, accounts, reports, log, live));
   router.use(siteRoutes(site, log));
   router.use(healthRoutes(db, live, reports, waiting));
   router.use(discordRoutes(db, log));

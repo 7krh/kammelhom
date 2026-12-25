@@ -2,51 +2,19 @@ import React, { useState } from 'react';
 import type { ProblemReport } from '@kammelhom/engine';
 import { api } from '../../online/api';
 import { t, useLang } from '../../i18n';
-import { Choice, LobbyDialog } from '../lobby/LobbyParts';
+import { LobbyDialog } from '../lobby/LobbyParts';
 import { LABEL, Problem, Spinner, useAction } from '../lobby/OnlineParts';
+import { detailsOf } from './details';
 
-const pick = (names: Array<[string, RegExp]>, from: string) => names.find(([, sign]) => sign.test(from))?.[0];
-
-/** Kind of browser and screen, nothing that points to one device. */
-function deviceText(): string {
-  const ua = navigator.userAgent;
-  const browser = pick([['Edge', /Edg/], ['Firefox', /Firefox|FxiOS/], ['Samsung', /SamsungBrowser/], ['Chrome', /Chrome|CriOS/], ['Safari', /Safari/]], ua);
-  const system = pick([['Android', /Android/], ['iOS', /iPhone|iPad/], ['Windows', /Windows/], ['macOS', /Mac/], ['Linux', /Linux/]], ua);
-  return [browser, system, `${window.innerWidth}×${window.innerHeight}`].filter(Boolean).join(', ');
-}
-
-interface ReportDialogProps {
-  /** Where the player was. */
-  screen: string;
-  /** Set after a crash. */
-  error?: string;
-  onClose: () => void;
-}
-
-/** Sends a problem or an idea. It becomes a public issue. The privacy page says what goes with it. */
-const ReportDialog: React.FC<ReportDialogProps> = ({ screen, error: crash, onClose }) => {
+/** Sends a crash of the page. It becomes a public issue. Everything else goes to support. */
+const ReportDialog: React.FC<{ error: string; onClose: () => void }> = ({ error: crash, onClose }) => {
   const language = useLang();
-  const [kind, setKind] = useState<ProblemReport['kind']>(crash ? 'crash' : 'bug');
   const [text, setText] = useState('');
   const [sent, setSent] = useState(false);
-  const [device] = useState(deviceText);
   const { busy, error, run } = useAction();
-  const details: ProblemReport['details'] = {
-    // A full commit id looks like a token, and the server would take it out
-    version: ((import.meta.env.VITE_APP_VERSION as string | undefined) ?? 'dev').slice(0, 7),
-    screen,
-    language,
-    device,
-    ...(crash && { error: crash }),
-  };
 
   return (
-    <LobbyDialog
-      title={crash ? t('إرسال بلاغ عن الخطأ') : t('بلاغ أو اقتراح')}
-      testId="report-dialog"
-      maxWidth="max-w-md"
-      onClose={onClose}
-    >
+    <LobbyDialog title={t('إرسال بلاغ عن الخطأ')} testId="report-dialog" maxWidth="max-w-md" onClose={onClose}>
       {sent ? (
         <div role="status" className="flex flex-col gap-5 text-center">
           <p className="pt-3 text-lg font-bold">{t('وصلنا بلاغك، شكراً لك')}</p>
@@ -59,27 +27,14 @@ const ReportDialog: React.FC<ReportDialogProps> = ({ screen, error: crash, onClo
           className="flex flex-col gap-4"
           onSubmit={async (e) => {
             e.preventDefault();
-            const report: ProblemReport = { kind, text: text.trim(), details };
+            const report: ProblemReport = { kind: 'crash', text: text.trim(), details: detailsOf('crash', language, crash) };
             if (await run(api('POST', '/report', report))) setSent(true);
           }}
         >
-          {!crash && (
-            <div className="lobby-tabs">
-              <Choice selected={kind === 'bug'} onClick={() => setKind('bug')}>
-                {t('مشكلة')}
-              </Choice>
-              <Choice selected={kind === 'idea'} onClick={() => setKind('idea')}>
-                {t('اقتراح')}
-              </Choice>
-            </div>
-          )}
           <label className="flex flex-col gap-1.5">
-            <span className={LABEL}>
-              {crash ? t('وش كنت تسوي؟ (اختياري)') : kind === 'bug' ? t('وش صار؟ وكيف نقدر نشوف نفس المشكلة؟') : t('وش تقترح؟')}
-            </span>
+            <span className={LABEL}>{t('وش كنت تسوي؟ (اختياري)')}</span>
             <textarea
               data-testid="report-text"
-              required={!crash}
               rows={4}
               maxLength={2000}
               value={text}
@@ -94,7 +49,7 @@ const ReportDialog: React.FC<ReportDialogProps> = ({ screen, error: crash, onClo
           <button
             type="submit"
             data-testid="report-send"
-            disabled={busy || (!crash && !text.trim())}
+            disabled={busy}
             className="btn-go h-14 mb-1 rounded-xl text-lg font-bold flex items-center justify-center gap-2 cursor-pointer"
           >
             {busy && <Spinner />}

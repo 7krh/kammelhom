@@ -11,7 +11,7 @@ import {
   Flag,
   LogOut,
   MessageSquare,
-  MessageSquareWarning,
+  LifeBuoy,
   Settings,
   Share2,
   Trophy,
@@ -233,7 +233,8 @@ interface PhoneChatSheetProps {
   onShare: () => void;
   onSendChat: (text: string) => void;
   onSendEmote: (id: string) => void;
-  onReportProblem: () => void;
+  /** Not where somebody only looks on. */
+  onSupport?: () => void;
   /** Absent when there is nobody to report. */
   onReportPlayer?: () => void;
   onClose: () => void;
@@ -255,7 +256,7 @@ export const PhoneChatSheet: React.FC<PhoneChatSheetProps> = ({
   onShare,
   onSendChat,
   onSendEmote,
-  onReportProblem,
+  onSupport,
   onReportPlayer,
   onClose,
 }) => {
@@ -319,15 +320,17 @@ export const PhoneChatSheet: React.FC<PhoneChatSheetProps> = ({
 
         <div className="shrink-0 short:flex short:overflow-x-auto short:border-b-2 border-[var(--line)]">
         <div className="shrink-0 px-2 flex border-b-2 short:border-b-0 border-[var(--line)] text-sm font-bold">
-          <button
-            type="button"
-            data-testid="table-report"
-            onClick={onReportProblem}
-            className="lobby-quiet min-h-11 px-2 rounded-lg flex items-center gap-1.5 cursor-pointer"
-          >
-            <MessageSquareWarning className="w-4 h-4 shrink-0" />
-            {t('بلاغ أو اقتراح')}
-          </button>
+          {onSupport && (
+            <button
+              type="button"
+              data-testid="table-support"
+              onClick={onSupport}
+              className="lobby-quiet min-h-11 px-2 rounded-lg flex items-center gap-1.5 cursor-pointer"
+            >
+              <LifeBuoy className="w-4 h-4 shrink-0" />
+              {t('الدعم')}
+            </button>
+          )}
           {onReportPlayer && (
             <button
               type="button"

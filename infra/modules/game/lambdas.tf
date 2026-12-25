@@ -25,7 +25,7 @@ locals {
     worker = {
       memory  = 512
       seconds = 60
-      secrets = ["SESSION_SECRET", "GITHUB_ISSUES_TOKEN"]
+      secrets = ["SESSION_SECRET", "GITHUB_ISSUES_TOKEN", "DISCORD_BOT_TOKEN"]
       may = concat([{
         Effect   = "Allow"
         Action   = ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes"]

@@ -2,6 +2,52 @@ import { addEnglish } from '../../i18n';
 
 /** English for reports, players, seasons and the log on the admin page. */
 addEnglish({
+  // --- Support ---
+  'حساب': 'Account',
+  'تنتظر رد': 'Waiting',
+  'ما فيه رسايل': 'No messages',
+  'اختر رسالة عشان تشوفها هنا': 'Pick a message to see it here',
+  'رسالة دعم': 'Support message',
+  'هذي الرسالة مو موجودة، أو مو لك': 'This message does not exist, or is not for you',
+  'يشوفه اللاعب باسم فريق كمّلهم': 'The player sees it from the Kammelhom team',
+  'أرسل الرد': 'Send answer',
+  'انرسل ردك': 'Your answer was sent',
+  'اقفلها بدون رد': 'Close without answer',
+  'تقفلت الرسالة': 'The message is closed',
+  'افتحها من جديد': 'Open again',
+  'تغيّرت الرسالة وأنت هنا. شفها، وبعدها كمّل.': 'The message changed while you were here. Look at it, then go on.',
+  'ضيف، وما ثبت أن له حساب ثاني. لا تأكد له أن الحساب موجود، ولا تعطيه أي دخول.':
+    'A guest. Nothing proves that another account is theirs. Do not confirm that it exists, and give no access.',
+  'طلب حذف حسابه، وما يقدر يشوف ردك إلا إذا رجع.': 'They asked to delete the account, and see your answer only if they come back.',
+  'حسابه مو موجود، فما يوصله ردك.': 'The account is gone, so your answer will not reach them.',
+  'كتبها من': 'Written from',
+  'ملاحظات الفريق': 'Team notes',
+  'ملاحظة ما يشوفها اللاعب': 'A note the player does not see',
+  'انشرها على GitHub': 'Publish on GitHub',
+  'نشر على GitHub': 'Published on GitHub',
+  'انشرها': 'Publish',
+  'يشوفها أي أحد، وما ينعرف مين كتبها. اكتبها بكلامك وبدون أسماء، ومعها نوع الجهاز والنسخة.':
+    'Anybody can read it, and not who wrote it. Use your own words and no names. The kind of device and the version go with it.',
+  'المشكلة أو الاقتراح': 'The problem or idea',
+  'أول سطر يصير العنوان.': 'The first line becomes the title.',
+  'انرسلت لـ GitHub': 'Sent to GitHub',
+  'شفها على GitHub': 'See it on GitHub',
+  'انرسلت، ويطلع رابطها بعد شوي.': 'Sent. The link comes in a moment.',
+  'شكراً لك، صلحناها. حدّث الصفحة وجرّب.': 'Thank you, we fixed it. Reload the page and try again.',
+  'شكراً لك، شفنا المشكلة ونشتغل عليها.': 'Thank you, we see the problem and are working on it.',
+  'شكراً على الاقتراح، بنفكر فيه.': 'Thank you for the idea, we will think about it.',
+  'ما قدرنا نشوف نفس المشكلة. وش كنت تسوي قبلها بالضبط؟': 'We could not see the same problem. What exactly did you do before it?',
+  'ما نقدر نتأكد أن الحساب لك من هنا. ادخله بطريقة الدخول اللي سويته فيها، أو من «نسيت كلمة المرور».':
+    'We cannot make sure from here that the account is yours. Use the way to sign in that you made it with, or "Forgot your password".',
+  'تقدر تحذف حسابك بنفسك: الإعدادات، بعدها الحساب، وتحت «حذف الحساب».': 'You can delete your account yourself: Settings, then Account, then "Delete account" at the bottom.',
+  'ردود الدعم': 'Support answers',
+  'رسايل دعم تقفلت': 'Support messages closed',
+  'رسايل دعم انفتحت': 'Support messages opened again',
+  '{0} رد على {1} في الدعم': '{0} answered {1} in support',
+  '{0} قفل رسالة {1} في الدعم': '{0} closed a support message of {1}',
+  '{0} فتح رسالة {1} في الدعم': '{0} opened a support message of {1} again',
+  '{0} نشر على GitHub شيء كتبه {1}': '{0} published something by {1} on GitHub',
+
   // --- Reports ---
   'تنتظر قرار': 'Open',
   'خلصت': 'Finished',

@@ -6,7 +6,7 @@ import { Hint, Switch } from './SettingsParts';
 import type { SectionProps } from './SoundSettings';
 
 export const PlaySettings: React.FC<SectionProps> = ({ prefs, onSave }) => {
-  const { cardTaps } = useSettings();
+  const { cardTaps, showEmotes, showChat } = useSettings();
   return (
     <>
       <div className="flex flex-col gap-2">
@@ -34,6 +34,20 @@ export const PlaySettings: React.FC<SectionProps> = ({ prefs, onSave }) => {
           hint={t('نسألك قبل ما ينطلب السوا')}
           on={prefs.sawaConfirmation ?? true}
           onChange={(sawaConfirmation) => onSave({ sawaConfirmation })}
+        />
+        <Switch
+          testId="pref-show-emotes"
+          label={t('تعابير اللاعبين')}
+          hint={t('تطلع عند اللاعب اللي أرسلها')}
+          on={showEmotes}
+          onChange={(on) => onSave({ showEmotes: on })}
+        />
+        <Switch
+          testId="pref-show-chat"
+          label={t('رسايل الدردشة')}
+          hint={t('تطلع عند صاحبها، وتلقاها دايم في الدردشة')}
+          on={showChat}
+          onChange={(on) => onSave({ showChat: on })}
         />
       </div>
     </>

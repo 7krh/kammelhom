@@ -4,7 +4,7 @@ import type { SignInMethod } from '@kammelhom/engine';
 import { apiUrl, openApiPage } from '../../discord/sdk';
 import { api } from '../../online/api';
 import { useLang, t } from '../../i18n';
-import { DiscordMark, LobbyDialog, SiteLinks } from '../lobby/LobbyParts';
+import { DiscordMark, LobbyDialog, SiteLinks, SUPPORT_MAIL } from '../lobby/LobbyParts';
 import { Problem, Spinner, useAction } from '../lobby/OnlineParts';
 import { EmailCode } from './EmailCode';
 import { PasswordSignIn } from './Password';
@@ -216,6 +216,9 @@ const SignInDialog: React.FC<{
         )}
         <p className="text-sm font-semibold text-[#d9c7a4] leading-relaxed">
           {t('عندك حساب من قبل؟ بندخلك عليه، ونتايجك كضيف ما تنتقل معك.')}
+        </p>
+        <p className="text-sm font-semibold text-[#d9c7a4] leading-relaxed">
+          {t('ما تقدر تدخل حسابك؟ اكتب لنا على')} <bdi className="select-all font-bold text-[#f8ebcf]">{SUPPORT_MAIL}</bdi>
         </p>
         <SiteLinks className="text-[#d9c7a4]" />
       </div>

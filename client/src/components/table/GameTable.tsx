@@ -55,7 +55,6 @@ import { WonPiles, tricksWon } from './WonPiles';
 import { t } from '../../i18n';
 import { isStill } from '../../animations/cardMotion';
 
-const ReportDialog = lazy(() => import('../report/ReportDialog'));
 
 /** With no answer after this long, the card goes back to the hand. */
 const ANSWER_MS = 3000;
@@ -100,6 +99,7 @@ interface GameTableProps {
   onNotify: (msg: string) => void;
   /** Null until the match has been counted. */
   rankedResult?: RankedResult | null;
+  onSupport?: () => void;
   onReportPlayer?: (seat: Seat, reason: PlayerReportReason) => Promise<{ ok: true } | OnlineFailure>;
   /** In a replay: every hand lies open. */
   openHands?: Record<Seat, Card[]>;
@@ -138,6 +138,7 @@ export const GameTable: React.FC<GameTableProps> = ({
   onLeave,
   onNotify,
   rankedResult = null,
+  onSupport,
   onReportPlayer,
   openHands,
   onSeat,
@@ -145,7 +146,7 @@ export const GameTable: React.FC<GameTableProps> = ({
   const [showScoreboard, setShowScoreboard] = useState(false);
   const [showChatDrawer, setShowChatDrawer] = useState(false);
   const { said, unread: unreadChatCount } = useSocial(match, meta, connected, showChatDrawer);
-  const [open, setOpen] = useState<'leave' | 'problem' | 'player' | null>(null);
+  const [open, setOpen] = useState<'leave' | 'player' | null>(null);
   const muted = useMuted();
   const [showVsIntro, setShowVsIntro] = useState(false);
   const [catchPanelOpen, setCatchPanelOpen] = useState(false);
@@ -234,7 +235,7 @@ export const GameTable: React.FC<GameTableProps> = ({
   // Nobody else holds the match: it ends when I go
   const isAlone = Object.values(match.players).filter((p) => !p.isBot).length === 1;
   const handleLeave = () => (inMatch && !meta.isSpectator ? setOpen('leave') : onLeave());
-  const showFromDrawer = (window: 'problem' | 'player') => {
+  const showFromDrawer = (window: 'player') => {
     setShowChatDrawer(false);
     setOpen(window);
   };
@@ -685,7 +686,10 @@ export const GameTable: React.FC<GameTableProps> = ({
           onSendEmote(id);
           setShowChatDrawer(false);
         }}
-        onReportProblem={() => showFromDrawer('problem')}
+        onSupport={onSupport && (() => {
+          setShowChatDrawer(false);
+          onSupport();
+        })}
         onReportPlayer={onReportPlayer && !meta.isSpectator && (meta.contest || !isAlone) ? () => showFromDrawer('player') : undefined}
         onClose={() => setShowChatDrawer(false)}
       />
@@ -699,11 +703,6 @@ export const GameTable: React.FC<GameTableProps> = ({
           onNotify={onNotify}
           onClose={() => setOpen(null)}
         />
-      )}
-      {open === 'problem' && (
-        <Suspense>
-          <ReportDialog screen={`table/${match.phase}`} onClose={() => setOpen(null)} />
-        </Suspense>
       )}
     </>
   );

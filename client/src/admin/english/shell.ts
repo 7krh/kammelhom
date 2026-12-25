@@ -41,6 +41,8 @@ addEnglish({
   'متصلين الحين': 'Online now',
   'جلسات شغالة': 'Live games',
   'بلاغات جديدة': 'New reports',
+  'ينتظرون': 'waiting',
+  'ينتظرون رد الدعم': 'Waiting for support',
   'ما فيه أرقام للحين': 'No numbers yet',
   'اليوم للحين': 'Today so far',
   'قبل أسبوع، اليوم كله: {0}': 'Full day a week ago: {0}',
@@ -228,7 +230,7 @@ addEnglish({
   'الإدارة': 'Staff',
   'توقيف اللعب': 'Pausing the game',
   'كلمات ممنوعة': 'Bad words',
-  'مشاكل واقتراحات اللاعبين': 'Problems and ideas from players',
+  'اللي راح لـ GitHub': 'Sent to GitHub',
   'منشور في ديسكورد': 'Discord post',
 
   // --- The game server is down, or starts again ---

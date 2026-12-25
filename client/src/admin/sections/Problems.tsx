@@ -34,11 +34,11 @@ export const ServerErrors: React.FC = () => {
   );
 };
 
-/** What players sent with "Report or suggest", and crashes of their page. */
+/** Crashes that players sent, and what the team made public from support. */
 export const PlayerProblems: React.FC = () => {
   const { rows, next, error, loading, load } = usePages<{ problems: SentProblem[]; next?: string }, SentProblem>('/admin/problems', problemsOf);
   return (
-    <Card title={t('مشاكل واقتراحات اللاعبين')} testId="admin-problems">
+    <Card title={t('اللي راح لـ GitHub')} testId="admin-problems">
       {!rows && (error ? <Failed error={error} onRetry={() => void load()} /> : <Loading rows={2} />)}
       {rows?.length === 0 && <p className={QUIET}>{t('ما وصل شيء للحين')}</p>}
       <ul className="flex flex-col gap-2">

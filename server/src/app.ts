@@ -28,6 +28,7 @@ import { KeyedBuckets } from './net/rateLimit.js';
 import { sendTo } from './net/sqs.js';
 import { createGitHub } from './reports/github.js';
 import { Reports } from './reports/reports.js';
+import { tellAboutTickets } from './support/news.js';
 import { RoomManager } from './rooms/RoomManager.js';
 import { Accounts } from './store/accounts.js';
 import type { Db } from './store/db.js';
@@ -188,7 +189,7 @@ export function createKammelhomServer(options?: {
   });
 
   const chores = jobs ? undefined : setInterval(() => {
-    Promise.all([accounts.removeDue(), reports.sendWaiting()]).catch((err: Error) => {
+    Promise.all([accounts.removeDue(), reports.sendWaiting(), tellAboutTickets(db)]).catch((err: Error) => {
       console.error('[chores]', err.message);
     });
   }, CHORES_MS).unref();

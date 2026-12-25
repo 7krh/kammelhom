@@ -6,7 +6,7 @@ import { lazy } from '../lazy';
 import { BusyLine } from '../components/BusyLine';
 import { LiveProvider, OfflineNote, useLive } from './live';
 import { GAME, Gate, LanguageButton } from './Gate';
-import { BottomBar, GroupTabs, SideMenu, useGroups } from './Nav';
+import { BottomBar, GroupTabs, SideMenu, useGroups, type Counts } from './Nav';
 import { Search } from './Search';
 import { Button, Empty, Loading, Page, RoleMark, Toast, useStaff } from './ui';
 import { useRoute, type Section } from './route';
@@ -18,6 +18,7 @@ const tools = import.meta.glob<{ default: View }>('./sections/Tools.tsx')['./sec
 const LISTS: Partial<Record<Section, View>> = {
   overview: lazy(() => import('./sections/Overview')),
   reports: lazy(() => import('./sections/Reports')),
+  support: lazy(() => import('./sections/Support')),
   players: lazy(() => import('./sections/Players')),
   games: lazy(() => import('./sections/Games')),
   seasons: lazy(() => import('./sections/Seasons')),
@@ -30,6 +31,7 @@ const LISTS: Partial<Record<Section, View>> = {
 /** Sections that show one of their list on a page of its own. */
 const DETAILS: Partial<Record<Section, View>> = {
   reports: lazy(() => import('./sections/Report')),
+  support: lazy(() => import('./sections/Ticket')),
   players: lazy(() => import('./sections/Player')),
   games: lazy(() => import('./sections/GamePage')),
 };
@@ -76,7 +78,10 @@ const Shell: React.FC = () => {
   const allowed = useGroups().some((g) => g.items.some((i) => i.section === now));
   const { can } = useStaff();
   const { overview: data, recount } = useLive();
-  const reports = data && can('reports') ? `${data.reports}${data.moreReports ? '+' : ''}` : '0';
+  const counts: Counts = {
+    reports: data && can('reports') ? { n: data.reports, more: data.moreReports } : undefined,
+    support: data?.tickets ? { n: data.tickets } : undefined,
+  };
 
   const main = useRef<HTMLElement>(null);
   const first = useRef(true);
@@ -98,9 +103,9 @@ const Shell: React.FC = () => {
       </a>
       <Header />
       <div className="adm-body">
-        <SideMenu reports={reports} />
+        <SideMenu counts={counts} />
         <main ref={main} id="main" tabIndex={-1} className="adm-main">
-          <GroupTabs reports={reports} />
+          <GroupTabs counts={counts} />
           <OfflineNote />
           <Broken key={`${now}/${id ?? ''}`}>
             {allowed && View ? (
@@ -115,7 +120,7 @@ const Shell: React.FC = () => {
           </Broken>
         </main>
       </div>
-      <BottomBar reports={reports} />
+      <BottomBar counts={counts} />
       <Toast />
     </>
   );

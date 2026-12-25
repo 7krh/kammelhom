@@ -12,6 +12,8 @@ import { limitByAddress } from '../net/rateLimit.js';
 import { isBanned, isMuted } from '../auth/sessions.js';
 import { heldRole } from '../auth/staff.js';
 import type { Accounts } from '../store/accounts.js';
+import type { Db } from '../store/db.js';
+import { ticketsOf } from '../support/tickets.js';
 
 /** Deleting the account needs a sign-in this recent, so a forgotten open browser is not enough. */
 const FRESH_MS = 15 * 60_000;
@@ -22,6 +24,7 @@ const adminPath = (method: 'discord' | 'google', inActivity: boolean): string =>
 
 /** The player's own account: look, rename, download, delete. */
 export function createMeRouter(
+  db: Db,
   accounts: Accounts,
   leagues: Leagues,
   live: LiveSide,
@@ -32,7 +35,8 @@ export function createMeRouter(
 
   router.get('/me', handle(async (req, res) => {
     const session = sessionOf(req);
-    const profile = session && (await accounts.get(session.user.id));
+    if (!session) return fail(res, 'SIGN_IN_REQUIRED');
+    const [profile, tickets] = await Promise.all([accounts.get(session.user.id), ticketsOf(db, session.user.id)]);
     if (!profile) return fail(res, 'SIGN_IN_REQUIRED');
     res.json({
       ok: true,
@@ -44,6 +48,7 @@ export function createMeRouter(
       available,
       stats: profile.stats,
       told: profile.told,
+      unreadTickets: tickets.filter((t) => t.unread).length || undefined,
       adminUrl: session.staffMethod && config.publicUrl + adminPath(session.staffMethod, bearerOf(req) !== undefined),
       canOpenDev: isDeveloper(profile) || undefined,
     } satisfies Me & { ok: true });

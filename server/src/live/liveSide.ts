@@ -71,5 +71,5 @@ export type Job =
   | { kind: 'reports' }
   /** Say on GitHub how often a known crash was reported. */
   | { kind: 'crashCount'; issue: number; count: number }
-  /** From a timer: delete accounts whose time is up, and send waiting reports. */
+  /** From a timer: delete accounts whose time is up, send waiting reports, and tell staff about new messages. */
   | { kind: 'chores' };

@@ -25,6 +25,7 @@ import { createDoorRouter } from './routes/door.js';
 import { createMeRouter } from './routes/me.js';
 import { createReportRouter } from './routes/report.js';
 import { createSessionRouter } from './routes/session.js';
+import { createSupportRouter } from './routes/support.js';
 import type { Accounts } from './store/accounts.js';
 import type { Db } from './store/db.js';
 
@@ -99,8 +100,9 @@ export function createApi(parts: ApiParts, only?: 'players' | 'admin'): Router {
     if (door) api.use(createDoorRouter(accounts, sessions));
     if (hasDevSite) api.use(createDevRouter(new Passes(db, accounts)));
     api.use(createAuthRouter({ db, accounts, sessions, live, mailer }));
-    api.use(createMeRouter(accounts, leagues, live, availableMethods(mailer)));
+    api.use(createMeRouter(db, accounts, leagues, live, availableMethods(mailer)));
     api.use(createReportRouter(db, reports));
+    api.use(createSupportRouter(db));
     api.use(
       createLeagueRouter(leagues, (req) => {
         const player = playerOf(req);

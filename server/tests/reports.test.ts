@@ -29,10 +29,10 @@ const settled = () => new Promise((done) => setTimeout(done, 30));
 it('removes whatever could identify a player or let someone in', () => {
   const secrets = [
     'saad@mail.test', '192.168.1.20', '2001:db8:85a3::8a2e:370:7334', '3f2b8c1e-7a4d-4c0f-9b1a-2d3e4f5a6b7c',
-    '123456789012345678', '+966 50 123 4567', 'Zk3vQ9xW2mN8bT5rY7uP1sD4fG6hJ0kLqWeRtYuIoPa', 'hunter22', 'code=99',
+    '123456789012345678', '+966 50 123 4567', 'Zk3vQ9xW2mN8bT5rY7uP1sD4fG6hJ0kLqWeRtYuIoPa', 'hunter22', 'code=99', 'AB12-CD34-EF56-GH78',
   ];
   const text = `Mail saad@mail.test from 192.168.1.20 or 2001:db8:85a3::8a2e:370:7334, id 3f2b8c1e-7a4d-4c0f-9b1a-2d3e4f5a6b7c
-    and 123456789012345678, call +966 50 123 4567, Bearer Zk3vQ9xW2mN8bT5rY7uP1sD4fG6hJ0kLqWeRtYuIoPa password: hunter22
+    and 123456789012345678, call +966 50 123 4567, Bearer Zk3vQ9xW2mN8bT5rY7uP1sD4fG6hJ0kLqWeRtYuIoPa password: hunter22 and AB12-CD34-EF56-GH78
     at https://game.test/api/auth/google/callback?code=99&state=1`;
   const { body } = issueFor({ report: bug(text) });
   for (const secret of secrets) expect(body).not.toContain(secret);

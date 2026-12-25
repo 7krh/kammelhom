@@ -10,6 +10,7 @@ import { isFineName, withoutBadWords } from '../src/net/words.js';
 import { Accounts, profileKey, type Profile } from '../src/store/accounts.js';
 import { update } from '../src/store/db.js';
 import { MemoryDb } from '../src/store/memoryDb.js';
+import { tellAboutTickets } from '../src/support/news.js';
 import { clientPages, ask, createClient } from './helpers.js';
 
 const clientDistPath = clientPages();
@@ -154,6 +155,9 @@ describe('who gets in', () => {
       ['GET', '/admin/seasons', undefined, ['admin', 'owner']],
       ['POST', '/admin/seasons', {}, ['admin', 'owner']],
       ['PATCH', '/admin/seasons/1', {}, ['admin', 'owner']],
+      ['GET', '/admin/support', undefined, ['admin', 'owner']],
+      ['POST', '/admin/support/1/answer', {}, ['admin', 'owner']],
+      ['POST', '/admin/support/1/publish', {}, ['owner']],
       ['GET', '/admin/team', undefined, ['owner']],
       ['GET', `/admin/team/find?id=${target.id}`, undefined, ['owner']],
       ['POST', '/admin/team', { id: target.id, role: null }, ['owner']],
@@ -617,4 +621,130 @@ it('refuses bad names and ours, and leaves good words alone', async () => {
   expect(withoutBadWords('العب زين يا بطل، كسرت الكاسة')).toBe('العب زين يا بطل، كسرت الكاسة');
   expect(await (await person('Plain')).http('PATCH', '/me', { name: 'fuck' })).toMatchObject({ code: 'BAD_NAME' });
   expect((await accounts.get((await person('whore')).id))!.displayName).toBe('لاعب');
+});
+
+describe('support', () => {
+  const details = { version: 'abc', screen: 'menu/home', language: 'ar', device: 'Chrome, Android' };
+  const write = (p: Person, text = 'The sound stops', kind = 'bug') => p.http('POST', '/support', { kind, text, details });
+  const list = async (p: Person, closed = false) => (await p.http('GET', `/admin/support${closed ? '?closed=1' : ''}`)).tickets as { id: string; text: string }[];
+  const act = (p: Person, id: string, what: string, body: object) => p.http('POST', `/admin/support/${encodeURIComponent(id)}/${what}`, body);
+
+  it('is a conversation that waits for whoever is next', async () => {
+    const saad = await person('Saad');
+    const socket = saad.connect();
+    await new Promise((done) => socket.on('connect', () => done(null)));
+    const told = new Promise((done) => socket.on('staff:told', () => done(true)));
+    const { ticket } = await write(saad, 'The sound stops\nsince yesterday, saad@mail.test');
+    expect(ticket).toMatchObject({ kind: 'bug', waiting: true, lines: [{ text: 'The sound stops\nsince yesterday, [email]' }] });
+    expect(await owner.http('GET', '/admin/overview')).toMatchObject({ tickets: 1 });
+
+    const [{ id }] = await list(owner);
+    const opened = (await owner.http('GET', `/admin/support/${encodeURIComponent(id)}`)).ticket;
+    expect(opened).toMatchObject({ guest: false, by: { name: 'Saad' }, details, player: { methods: ['discord'] }, waiting: true });
+    const noted = (await act(owner, id, 'note', { v: opened.v, text: 'secret note' })).ticket;
+    expect(await act(owner, id, 'answer', { v: opened.v, text: 'too late' })).toMatchObject({ code: 'ALREADY_DONE' });
+    const answered = await act(owner, id, 'answer', { v: noted.v, text: 'Fixed!' });
+    expect(answered.ticket).toMatchObject({ waiting: false, lines: [{}, { staff: 'Boss', text: 'Fixed!' }], notes: [{ by: 'Boss' }] });
+    expect(await told).toBe(true);
+    expect(await list(owner)).toEqual([]);
+    expect(await list(owner, true)).toHaveLength(1);
+
+    expect((await saad.http('GET', '/me')).unreadTickets).toBe(1);
+    const mine = await saad.http('GET', '/support');
+    expect(mine.tickets).toMatchObject([{ waiting: false, unread: true, lines: [{}, { staff: true }] }]);
+    for (const answer of [mine, await saad.http('GET', '/me/export')]) {
+      expect(JSON.stringify(answer)).toContain('Fixed!');
+      expect(JSON.stringify(answer)).not.toMatch(new RegExp(`secret note|Boss|${owner.id}`));
+    }
+    const path = `/support/${encodeURIComponent(ticket.id)}`;
+    await saad.http('POST', `${path}/read`);
+    expect((await saad.http('GET', '/me')).unreadTickets).toBeUndefined();
+    expect(await saad.http('POST', `${path}/reply`, { text: 'Not yet', seen: 1 })).toMatchObject({ code: 'ALREADY_DONE' });
+    expect(await saad.http('POST', `${path}/reply`, { text: 'Not yet', seen: 2 })).toMatchObject({ ticket: { waiting: true } });
+    expect(await list(owner)).toHaveLength(1);
+
+    // Nobody else reaches it, and the log does not say what was written
+    const other = await person('Other');
+    expect(await other.http('POST', `${path}/reply`, { text: 'x', seen: 3 })).toMatchObject({ code: 'NOT_FOUND' });
+    expect((await other.http('GET', '/support')).tickets).toEqual([]);
+    const { log } = await owner.http('GET', '/admin/log');
+    expect(log).toMatchObject([{ action: 'answer', about: { name: 'Saad' } }]);
+    expect(JSON.stringify(log)).not.toContain('Fixed');
+  });
+
+  it('is open to banned players, with a limit', async () => {
+    const banned = await person('Banned');
+    await owner.http('POST', `/admin/players/${banned.id}`, { action: 'ban', until: Date.now() + DAY });
+    expect(await write(banned, 'Why?', 'account')).toMatchObject({ ok: true });
+    for (const bad of ['', '   ', 7]) expect(await write(banned, bad as string)).toMatchObject({ code: 'INVALID' });
+    expect(await write(banned, 'x', 'cheating')).toMatchObject({ code: 'INVALID' });
+    await write(banned);
+    await write(banned);
+    expect(await write(banned)).toMatchObject({ code: 'FULL' });
+    const [{ id }] = await list(owner);
+    await act(owner, id, 'close', { v: 1 });
+    expect(await write(banned)).toMatchObject({ code: 'LIMIT' });
+  });
+
+  it('hides from admins what their equals wrote, and takes no made-up ids', async () => {
+    const [amal, omar, saad] = [await staff('admin'), await staff('admin', 'Omar'), await person('Saad')];
+    await write(omar, 'About Amal');
+    await write(saad);
+    expect((await list(owner)).map((r) => r.text)).toEqual(['About Amal', 'The sound stops']);
+    expect((await list(amal)).map((r) => r.text)).toEqual(['The sound stops']);
+    const [{ id }] = await list(owner);
+    expect(await amal.http('GET', `/admin/support/${encodeURIComponent(id)}`)).toMatchObject({ code: 'NOT_FOUND' });
+    expect(await owner.http('GET', '/admin/support/abc')).toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('publishes once, in the words of the owner, and only after a fresh sign-in', async () => {
+    await write(await person('Saad'), 'My name is Saad and the sound stops');
+    const [{ id }] = await list(owner);
+    const old = await person('Boss', Date.now() - STAFF_FRESH_MS - 1000);
+    expect(await act(old, id, 'publish', { v: 1, text: 'Sound stops' })).toMatchObject({ code: 'FRESH_SIGN_IN' });
+    expect(await act(owner, id, 'publish', { v: 1, text: ' ' })).toMatchObject({ code: 'INVALID' });
+    const { ticket } = await act(owner, id, 'publish', { v: 1, text: 'Sound stops' });
+    expect(ticket).toMatchObject({ published: true, waiting: true });
+    expect(await act(owner, id, 'publish', { v: ticket.v, text: 'Again' })).toMatchObject({ code: 'INVALID' });
+    const { problems } = await owner.http('GET', '/admin/problems');
+    expect(problems).toMatchObject([{ kind: 'bug', text: 'Sound stops' }]);
+    expect(JSON.stringify(problems)).not.toContain('Saad');
+  });
+
+  it('goes with the account', async () => {
+    const saad = await person('Saad');
+    await write(saad);
+    await accounts.requestDeletion(saad.id);
+    await accounts.removeDue(Date.now() + 8 * DAY);
+    expect(await list(owner)).toEqual([]);
+  });
+
+  it('tells the staff channel how many came, once an hour, and nothing of what they say', async () => {
+    const before = { discordBotToken: config.discordBotToken, discordStaffChannel: config.discordStaffChannel };
+    Object.assign(config, { discordBotToken: 'token', discordStaffChannel: '77' });
+    const real = globalThis.fetch;
+    const sent: string[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (to, init) => {
+      if (!String(to).startsWith('https://discord.com')) return real(to, init);
+      sent.push(JSON.parse(String(init?.body)).content);
+      return Response.json({});
+    });
+    try {
+      const saad = await person('Saad');
+      await write(saad);
+      await write(saad, 'Help', 'account');
+      await tellAboutTickets(db);
+      await write(saad, 'More');
+      await tellAboutTickets(db);
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).toContain('2 new (1 account, 1 problems), 2 waiting');
+      expect(sent[0]).not.toMatch(/Saad|Help|sound/);
+      await tellAboutTickets(db, Date.now() + 2 * 3_600_000);
+      await tellAboutTickets(db, Date.now() + 4 * 3_600_000);
+      expect(sent).toHaveLength(2);
+      expect(sent[1]).toContain('1 new');
+    } finally {
+      Object.assign(config, before);
+    }
+  });
 });

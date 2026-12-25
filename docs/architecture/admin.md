@@ -83,10 +83,23 @@ after 30 seconds.
   running now.
 - **Discord posts** go to the updates room, for the owner only, with a new sign-in and at most five an hour.
 
+## Support
+
+Players write to the team from the menu, the table and the settings, and read the answers there (`server/src/support/tickets.ts`).
+
+- Owner and admins only (`support`). An admin does not see what staff of their own rank or above wrote.
+- Two states: waiting, or done. An answer finishes it, and it waits again when the player writes more.
+- A message proves nothing about who owns another account. No action here gives anybody access to one.
+- Nothing becomes public by itself. Only the owner can publish, with a fresh sign-in and in new words. The worker makes the issue.
+- The staff channel hears how many new ones came, at most once an hour and without what they say (`support/news.ts`). It needs
+  `DISCORD_STAFF_CHANNEL`.
+- Kept for 90 days after the last line, 30 for guests. They go with the account, and are in its download without the notes.
+- The log says who answered whom, never what.
+
 ## Errors and problems
 
 `errorLog.ts` keeps what the servers write to `console.error` for 14 days, the same ones together and through the same
-cleaning as problem reports. What players send stays readable in the page for 30 days, also after it went to GitHub.
+cleaning as problem reports. Crashes that players send, and what was published from support, stay readable in the page for 30 days.
 
 ## Warnings
 

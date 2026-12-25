@@ -28,6 +28,8 @@ export interface Me {
   stats: { played: number; wins: number; losses: number };
   /** From the people who run the game, until the player closes it with POST /me/told { id }. `staff:told` says there is a new one. */
   told?: StaffMessage;
+  /** Answers from the team they have not opened. `staff:told` also says there is a new one. */
+  unreadTickets?: number;
   /** For whoever helps to run the game: where the admin page is. */
   adminUrl?: string;
   /** On the real site: they may open the dev site. */
@@ -80,7 +82,31 @@ export interface SiteConfig {
 // POST   /auth/logout | /auth/logout-all             { ok }
 // PATCH  /me { name }   GET /me/export   DELETE /me  { ok }
 
-/** POST /report: becomes a GitHub issue. Nothing in it may identify the player. */
+// --- Support: private, between one player and the team ---
+
+export type TicketKind = 'bug' | 'idea' | 'account';
+export interface TicketLine { at: number; /** From the team. */ staff?: true; text: string }
+export interface Ticket {
+  id: string;
+  kind: TicketKind;
+  /** The team still has to look at it. */
+  waiting: boolean;
+  /** There is an answer the player has not opened. */
+  unread?: true;
+  lines: TicketLine[];
+}
+/** POST /support  { ticket } */
+export interface NewTicket { kind: TicketKind; text: string; details: ProblemReport['details'] }
+// GET  /support                          { tickets }  the newest first
+// POST /support/:id/reply { text, seen } { ticket }   `seen`: how many lines they saw. ALREADY_DONE if there are more by now
+// POST /support/:id/read                 { ok }
+/** How many of a player's tickets may wait for the team at once. */
+export const OPEN_TICKETS = 3;
+/** After this many lines the player starts a new one. */
+export const TICKET_LINES = 30;
+export const TICKET_REPLY_LETTERS = 1000;
+
+/** Becomes a public GitHub issue. Nothing in it may identify a player. Players send only `crash`, with POST /report. */
 export interface ProblemReport {
   kind: 'bug' | 'idea' | 'crash';
   text: string;

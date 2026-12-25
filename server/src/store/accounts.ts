@@ -8,6 +8,7 @@ import type { Skill } from '../ranked/rating.js';
 import { keyedHash } from '../auth/crypto.js';
 import { forgetGames, gamesFor } from '../games/finished.js';
 import { forgetNetworks, networksFor } from '../net/networks.js';
+import { forgetTickets, ticketsFor } from '../support/tickets.js';
 import { newStanding, standingKey, type Standing } from '../ranked/standing.js';
 import { forgetInLog } from '../admin/log.js';
 import { forgetInReports } from '../ranked/reported.js';
@@ -597,6 +598,7 @@ export class Accounts {
    */
   private async remove(userId: string): Promise<void> {
     await this.leagues.forgetUser(userId);
+    await forgetTickets(this.db, userId);
     await retry(async () => {
       const profile = await this.get(userId);
       if (!profile) return true;
@@ -625,7 +627,7 @@ export class Accounts {
       after = page.next;
     } while (after);
     const own = items.map(({ pk: _pk, gpk: _gpk, gsk: _gsk, v: _v, ttl: _ttl, followed: _followed, ...rest }: Item & { followed?: true }) => rest);
-    return [...own, ...(await gamesFor(this.db, userId)), ...(await networksFor(this.db, userId))];
+    return [...own, ...(await gamesFor(this.db, userId)), ...(await networksFor(this.db, userId)), ...(await ticketsFor(this.db, userId))];
   }
 }
 

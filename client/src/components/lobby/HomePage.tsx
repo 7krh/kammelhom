@@ -1,7 +1,7 @@
 import React, { Suspense, useState } from 'react';
 import { lazy } from '../../lazy';
 import type { QuickStatus } from '@kammelhom/engine';
-import { BookOpen, Bot, LoaderCircle, MessageSquareWarning, Plus, Trophy, Users } from 'lucide-react';
+import { Bot, LoaderCircle, Plus, Trophy, Users } from 'lucide-react';
 import type { PublicRoomSummary } from '../../net/useGameSocket';
 import { useLiveResting } from '../../net/resting';
 import { latinDigits, t } from '../../i18n';
@@ -25,8 +25,6 @@ interface HomePageProps {
   onPage: (page: LobbyPage) => void;
   onJoinCode: (code: string) => void;
   onJoinListed: (room: PublicRoomSummary) => void;
-  onReport: () => void;
-  onHowTo: () => void;
 }
 
 /** A table that is waiting for this player, above everything else. */
@@ -65,9 +63,6 @@ const mode =
   'h-20 short:h-12 lg:h-16 px-2 rounded-2xl short:rounded-xl text-base lg:text-lg leading-tight font-bold flex flex-col short:flex-row lg:flex-row items-center justify-center gap-1.5 lg:gap-2.5 cursor-pointer';
 const modeIcon = 'w-7 h-7 short:w-5 short:h-5 lg:w-6 lg:h-6 shrink-0';
 
-const corner = 'lobby-on-sand sm:hidden absolute top-0 w-20 min-h-11 py-1 rounded-xl flex flex-col items-center gap-1 text-xs font-bold leading-tight cursor-pointer';
-const cornerIcon = 'w-10 h-10 rounded-full bg-[#f8ebcf] border-2 border-[var(--line)] flex items-center justify-center';
-
 export const HomePage: React.FC<HomePageProps> = ({
   connected,
   rooms,
@@ -81,8 +76,6 @@ export const HomePage: React.FC<HomePageProps> = ({
   onPage,
   onJoinCode,
   onJoinListed,
-  onReport,
-  onHowTo,
 }) => {
   const [code, setCode] = useState('');
   const resting = useLiveResting();
@@ -132,30 +125,8 @@ export const HomePage: React.FC<HomePageProps> = ({
         </TableStrip>
       )}
 
-      <div className="relative flex items-center justify-center sm:short:hidden">
+      <div className="flex items-center justify-center sm:short:hidden">
         <img src="assets/kammelhom-logo.svg" alt={t('كمّلهم')} draggable={false} className="lobby-logo w-auto" />
-        <button
-          type="button"
-          data-testid="lobby-howto-phone"
-          onClick={onHowTo}
-          className={`${corner} -start-1`}
-        >
-          <span className={cornerIcon}>
-            <BookOpen className="w-5 h-5" />
-          </span>
-          {t('كيف تلعب')}
-        </button>
-        <button
-          type="button"
-          data-testid="lobby-report-phone"
-          onClick={onReport}
-          className={`${corner} -end-1`}
-        >
-          <span className={cornerIcon}>
-            <MessageSquareWarning className="w-5 h-5" />
-          </span>
-          {t('بلاغ أو اقتراح')}
-        </button>
       </div>
 
       <div className="flex flex-col gap-3 sm:grid sm:grid-cols-[minmax(320px,5fr)_6fr] sm:gap-5 lg:gap-8">

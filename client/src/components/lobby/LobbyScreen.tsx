@@ -18,7 +18,6 @@ import { SiteNotice, StaffNote } from '../SiteNotice';
 const RankedScreen = lazy(() => import('../ranked/RankedScreen'));
 const LeaguesScreen = lazy(() => import('../leagues/LeaguesScreen'));
 const SignInDialog = lazy(() => import('../account/SignIn'));
-const ReportDialog = lazy(() => import('../report/ReportDialog'));
 const QueueBar = lazy(() => import('../ranked/QueueLayer').then((m) => ({ default: m.QueueBar })));
 const HowToPlay = lazy(() => import('../help/HowToPlay'));
 const NobodyDialog = lazy(() => import('./QuickPlay').then((m) => ({ default: m.NobodyDialog })));
@@ -59,8 +58,12 @@ interface LobbyScreenProps {
   /** A table from a link that was opened. */
   invite: string | null;
   onInviteUsed: () => void;
-  /** The settings are open in front of the menu. */
+  /** The settings or support are open in front of the menu. */
   settingsOpen: boolean;
+  /** Kept outside: the settings open it too. */
+  learning: boolean;
+  onLearning: (open: boolean) => void;
+  onSupport: () => void;
   onSettings: (section: SettingsSection) => void;
   onJoinRoom: (params: JoinParams, quiet?: boolean) => Promise<JoinAnswer>;
   /** New to Baloot: the game stops wrong cards, and there is more time. */
@@ -96,13 +99,14 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   invite,
   onInviteUsed,
   settingsOpen,
+  learning,
+  onLearning,
+  onSupport,
   onSettings,
   onJoinRoom,
   onBeginner,
 }) => {
   const [signingIn, setSigningIn] = useState(false);
-  const [reporting, setReporting] = useState(false);
-  const [learning, setLearning] = useState(false);
   /** What a new player pressed, until they said whether they know the game. */
   const [asking, setAsking] = useState<{ play: () => void } | null>(null);
   const [opening, setOpening] = useState<'menu' | 'friends' | null>(null);
@@ -114,6 +118,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   const displayName = me && me.name !== 'لاعب' ? me.name : t(account?.displayName || discordName || 'لاعب');
   const avatarUrl = me?.avatarUrl || account?.avatarUrl || discordAvatarUrl;
   const canSignIn = Boolean(me?.guest && me.available.length > 0 && !inDiscord);
+  const unread = Boolean(me?.unreadTickets);
   const signIn = canSignIn ? () => setSigningIn(true) : undefined;
   const defaults: TableRules = {
     ruleMode: account?.preferences.defaultRuleMode ?? 'qayd',
@@ -170,7 +175,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   const scroller = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => void scroller.current!.scrollTo(0, 0), [page]); // every page opens at its top
 
-  const windowOpen = Boolean(settingsOpen || signingIn || devSignIn || reporting || learning || asking || opening || locked || inviteProblem);
+  const windowOpen = Boolean(settingsOpen || signingIn || devSignIn || learning || asking || opening || locked || inviteProblem);
 
   return (
     <div
@@ -187,9 +192,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
         dev={dev}
         onSignIn={signIn}
         onAccount={() => onSettings('account')}
-        onSettings={() => onSettings('sound')}
-        onReport={() => setReporting(true)}
-        onHowTo={() => setLearning(true)}
+        unread={unread}
+        onSettings={() => onSettings(unread ? 'support' : 'sound')}
       />
 
       <SiteNotice message={notice?.message ?? null} />
@@ -215,10 +219,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             onPage={onPage}
             onJoinCode={(code) => void joinTable(code)}
             onJoinListed={joinListed}
-            onReport={() => setReporting(true)}
-            onHowTo={() => setLearning(true)}
           />
-          {siteApp && <LobbyFooter app={siteApp} />}
+          <LobbyFooter app={siteApp} unread={unread} onSupport={onSupport} onHowTo={() => onLearning(true)} />
         </>
       ) : (
         <Suspense
@@ -272,13 +274,12 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           <HowToPlay
             canPlay={connected}
             onTry={() => {
-              setLearning(false);
+              onLearning(false);
               void playBots();
             }}
-            onClose={() => setLearning(false)}
+            onClose={() => onLearning(false)}
           />
         )}
-        {reporting && <ReportDialog screen={`menu/${page}`} onClose={() => setReporting(false)} />}
         {quick && connected && !windowOpen && waitingOn !== quick.waitingSince && (
           <NobodyDialog
             status={quick}
@@ -303,7 +304,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             setAsking(null);
             if (knows) return asking.play();
             void onBeginner();
-            setLearning(true);
+            onLearning(true);
           }}
         />
       )}

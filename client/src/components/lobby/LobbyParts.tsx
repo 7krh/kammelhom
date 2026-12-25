@@ -97,12 +97,22 @@ export const DiscordMark: React.FC = () => (
   </svg>
 );
 
+/** Mail to it reaches the team. */
+export const SUPPORT_MAIL = 'support@kammelhom.app';
+
+/** The team answered, and the player has not read it. */
+export const NewDot: React.FC<{ className?: string }> = ({ className = '' }) => (
+  <span data-testid="support-dot" className={`w-3 h-3 rounded-full bg-[#e3ac36] border-2 border-[var(--line)] shrink-0 ${className}`}>
+    <span className="sr-only">{t('وصلك رد')}</span>
+  </span>
+);
+
 /** The pages beside the game. Not inside Discord, where a link cannot open a new tab. */
 export const SiteLinks: React.FC<{ className: string }> = ({ className }) => (
   <nav className={`flex items-center justify-center gap-2 text-sm font-semibold ${className}`}>
     {(
       [
-        ['baloot.html', 'baloot-en.html', 'كيف تلعب'],
+        ['baloot.html', 'baloot-en.html', 'طريقة البلوت'],
         ['privacy.html', 'privacy.html#en', 'الخصوصية'],
         ['terms.html', 'terms.html#en', 'الشروط'],
       ] as const
@@ -223,7 +233,7 @@ export const LobbyDialog: React.FC<LobbyDialogProps> = ({
     const dialog = ref.current!;
     dialog.showModal();
     // `data-quiet`: a phone would open its keyboard over the window
-    (dialog.querySelector<HTMLElement>('input:not([data-quiet]), textarea') ?? dialog).focus();
+    (dialog.querySelector<HTMLElement>(':is(input, textarea):not([data-quiet])') ?? dialog).focus();
     return () => {
       fadeOut(dialog);
       dialog.close();

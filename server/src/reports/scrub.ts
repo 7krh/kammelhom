@@ -4,6 +4,8 @@ const PRIVATE: [RegExp, string][] = [
   [/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, '[id]'],
   [/\b\d{1,3}(?:\.\d{1,3}){3}\b/g, '[address]'],
   [/(?<![\w:])(?:[0-9a-f]{0,4}:){3,7}[0-9a-f]{0,4}(?![\w:])/gi, '[address]'],
+  // Recovery codes
+  [/\b[A-Z0-9]{4}(?:-[A-Z0-9]{4}){3}\b/gi, '[secret]'],
   // The part of a web address that can carry keys
   [/([?#])[^\s)'"]{1,2000}/g, '$1[removed]'],
   [/\bBearer\s+\S{1,2000}/gi, '[secret]'],

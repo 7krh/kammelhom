@@ -6,8 +6,9 @@ import { useGameSocket } from './net/useGameSocket';
 import type { SettingsSection } from './components/lobby/AccountSettingsModal';
 import { BusyLine } from './components/BusyLine';
 import { DiscordOnlyGate } from './components/lobby/DiscordOnlyGate';
-import { LobbyDialog } from './components/lobby/LobbyParts';
+import { LobbyDialog, SUPPORT_MAIL } from './components/lobby/LobbyParts';
 import { LobbyScreen, type LobbyPage } from './components/lobby/LobbyScreen';
+import type { SupportStart } from './components/support/SupportWindow';
 import { ErrorBoundary } from './components/report/ErrorBoundary';
 import type { GameTable as GameTableType } from './components/table/GameTable';
 import { turnSeatOf } from './gameplay/turn';
@@ -15,7 +16,8 @@ import { dir, t, useLang } from './i18n';
 import { setApiToken, useMe } from './online/api';
 
 const AccountSettingsModal = lazy(() => import('./components/lobby/AccountSettingsModal'));
-const ReportDialog = lazy(() => import('./components/report/ReportDialog'));
+const SupportWindow = lazy(() => import('./components/support/SupportWindow'));
+const HowToPlay = lazy(() => import('./components/help/HowToPlay'));
 const ResultDialog = lazy(() => import('./components/ranked/QueueLayer').then((m) => ({ default: m.ResultDialog })));
 
 /** The table a player was at when the page reloaded for its missing file. Kept until the file loads. */
@@ -61,7 +63,9 @@ const Game: React.FC = () => {
   const [page, setPage] = useState<LobbyPage>('home');
   /** Kept outside the menu and the table, so it stays open when the language changes. */
   const [settingsAt, setSettingsAt] = useState<SettingsSection | null>(null);
-  const [reporting, setReporting] = useState(false);
+  /** Kept here, so what somebody is writing survives the start of a match. */
+  const [support, setSupport] = useState<SupportStart | null>(null);
+  const [learning, setLearning] = useState(false);
   const [devSignIn, setDevSignIn] = useState(signInResult === 'needed');
   const [usedByOther, setUsedByOther] = useState(signInResult === 'USED_BY_OTHER');
 
@@ -197,6 +201,9 @@ const Game: React.FC = () => {
             >
               {game.sessionExpired ? t('افتح اللعبة') : t('حاول مرة ثانية')}
             </button>
+            <p className="px-6 text-center text-sm">
+              {t('ما تقدر تدخل حسابك؟ اكتب لنا على')} <bdi className="select-all">{SUPPORT_MAIL}</bdi>
+            </p>
           </>
         ) : (
           t('جاري التحميل...')
@@ -256,7 +263,10 @@ const Game: React.FC = () => {
             sessionStorage.removeItem(INVITE);
             setInvite(null);
           }}
-          settingsOpen={settingsAt !== null || reporting}
+          settingsOpen={settingsAt !== null || support !== null}
+          learning={learning}
+          onLearning={setLearning}
+          onSupport={() => setSupport(me?.unreadTickets ? 'mine' : 'write')}
           onSettings={setSettingsAt}
           onJoinRoom={game.joinRoom}
           onBeginner={() => game.updatePreferences({ defaultRuleMode: 'guided', defaultTurnTimeoutSec: 30 })}
@@ -300,6 +310,7 @@ const Game: React.FC = () => {
           onNotify={game.showToast}
           rankedResult={game.rankedResult}
           onReportPlayer={game.reportPlayer}
+          onSupport={() => setSupport(me?.unreadTickets ? 'mine' : 'write')}
         />
       )}
 
@@ -316,10 +327,8 @@ const Game: React.FC = () => {
             me={me}
             inDiscord={identity.inDiscord}
             onReloadMe={reloadMe}
-            onReport={() => {
-              setSettingsAt(null);
-              setReporting(true);
-            }}
+            onSupport={setSupport}
+            onHowTo={() => setLearning(true)}
             account={game.account}
             fallbackName={identity.username}
             fallbackAvatarUrl={identity.avatarUrl}
@@ -327,12 +336,17 @@ const Game: React.FC = () => {
             onClose={() => setSettingsAt(null)}
           />
         )}
-        {reporting && (
-          <ReportDialog
+        {support && (
+          <SupportWindow
+            start={support}
+            me={me}
             screen={game.match ? `table/${game.match.phase}` : `menu/${page}`}
-            onClose={() => setReporting(false)}
+            told={game.told}
+            onReloadMe={reloadMe}
+            onClose={() => setSupport(null)}
           />
         )}
+        {learning && game.match && <HowToPlay onClose={() => setLearning(false)} />}
         {game.rankedResult && !game.match && (
           <ResultDialog result={game.rankedResult} onClose={game.clearRankedResult} />
         )}

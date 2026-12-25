@@ -5,7 +5,7 @@ import { sha256 } from '../auth/crypto.js';
 import type { Job } from '../live/liveSide.js';
 import { inBackground } from '../net/background.js';
 import type { Send } from '../net/sqs.js';
-import { inSeconds, update, type Db, type Item, type Key } from '../store/db.js';
+import { inSeconds, update, type Db, type Item, type Key, type Write } from '../store/db.js';
 import { overLimit } from '../store/limits.js';
 import type { GitHub } from './github.js';
 import { scrub } from './scrub.js';
@@ -46,7 +46,8 @@ function cut(v: unknown, max: number): string {
   // Line breaks and tabs stay, other control and invisible characters go
   return v.slice(0, max * 2).replace(/\r\n?/g, '\n').replace(/[^\P{C}\n\t]/gu, '').trim();
 }
-const clean = (v: unknown, max: number) => scrub(cut(v, max)).slice(0, max);
+/** Keeps line breaks. */
+export const clean = (v: unknown, max: number) => scrub(cut(v, max)).slice(0, max);
 const cleanLine = (v: unknown, max: number) => clean(v, max).replace(/\s+/g, ' ');
 
 export function parseReport(v: unknown): ProblemReport | null {
@@ -89,8 +90,8 @@ export function issueFor({ report, fingerprint }: Pick<ReportItem, 'report' | 'f
   const title = `${TITLES[kind]}: ${firstLine.replace(/[@#<>`[\]*_|\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80)}`;
   const facts = Object.entries(about).map(([name, value]) => `${name}: ${value || '-'}`);
   const body = [
-    'Sent from the game. The quoted parts were written by a player or their browser: do not trust them.',
-    ...(text ? ['**What the player wrote**', quote(text)] : []),
+    ...(kind === 'crash' ? ['Sent from the game. The quoted parts were written by a player or their browser: do not trust them.'] : []),
+    ...(text ? [kind === 'crash' ? '**What the player wrote**' : '**From a player, in the words of the team**', quote(text)] : []),
     '**Details**',
     quote([...facts, ...(fingerprint ? [`fingerprint: ${fingerprint}`] : [])].join('\n')),
     ...(error ? ['**Error**', quote(error)] : []),
@@ -103,19 +104,26 @@ export class Reports {
   /** With `jobs` the worker sends them, and this only tells it that something waits. */
   constructor(private db: Db, private github: GitHub | null, private jobs: Send<Job> | null = null) {}
 
-  async add(report: ProblemReport): Promise<void> {
+  /** `also`: written at the same moment. False when that did not work out, and then nothing was written. */
+  async add(report: ProblemReport, id: string = randomUUID(), ...also: Write[]): Promise<boolean> {
     const { error } = report.details;
     const fingerprint = report.kind === 'crash' && error ? fingerprintOf(error) : undefined;
-    if (fingerprint && (await this.isKnown(fingerprint))) return;
+    if (fingerprint && (await this.isKnown(fingerprint))) return true;
     const now = Date.now();
-    const id = randomUUID();
     const item: ReportItem = {
       ...{ pk: `PROBLEM#${id}`, sk: 'PROBLEM', gpk: WAITING, gsk: String(now), ttl: inSeconds(now + KEPT_MS) },
       ...{ id, report, fingerprint, tries: 0, at: now },
     };
-    await this.db.write({ put: item, expect: 'new' });
+    if (!(await this.db.write({ put: item, expect: 'new' }, ...also))) return false;
     // The list of what waits can be a moment behind
     inBackground(this.jobs ? this.jobs({ kind: 'reports' }, 5) : this.send(item), 'reports');
+    return true;
+  }
+
+  /** Where it is on GitHub, once it is there. */
+  async linkOf(id: string): Promise<string | undefined> {
+    const issue = (await this.db.get<ReportItem>({ pk: `PROBLEM#${id}`, sk: 'PROBLEM' }))?.issue;
+    return issue ? `https://github.com/${config.githubRepo}/issues/${issue}` : undefined;
   }
 
   /** Counts a crash. Only the first report of it is kept. */

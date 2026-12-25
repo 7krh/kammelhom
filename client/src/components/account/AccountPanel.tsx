@@ -251,6 +251,10 @@ const AccountPanel: React.FC<AccountPanelProps> = ({ me, inDiscord, onChanged })
           <Download className="w-5 h-5" />
           {t('نزّل بياناتي')}
         </button>
+      </section>
+
+      <section>
+        <h3 className={`${LABEL} mb-1`}>{me.guest || inDiscord ? t('حذف الحساب') : t('الخروج والحذف')}</h3>
         {!me.guest && !inDiscord && (
           <>
             <button
