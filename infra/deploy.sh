@@ -42,6 +42,11 @@ upload() { # <folder> <where to> <ending> <type> <how long browsers keep it>
   aws s3 cp "$files/$1" "s3://$bucket/$2" --recursive --only-show-errors --exclude '*' --include "*.$3" --content-type "$4" --cache-control "$5"
 }
 
+# The workflows let only one job at a time change dev, so a lock that is still there belongs to one that was cancelled
+if [ "$site" = dev ]; then
+  aws s3 rm "$(jq -r '.backend.config | "s3://\(.bucket)/\(.key).tflock"' infra/envs/dev/.terraform/terraform.tfstate)" --only-show-errors
+fi
+
 # Before the servers change. Nothing is deleted: pages that are still open ask for the files of their own release
 upload_assets() {
   upload assets assets/ js 'text/javascript; charset=utf-8' "$forever" # their names change with the content
@@ -87,6 +92,12 @@ if [ -z "$TF_VAR_site_url" ]; then
 fi
 
 if [ "$TF_VAR_awake" = true ]; then
+  # Somebody turned the game server off in /admin (server/src/admin/gameServer.ts), and Terraform leaves the number alone
+  count=$(aws ecs describe-services --cluster "kammelhom-$site" --services game --query 'services[0].desiredCount' --output text)
+  if [ "$count" = 0 ]; then
+    aws ecs update-service --cluster "kammelhom-$site" --service game --desired-count 1 --query service.serviceName --output text
+    aws ecs wait services-stable --cluster "kammelhom-$site" --services game
+  fi
   upload_pages "$url"
   # Every release uploads all its files again, so what is this old belongs to none of the last ones
   aws s3api list-objects-v2 --bucket "$bucket" --prefix assets/ --output text \

@@ -22,11 +22,11 @@ const github = (path: string, body?: object) =>
     signal: AbortSignal.timeout(8000),
   });
 
-/** Asleep, CloudFront answers 503 by itself. */
+/** Its menu is always up. Without a game server this address answers 503, and otherwise that strangers may not enter. */
 const isAwake = () =>
-  fetch(config.devSite, { redirect: 'manual', signal: AbortSignal.timeout(5000) }).then((r) => r.status < 500, () => false);
+  fetch(new URL('/server/api/health', config.devSite), { redirect: 'manual', signal: AbortSignal.timeout(5000) }).then((r) => r.status < 500, () => false);
 
-/** Turns the dev site on and off, from the real site: asleep, dev could not wake itself. A job on GitHub does the work. */
+/** Turns the dev site on and off, from the real site. A job on GitHub does the work. */
 export function devSiteRoutes(log: AdminLog): Router {
   const router = Router();
   const canSwitch = Boolean(config.githubRepo && config.githubSwitchToken);

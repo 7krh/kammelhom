@@ -342,6 +342,12 @@ export interface DevSite { awake: boolean; changing: boolean; canSwitch: boolean
 // POST /admin/restart  { ok }  with `restart` and a fresh sign-in: new game servers replace the old ones. LIMIT with
 // `retryAt` within five minutes of the last time. NOT_CONFIGURED where there is nothing to restart
 
+/**
+ * POST /admin/game-server { on }  { ok }  Only on the dev site, with `restart`: its game server goes off or on, in about
+ * a minute. `asleep`: nothing changed, because dev sleeps. `wakePage` is where to wake it.
+ */
+export interface GameServerSwitched { asleep: boolean; wakePage: string }
+
 // --- Test tools ---
 
 /**

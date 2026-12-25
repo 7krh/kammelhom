@@ -2,6 +2,7 @@ import { isIP } from 'node:net';
 import type { APIGatewayProxyEventV2, APIGatewayProxyStructuredResultV2 } from 'aws-lambda';
 import { watchErrors } from '../admin/errorLog.js';
 import { AdminLog } from '../admin/log.js';
+import { ecsSwitch, gameServerRoutes } from '../admin/gameServer.js';
 import { ecsRestart, restartRoutes } from '../admin/restart.js';
 import { Site } from '../admin/site.js';
 import { createApi, createApp } from '../api.js';
@@ -55,11 +56,12 @@ export function createWeb(
   const site = new Site(db, () => {}, () => inBackground(live.siteChanged(), 'site'), false);
   const log = new AdminLog(db, accounts);
   const restart = config.restartService ? ecsRestart(config.restartService) : null;
+  const switches = config.developersOnly && config.restartService ? [gameServerRoutes(log, ecsSwitch(config.restartService))] : [];
 
   const app = createApp();
   app.use('/api', createApi({
     ...{ db, accounts, sessions, leagues, live, site, log },
-    adminExtras: [livePassRoutes(), restartRoutes(db, log, restart)],
+    adminExtras: [livePassRoutes(), restartRoutes(db, log, restart), ...switches],
     mailer: createMailer(jobs),
     reports: new Reports(db, createGitHub(), jobs),
     ranked: new RankedInfo(db, accounts, {

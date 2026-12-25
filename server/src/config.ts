@@ -106,4 +106,6 @@ export const config = {
   devSite: siteIn('DEV_SITE_URL'),
   /** `cluster/service`: what the owner's restart button starts again. Only on the admin Lambda. */
   restartService: setting('RESTART_SERVICE'),
+  /** For the dev site: the page where it is woken up. */
+  wakePage: setting('WAKE_PAGE'),
 };

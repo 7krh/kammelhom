@@ -5,6 +5,7 @@ import type { AdminGames, StaffOverview, StaffRole, WatchedGame } from '@kammelh
 import { io, type Socket } from 'socket.io-client';
 import { afterEach, expect, it, vi } from 'vitest';
 import { AdminLog } from '../src/admin/log.js';
+import { gameServerRoutes } from '../src/admin/gameServer.js';
 import { restartRoutes } from '../src/admin/restart.js';
 import { keyedHash, seal } from '../src/auth/crypto.js';
 import { findSession } from '../src/auth/http.js';
@@ -239,8 +240,9 @@ it('holds the door of the dev site', async () => {
 it('gives passes and restarts only to those who may, and restarts once in five minutes', async () => {
   const { db, log, sessions, staff } = await twoServers();
   const restart = vi.fn(async () => {});
+  const turn = vi.fn(async () => true);
   const app = express();
-  app.use(express.json(), findSession(sessions), livePassRoutes(), restartRoutes(db, log, restart));
+  app.use(express.json(), findSession(sessions), livePassRoutes(), restartRoutes(db, log, restart), gameServerRoutes(log, turn));
   app.use('/none', restartRoutes(db, log, null));
   const server = app.listen(0, '127.0.0.1');
   cleanups.push(() => server.close());
@@ -269,4 +271,11 @@ it('gives passes and restarts only to those who may, and restarts once in five m
   expect(both.find((r) => !r.ok)).toMatchObject({ code: 'LIMIT', retryAt: expect.any(Number) });
   expect(restart).toHaveBeenCalledTimes(2);
   expect((await log.page({ id: 'x', role: 'owner' })).log.map((l) => l.action)).toEqual(['restart', 'restart']);
+
+  expect(await post('/game-server', admin.token, { on: false })).toMatchObject({ code: 'NOT_ALLOWED' });
+  expect(await post('/game-server', owner.token, { on: 1 })).toMatchObject({ code: 'INVALID' });
+  expect(await post('/game-server', owner.token, { on: false })).toMatchObject({ ok: true, asleep: false });
+  turn.mockResolvedValueOnce(false);
+  expect(await post('/game-server', owner.token, { on: true })).toMatchObject({ ok: true, asleep: true });
+  expect(turn.mock.calls).toEqual([[0], [1]]);
 });

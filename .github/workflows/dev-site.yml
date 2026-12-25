@@ -1,4 +1,6 @@
 # The dev site costs about 5 cents an hour while it is awake, so it sleeps when nobody uses it.
+# Asleep, only the game server is gone: the menu, accounts and /admin stay up.
+# To turn the game server off and on for a test, use the button in dev's /admin: it takes a minute.
 # Wake it: a push, or Actions > Dev site > Run workflow. It takes several minutes. Accounts are kept.
 name: Dev site
 

@@ -10,12 +10,21 @@ function handler(event) {
   var host = '${host}';
   var inside = '/activity-' + key;
   var fromDiscord = key && (request.uri === inside || request.uri.indexOf(inside + '/') === 0);
-  if (!awake) {
+  if (${closed} || (!awake && fromDiscord)) {
     return {
       statusCode: 503,
       statusDescription: 'Asleep',
       headers: { 'content-type': { value: 'text/html; charset=utf-8' }, 'cache-control': { value: 'no-store' } },
       body: '<!doctype html><meta name="viewport" content="width=device-width"><title>Kammelhom</title><body style="display:grid;place-items:center;min-height:90vh;font:20px sans-serif;background:#dcc9a3;color:#3a2f27"><p>Kammelhom is asleep right now.</p>',
+    };
+  }
+  // No game server. The words are those of API Gateway, so the game tries its other door (client/src/online/doors.ts)
+  if (!awake && /^\/(server|socket\.io)\//.test(request.uri)) {
+    return {
+      statusCode: 503,
+      statusDescription: 'Asleep',
+      headers: { 'content-type': { value: 'application/json' }, 'cache-control': { value: 'no-store' } },
+      body: '{"message":"Service Unavailable"}',
     };
   }
   delete request.headers['x-dev-door'];

@@ -4,6 +4,9 @@ data "aws_cloudfront_cache_policy" "on" { name = "Managed-CachingOptimized" }
 data "aws_cloudfront_origin_request_policy" "all" { name = "Managed-AllViewerAndCloudFrontHeaders-2022-06" }
 
 locals {
+  # Asleep, dev only has no game servers. The real site is closed for everyone, menu included
+  closed = !var.awake && !var.developers_only
+
   hosts = var.domain == "" ? [] : [for host in var.hosts : "${host}${var.domain}"]
   url   = "https://${var.domain == "" ? aws_cloudfront_distribution.this.domain_name : local.hosts[0]}"
   # The same address for the code behind CloudFront, which must be ready before CloudFront turns to it
@@ -20,6 +23,7 @@ locals {
 
   gate = {
     awake    = var.awake
+    closed   = local.closed
     host     = var.domain == "" ? "" : local.hosts[0]
     api_host = local.api_host
   }
@@ -167,7 +171,7 @@ resource "aws_cloudfront_distribution" "this" {
     response_headers_policy_id = aws_cloudfront_response_headers_policy.pages.id
 
     dynamic "function_association" {
-      for_each = var.awake ? [] : aws_cloudfront_function.gate
+      for_each = local.closed ? aws_cloudfront_function.gate : []
       content {
         event_type   = "viewer-request"
         function_arn = function_association.value.arn

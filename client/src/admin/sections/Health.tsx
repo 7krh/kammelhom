@@ -6,6 +6,7 @@ import { count, span } from '../../online/text';
 import { t } from '../../i18n';
 import { useLive } from '../live';
 import { DevSwitch } from './DevSwitch';
+import { GameSwitch } from './GameSwitch';
 import { PlayerProblems, ServerErrors } from './Problems';
 import { Restart } from './Restart';
 import { Card, Failed, Loading, Page, QUIET, Row, Tile, useEvery, useStaff } from '../ui';
@@ -21,7 +22,8 @@ const Health: React.FC = () => {
   return (
     <Page title={t('السيرفرات')} onRefresh={reload}>
       {can('devSite') && site === 'real' && <DevSwitch />}
-      {can('restart') && <Restart />}
+      {can('restart') && site === 'dev' && <GameSwitch />}
+      {can('restart') && !(site === 'dev' && offline) && <Restart />}
       {error && <Failed error={error} onRetry={() => void reload()} />}
       {!data && !error && <Loading />}
       {data && (

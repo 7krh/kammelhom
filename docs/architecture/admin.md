@@ -37,6 +37,9 @@ On the real site, the owner turns the dev site on and off under Servers. The ser
 GitHub, which needs `GITHUB_SWITCH_TOKEN`: a fine-grained token for this repository with "Actions: read and write", kept
 in the parameter `/kammelhom-prod/GITHUB_SWITCH_TOKEN` on AWS. Without it the page links to the job instead.
 
+Asleep, dev has no game server, but its menu, accounts and admin page stay up. For a quick test, the owner turns only the game
+server off and on in dev's own admin page, under Servers.
+
 ## Watching a game
 
 `GET /admin/games/:id/watch` answers with what a spectator sees, and the page asks again every second. Nobody joins the

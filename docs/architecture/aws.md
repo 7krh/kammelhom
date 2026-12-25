@@ -69,7 +69,7 @@ their own (`server/src/live/staffSocket.ts`), and see only what a spectator may 
 3. **Actions > Release** puts that same image on the real site. It refuses anything that did not pass on dev.
 
 GitHub signs in to AWS with a short-lived token that only works from `main`, so no AWS keys are stored and pull requests get no
-access. The dev site goes to sleep when nobody uses it.
+access. The game server of the dev site goes to sleep when nobody uses it.
 
 ## Settings
 

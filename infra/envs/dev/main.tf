@@ -19,7 +19,7 @@ variable "bundles" { type = string }
 variable "release" { type = string }
 variable "site_url" { type = string }
 variable "awake" {
-  description = "Dev sleeps when nobody needs it: about $0 an hour instead of 5 cents"
+  description = "Dev sleeps when nobody needs it: about $0 an hour instead of 5 cents. Its menu and admin page stay up"
   type        = bool
 }
 variable "settings" {
@@ -63,7 +63,7 @@ module "game" {
   mail_from       = var.mail_from
   servers         = { min = 1, max = 3, cpu_percent = 60 }
   api_limits      = { players = { per_second = 10, burst = 20 }, admin = { per_second = 5, burst = 10 } }
-  settings        = merge({ DISCORD_ONLY = "false" }, var.settings, { OWNER_LOGINS = var.owner_logins })
+  settings        = merge({ DISCORD_ONLY = "false", WAKE_PAGE = "https://github.com/7krh/kammelhom/actions/workflows/dev-site.yml" }, var.settings, { OWNER_LOGINS = var.owner_logins })
 }
 
 output "url" { value = module.game.url }
