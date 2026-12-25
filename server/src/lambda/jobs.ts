@@ -2,7 +2,7 @@ import type { SQSBatchResponse, SQSEvent } from 'aws-lambda';
 import { watchErrors } from '../admin/errorLog.js';
 import { Leagues } from '../leagues/leagues.js';
 import type { Job } from '../live/liveSide.js';
-import { createMailer, type Mailer } from '../mail/mailer.js';
+import { createMailer, isHopeless, type Mailer } from '../mail/mailer.js';
 import { backgroundDone } from '../net/background.js';
 import { createGitHub, type GitHub } from '../reports/github.js';
 import { Reports } from '../reports/reports.js';
@@ -43,6 +43,10 @@ export function createWorker(
       try {
         await run(JSON.parse(body) as Job);
       } catch (err) {
+        if (isHopeless(err)) {
+          console.error('[jobs] given up:', (err as Error).message);
+          continue;
+        }
         // Never the message itself: it can hold an address and a code
         console.error('[jobs] will try again:', err instanceof SyntaxError ? 'not JSON' : (err as Error).message);
         batchItemFailures.push({ itemIdentifier: messageId });

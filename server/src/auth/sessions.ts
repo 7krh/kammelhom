@@ -3,7 +3,7 @@ import { inBackground } from '../net/background.js';
 import type { Accounts, Profile } from '../store/accounts.js';
 import { inSeconds, update, type Db, type Item, type Key } from '../store/db.js';
 import { randomToken, sha256 } from './crypto.js';
-import { roleInForce, type StaffSignIn } from './staff.js';
+import { heldRole, roleInForce, staffMethod, type StaffSignIn } from './staff.js';
 
 /** Who a connection belongs to. Always decided by the server, never read from a game message. */
 export interface SessionUser {
@@ -25,7 +25,7 @@ interface SessionItem extends Item {
   startedAt: number;
   /** On the dev site: started with a pass from the real site. */
   viaPass?: true;
-  /** Signed in for the admin page. */
+  /** Signed in with Discord or Google on the website. */
   staff?: StaffSignIn;
   createdAt: number;
   /** The token before this one. It ends once this one is used, so a lost answer locks nobody out. */
@@ -34,8 +34,10 @@ interface SessionItem extends Item {
 
 export interface Session {
   user: SessionUser;
-  /** Only with a sign-in for the admin page. */
+  /** Only with a sign-in that is recent enough, and with the login of the role. */
   role: StaffRole | null;
+  /** For everybody who has a role, in force or not: where they sign in for it. */
+  staffMethod?: 'discord' | 'google';
   startedAt: number;
   /** Only for sessions from a pass: when the developer must bring a new one. */
   endsAt?: number;
@@ -110,7 +112,14 @@ export class Sessions {
     if (item.replaces) {
       inBackground(this.endReplaced(item, item.replaces), 'session');
     }
-    return { user: sessionUser(profile), role: roleInForce(profile, item.staff), startedAt: item.startedAt, endsAt, item };
+    return {
+      user: sessionUser(profile),
+      role: roleInForce(profile, item.staff),
+      staffMethod: heldRole(profile) && staffMethod(profile),
+      startedAt: item.startedAt,
+      endsAt,
+      item,
+    };
   }
 
   /** A new token for a session whose token is more than a day old, else null. */

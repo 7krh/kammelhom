@@ -1,7 +1,6 @@
 import { Router } from 'express';
 import { STAFF_FRESH_MS, type AdminMe, type AdminOverview } from '@kammelhom/engine';
 import { fail, handle, sessionOf } from '../auth/http.js';
-import { heldRole } from '../auth/staff.js';
 import { config } from '../config.js';
 import type { Reports } from '../reports/reports.js';
 import type { LiveNow, LiveSide } from '../live/liveSide.js';
@@ -52,15 +51,14 @@ export function createAdminRouter(parts: AdminParts): Router {
   router.use(...adminDoor());
 
   router.get('/me', handle(async (req, res) => {
-    const session = sessionOf(req);
-    if (session?.user.kind !== 'member') return fail(res, 'SIGN_IN_REQUIRED');
+    const session = sessionOf(req)!;
     const profile = (await accounts.get(session.user.id))!;
     const { staff } = session.item;
     res.json({
       ok: true,
       ...personOf(profile.userId, profile),
       role: session.role,
-      needsSignIn: !session.role && heldRole(profile) !== undefined,
+      needsSignIn: !session.role,
       freshUntil: staff ? staff.at + STAFF_FRESH_MS : 0,
       login: staff?.login ?? null,
       site: config.developersOnly ? 'dev' : 'real',

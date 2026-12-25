@@ -29,7 +29,7 @@ export function isDeveloper(profile: Profile): boolean {
 // --- On the dev site ---
 
 /** What the API answers without a pass. */
-const OPEN = /^\/(health|config|door\/(start|callback|pass))$/;
+const OPEN = /^\/(health|config|door\/(start|callback|pass)|admin\/page)$/;
 
 /**
  * Keeps the dev site for the people who build the game. Only sessions that started with a pass from the
@@ -56,7 +56,7 @@ export function developersOnly(sessions: Sessions) {
     if (!isPage || req.query.frame_id !== undefined) return next();
     if (mayEnter(req.headers, await sessions.verify(readCookie(req.headers, 'session')))) return next();
     res.setHeader('Cache-Control', 'no-store');
-    res.redirect(req.path === '/admin' ? '/api/door/start?to=admin' : '/api/door/start');
+    res.redirect(`/api/door/start${req.originalUrl === '/' ? '' : `?to=${encodeURIComponent(req.originalUrl)}`}`);
   });
 
   return { api, pages, mayEnter };

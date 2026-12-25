@@ -625,6 +625,45 @@ describe('username and password with an email', { timeout: 30_000 }, () => {
     expect(await unlink()).toEqual({ ok: true });
   });
 
+  it('never leaves an account with only an email, which signs nobody in', async () => {
+    const browser = await guest();
+    await browser.signIn('discord');
+    await browser.signInByMail('mine@b.test', true);
+    expect(await browser.ask('POST', '/auth/unlink', { method: 'discord' })).toMatchObject({ code: 'LAST_METHOD' });
+    await browser.signIn('google', { link: true });
+    mails = [];
+    expect(await browser.ask('POST', '/auth/unlink', { method: 'google' })).toEqual({ ok: true });
+    expect(mails).toMatchObject([{ to: 'mine@b.test', subject: expect.stringContaining('was removed') }]);
+  });
+
+  it('can be another email later, soon after a sign-in, and the old one hears about it', async () => {
+    const [browser, other] = [await made(), await made({ username: 'two', email: 'two@b.test' })];
+    const start = (email: string) => browser.ask('POST', '/auth/email/start', { email, change: true });
+    const verify = (email: string) => browser.ask('POST', '/auth/email/verify', { email, code: codeIn(mails.at(-1)!), change: true });
+    await start('two@b.test');
+    expect(await verify('two@b.test')).toMatchObject({ code: 'USED_BY_OTHER' });
+    await start('new@b.test');
+    expect(await verify('new@b.test')).toEqual({ ok: true });
+    expect(mails.at(-1)).toMatchObject({ to: 'saad@b.test', subject: expect.stringContaining('email of your account') });
+    expect((await browser.me()).methods.map((m) => m.label)).toEqual(['saad', 'new@b.test']);
+    // The old address opens nothing any more, and is free for somebody else
+    const lost = await guest();
+    await reset(lost);
+    expect(await reset(lost, { code: codeIn(mails.at(-1)!) })).toMatchObject({ code: 'NO_USERNAME' });
+    expect((await other.me()).methods).toHaveLength(2);
+
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 16 * 60_000 });
+    expect(await start('third@b.test')).toMatchObject({ code: 'FRESH_SIGN_IN' });
+    expect(await browser.ask('POST', '/auth/email/verify', { email: 'third@b.test', code: '000000', change: true })).toMatchObject({ code: 'FRESH_SIGN_IN' });
+  });
+
+  it('counts name+anything as the same mailbox', async () => {
+    const browser = await guest();
+    const codes = [];
+    for (let i = 0; i < 6; i++) codes.push((await browser.ask('POST', '/auth/email/start', { email: `a+${i}@b.test` })).code);
+    expect(codes).toEqual([...Array(5).fill(undefined), 'LIMIT']);
+  });
+
   it('is added to a Discord account, without asking again for an email it has', async () => {
     const browser = await guest();
     await browser.signIn('discord');

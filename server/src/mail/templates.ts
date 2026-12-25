@@ -43,17 +43,37 @@ const METHOD_NAMES: Record<Language, Record<SignInMethod, string>> = {
   en: { discord: 'Discord', google: 'Google', email: 'email', password: 'username' },
 };
 
-/** In both languages, because we do not store which one the player reads. */
-export function linkedMail(method: SignInMethod): Content {
-  const ar = [
-    `الآن تقدر تدخل حسابك في كملهم عن طريق ${METHOD_NAMES.ar[method]}.`,
-    'إذا ما كنت أنت، ادخل حسابك واحذفها، واختر «الخروج من كل الأجهزة».',
-  ];
-  const en = [
-    `You can now sign in to your Kammelhom account with ${METHOD_NAMES.en[method]}.`,
-    'If this was not you, sign in, remove it, and choose "Sign out everywhere".',
-  ];
-  const [titleAr, titleEn] = ['أضفنا طريقة دخول جديدة لحسابك', 'A new way to sign in was added'];
+/** What happened to an account. `email`: another address took the place of the one this goes to. */
+export type Notice = { added: SignInMethod } | { removed: SignInMethod } | 'password' | 'email';
+
+/** Title, and what to know, in both languages: we do not store which one the player reads. */
+function noticeText(notice: Notice): Record<Language, [title: string, ...lines: string[]]> {
+  if (notice === 'password') {
+    return {
+      ar: ['تغيّرت كلمة مرورك', 'كلمة مرور حسابك في كملهم تغيّرت.', 'إذا ما كنت أنت، اضغط «نسيت كلمة المرور» وحط وحدة جديدة.'],
+      en: ['Your password was changed', 'The password of your Kammelhom account was changed.', 'If this was not you, press "Forgot your password" and choose a new one.'],
+    };
+  }
+  if (notice === 'email') {
+    return {
+      ar: ['تغيّر بريد حسابك', 'حسابك في كملهم صار على بريد ثاني، وهذا آخر شيء نرسله هنا.', 'إذا ما كنت أنت، ادخل حسابك وغيّر كلمة المرور والبريد.'],
+      en: ['The email of your account was changed', 'Your Kammelhom account now uses another email, and this is the last message to this one.', 'If this was not you, sign in and change your password and email.'],
+    };
+  }
+  if ('removed' in notice) {
+    return {
+      ar: ['انشالت طريقة دخول من حسابك', `ما عاد تقدر تدخل حسابك في كملهم عن طريق ${METHOD_NAMES.ar[notice.removed]}.`, 'إذا ما كنت أنت، ادخل حسابك وغيّر كلمة المرور، واختر «الخروج من كل الأجهزة».'],
+      en: ['A way to sign in was removed', `You can no longer sign in to your Kammelhom account with ${METHOD_NAMES.en[notice.removed]}.`, 'If this was not you, sign in, change your password, and choose "Sign out everywhere".'],
+    };
+  }
+  return {
+    ar: ['أضفنا طريقة دخول جديدة لحسابك', `الآن تقدر تدخل حسابك في كملهم عن طريق ${METHOD_NAMES.ar[notice.added]}.`, 'إذا ما كنت أنت، ادخل حسابك واحذفها، واختر «الخروج من كل الأجهزة».'],
+    en: ['A new way to sign in was added', `You can now sign in to your Kammelhom account with ${METHOD_NAMES.en[notice.added]}.`, 'If this was not you, sign in, remove it, and choose "Sign out everywhere".'],
+  };
+}
+
+export function noticeMail(notice: Notice): Content {
+  const { ar: [titleAr, ...ar], en: [titleEn, ...en] } = noticeText(notice);
   const english = `<span lang="en" dir="ltr" style="display:block;margin-top:16px;text-align:left"><strong>${titleEn}</strong><br>${en.join('<br>')}</span>`;
   return {
     subject: `${titleAr} | ${titleEn}`,

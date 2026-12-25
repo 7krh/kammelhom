@@ -542,8 +542,7 @@ it('lets every role do only what it may, and has no test tools on the real site'
   expect(b.rooms.rooms.has(roomId)).toBe(true);
 
   const owner = await staff('owner');
-  const res = await owner('POST', '/tools', { tool: 'autoRound' }).catch(() => 'no answer in JSON');
-  expect(res).toBe('no answer in JSON');
+  expect(await owner('POST', '/tools', { tool: 'autoRound' })).toMatchObject({ code: 'NOT_FOUND' });
 });
 
 it('has test tools on the dev site, for the own friendly table on any server', async () => {

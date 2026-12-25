@@ -9,9 +9,10 @@ export interface Actor {
   role: StaffRole;
 }
 
-/** Goes in front of everything under /admin. */
+/** Goes in front of everything under /admin. To people without a role, nothing is there. */
 export function adminDoor(): RequestHandler[] {
   return [
+    (req, res, next) => (sessionOf(req)?.staffMethod ? next() : fail(res, 'NOT_FOUND')),
     limitByAddress('admin'),
     (req, res, next) => {
       res.setHeader('Cache-Control', 'no-store');

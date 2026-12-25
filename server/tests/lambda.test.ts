@@ -154,7 +154,10 @@ it('keeps the admin routes on their own Lambda, also for the owner', async () =>
   expect(read(await admin(eventOf('GET', '/api/admin/me', { cookies })))).toMatchObject({ ok: true, role: 'owner' });
   expect((await admin(eventOf('GET', '/api/me', { cookies }))).statusCode).toBe(404);
   expect((await admin(eventOf('POST', '/api/session', { body: {} }))).statusCode).toBe(404);
-  expect((await admin(eventOf('GET', '/api/admin/overview'))).statusCode).toBe(403);
+  expect(read(await admin(eventOf('GET', '/api/admin/overview')))).toEqual(read(await admin(eventOf('GET', '/api/admin2'))));
+  // CloudFront brings requests for /admin here
+  expect((await admin(eventOf('GET', '/api/admin/page'))).statusCode).toBe(404);
+  expect((await admin(eventOf('GET', '/api/admin/page', { cookies }))).statusCode).toBe(200);
 });
 
 it('asks the live games through the queue, and does not wait for a server that is away', async () => {
@@ -243,7 +246,7 @@ it('is also on the game server, at a second door with the same checks', async ()
     expect(await (await fetch(`${url}${door}/live`)).json()).toEqual({ ok: true, offline: false, people: 0, tables: 0 });
     expect(await post(`${door}/session`, 'https://elsewhere.test')).toBe(403);
     expect(await post(`${door}/session`, 'https://game.test')).toBe(200);
-    expect((await fetch(`${url}${door}/admin/overview`)).status).toBe(403);
+    expect((await fetch(`${url}${door}/admin/overview`)).status).toBe(404);
     expect((await fetch(`${url}${door}/nothing`, { headers: { accept: 'text/html' } })).status).toBe(404);
   }
   await server.close();
@@ -254,12 +257,13 @@ it('does the jobs, drops late mail, and gives back only what failed', async () =
   const mailer = {
     send: async ({ to }: { to: string }) => {
       if (to === 'bad') throw new Error('refused');
+      if (to === 'never') throw new Error('mail not sent: MessageRejected');
       sent.push(to);
     },
   };
   const worker = createWorker({ db, mailer, github: null });
   const mail = (to: string, until?: number): Job => ({ kind: 'mail', mail: { to, subject: 's', text: 't' }, until });
-  const all = [mail('a'), mail('late', Date.now() - 1), mail('bad'), { kind: 'chores' }, { kind: 'reports' }, 'junk', mail('b', Date.now() + 5000)];
+  const all = [mail('a'), mail('late', Date.now() - 1), mail('bad'), { kind: 'chores' }, { kind: 'reports' }, 'junk', mail('b', Date.now() + 5000), mail('never')];
   const Records = all.map((job, i) => ({ messageId: String(i), body: job === 'junk' ? '{' : JSON.stringify(job) }));
   expect(await worker({ Records } as unknown as SQSEvent)).toEqual({ batchItemFailures: [{ itemIdentifier: '2' }, { itemIdentifier: '5' }] });
   expect(sent).toEqual(['a', 'b']);

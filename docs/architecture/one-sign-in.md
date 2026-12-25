@@ -51,7 +51,11 @@ developers can open it, and only code that was merged runs on it.
   Taking somebody's role away therefore closes dev for them within 12 hours.
 - Static files and pages opened with `frame_id` are public on dev: they are the public source code. Every other API route and
   every game connection needs the pass.
-- `door/start?to=admin` ends at dev's `/admin`. The real site then first asks for a staff sign-in from the last 15 minutes.
+- `door/start?to=<path>` comes back to that page of dev, never to another site (`localPath`). Each try has a cookie of its own, so
+  two tabs do not disturb each other.
+- `door/start?staff=1` is for a role that has to be proven again: the real site then first asks for a sign-in from the last 15 minutes.
+- Signing out on dev leads to the real site, because dev itself would only fetch a new pass.
+- No cookie is shared between the two addresses: dev would then get everybody's real session.
 - The key in `gate.js` stays as a second way in, for the pipeline and for when the real site is down.
 - `DEVELOPERS_ONLY=true` with a missing setting must keep people out, never let them in.
 - The real site without `DEV_SITE_URL` answers 404 on `/api/dev/*`.

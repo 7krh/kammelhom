@@ -168,7 +168,7 @@ describe('in a browser', () => {
     const browser = await developer();
     expect(await browser.go(`${DEV}/`)).toBe(`${DEV}/`);
     expect(await isOpen(browser.devSession)).toBe(true);
-    expect(browser.jar(DEV).has('door')).toBe(false);
+    expect([...browser.jar(DEV).keys()]).toEqual(['session']);
     const me = (await (await get(dev, '/api/me', browser.devSession)).json()) as Me;
     expect(me).toMatchObject({ name: 'Saad', guest: false, methods: [{ method: 'discord' }] });
     expect(me.canOpenDev).toBeUndefined();
@@ -206,17 +206,33 @@ describe('in a browser', () => {
     const callback = await browser.go(`${DEV}/`, `${DEV}/api/door/callback`);
     const forged = new URL(callback);
     forged.searchParams.set('state', newVerifier().verifier);
-    for (const to of [forged.href, callback /* the first try used up the cookie */, `${DEV}/api/door/callback`]) {
+    const refused = async (to: string) => {
       const { status, text, next } = await browser.open(to);
       expect([status, next]).toEqual([403, null]);
       expect(text).toContain('/api/door/start');
-    }
+    };
+    for (const to of [forged.href, `${DEV}/api/door/callback`]) await refused(to);
     expect(asked).toEqual([]);
+    expect((await browser.open(callback)).next).toBe(`${DEV}/`);
+    await refused(callback); // that used up the cookie
+    browser.jar(DEV).delete('session');
 
     const again = await browser.go(`${DEV}/`, `${DEV}/api/door/callback`);
     addresses.set(REAL, 'http://127.0.0.1:1'); // the real site is down
     expect(await browser.open(again)).toMatchObject({ status: 403, next: null });
     expect(browser.devSession).toBeUndefined();
+  });
+
+  it('comes back to the page that was asked for, in two tabs at once, and never to another site', async () => {
+    const browser = await developer();
+    const table = await browser.go(`${DEV}/?table=ABC`, `${DEV}/api/door/callback`);
+    browser.jar(DEV).delete('session');
+    expect(await browser.go(`${DEV}/`, `${DEV}/api/door/callback`)).toContain('callback');
+    expect((await browser.open(table)).next).toBe(`${DEV}/?table=ABC`);
+    for (const bad of ['//evil.test', '/\\evil.test', 'https://evil.test', '/api/auth/logout', '/a\r\nb', 'x']) {
+      const back = await browser.go(`${DEV}/api/door/start?to=${encodeURIComponent(bad)}`, `${DEV}/api/door/callback`);
+      expect((await browser.open(back)).next, bad).toBe(`${DEV}/`);
+    }
   });
 
   it('takes no address from the request', async () => {
@@ -233,6 +249,7 @@ describe('in a browser', () => {
 });
 
 describe('the admin page', () => {
+  const STAFF = `${DEV}/api/door/start?staff=1&to=%2Fadmin%3Fsignin%3Ddone`;
   /** Signs in at Discord as whoever `discordId` is, and comes back. */
   async function signInAt(browser: Browser, from: string) {
     const there = new URL(await browser.go(from, 'https://discord.com'));
@@ -241,31 +258,37 @@ describe('the admin page', () => {
   const roleAt = async (site: Site, session?: string) =>
     ((await (await fetch(`${site.url}/api/admin/me`, { headers: { cookie: `session=${session}` } })).json()) as { role?: string }).role;
 
-  it('opens after a sign-in made for it, and only then', async () => {
+  it('opens after any sign-in with the login of the role', async () => {
     const browser = await developer();
     expect(await roleAt(real, browser.jar(REAL).get('session'))).toBeNull();
-    expect(await signInAt(browser, `${REAL}/api/auth/discord/start?staff=1`)).toBe(`${REAL}/admin`);
+    expect(await signInAt(browser, `${REAL}/api/auth/discord/start?staff=1`)).toBe(`${REAL}/admin?signin=done`);
     expect(await roleAt(real, browser.jar(REAL).get('session'))).toBe('owner');
+    const everyday = new Browser();
+    expect(await signInAt(everyday, `${REAL}/api/auth/discord/start`)).toBe(`${REAL}/?signin=ok`);
+    expect(await roleAt(real, everyday.jar(REAL).get('session'))).toBe('owner');
+    // And dev opens its admin page without asking anything
+    dev.config.ownerLogins.add('discord:42');
+    expect(await everyday.go(`${DEV}/admin`)).toBe(`${DEV}/admin`);
+    expect(await roleAt(dev, everyday.devSession)).toBe('owner');
     expect((await browser.open(`${REAL}/api/auth/discord/callback?code=c&state=x`)).next).toBe(`${REAL}/?signin=failed`);
   });
 
   it('lets staff into dev with the role they have on the real site', async () => {
     const plain = await developer();
     await plain.go(`${DEV}/`);
-    expect(await roleAt(dev, plain.devSession)).toBeNull();
+    expect(await roleAt(dev, plain.devSession)).toBeUndefined();
 
     const browser = await developer();
     dev.config.ownerLogins.add('discord:42');
-    expect(await signInAt(browser, `${DEV}/api/door/start?to=admin`)).toBe(`${DEV}/admin`);
+    expect(await signInAt(browser, STAFF)).toBe(`${DEV}/admin?signin=done`);
     expect(await roleAt(dev, browser.devSession)).toBe('owner');
 
     discordId = '7';
     const id = await real.accounts.signIn({ method: 'discord', subject: '7', label: 'x', name: 'Talal' });
     await real.accounts.learnRole(id, { role: 'tester', login: 'discord:7' });
     const tester = new Browser();
-    // Not signed in: the admin page asks how
-    expect(await tester.go(`${DEV}/api/door/start?to=admin`, `${REAL}/admin`)).toBe(`${REAL}/admin`);
-    expect(await signInAt(tester, `${REAL}/api/auth/discord/start?staff=1`)).toBe(`${DEV}/admin`);
+    expect(await tester.go(`${DEV}/admin`)).toBe(`${REAL}/?signin=needed`);
+    expect(await signInAt(tester, `${REAL}/api/auth/discord/start`)).toBe(`${DEV}/admin`);
     expect(await roleAt(dev, tester.devSession)).toBe('tester');
     // Taken away: dev closes, and coming back brings no role
     await real.accounts.learnRole(id, null);
@@ -277,8 +300,8 @@ describe('the admin page', () => {
     const id = await real.accounts.signIn({ method: 'discord', subject: '7', label: 'x', name: 'Majed' });
     await real.accounts.learnRole(id, { role: 'moderator', login: 'discord:7' });
     const browser = new Browser();
-    await browser.go(`${DEV}/api/door/start?to=admin`, `${REAL}/admin`);
-    expect(await signInAt(browser, `${REAL}/api/auth/discord/start?staff=1`)).toBe(`${REAL}/`);
+    await browser.go(`${DEV}/admin`);
+    expect(await signInAt(browser, `${REAL}/api/auth/discord/start`)).toBe(`${REAL}/`);
   });
 
   it('lets a tester in who has Google and no Discord', async () => {
@@ -290,9 +313,9 @@ describe('the admin page', () => {
     expect(await roleAt(dev, tester.devSession)).toBeNull();
     // The admin page asks for the login of the role
     const google = `${REAL}/api/auth/google/start?staff=1`;
-    expect(await tester.go(`${DEV}/api/door/start?to=admin`, google)).toBe(google);
+    expect(await tester.go(`${DEV}/admin`, google)).toBe(google);
     tester.jar(REAL).set('session', await real.sessions.start(id, 'google', undefined, undefined, { at: Date.now(), login: 'google:9' }));
-    expect(await tester.go(`${DEV}/api/door/start?to=admin`)).toBe(`${DEV}/admin`);
+    expect(await tester.go(STAFF)).toBe(`${DEV}/admin?signin=done`);
     expect(await roleAt(dev, tester.devSession)).toBe('tester');
   });
 });
@@ -377,7 +400,7 @@ describe('the door of the dev site', () => {
     for (const path of ['/?frame_id=1&instance_id=2', '/assets/game.js']) {
       expect([200, 404]).toContain((await get(dev, path, undefined, { accept: 'text/html' })).status);
     }
-    expect((await get(dev, '/table', undefined, { accept: 'text/html' })).headers.get('location')).toBe('/api/door/start');
+    expect((await get(dev, '/table', undefined, { accept: 'text/html' })).headers.get('location')).toBe('/api/door/start?to=%2Ftable');
   });
 
   it('opens for whoever CloudFront opened it for', async () => {

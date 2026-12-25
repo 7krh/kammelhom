@@ -475,6 +475,8 @@ export class Accounts {
       if (!profile || !linked) return 'NOT_FOUND';
       if (profile.methods.length === 1) return 'LAST_METHOD';
       const [rest, ...more] = profile.methods.filter((m) => m !== linked);
+      // An email alone signs nobody in: it only stands behind a password
+      if (rest.method === 'email' && more.length === 0) return 'LAST_METHOD';
       // Forgetting the password would then lose the account
       if (rest.method === 'password' && more.length === 0 && !(await this.passwordOf(rest.subject))?.recovery) return 'LAST_METHOD';
       const isDone = await this.db.write(
@@ -483,6 +485,26 @@ export class Accounts {
         ...(await this.keepBans(profile, [linked]))
       );
       return isDone ? 'unlinked' : undefined;
+    });
+  }
+
+  /** Puts another address in place of the one the account has, and returns that one. The new one is confirmed already. */
+  changeEmail(userId: string, email: string): Promise<{ was: string } | 'NOT_FOUND' | 'USED_BY_OTHER'> {
+    const identity: Identity = { method: 'email', subject: email, label: email };
+    return retry(async () => {
+      const [me, owner] = await Promise.all([this.get(userId), this.owner(identity)]);
+      const old = me?.methods.find((m) => m.method === 'email');
+      if (!me || me.deleteAt !== undefined || !old) return 'NOT_FOUND';
+      if (owner) return owner.userId === userId ? { was: email } : 'USED_BY_OTHER';
+      const { profile, writes } = await this.withBans(withIdentity(me, identity), identity);
+      const isDone = await this.db.write(
+        { put: profile, expect: me.v! },
+        { put: { ...identityKey(identity), userId } as IdentityItem, expect: 'new' },
+        { remove: identityKey(old) },
+        ...(await this.keepBans(me, [old])),
+        ...writes
+      );
+      return isDone ? { was: old.subject } : undefined;
     });
   }
 

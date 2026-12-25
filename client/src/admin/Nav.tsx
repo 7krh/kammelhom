@@ -3,7 +3,8 @@ import { DoorOpen } from 'lucide-react';
 import { t } from '../i18n';
 import { groupsFor, type Group, type Item } from './menu';
 import { Button, Problem, useAction, useStaff } from './ui';
-import { signOut } from './Gate';
+import { api } from '../online/api';
+import { leaveAccount } from '../online/devSite';
 import { href, useRoute, type Section } from './route';
 
 export function useGroups(): Group[] {
@@ -28,7 +29,7 @@ const SignOut: React.FC = () => {
   const { busy, error, run } = useAction();
   return (
     <>
-      <Button kind="quiet" icon={<DoorOpen className="w-5 h-5" />} busy={busy} onClick={() => void run(signOut())} className="!justify-start !px-3 !gap-3">
+      <Button kind="quiet" icon={<DoorOpen className="w-5 h-5" />} busy={busy} onClick={async () => (await run(api('POST', '/auth/logout'))) && void leaveAccount()} className="!justify-start !px-3 !gap-3">
         {t('تسجيل الخروج')}
       </Button>
       <Problem error={error} />

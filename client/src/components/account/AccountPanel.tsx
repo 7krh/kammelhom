@@ -4,12 +4,13 @@ import { Download, FlaskConical, History, LogOut, ShieldCheck, Trash2 } from 'lu
 import type { Me, SignInMethod } from '@kammelhom/engine';
 import { api } from '../../online/api';
 import { openOutsideDiscord } from '../../discord/sdk';
-import { openDevSite } from '../../online/devSite';
+import { leaveAccount, openDevSite } from '../../online/devSite';
 import { explain } from '../../online/text';
 import { t } from '../../i18n';
 import { ConfirmDialog, LABEL, Problem, useAction } from '../lobby/OnlineParts';
 import { ChangePassword } from './Password';
-import { METHOD_NAMES, MethodMark, SignInMethods } from './SignIn';
+import { LobbyDialog } from '../lobby/LobbyParts';
+import { LinkEmail, METHOD_NAMES, MethodMark, SignInMethods } from './SignIn';
 
 interface AccountPanelProps {
   me: Me;
@@ -21,8 +22,6 @@ type Question = SignInMethod | 'everywhere' | 'delete';
 
 const row =
   'lobby-switch w-full min-h-12 py-2 flex items-center gap-3 rounded-lg text-base font-bold text-start cursor-pointer border-b border-[var(--night-400)] last:border-0';
-
-const startAgain = () => window.location.reload();
 
 /** Opens the admin page in the browser. */
 const AdminLink: React.FC<{ url: string; inDiscord: boolean }> = ({ url, inDiscord }) => {
@@ -79,7 +78,7 @@ const MyGames = lazy(() => import('../replay/MyGames'));
 const AccountPanel: React.FC<AccountPanelProps> = ({ me, inDiscord, onChanged }) => {
   const [name, setName] = useState(me.name);
   const [question, setQuestion] = useState<Question | null>(null);
-  const [changing, setChanging] = useState(false);
+  const [changing, setChanging] = useState<'password' | 'email' | null>(null);
   const [looking, setLooking] = useState(false);
   const naming = useAction();
   const other = useAction();
@@ -184,12 +183,12 @@ const AccountPanel: React.FC<AccountPanelProps> = ({ me, inDiscord, onChanged })
                 <div className="text-base font-bold">{t(METHOD_NAMES[method])}</div>
                 <bdi className="block text-sm font-semibold text-[#d9c7a4] truncate">{label}</bdi>
               </div>
-              {method === 'password' && (
+              {(method === 'password' || (method === 'email' && me.available.includes('email'))) && (
                 <button
                   type="button"
-                  data-testid="change-password-open"
-                  aria-label={t('تغيير كلمة المرور')}
-                  onClick={() => setChanging(true)}
+                  data-testid={`change-${method}-open`}
+                  aria-label={method === 'password' ? t('تغيير كلمة المرور') : t('تغيير البريد')}
+                  onClick={() => setChanging(method)}
                   className="lobby-quiet h-11 px-3 rounded-xl text-sm font-bold cursor-pointer"
                 >
                   {t('تغيير')}
@@ -258,7 +257,7 @@ const AccountPanel: React.FC<AccountPanelProps> = ({ me, inDiscord, onChanged })
               type="button"
               data-testid="account-signout"
               disabled={other.busy}
-              onClick={async () => (await other.run(api('POST', '/auth/logout'))) && startAgain()}
+              onClick={async () => (await other.run(api('POST', '/auth/logout'))) && void leaveAccount()}
               className={row}
             >
               <LogOut className="w-5 h-5" />
@@ -278,11 +277,22 @@ const AccountPanel: React.FC<AccountPanelProps> = ({ me, inDiscord, onChanged })
       </section>
 
       {looking && <Suspense fallback={null}><MyGames onClose={() => setLooking(false)} /></Suspense>}
-      {changing && (
+      {changing === 'password' && (
         <ChangePassword
           username={me.methods.find((m) => m.method === 'password')?.label ?? ''}
-          onClose={() => setChanging(false)}
+          onClose={() => setChanging(null)}
         />
+      )}
+      {changing === 'email' && (
+        <LobbyDialog title={t('تغيير البريد')} testId="change-email-dialog" maxWidth="max-w-sm" onClose={() => setChanging(null)}>
+          <LinkEmail
+            change
+            onDone={() => {
+              setChanging(null);
+              onChanged();
+            }}
+          />
+        </LobbyDialog>
       )}
       {question && (
         <ConfirmDialog
@@ -298,7 +308,7 @@ const AccountPanel: React.FC<AccountPanelProps> = ({ me, inDiscord, onChanged })
                 : t('عشان نتأكد أنه أنت، سجّل خروجك وادخل مرة ثانية، وبعدها احذف حسابك.')
           }
           onDone={() => {
-            if (question === 'everywhere' || question === 'delete') return startAgain();
+            if (question === 'everywhere' || question === 'delete') return void leaveAccount();
             setQuestion(null);
             onChanged();
           }}

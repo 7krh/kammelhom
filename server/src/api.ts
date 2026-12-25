@@ -1,5 +1,6 @@
 import express, { Router, type ErrorRequestHandler, type RequestHandler } from 'express';
 import type { AdminLog } from './admin/log.js';
+import { adminPage, type Pages } from './admin/page.js';
 import { createAdminRouter } from './admin/routes.js';
 import type { Site } from './admin/site.js';
 import { hasDevSite, type developersOnly } from './auth/developers.js';
@@ -12,7 +13,9 @@ import type { Leagues } from './leagues/leagues.js';
 import { createLeagueRouter } from './leagues/routes.js';
 import type { LiveNow, LiveSide } from './live/liveSide.js';
 import type { Mailer } from './mail/mailer.js';
+import { addressOf } from './net/address.js';
 import type { Networks } from './net/networks.js';
+import { KeyedBuckets } from './net/rateLimit.js';
 import type { RankedInfo } from './ranked/info.js';
 import { createRankedRouter } from './ranked/routes.js';
 import type { Reports } from './reports/reports.js';
@@ -45,6 +48,8 @@ export interface ApiParts {
   /** Runs before everything that needs a session. */
   before?: RequestHandler;
   adminExtras?: Router[];
+  /** Where CloudFront brings requests for /admin, see gate.js. */
+  pages?: Pages;
 }
 
 /** An app with the headers every answer has. */
@@ -68,6 +73,12 @@ const failWithCode: ErrorRequestHandler = (err: { status?: number }, req, res, n
   fail(res, 'UNAVAILABLE');
 };
 
+/** Before anything is read from the database. Generous, because Discord players can share an address. */
+function slowDown(): RequestHandler {
+  const buckets = new KeyedBuckets(300, 40);
+  return (req, res, next) => (buckets.take(addressOf(req)) ? next() : fail(res, 'LIMIT'));
+}
+
 /**
  * Everything under /api, for a game server and for the Lambdas. It knows nothing of the live games but
  * `live`. With `only`, the routes of the other half do not exist at all.
@@ -75,6 +86,7 @@ const failWithCode: ErrorRequestHandler = (err: { status?: number }, req, res, n
 export function createApi(parts: ApiParts, only?: 'players' | 'admin'): Router {
   const { db, accounts, sessions, leagues, mailer, reports, live, ranked, games, door, before } = parts;
   const api = Router();
+  api.use(slowDown());
   api.use('/admin/site', express.json({ limit: '40kb' })); // its list of words can be long
   api.use(express.json({ limit: '10kb' }));
   if (door) api.use(door.api);
@@ -85,7 +97,7 @@ export function createApi(parts: ApiParts, only?: 'players' | 'admin'): Router {
 
   if (only !== 'admin') {
     if (door) api.use(createDoorRouter(accounts, sessions));
-    if (hasDevSite) api.use(createDevRouter(new Passes(db, accounts), accounts));
+    if (hasDevSite) api.use(createDevRouter(new Passes(db, accounts)));
     api.use(createAuthRouter({ db, accounts, sessions, live, mailer }));
     api.use(createMeRouter(accounts, leagues, live, availableMethods(mailer)));
     api.use(createReportRouter(db, reports));
@@ -98,7 +110,9 @@ export function createApi(parts: ApiParts, only?: 'players' | 'admin'): Router {
     api.use(createRankedRouter(ranked, accounts));
     api.use(createGamesRouter(games, accounts));
   }
+  if (parts.pages) api.get('/admin/page', adminPage(parts.pages, door));
   if (only !== 'players') api.use('/admin', createAdminRouter({ ...parts, extras: parts.adminExtras }));
+  api.use((_req, res) => fail(res, 'NOT_FOUND'));
   api.use(failWithCode);
   return api;
 }

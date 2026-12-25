@@ -19,7 +19,7 @@ import type { Session, Sessions } from '../auth/sessions.js';
 import { loginOf, type StaffSignIn } from '../auth/staff.js';
 import { config } from '../config.js';
 import type { Mailer } from '../mail/mailer.js';
-import { linkedMail } from '../mail/templates.js';
+import { noticeMail, type Notice } from '../mail/templates.js';
 import { inBackground } from '../net/background.js';
 import { addressOf } from '../net/address.js';
 import { limitByAddress } from '../net/rateLimit.js';
@@ -31,6 +31,8 @@ const FLOW_COOKIE = 'signin';
 const FLOW_MS = 10 * 60_000;
 const KNOWN_COOKIE = 'known';
 const KNOWN_MS = 365 * 86_400_000;
+/** Another email needs a sign-in this recent: whoever has it can set a new password. */
+const FRESH_MS = 15 * 60_000;
 
 export interface AuthParts {
   db: Db;
@@ -77,16 +79,16 @@ export function createAuthRouter({ db, accounts, sessions, live, mailer }: AuthP
     const result = await accounts.link(id, identity);
     if (result !== 'linked') return result;
     if (kind === 'guest') await replaceSession(res, id, identity.method, session);
-    else await tellByMail(id, identity.method);
+    else if (identity.method !== 'email') await tellByMail(id, { added: identity.method });
     return result;
   }
 
-  /** Tells the owner that `method` was added to their account. */
-  async function tellByMail(userId: string, method: SignInMethod): Promise<void> {
-    const email = (await accounts.get(userId))?.methods.find((m) => m.method === 'email')?.subject;
-    if (mailer && email && method !== 'email') {
-      inBackground(mailer.send({ to: email, ...linkedMail(method) }), 'mail');
-    }
+  const emailOf = async (userId: string) => (await accounts.get(userId))?.methods.find((m) => m.method === 'email')?.subject;
+
+  /** Tells the owner what happened to their account. `to`: an address it had until now. */
+  async function tellByMail(userId: string, notice: Notice, to?: string): Promise<void> {
+    const email = to ?? (mailer && (await emailOf(userId)));
+    if (mailer && email) inBackground(mailer.send({ to: email, ...noticeMail(notice) }), 'mail');
   }
 
   // --- Discord and Google on the website ---
@@ -98,7 +100,7 @@ export function createAuthRouter({ db, accounts, sessions, live, mailer }: AuthP
     const session = sessionOf(req);
     const isLink = req.query.link === '1';
     const staff = !isLink && req.query.staff === '1' ? true : undefined;
-    if (!isProvider(method) || !isAvailable[method] || (isLink && !session)) return res.redirect(`${staff ? '/admin' : '/'}?signin=failed`);
+    if (!isProvider(method) || !isAvailable[method] || (isLink && !session)) return res.redirect('/?signin=failed');
     const flow = newFlow(method, isLink ? session!.user.id : undefined, staff);
     setCookie(res, FLOW_COOKIE, Buffer.from(JSON.stringify(flow)).toString('base64url'), FLOW_MS);
     res.setHeader('Cache-Control', 'no-store');
@@ -111,20 +113,20 @@ export function createAuthRouter({ db, accounts, sessions, live, mailer }: AuthP
     res.setHeader('Cache-Control', 'no-store');
     const { code, state } = req.query;
     const isOurs = flow?.method === req.params.method && typeof state === 'string' && isSame(state, flow.state);
-    const failed = `${flow?.staff ? '/admin' : '/'}?signin=failed`;
+    const failed = '/?signin=failed';
     if (!isOurs || typeof code !== 'string') return res.redirect(failed);
     try {
       const session = sessionOf(req);
       // Someone else signed in here in the meantime
-      if (flow.linkTo && flow.linkTo !== session?.user.id) return res.redirect('/?signin=failed');
+      if (flow.linkTo && flow.linkTo !== session?.user.id) return res.redirect(failed);
       const identity = await identityFrom(flow, code);
       if (flow.linkTo) {
         const result = await link(res, identity, session!);
         if (result === 'linked' && wantsDev(req)) return res.redirect('/api/dev/enter');
         return res.redirect(`/?signin=${result === 'INVALID' ? 'failed' : result}`);
       }
-      await signIn(res, identity, session, flow.staff && { at: Date.now(), login: loginOf(identity) });
-      res.redirect(wantsDev(req) ? '/api/dev/enter' : flow.staff ? '/admin' : '/?signin=ok');
+      await signIn(res, identity, session, { at: Date.now(), login: loginOf(identity) });
+      res.redirect(wantsDev(req) ? '/api/dev/enter' : flow.staff ? '/admin?signin=done' : '/?signin=ok');
     } catch (err) {
       console.error(`[${flow.method}] sign-in failed:`, (err as Error).message);
       res.redirect(failed);
@@ -146,6 +148,7 @@ export function createAuthRouter({ db, accounts, sessions, live, mailer }: AuthP
     const session = sessionOf(req);
     if (!codes || config.discordOnly) return fail(res, 'NOT_CONFIGURED');
     if (!session) return fail(res, 'SIGN_IN_REQUIRED');
+    if (req.body?.change === true && Date.now() - session.startedAt > FRESH_MS) return fail(res, 'FRESH_SIGN_IN');
     const email = parseEmail(req.body?.email);
     if (!email) return fail(res, 'INVALID');
     // Never says whether an account with this address exists
@@ -158,14 +161,19 @@ export function createAuthRouter({ db, accounts, sessions, live, mailer }: AuthP
     const session = sessionOf(req);
     if (!codes || config.discordOnly) return fail(res, 'NOT_CONFIGURED');
     if (!session) return fail(res, 'SIGN_IN_REQUIRED');
-    const isLink = req.body?.link === true;
+    const [isLink, isChange] = [req.body?.link === true, req.body?.change === true];
     // A new session needs a cookie, which the Activity does not have. It can only add to its account.
-    if (bearerOf(req) && !(isLink && session.user.kind === 'member')) return fail(res, 'NOT_ALLOWED');
+    if (bearerOf(req) && !((isLink || isChange) && session.user.kind === 'member')) return fail(res, 'NOT_ALLOWED');
+    if (isChange && Date.now() - session.startedAt > FRESH_MS) return fail(res, 'FRESH_SIGN_IN');
     const email = parseEmail(req.body?.email);
     if (!email) return fail(res, 'INVALID');
     if (!(await codes.isRight(session.user.id, email, req.body.code))) return fail(res, 'WRONG_CODE');
     const identity: Identity = { method: 'email', subject: email, label: email };
-    if (isLink) {
+    if (isChange) {
+      const result = await accounts.changeEmail(session.user.id, email);
+      if (typeof result === 'string') return fail(res, result);
+      if (result.was !== email) await tellByMail(session.user.id, 'email', result.was);
+    } else if (isLink) {
       const result = await link(res, identity, session);
       if (result !== 'linked') return fail(res, result);
     } else await signIn(res, identity, session);
@@ -198,7 +206,7 @@ export function createAuthRouter({ db, accounts, sessions, live, mailer }: AuthP
     if ('sent' in result) return void res.json(result);
     if (isLink && isMember) {
       await live.changed(result.userId);
-      await tellByMail(result.userId, 'password');
+      await tellByMail(result.userId, { added: 'password' });
     } else await enter(res, result, session);
     res.setHeader('Cache-Control', 'no-store');
     res.json({ ok: true, recoveryCode: result.recoveryCode });
@@ -219,6 +227,7 @@ export function createAuthRouter({ db, accounts, sessions, live, mailer }: AuthP
     const result = await passwords.reset(req.body ?? {}, addressOf(req));
     if (!result.ok) return fail(res, result.code, result.retryAt);
     await enter(res, result, sessionOf(req));
+    await tellByMail(result.userId, 'password');
     res.setHeader('Cache-Control', 'no-store');
     res.json({ ok: true, recoveryCode: result.recoveryCode });
   }));
@@ -232,6 +241,7 @@ export function createAuthRouter({ db, accounts, sessions, live, mailer }: AuthP
     if (!result.ok) return fail(res, result.code, result.retryAt);
     if ('sent' in result) return void res.json(result);
     await enter(res, result, session);
+    await tellByMail(result.userId, 'password');
     res.json({ ok: true });
   }));
 
@@ -249,6 +259,7 @@ export function createAuthRouter({ db, accounts, sessions, live, mailer }: AuthP
     }
     // This browser keeps its connection, and its seat if it is playing
     await live.changed(id, undefined, { from: session.startedAt, to: result.startedAt });
+    await tellByMail(id, 'password');
     res.json({ ok: true });
   }));
 
@@ -259,8 +270,10 @@ export function createAuthRouter({ db, accounts, sessions, live, mailer }: AuthP
     if (!session) return fail(res, 'SIGN_IN_REQUIRED');
     const { method } = (req.body ?? {}) as { method?: SignInMethod };
     if (method !== 'discord' && method !== 'google' && method !== 'email' && method !== 'password') return fail(res, 'INVALID');
+    const email = mailer ? await emailOf(session.user.id) : undefined;
     const result = await accounts.unlink(session.user.id, method);
     if (result !== 'unlinked') return fail(res, result);
+    if (email) await tellByMail(session.user.id, { removed: method }, email);
     await live.changed(session.user.id);
     res.json({ ok: true });
   }));

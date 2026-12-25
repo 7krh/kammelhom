@@ -1,13 +1,16 @@
 # The admin page
 
-`/admin` is a page of its own, with its own script. Players never download it.
+`/admin` is a page of its own, with its own script. Players never download it. Whoever has no role gets the same "not found"
+page there as at any wrong address, and `/api/admin` answers like an address that does not exist. This only keeps it out of
+sight: the code is public, and what protects it are the checks below. The admin Lambda sends the page (`server/src/admin/page.ts`).
 
 ## Who gets in
 
 - **The owner** is set in `OWNER_LOGINS`: one person's exact Discord and Google logins. Nobody can give or take this in the page.
 - **Everyone else** gets a role in the page under Team: admin, moderator or tester. The role is tied to the login they had then.
-- A role works only after signing in at `/admin` with that login. It lasts 12 hours. Everyday sessions of the game, passwords,
-  email codes and the Discord Activity never open it, so a stolen password is not enough.
+- A role works for 12 hours after signing in on the website with that Discord or Google login. After that, `/admin` sends staff
+  to sign in again. Passwords, email codes and the Discord Activity never open it, so a stolen password is not enough.
+- Signed out completely, staff see "not found" too: they sign in to the game first.
 - Roles, seasons and penalties longer than a week need a sign-in from the last 15 minutes.
 - Taking a role away works with the next request.
 

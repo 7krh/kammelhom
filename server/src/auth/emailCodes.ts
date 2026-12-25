@@ -8,6 +8,8 @@ import { isSame, keyedHash } from './crypto.js';
 const HOUR_MS = 3_600_000;
 const CODE_MS = 10 * 60_000;
 const TRIES = 5;
+/** So nobody can make this server send without end. */
+const MAILS_A_DAY = 1000;
 
 interface CodeItem extends Item {
   /** Covers account, address and code together. */
@@ -26,7 +28,7 @@ const hashOf = (userId: string, email: string, code: string) => keyedHash(`code 
 export function parseEmail(v: unknown): string | null {
   if (typeof v !== 'string' || v.length > 254) return null;
   const email = v.trim().toLowerCase();
-  return /^[^\s@<>()[\]\\,;:"\p{Cc}]{1,64}@[a-z0-9-]+(\.[a-z0-9-]+)+$/u.test(email) ? email : null;
+  return /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(email) ? email : null;
 }
 
 export class EmailCodes {
@@ -34,11 +36,18 @@ export class EmailCodes {
 
   /** Sends a code. Returns when to try again if there were too many, else null. */
   async send(userId: string, email: string, address: string, lang: Language): Promise<number | null> {
+    // name+anything@… is the same mailbox
+    const mailbox = email.replace(/\+[^@]*/, '');
     const retryAt =
       (await overLimit(this.db, 'mail-from', address, 20, HOUR_MS)) ??
-      (await overLimit(this.db, 'mail-to', email, 5, HOUR_MS)) ??
-      (await overLimit(this.db, 'mail-to-day', email, 15, 24 * HOUR_MS));
+      (await overLimit(this.db, 'mail-to', mailbox, 5, HOUR_MS)) ??
+      (await overLimit(this.db, 'mail-to-day', mailbox, 15, 24 * HOUR_MS));
     if (retryAt) return retryAt;
+    const tomorrow = await overLimit(this.db, 'mail-all', 'all', MAILS_A_DAY, 24 * HOUR_MS);
+    if (tomorrow) {
+      console.error(`[mail] ${MAILS_A_DAY} codes in a day: no more until ${new Date(tomorrow).toISOString()}`);
+      return tomorrow;
+    }
     const code = String(randomInt(1_000_000)).padStart(6, '0');
     const item: CodeItem = {
       ...codeKey(userId),

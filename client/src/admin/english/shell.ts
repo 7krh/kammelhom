@@ -35,12 +35,7 @@ addEnglish({
   'الدخول بديسكورد': 'Sign in with Discord',
   'الدخول بـ Google': 'Sign in with Google',
   'ارجع للعبة': 'Back to the game',
-  'ما عندك صلاحية': 'You have no access',
-  'رقم حسابك': 'Your account ID',
   'نسخ': 'Copy',
-  'انتسخ': 'Copied',
-  'المتصفح ما سمح بالنسخ. حدّد الرقم وانسخه بنفسك.': "Your browser didn't allow copying. Select the ID and copy it yourself.",
-  'أرسل الرقم لصاحب اللعبة عشان يعطيك صلاحية.': 'Send this ID to the owner to get access.',
 
   // --- Overview ---
   'متصلين الحين': 'Online now',

@@ -50,6 +50,10 @@ export const checkOrigin: RequestHandler = (req, res, next) => {
   else fail(res, 'NOT_ALLOWED');
 };
 
+/** A page of this site to go back to. Whatever could lead elsewhere becomes the start page. */
+export const localPath = (to: unknown): string =>
+  typeof to === 'string' && to.length <= 500 && /^\/(?![/\\])[\x21-\x5b\x5d-\x7e]*$/.test(to) && !/^\/(api|server)\//i.test(to) ? to : '/';
+
 // --- Answers ---
 
 const HTTP_STATUS: Partial<Record<OnlineError, number>> = {

@@ -4,12 +4,12 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
-import { adminPage, guardPage } from './admin/page.js';
+import { adminPage, readPages, sendNotFound } from './admin/page.js';
 import { AdminLog } from './admin/log.js';
 import { restartRoutes } from './admin/restart.js';
 import { createApi, createApp } from './api.js';
 import { developersOnly } from './auth/developers.js';
-import { isAllowedOrigin, readCookie } from './auth/http.js';
+import { findSession, isAllowedOrigin, readCookie } from './auth/http.js';
 import { LiveSessions } from './auth/liveSessions.js';
 import { Sessions } from './auth/sessions.js';
 import { config } from './config.js';
@@ -24,6 +24,7 @@ import { createMailer, type Mailer } from './mail/mailer.js';
 import { addressOf } from './net/address.js';
 import { Networks } from './net/networks.js';
 import { MemoryBus } from './net/bus.js';
+import { KeyedBuckets } from './net/rateLimit.js';
 import { sendTo } from './net/sqs.js';
 import { createGitHub } from './reports/github.js';
 import { Reports } from './reports/reports.js';
@@ -133,14 +134,16 @@ export function createKammelhomServer(options?: {
       res.type('html').send(page);
     };
     app.get('/index.html', sendPage);
-    app.use(adminPage(clientDistPath));
+    const pages = readPages(clientDistPath);
+    app.get('/admin', findSession(sessions), adminPage(pages, door));
+    // Odd spellings reach the files too
+    app.get(/^\/+(admin|404)(\.|%2e)html$/i, (_req, res) => sendNotFound(res, pages));
     app.use(
       express.static(clientDistPath, {
         index: false,
         setHeaders: (res, filePath) => {
           const normalized = filePath.replace(/\\/g, '/');
-          if (normalized.endsWith('/admin.html')) guardPage(res);
-          else if (/\/assets\/[^/]+-[\w-]{8}\.(js|css)$/.test(normalized)) {
+          if (/\/assets\/[^/]+-[\w-]{8}\.(js|css)$/.test(normalized)) {
             // The name changes with the content
             res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
           } else {
@@ -155,12 +158,17 @@ export function createKammelhomServer(options?: {
         next();
         return;
       }
-      sendPage(req, res, next);
+      // Discord opens the game with frame_id
+      if (req.path === '/' || req.query.frame_id !== undefined) sendPage(req, res, next);
+      else sendNotFound(res, pages);
     });
   }
 
   // No game connection without a session: from the cookie, or sent along by the Discord Activity.
+  // As generous as the API: after a release, everybody comes back at once
+  const connections = new KeyedBuckets(300, 40);
   io.use(async (socket, next) => {
+    if (!connections.take(addressOf(socket.request))) return next(new Error('unavailable'));
     const { auth, headers } = socket.handshake;
     try {
       const token = auth.session ?? readCookie(headers, 'session');

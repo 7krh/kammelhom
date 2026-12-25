@@ -36,6 +36,9 @@ function sesMailer(from: string): Mailer {
   };
 }
 
+/** SES refuses these for good, so trying again only repeats the error. */
+export const isHopeless = (err: unknown): boolean => /MessageRejected|BadRequestException/.test((err as Error).message);
+
 /** The worker sends it a moment later. It fails when it is not even in the queue. */
 const queuedMailer = (jobs: Send<Job>): Mailer => ({
   async send(mail, until) {

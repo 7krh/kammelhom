@@ -1,8 +1,10 @@
 import { isIP } from 'node:net';
+import { fileURLToPath } from 'node:url';
 import type { APIGatewayProxyEventV2, APIGatewayProxyStructuredResultV2 } from 'aws-lambda';
 import { watchErrors } from '../admin/errorLog.js';
 import { AdminLog } from '../admin/log.js';
 import { ecsSwitch, gameServerRoutes } from '../admin/gameServer.js';
+import { readPages } from '../admin/page.js';
 import { ecsRestart, restartRoutes } from '../admin/restart.js';
 import { Site } from '../admin/site.js';
 import { createApi, createApp } from '../api.js';
@@ -73,6 +75,7 @@ export function createWeb(
     games: new FinishedGames(db),
     networks: new Networks(db),
     door: config.developersOnly ? developersOnly(sessions) : null,
+    pages: only === 'admin' ? readPages(fileURLToPath(new URL('.', import.meta.url))) : undefined,
     before: (_req, _res, next) => void site.refresh().then(() => next(), next),
   }, only));
   const host = new URL(config.publicUrl).host;

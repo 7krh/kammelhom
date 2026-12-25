@@ -2,7 +2,7 @@ import { STAFF_RANKS, type StaffRole } from '@kammelhom/engine';
 import { config } from '../config.js';
 import type { LinkedMethod, Profile } from '../store/accounts.js';
 
-/** A sign-in made for the admin page. Everyday sessions of the game carry none. */
+/** A sign-in with Discord or Google on the website. Passwords, email codes and the Activity leave none. */
 export interface StaffSignIn {
   at: number;
   /** The Discord or Google account that was used, see `loginOf`. */

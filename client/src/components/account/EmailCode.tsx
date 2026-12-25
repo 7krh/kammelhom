@@ -48,6 +48,7 @@ export const EmailCode: React.FC<EmailCodeProps> = ({ email, busy, sentAt, probl
         placeholder="------"
         className="lobby-field select-text h-16 rounded-xl ps-[0.4em] text-3xl font-bold text-center tracking-[0.4em] tabular-nums"
       />
+      <p className="text-sm font-semibold text-[#d9c7a4]">{t('ما وصلك؟ شف مجلد الرسائل غير المرغوبة.')}</p>
       {problem}
       <div className="flex flex-wrap items-center justify-between gap-x-3">
         <button type="button" onClick={onBack} className={TEXT_BUTTON}>

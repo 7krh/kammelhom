@@ -116,8 +116,7 @@ describe('who gets in', () => {
     expect(await role(await person('Boss', null))).toBeNull();
     expect(await (await person('Boss', null)).http('GET', '/admin/me')).toMatchObject({ needsSignIn: true });
     expect(await role(await person('Boss', Date.now() - 12 * 3_600_000))).toBeNull();
-    expect(await role(await person('Someone'))).toBeNull();
-    expect(await (await person('Someone')).http('GET', '/admin/me')).toMatchObject({ needsSignIn: false });
+    expect(await (await person('Someone')).http('GET', '/admin/me')).toEqual({ ok: false, code: 'NOT_FOUND' });
 
     // Whoever stole the password adds a login of their own: it opens the game, not this
     await accounts.link(owner.id, { method: 'google', subject: 'thief', label: 'x' });
@@ -164,7 +163,7 @@ describe('who gets in', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     for (const [how, path, body, allowed] of routes) {
       vi.advanceTimersByTime(2000);
-      expect((await target.http(how, path, body)).code, `${how} ${path} nobody`).toBe('NOT_ALLOWED');
+      expect((await target.http(how, path, body)).code, `${how} ${path} nobody`).toBe('NOT_FOUND');
       for (const [role, someone] of Object.entries(people)) {
         const { code } = await someone.http(how, path, body);
         expect(code, `${how} ${path} ${role}`).not.toBe('LIMIT');
@@ -174,13 +173,36 @@ describe('who gets in', () => {
   });
 });
 
+describe('the page', () => {
+  const open = async (path: string, token?: string) => {
+    const res = await fetch(url + path, { redirect: 'manual', headers: { accept: 'text/html', ...(token && { cookie: `session=${token}` }) } });
+    return { status: res.status, to: res.headers.get('location'), text: await res.text(), policy: res.headers.get('content-security-policy') };
+  };
+
+  it('looks like any wrong address to whoever has no role', async () => {
+    const wrong = await open('/nothing-here');
+    expect(wrong).toMatchObject({ status: 404, to: null, policy: null });
+    const tokens = [undefined, await sessions.start(await accounts.createGuest()), (await person('Someone')).token];
+    for (const token of tokens) {
+      for (const path of ['/admin', '/admin.html', '/admin/', '/admin%2Ehtml', '/404.html']) expect(await open(path, token), path).toEqual(wrong);
+    }
+  });
+
+  it('opens for staff, and sends them to sign in again when it was long ago, but only once', async () => {
+    expect(await open('/admin', owner.token)).toMatchObject({ status: 200, policy: expect.stringContaining("frame-ancestors 'none'") });
+    const old = await person('Boss', null);
+    expect(await open('/admin', old.token)).toMatchObject({ status: 302, to: '/api/auth/discord/start?staff=1' });
+    expect(await open('/admin?signin=done', old.token)).toMatchObject({ status: 404 });
+  });
+});
+
 describe('the team', () => {
   it('ties a role to a login, and takes it away at once', async () => {
     const mod = await staff('moderator');
     expect((await owner.http('GET', '/admin/team')).members).toMatchObject([{ id: mod.id, name: 'Majed', role: 'moderator', by: 'Boss' }]);
     expect(await mod.http('GET', '/admin/reports')).toMatchObject({ ok: true });
     await owner.http('POST', '/admin/team', { id: mod.id, role: null });
-    expect(await mod.http('GET', '/admin/reports')).toMatchObject({ code: 'NOT_ALLOWED' });
+    expect(await mod.http('GET', '/admin/reports')).toMatchObject({ code: 'NOT_FOUND' });
     expect((await owner.http('GET', '/admin/team')).members).toEqual([]);
   });
 
@@ -220,7 +242,7 @@ describe('the team', () => {
     await accounts.requestDeletion(mod.id);
     expect((await owner.http('GET', '/admin/team')).members).toEqual([]);
     // Coming back brings the account back, not the role
-    expect(await (await person('Majed')).http('GET', '/admin/me')).toMatchObject({ role: null, needsSignIn: false });
+    expect(await (await person('Majed')).http('GET', '/admin/me')).toMatchObject({ code: 'NOT_FOUND' });
   });
 });
 

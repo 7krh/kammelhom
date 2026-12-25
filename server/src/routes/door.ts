@@ -1,6 +1,6 @@
 import { Router, type Response } from 'express';
-import { isSame, isToken, randomToken, sha256 } from '../auth/crypto.js';
-import { clearCookie, fail, handle, readCookie, sessionOf, setCookie, setSessionCookie } from '../auth/http.js';
+import { isToken, randomToken, sha256 } from '../auth/crypto.js';
+import { clearCookie, fail, handle, localPath, readCookie, sessionOf, setCookie, setSessionCookie } from '../auth/http.js';
 import type { DevPerson } from '../auth/passes.js';
 import type { Sessions } from '../auth/sessions.js';
 import { loginOf } from '../auth/staff.js';
@@ -8,7 +8,8 @@ import { config } from '../config.js';
 import { limitByAddress } from '../net/rateLimit.js';
 import type { Accounts } from '../store/accounts.js';
 
-const DOOR_COOKIE = 'door';
+/** One for each try, so two tabs do not disturb each other. */
+const doorCookie = (state: string) => `door-${state}`;
 const DOOR_MS = 10 * 60_000;
 
 /** A page instead of a redirect, so a failure cannot go round in circles. */
@@ -53,25 +54,23 @@ export function createDoorRouter(accounts: Accounts, sessions: Sessions): Router
     res.setHeader('Cache-Control', 'no-store');
     if (!config.realSite) return showPage(res, 503, 'The dev site is not set up yet.');
     const [state, verifier] = [randomToken(), randomToken()];
-    const toAdmin = req.query.to === 'admin';
-    setCookie(res, DOOR_COOKIE, `${state}.${verifier}.${toAdmin ? 'admin' : ''}`, DOOR_MS);
-    const params = new URLSearchParams({ state, challenge: sha256(verifier, 'base64url'), ...(toAdmin && { staff: '1' }) });
+    setCookie(res, doorCookie(state), `${verifier}.${Buffer.from(localPath(req.query.to)).toString('base64url')}`, DOOR_MS);
+    const params = new URLSearchParams({ state, challenge: sha256(verifier, 'base64url'), ...(req.query.staff === '1' && { staff: '1' }) });
     res.redirect(`${config.realSite}/api/dev/enter?${params}`);
   });
 
   router.get('/door/callback', async (req, res) => {
-    const [ourState, verifier, to] = (readCookie(req.headers, DOOR_COOKIE) ?? '').split('.');
-    clearCookie(res, DOOR_COOKIE);
     res.setHeader('Cache-Control', 'no-store');
     const { code, state } = req.query;
-    const isOurs = isToken(ourState) && isToken(verifier) && isToken(state) && isSame(state, ourState);
+    const [verifier, to = ''] = isToken(state) ? (readCookie(req.headers, doorCookie(state)) ?? '').split('.') : [];
+    if (verifier) clearCookie(res, doorCookie(state as string));
     try {
-      const person = config.realSite && isOurs && isToken(code) ? await personOf(code, verifier) : null;
+      const person = config.realSite && isToken(verifier) && isToken(code) ? await personOf(code, verifier) : null;
       if (person) {
         setSessionCookie(res, await startSession(person));
         const before = sessionOf(req);
         if (before) await sessions.end(before);
-        return res.redirect(to === 'admin' ? '/admin' : '/');
+        return res.redirect(localPath(Buffer.from(to, 'base64url').toString('utf8')));
       }
     } catch (err) {
       console.error('[door] sign-in failed:', (err as Error).message);

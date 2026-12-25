@@ -37,7 +37,7 @@ export type SignInWay = 'discord' | 'google' | 'door';
 /** Leaves for the staff sign-in, and remembers the page to come back to. */
 export function startSignIn(way: SignInWay): void {
   sessionStorage.setItem(BACK_KEY, window.location.hash);
-  void openApiPage(way === 'door' ? '/door/start?to=admin' : `/auth/${way}/start?staff=1`);
+  void openApiPage(way === 'door' ? `/door/start?staff=1&to=${encodeURIComponent('/admin?signin=done')}` : `/auth/${way}/start?staff=1`);
 }
 
 /** Before the first render: back to the page from before the sign-in. True when that sign-in failed. */

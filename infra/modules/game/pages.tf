@@ -57,35 +57,15 @@ resource "aws_cloudfront_response_headers_policy" "pages" {
       override        = true
     }
   }
-}
-
-# The same headers as guardPage in server/src/admin/page.ts
-resource "aws_cloudfront_response_headers_policy" "admin" {
-  name = "${var.name}-admin"
-  security_headers_config {
-    content_type_options { override = true }
-    referrer_policy {
-      referrer_policy = "strict-origin-when-cross-origin"
-      override        = true
-    }
-    content_security_policy {
-      override = true
-      content_security_policy = join("; ", [
-        "default-src 'self'",
-        "img-src 'self' data: https://cdn.discordapp.com https://*.googleusercontent.com",
-        "style-src 'self' 'unsafe-inline'",
-        "object-src 'none'",
-        "base-uri 'none'",
-        "form-action 'self'",
-        "frame-ancestors 'none'",
-      ])
-    }
-  }
-  custom_headers_config {
-    items {
-      header   = "X-Robots-Tag"
-      value    = "noindex"
-      override = true
+  # Search engines should only know the real site
+  dynamic "custom_headers_config" {
+    for_each = var.developers_only ? [1] : []
+    content {
+      items {
+        header   = "X-Robots-Tag"
+        value    = "noindex"
+        override = true
+      }
     }
   }
 }

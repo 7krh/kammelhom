@@ -30,18 +30,18 @@ export const MethodMark: React.FC<{ method: SignInMethod }> = ({ method }) => {
   );
 };
 
-/** Two steps: the address, then the code we sent to it. */
-const LinkEmail: React.FC<{ onDone: () => void }> = ({ onDone }) => {
+/** Two steps: the address, then the code we sent to it. With `change` it replaces the one the account has. */
+export const LinkEmail: React.FC<{ change?: boolean; onDone: () => void }> = ({ change, onDone }) => {
   const lang = useLang();
   const [email, setEmail] = useState('');
   const [sentAt, setSentAt] = useState(0);
   const { busy, error, setError, run } = useAction();
 
   const send = async () => {
-    if (await run(api('POST', '/auth/email/start', { email: email.trim(), lang }))) setSentAt(Date.now());
+    if (await run(api('POST', '/auth/email/start', { email: email.trim(), lang, change }))) setSentAt(Date.now());
   };
   const verify = async (code: string) => {
-    const isRight = Boolean(await run(api('POST', '/auth/email/verify', { email: email.trim(), code, link: true })));
+    const isRight = Boolean(await run(api('POST', '/auth/email/verify', { email: email.trim(), code, link: !change, change })));
     if (isRight) onDone();
     return isRight;
   };
@@ -69,10 +69,10 @@ const LinkEmail: React.FC<{ onDone: () => void }> = ({ onDone }) => {
       className="flex flex-col gap-2.5"
     >
       <label htmlFor="signin-email" className="text-base font-bold">
-        {t('اربط بريدك')}
+        {t(change ? 'بريدك الجديد' : 'اربط بريدك')}
       </label>
       <p className="-mt-1.5 text-sm font-semibold text-[#d9c7a4] leading-relaxed">
-        {t('نرسل لك رمز تأكيد. وإذا نسيت كلمة المرور، ترجع لحسابك ببريدك.')}
+        {change ? t('نرسل رمز تأكيد للبريد الجديد، ونبلّغ القديم.') : t('نرسل لك رمز تأكيد. وإذا نسيت كلمة المرور، ترجع لحسابك ببريدك.')}
       </p>
       <div className="flex gap-2">
         <input
@@ -202,7 +202,7 @@ const SignInDialog: React.FC<{
       <div className="flex flex-col gap-4">
         <p className="text-base font-semibold leading-relaxed">
           {forDev
-            ? t('نسخة التطوير تحتاج تسجل دخولك أول.')
+            ? t('سجّل دخولك عشان تكمّل.')
             : t('بحسابك تلعب تنافسي، وتسوي دوريات مع أصحابك، وتحفظ نتايجك على أي جهاز.')}
         </p>
         {available.length > 0 ? (

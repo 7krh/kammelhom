@@ -80,6 +80,17 @@ access. The game server of the dev site goes to sleep when nobody uses it.
 | `DEV_SETTINGS` | `REAL_SITE_URL`, and the `DISCORD_CLIENT_ID` of the public app |
 | `PROD_SETTINGS` | `DEV_SITE_URL`, `DISCORD_CLIENT_ID`, `GOOGLE_CLIENT_ID`, `GITHUB_REPO`, `SOURCE_URL` |
 
+## Not more than the credits
+
+`credit_stop.py` (in `infra/bootstrap`) turns a site off when far more is downloaded than players could need, and says so by mail.
+The next release turns it on again. The limits are in `flood_limits`.
+
+## Mail
+
+SES sends from the domain. Mail to the domain goes to ImprovMX, which passes it on. Bounces come to the address that sent.
+
+## Secrets
+
 The repository secret `OWNER_LOGINS` says who owns the game. It is a secret only so the public logs do not show it.
 
 `.env.example` explains each one. Other secrets are in SSM Parameter Store, never in GitHub or in the image.

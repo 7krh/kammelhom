@@ -82,7 +82,7 @@ export async function openApiPage(path: string): Promise<void> {
 /** The real game, from the dev game inside Discord. */
 export const realGameInDiscord = () => `/${window.location.search}`;
 
-async function fetchConfig(): Promise<SiteConfig | null> {
+export async function fetchConfig(): Promise<SiteConfig | null> {
   try {
     const res = await apiFetch('/config');
     if (res.ok) return (await res.json()) as SiteConfig;

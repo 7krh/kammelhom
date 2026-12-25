@@ -1,22 +1,14 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Check, Copy, DoorOpen } from 'lucide-react';
 import type { AdminMe, SiteConfig } from '@kammelhom/engine';
 import { apiFetch, isRunningInsideDiscord } from '../discord/sdk';
-import { api, useApi, type Failure } from '../online/api';
-import { playerName } from '../online/text';
+import { useApi, type Failure } from '../online/api';
 import { setLang, t, useLang } from '../i18n';
-import { Avatar, DiscordMark } from '../components/lobby/LobbyParts';
-import { Button, Failed, Loading, Problem, QUIET, StaffContext, useAction, useEvery, type Staff } from './ui';
+import { DiscordMark } from '../components/lobby/LobbyParts';
+import { Button, Failed, Loading, StaffContext, useEvery, type Staff } from './ui';
 import { startSignIn } from './route';
 
 /** The game, from the admin page beside it. */
 export const GAME = './';
-
-export async function signOut() {
-  const answer = await api('POST', '/auth/logout');
-  if (answer.ok) window.location.reload();
-  return answer;
-}
 
 export const LanguageButton: React.FC<{ className?: string }> = ({ className }) => {
   const other = useLang() === 'ar' ? 'en' : 'ar';
@@ -99,49 +91,6 @@ const SignIn: React.FC<{ site?: AdminMe['site']; failed: boolean }> = ({ site: k
   );
 };
 
-const NoRole: React.FC<{ me: AdminMe }> = ({ me }) => {
-  const [copied, setCopied] = useState<boolean | null>(null);
-  const leaving = useAction();
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(me.id);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
-  };
-  return (
-    <Box title={t('ما عندك صلاحية')}>
-      <div className="flex items-center gap-3">
-        <Avatar name={playerName(me.name)} url={me.avatarUrl} />
-        <div className="min-w-0">
-          <bdi className="block text-base font-bold truncate">{playerName(me.name)}</bdi>
-          {me.login && <bdi className={`${QUIET} block break-all`}>{me.login}</bdi>}
-        </div>
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <span className="text-sm font-bold text-[#d9c7a4]">{t('رقم حسابك')}</span>
-        <div className="flex gap-2">
-          <code dir="ltr" className="lobby-field select-all flex-1 min-w-0 rounded-xl px-3 py-3 text-sm break-all">{me.id}</code>
-          <Button kind="main" icon={copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />} onClick={() => void copy()}>
-            {t(copied ? 'انتسخ' : 'نسخ')}
-          </Button>
-        </div>
-        <span role="status" className={QUIET}>
-          {copied === false ? t('المتصفح ما سمح بالنسخ. حدّد الرقم وانسخه بنفسك.') : t('أرسل الرقم لصاحب اللعبة عشان يعطيك صلاحية.')}
-        </span>
-      </div>
-      <Problem error={leaving.error} />
-      <div className="grid grid-cols-2 gap-2.5">
-        <Button href={GAME}>{t('ارجع للعبة')}</Button>
-        <Button icon={<DoorOpen className="w-4 h-4" />} busy={leaving.busy} onClick={() => void leaving.run(signOut())}>
-          {t('تسجيل الخروج')}
-        </Button>
-      </div>
-    </Box>
-  );
-};
-
 const DOOR_KEY = 'kammelhom_admin_door';
 
 /** The dev site answers nobody without a pass from the real site, so the page goes to fetch one. Once: after that, a button. */
@@ -162,6 +111,11 @@ const NoPass: React.FC<{ error: Failure; signInFailed: boolean; onRetry: () => v
   );
 };
 
+const Leave: React.FC = () => {
+  useEffect(() => window.location.replace(GAME), []);
+  return null;
+};
+
 /** Lets in only people with a role. The server checks every request again. */
 export const Gate: React.FC<{ signInFailed: boolean; children: React.ReactNode }> = ({ signInFailed, children }) => {
   const { data: me, error, reload } = useApi<AdminMe>('/admin/me');
@@ -171,7 +125,8 @@ export const Gate: React.FC<{ signInFailed: boolean; children: React.ReactNode }
     if (isIn) sessionStorage.removeItem(DOOR_KEY);
   }, [isIn]);
   if (!me && error?.code === 'NOT_ALLOWED') return <NoPass error={error} signInFailed={signInFailed} onRetry={() => void reload()} />;
-  if (error?.code === 'SIGN_IN_REQUIRED') return <SignIn failed={signInFailed} />;
+  // Signed out or without a role by now: the server decides again what this address shows
+  if (error?.code === 'NOT_FOUND') return <Leave />;
   if (!me) {
     return (
       <main className="min-h-dvh max-w-md mx-auto p-4 flex flex-col justify-center">
@@ -180,5 +135,5 @@ export const Gate: React.FC<{ signInFailed: boolean; children: React.ReactNode }
     );
   }
   if (me.role) return <StaffContext.Provider value={me as Staff}>{children}</StaffContext.Provider>;
-  return me.needsSignIn ? <SignIn site={me.site} failed={signInFailed} /> : <NoRole me={me} />;
+  return <SignIn site={me.site} failed={signInFailed} />;
 };

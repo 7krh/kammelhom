@@ -4,10 +4,12 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <title>كملهم | بلوت أونلاين</title>
-    <meta name="description" content="العب بلوت مع أصحابك أو ضد الكمبيوتر، من المتصفح أو ديسكورد. مجاني وبدون إعلانات. Free online Baloot, no ads." />
+    <title>كملهم | لعبة بلوت أونلاين مجانية</title>
+    <meta name="description" content="العب بلوت أونلاين مع أصحابك أو ضد الكمبيوتر، من المتصفح بدون تحميل. مجاني وبدون إعلانات." />
+    <link rel="canonical" href="__SITE_URL__/" />
     <!-- What WhatsApp, X and Discord show for a shared link. The server puts the address of the site in -->
     <meta property="og:type" content="website" />
+    <meta property="og:url" content="__SITE_URL__/" />
     <meta property="og:site_name" content="كملهم | Kammelhom" />
     <meta property="og:title" content="كملهم | بلوت أونلاين" />
     <meta property="og:description" content="العب بلوت مع أصحابك أو ضد الكمبيوتر. مجاني وبدون إعلانات." />
@@ -15,9 +17,42 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      [
+        {
+          "@context": "https://schema.org",
+          "@type": "WebSite",
+          "name": "كملهم",
+          "alternateName": ["كمّلهم", "Kammelhom", "kammelhom.app"],
+          "url": "__SITE_URL__/"
+        },
+        {
+          "@context": "https://schema.org",
+          "@type": ["VideoGame", "WebApplication"],
+          "name": "كملهم",
+          "alternateName": "Kammelhom",
+          "url": "__SITE_URL__/",
+          "image": "__SITE_URL__/share.jpg",
+          "description": "لعبة بلوت أونلاين مجانية من المتصفح، مع أصحابك أو ضد الكمبيوتر.",
+          "genre": "Card game",
+          "applicationCategory": "GameApplication",
+          "operatingSystem": "Any",
+          "gamePlatform": ["Web browser", "Discord"],
+          "inLanguage": ["ar", "en"],
+          "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+        }
+      ]
+    </script>
   </head>
   <body class="bg-[var(--night-800)] text-white antialiased selection:bg-amber-500/30">
-    <div id="root"></div>
+    <!-- For slow phones and search engines. The game takes its place -->
+    <div id="root">
+      <main class="kammelhom-lobby-bg min-h-screen flex flex-col items-center justify-center gap-3 px-6 text-center text-base font-semibold text-[#4a3a2c]">
+        <h1 class="text-2xl font-bold">كمّلهم: لعبة بلوت أونلاين</h1>
+        <p>العب بلوت مع أصحابك أو ضد الكمبيوتر، من المتصفح بدون تحميل. مجاني وبدون إعلانات.</p>
+        <p><a class="underline" href="baloot.html">طريقة لعب البلوت</a> · <a class="underline" href="baloot-en.html" lang="en">How to play Baloot</a></p>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

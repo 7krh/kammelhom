@@ -1,0 +1,10 @@
+# The workflows name exact versions of their tools, and this keeps them fresh
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      tools:
+        patterns: ['*']

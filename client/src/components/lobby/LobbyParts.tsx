@@ -97,18 +97,19 @@ export const DiscordMark: React.FC = () => (
   </svg>
 );
 
-/** The privacy and terms pages. Not inside Discord, where a link cannot open a new tab. */
+/** The pages beside the game. Not inside Discord, where a link cannot open a new tab. */
 export const SiteLinks: React.FC<{ className: string }> = ({ className }) => (
   <nav className={`flex items-center justify-center gap-2 text-sm font-semibold ${className}`}>
     {(
       [
-        ['privacy.html', 'الخصوصية'],
-        ['terms.html', 'الشروط'],
+        ['baloot.html', 'baloot-en.html', 'كيف تلعب'],
+        ['privacy.html', 'privacy.html#en', 'الخصوصية'],
+        ['terms.html', 'terms.html#en', 'الشروط'],
       ] as const
-    ).map(([page, label]) => (
+    ).map(([page, english, label]) => (
       <a
         key={page}
-        href={dir() === 'rtl' ? page : `${page}#en`}
+        href={dir() === 'rtl' ? page : english}
         target="_blank"
         rel="noopener"
         className="min-h-11 px-3 flex items-center underline underline-offset-4 cursor-pointer"

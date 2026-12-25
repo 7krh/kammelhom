@@ -37,9 +37,10 @@ try {
   const page = await fetch(url, { headers });
   check(page.ok && (await page.text()).includes('/assets/'), 'the page opens');
 
-  const admin = await fetch(`${url}/admin`, { headers });
-  check(admin.ok && (await admin.text()).includes('/assets/'), 'the admin page opens');
-  check([401, 403].includes((await fetch(`${url}/api/admin/overview`, { headers })).status), 'but answers only staff');
+  const [wrong, admin] = await Promise.all(['/nothing-here', '/admin'].map((path) => fetch(url + path, { headers })));
+  check(wrong.status === 404 && (await wrong.clone().text()).includes('<h1>'), 'a wrong address says so');
+  check(admin.status === 404 && (await admin.text()) === (await wrong.text()), 'and to strangers, the admin page is one');
+  check((await fetch(`${url}/api/admin/overview`, { headers })).status === 404, 'its answers too');
   for (const door of ['/api', '/server/api']) {
     const health = await fetch(`${url}${door}/health`, { headers });
     check(health.ok && (await health.json()).ok, `${door} answers`);
