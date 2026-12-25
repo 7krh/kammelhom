@@ -1,4 +1,5 @@
 import type { SignInMethod, StaffRole } from '@kammelhom/engine';
+import { inBackground } from '../net/background.js';
 import type { Accounts, Profile } from '../store/accounts.js';
 import { inSeconds, update, type Db, type Item, type Key } from '../store/db.js';
 import { randomToken, sha256 } from './crypto.js';
@@ -107,7 +108,7 @@ export class Sessions {
     const profile = await this.accounts.get(item.userId);
     if (!isSignedIn(profile, item.startedAt)) return null;
     if (item.replaces) {
-      this.endReplaced(item, item.replaces).catch((err: Error) => console.error('[session]', err.message));
+      inBackground(this.endReplaced(item, item.replaces), 'session');
     }
     return { user: sessionUser(profile), role: roleInForce(profile, item.staff), startedAt: item.startedAt, endsAt, item };
   }

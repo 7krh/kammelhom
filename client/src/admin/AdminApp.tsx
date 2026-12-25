@@ -1,14 +1,14 @@
 import React, { Suspense, useEffect, useRef } from 'react';
 import { ExternalLink } from 'lucide-react';
-import type { AdminOverview } from '@kammelhom/engine';
-import { useApi } from '../online/api';
 import { playerName } from '../online/text';
 import { t, useLang } from '../i18n';
 import { lazy } from '../lazy';
+import { BusyLine } from '../components/BusyLine';
+import { LiveProvider, OfflineNote, useLive } from './live';
 import { GAME, Gate, LanguageButton } from './Gate';
 import { BottomBar, GroupTabs, SideMenu, useGroups } from './Nav';
 import { Search } from './Search';
-import { Button, Empty, Loading, Page, RoleMark, Toast, useEvery, useStaff } from './ui';
+import { Button, Empty, Loading, Page, RoleMark, Toast, useStaff } from './ui';
 import { useRoute, type Section } from './route';
 
 type View = React.ComponentType<{ id?: string }>;
@@ -75,21 +75,20 @@ const Shell: React.FC = () => {
   const now = section ?? 'overview';
   const allowed = useGroups().some((g) => g.items.some((i) => i.section === now));
   const { can } = useStaff();
-  const { data, reload } = useApi<AdminOverview>('/admin/overview?days=1');
+  const { overview: data, recount } = useLive();
   const reports = data && can('reports') ? `${data.reports}${data.moreReports ? '+' : ''}` : '0';
-  useEvery(60_000, reload);
 
   const main = useRef<HTMLElement>(null);
   const first = useRef(true);
   useEffect(() => {
     // A deciding click or an opened page may have changed the count
     if (!first.current) {
-      void reload();
+      recount();
       window.scrollTo(0, 0);
       main.current?.focus({ preventScroll: true });
     }
     first.current = false;
-  }, [now, id, reload]);
+  }, [now, id]);
 
   const View = (id !== undefined && DETAILS[now]) || LISTS[now];
   return (
@@ -102,6 +101,7 @@ const Shell: React.FC = () => {
         <SideMenu reports={reports} />
         <main ref={main} id="main" tabIndex={-1} className="adm-main">
           <GroupTabs reports={reports} />
+          <OfflineNote />
           <Broken key={`${now}/${id ?? ''}`}>
             {allowed && View ? (
               <Suspense fallback={<Loading />}>
@@ -124,9 +124,14 @@ const Shell: React.FC = () => {
 const AdminApp: React.FC<{ signInFailed: boolean }> = ({ signInFailed }) => {
   useLang();
   return (
-    <Gate signInFailed={signInFailed}>
-      <Shell />
-    </Gate>
+    <>
+      <Gate signInFailed={signInFailed}>
+        <LiveProvider>
+          <Shell />
+        </LiveProvider>
+      </Gate>
+      <BusyLine />
+    </>
   );
 };
 export default AdminApp;

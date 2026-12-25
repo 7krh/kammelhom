@@ -4,6 +4,7 @@ import { preloadCoreCardAssets, rugUrl } from './components/cards/cardAssets';
 import { DiscordIdentity, initDiscordIdentity, isDevInDiscord, realGameInDiscord } from './discord/sdk';
 import { useGameSocket } from './net/useGameSocket';
 import type { SettingsSection } from './components/lobby/AccountSettingsModal';
+import { BusyLine } from './components/BusyLine';
 import { DiscordOnlyGate } from './components/lobby/DiscordOnlyGate';
 import { LobbyDialog } from './components/lobby/LobbyParts';
 import { LobbyScreen, type LobbyPage } from './components/lobby/LobbyScreen';
@@ -380,6 +381,7 @@ const Toast: React.FC<{ text: string | null }> = ({ text }) => {
 export const App: React.FC = () => (
   <ErrorBoundary>
     <Game />
+    <BusyLine />
   </ErrorBoundary>
 );
 

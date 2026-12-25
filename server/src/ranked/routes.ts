@@ -5,7 +5,7 @@ import { limitByAddress } from '../net/rateLimit.js';
 import type { Accounts } from '../store/accounts.js';
 import { computerOf, isComputer } from './computers.js';
 import type { BoardLine } from './matches.js';
-import type { Ranked } from './ranked.js';
+import type { RankedInfo } from './info.js';
 
 const PAGE = 50;
 /** The leaderboard shows this many. Everyone else still sees their own place. */
@@ -14,10 +14,10 @@ const LISTED = 100;
 const numberIn = (text: unknown): number | null => (typeof text === 'string' && /^\d{1,6}$/.test(text) ? Number(text) : null);
 
 /** Mount under /api, after the session check. */
-export function createRankedRouter(ranked: Ranked, accounts: Accounts): Router {
+export function createRankedRouter(ranked: RankedInfo, accounts: Accounts): Router {
   const router = Router();
   const { seasons, matches } = ranked;
-  router.use('/ranked', limitByAddress());
+  router.use('/ranked', limitByAddress('ranked'));
 
   router.get(
     '/ranked',

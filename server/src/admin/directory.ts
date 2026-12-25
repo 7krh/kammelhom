@@ -1,5 +1,5 @@
 import type { AdminPlayer, AdminPlayers, PlayerFilter, PlayerSort } from '@kammelhom/engine';
-import type { RoomManager } from '../rooms/RoomManager.js';
+import type { LiveSide } from '../live/liveSide.js';
 import type { OnlineAnswer } from '../rooms/staffActions.js';
 import type { Accounts } from '../store/accounts.js';
 import { playerView } from './players.js';
@@ -34,7 +34,7 @@ const oneOf = <K extends string>(options: Record<K, unknown>, asked: unknown, ot
 export class Directory {
   private known: { at: number; players: Promise<AdminPlayer[]> } | null = null;
 
-  constructor(private accounts: Accounts, private rooms: RoomManager) {}
+  constructor(private accounts: Accounts, private live: LiveSide) {}
 
   /** After a change, so the list shows it at once. */
   forget(): void {
@@ -42,7 +42,7 @@ export class Directory {
   }
 
   async online(): Promise<Map<string, Pick<AdminPlayer, 'online' | 'playing' | 'room'>>> {
-    const { answers } = await this.rooms.askServers<OnlineAnswer>({ what: 'online' });
+    const { answers } = await this.live.ask<OnlineAnswer>({ what: 'online' });
     // A player's connection and table can be on two servers
     const tables = new Map(answers.flatMap((a) => a.playing).map((p) => [p.id, p]));
     return new Map(answers.flatMap((a) => a.here).map((id) => [id, { online: true, playing: tables.get(id)?.kind, room: tables.get(id)?.room }]));

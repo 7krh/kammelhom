@@ -1,3 +1,5 @@
+import cf from 'cloudfront';
+
 // Runs on CloudFront before anything else. Developers enter dev with a pass from the real site (server/src/auth/developers.ts).
 // The key opens the door without that, for the pipeline and for when the real site is down. Discord maps /dev to
 // this address without it; <address>/activity-<key> still opens the door too. Only this function may set x-dev-door.
@@ -17,29 +19,52 @@ function handler(event) {
     };
   }
   delete request.headers['x-dev-door'];
+  delete request.headers['x-edge-secret'];
+  // API Gateway sees CloudFront as the visitor
+  request.headers['x-viewer-address'] = { value: event.viewer.ip };
   // Pages opened at www or the old address move to the domain. Inside Discord (frame_id) they must stay in the frame
   var accept = request.headers.accept ? request.headers.accept.value : '';
-  if (host && request.headers.host.value !== host && request.method === 'GET' && accept.indexOf('text/html') !== -1 && !fromDiscord && !request.querystring.frame_id) {
+  var isPage = request.method === 'GET' && accept.indexOf('text/html') !== -1 && !fromDiscord && !request.querystring.frame_id;
+  if (host && request.headers.host.value !== host && isPage) {
     var query = request.rawQueryString();
-    return {
-      statusCode: 302,
-      statusDescription: 'Found',
-      headers: { location: { value: 'https://' + host + request.uri + (query ? '?' + query : '') }, 'cache-control': { value: 'no-store' } },
-    };
+    return redirect('https://' + host + request.uri + (query ? '?' + query : ''));
   }
-  if (!key) return request;
-  if (fromDiscord) request.uri = request.uri.slice(inside.length) || '/';
-  if (fromDiscord || (request.cookies.dev_key && request.cookies.dev_key.value === key)) {
-    request.headers['x-dev-door'] = { value: 'open' };
+  if (key) {
+    if (fromDiscord) request.uri = request.uri.slice(inside.length) || '/';
+    if (fromDiscord || (request.cookies.dev_key && request.cookies.dev_key.value === key)) {
+      request.headers['x-dev-door'] = { value: 'open' };
+    } else if (request.querystring.key && request.querystring.key.value === key) {
+      var enter = redirect('/');
+      enter.cookies = { dev_key: { value: key, attributes: 'Path=/; Max-Age=2592000; Secure; HttpOnly; SameSite=Lax' } };
+      return enter;
+    } else if (isPage && !request.cookies['__Host-session'] && !/^\/(api|assets|server)\//i.test(request.uri)) {
+      return redirect(request.uri === '/admin' ? '/api/door/start?to=admin' : '/api/door/start');
+    }
+    // CloudFront chose the game server by the address before the change, and it answers everything
+    if (fromDiscord) return request;
+  }
+  if (request.uri.indexOf('/api/') === 0) {
+    cf.updateRequestOrigin({ hostHeader: '${api_host}' });
     return request;
   }
-  if (request.querystring.key && request.querystring.key.value === key) {
-    return {
-      statusCode: 302,
-      statusDescription: 'Found',
-      headers: { location: { value: '/' }, 'cache-control': { value: 'no-store' } },
-      cookies: { dev_key: { value: key, attributes: 'Path=/; Max-Age=2592000; Secure; HttpOnly; SameSite=Lax' } },
-    };
+  if (request.uri.indexOf('/server/api/') === 0) {
+    request.uri = request.uri.slice('/server'.length);
+    return request;
   }
+  if (request.uri.indexOf('/socket.io/') === 0) return request;
+
+  // The rest are files in S3. The admin page is only at /admin, where CloudFront adds its headers
+  if (request.uri === '/admin') request.uri = '/admin.html';
+  else if (/^\/admin(\.html|\/.*)?$/i.test(request.uri)) return redirect('/admin');
+  // S3 understands odd spellings such as admin%2Ehtml, so they are no file here
+  else if (request.uri.indexOf('%') !== -1 || !/\.[a-z0-9]+$/i.test(request.uri)) request.uri = '/index.html';
   return request;
+}
+
+function redirect(to) {
+  return {
+    statusCode: 302,
+    statusDescription: 'Found',
+    headers: { location: { value: to }, 'cache-control': { value: 'no-store' } },
+  };
 }

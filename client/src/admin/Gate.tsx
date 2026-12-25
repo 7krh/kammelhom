@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Check, Copy, DoorOpen } from 'lucide-react';
 import type { AdminMe, SiteConfig } from '@kammelhom/engine';
-import { api, apiUrl, useApi } from '../online/api';
+import { apiFetch, isRunningInsideDiscord } from '../discord/sdk';
+import { api, useApi, type Failure } from '../online/api';
 import { playerName } from '../online/text';
 import { setLang, t, useLang } from '../i18n';
 import { Avatar, DiscordMark } from '../components/lobby/LobbyParts';
@@ -52,7 +53,7 @@ function useSite(known?: AdminMe['site']) {
   const [site, setSite] = useState<AdminMe['site'] | 'unknown' | undefined>(known);
   const ask = useCallback(async () => {
     try {
-      const res = await fetch(apiUrl('/config'));
+      const res = await apiFetch('/config');
       setSite(((await res.json()) as SiteConfig).site ?? 'unknown');
     } catch {
       setSite('unknown');
@@ -141,10 +142,35 @@ const NoRole: React.FC<{ me: AdminMe }> = ({ me }) => {
   );
 };
 
+const DOOR_KEY = 'kammelhom_admin_door';
+
+/** The dev site answers nobody without a pass from the real site, so the page goes to fetch one. Once: after that, a button. */
+const NoPass: React.FC<{ error: Failure; signInFailed: boolean; onRetry: () => void }> = ({ error, signInFailed, onRetry }) => {
+  const { site } = useSite();
+  const [asked] = useState(() => signInFailed || sessionStorage.getItem(DOOR_KEY) !== null);
+  const goes = site === 'dev' && !asked && !isRunningInsideDiscord();
+  useEffect(() => {
+    if (!goes) return;
+    sessionStorage.setItem(DOOR_KEY, 'asked');
+    startSignIn('door');
+  }, [goes]);
+  if (site === 'dev' && asked) return <SignIn site="dev" failed />;
+  return (
+    <main className="min-h-dvh max-w-md mx-auto p-4 flex flex-col justify-center">
+      {goes || !site ? <Loading rows={3} /> : <Failed error={error} onRetry={onRetry} />}
+    </main>
+  );
+};
+
 /** Lets in only people with a role. The server checks every request again. */
 export const Gate: React.FC<{ signInFailed: boolean; children: React.ReactNode }> = ({ signInFailed, children }) => {
   const { data: me, error, reload } = useApi<AdminMe>('/admin/me');
   useEvery(5 * 60_000, reload);
+  const isIn = Boolean(me);
+  useEffect(() => {
+    if (isIn) sessionStorage.removeItem(DOOR_KEY);
+  }, [isIn]);
+  if (!me && error?.code === 'NOT_ALLOWED') return <NoPass error={error} signInFailed={signInFailed} onRetry={() => void reload()} />;
   if (error?.code === 'SIGN_IN_REQUIRED') return <SignIn failed={signInFailed} />;
   if (!me) {
     return (

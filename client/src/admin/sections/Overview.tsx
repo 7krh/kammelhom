@@ -4,6 +4,7 @@ import { useApi } from '../../online/api';
 import { t } from '../../i18n';
 import { Card, Empty, Failed, KIND_NAMES, Loading, Page, Tile, useEvery, useStaff } from '../ui';
 import { DayChart, dayName, type Series } from '../charts';
+import { useLive } from '../live';
 import { HoursChart } from '../HoursChart';
 import { playerList } from '../playerList';
 import { href } from '../route';
@@ -107,6 +108,7 @@ const Charts: React.FC<{ days: DayNumbers[] }> = ({ days }) => {
 const Overview: React.FC = () => {
   const { data, error, reload } = useApi<AdminOverview>('/admin/overview?days=30');
   const { can } = useStaff();
+  const { counts, overview } = useLive();
   useEvery(30_000, reload);
   return (
     <Page title={t('نظرة عامة')} onRefresh={reload}>
@@ -118,11 +120,11 @@ const Overview: React.FC = () => {
           <div className="grid grid-cols-3 gap-2.5">
             <Tile
               label={t('متصلين الحين')}
-              value={data.people}
+              value={(counts ?? overview ?? data).people}
               href={can('players') ? href('players') : undefined}
               onOpen={() => void Object.assign(playerList, { show: 'online', name: '' })}
             />
-            <Tile label={t('جلسات شغالة')} value={data.tables} href={can('games') ? href('games') : undefined} />
+            <Tile label={t('جلسات شغالة')} value={(counts ?? overview ?? data).tables} href={can('games') ? href('games') : undefined} />
             <Tile label={t('بلاغات جديدة')} value={`${data.reports}${data.moreReports ? '+' : ''}`} href={can('reports') ? href('reports') : undefined} />
           </div>
           {data.days.length === 0 ? (

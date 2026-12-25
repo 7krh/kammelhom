@@ -40,6 +40,7 @@ const ACTIONS: Record<LogAction, string> = {
   discord: 'منشورات ديسكورد',
   endGame: 'إنهاء جلسات',
   tool: 'أدوات التجربة',
+  restart: 'إعادة تشغيل السيرفر',
 };
 
 /** "للأبد", or "إلى" with the day and time. */
@@ -112,6 +113,8 @@ function sentence({ action, by, about, until = 0, oldName, text, role, points }:
       return t('{0} أنهى جلسة', who);
     case 'devSite':
       return text === 'wake' ? t('{0} شغّل موقع التجربة', who) : t('{0} طفّى موقع التجربة', who);
+    case 'restart':
+      return t('{0} أعاد تشغيل سيرفر اللعب', who);
     case 'tool':
       return t('{0} استخدم أداة تجربة', who);
   }

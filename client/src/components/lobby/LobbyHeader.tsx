@@ -2,6 +2,7 @@ import React from 'react';
 import type { Me } from '@kammelhom/engine';
 import { BookOpen, LogIn, MessageSquareWarning, Settings, Undo2, Volume2, VolumeX } from 'lucide-react';
 import { setLang, t, useLang } from '../../i18n';
+import { useLiveResting } from '../../net/resting';
 import type { UserAccount } from '../../net/useGameSocket';
 import { toggleMuted, useMuted } from '../settings/useMuted';
 import { Avatar } from './LobbyParts';
@@ -37,6 +38,7 @@ export const LobbyHeader: React.FC<LobbyHeaderProps> = ({
 }) => {
   const lang = useLang();
   const muted = useMuted();
+  const resting = useLiveResting();
 
   return (
     <header className="topbar-surface shrink-0 py-2 short:py-1.5">
@@ -55,7 +57,7 @@ export const LobbyHeader: React.FC<LobbyHeaderProps> = ({
               <span
                 className={`w-2 h-2 rounded-full ${connected ? 'bg-lime-400' : 'bg-amber-300 animate-pulse motion-reduce:animate-none'}`}
               />
-              {connected ? t('متصل') : t('جاري الاتصال...')}
+              {connected ? t('متصل') : t(resting ? 'اللعب متوقف شوي' : 'جاري الاتصال...')}
               {connected && stats && stats.played > 0 && (
                 <span className={`text-[#f0c662] ${onSignIn ? 'max-sm:hidden' : ''}`}>
                   {t('فوز')} {stats.wins}

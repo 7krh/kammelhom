@@ -8,8 +8,8 @@ import {
   type StaffMessage,
 } from '@kammelhom/engine';
 import { randomUUID } from 'node:crypto';
-import type { RoomManager } from '../rooms/RoomManager.js';
-import type { LiveSessions } from '../auth/liveSessions.js';
+import type { LiveSide } from '../live/liveSide.js';
+import { inBackground } from '../net/background.js';
 import { isAbove } from '../auth/staff.js';
 import { cleanText } from '../net/parse.js';
 import type { Matches } from '../ranked/matches.js';
@@ -85,8 +85,7 @@ export class Penalties {
     private accounts: Accounts,
     private matches: Matches,
     private log: AdminLog,
-    private live: LiveSessions,
-    private rooms: RoomManager
+    private live: LiveSide
   ) {}
 
   /** Null when it was done. */
@@ -109,16 +108,17 @@ export class Penalties {
       if (limited) return limited;
     }
     if (asked.action === 'signOut') {
-      const { answers } = await this.rooms.askServers<boolean>({ what: 'together', userId: id, by: actor.id });
+      const { answers } = await this.live.ask<boolean>({ what: 'together', userId: id, by: actor.id });
       if (answers.includes(true)) return { code: 'NOT_ALLOWED' };
     }
     if (asked.action === 'kick') {
-      const { answers, silent } = await this.rooms.askServers<KickAnswer>({ what: 'kick', userId: id, by: actor.id });
+      const { answers, silent } = await this.live.ask<KickAnswer>({ what: 'kick', userId: id, by: actor.id });
       if (answers.some((a) => a.ownMatch)) return { code: 'NOT_ALLOWED' };
       const done = answers.find((a) => a.kicked);
-      if (!done) return { code: silent > 0 ? 'UNAVAILABLE' : 'NOT_FOUND' };
-      await this.log.add(actor, { about: id, action: 'kick', game: done.record });
-      return null;
+      if (!done && silent === 0) return { code: 'NOT_FOUND' };
+      await this.log.add(actor, { about: id, action: 'kick', game: done?.record });
+      // Written down all the same: whoever did not answer may still do it
+      return done ? null : { code: 'UNAVAILABLE' };
     }
     const text = 'text' in asked ? asked.text : 'reason' in asked ? asked.reason : undefined;
     for (let i = 0; i < 10; i++) {
@@ -167,7 +167,7 @@ export class Penalties {
       );
       if (!isDone) continue;
       await this.live.changed(id);
-      if (isTold) void this.rooms.askServers({ what: 'told', userId: id });
+      if (isTold) inBackground(this.live.ask({ what: 'told', userId: id }), 'admin');
       if (wanted >= FOREVER) alertOwner(`🔨 ${await this.nameOf(actor)} (${actor.role}): ${asked.action} for good.`);
       return null;
     }

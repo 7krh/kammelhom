@@ -1,5 +1,6 @@
 import type { DiscordSDK as Sdk } from '@discord/embedded-app-sdk';
 import type { SiteConfig } from '@kammelhom/engine';
+import { isHarmless, throughDoors, type Door } from '../online/doors';
 import { guestName } from './guestName';
 
 export interface DiscordIdentity {
@@ -50,12 +51,40 @@ export const isDevInDiscord = () => isRunningInsideDiscord() && window.location.
 export const serverUrl = (path: string) =>
   isRunningInsideDiscord() ? `/.proxy${isDevInDiscord() ? '/dev' : ''}${path}` : path;
 
+export const apiUrl = (path: string, door: Door = '') => serverUrl(`${door}/api${path}`);
+
+/** A question may hang this long before it is asked again. The answer itself may take longer to arrive. */
+const HANGS_MS = 12_000;
+
+async function askDoor(url: string, init: RequestInit, mayAskTwice: boolean): Promise<Response> {
+  if (!mayAskTwice) return fetch(url, init);
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), HANGS_MS);
+  try {
+    return await fetch(url, { ...init, signal: stop.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Every request to our API goes through here, see online/doors.ts. */
+export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
+  const mayAskTwice = isHarmless(init.method ?? 'GET', path);
+  return (await throughDoors(mayAskTwice, (door) => askDoor(apiUrl(path, door), init, mayAskTwice))).res;
+}
+
+/** Leaves for a page of the API, such as a sign-in, through a door that answers now. */
+export async function openApiPage(path: string): Promise<void> {
+  const door = await throughDoors(true, (d) => askDoor(apiUrl('/config', d), {}, true)).then((a) => a.door, (): Door => '');
+  window.location.assign(apiUrl(path, door));
+}
+
 /** The real game, from the dev game inside Discord. */
 export const realGameInDiscord = () => `/${window.location.search}`;
 
 async function fetchConfig(): Promise<SiteConfig | null> {
   try {
-    const res = await fetch(serverUrl('/api/config'));
+    const res = await apiFetch('/config');
     if (res.ok) return (await res.json()) as SiteConfig;
   } catch {
     // goes on as if nothing was set
@@ -89,7 +118,7 @@ async function enterDev(): Promise<DoorAnswer> {
   }
   sessionStorage.removeItem(DOOR_KEY);
   const dot = pass.lastIndexOf('.');
-  const res = await fetch(serverUrl('/api/door/pass'), {
+  const res = await apiFetch('/door/pass', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ code: pass.slice(0, dot), verifier: pass.slice(dot + 1) }),
@@ -116,8 +145,8 @@ function playerBefore(): DiscordIdentity | null {
   return JSON.parse(known) as DiscordIdentity;
 }
 
-async function askSession(url: string, body: object): Promise<{ session?: string } | 'refused' | 'no-pass'> {
-  const res = await fetch(url, {
+async function askSession(body: object): Promise<{ session?: string } | 'refused' | 'no-pass'> {
+  const res = await apiFetch('/session', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -135,7 +164,7 @@ async function askSession(url: string, body: object): Promise<{ session?: string
 async function websiteSession(config: Promise<SiteConfig | null>): Promise<boolean> {
   // Before cookies, guests had their session here. The server swaps it for a cookie, once.
   const old = localStorage.getItem(SESSION_KEY);
-  const answer = await askSession('/api/session', { session: old ?? undefined });
+  const answer = await askSession({ session: old ?? undefined });
   if (answer === 'refused') return false;
   if (answer === 'no-pass') {
     // Dev asks the real site who this is. Only once: after that the player presses "try again".
@@ -143,7 +172,7 @@ async function websiteSession(config: Promise<SiteConfig | null>): Promise<boole
     sessionStorage.removeItem(DOOR_KEY);
     if (asked || (await config)?.site !== 'dev') throw new Error('Not allowed here');
     sessionStorage.setItem(DOOR_KEY, 'asked');
-    window.location.replace('/api/door/start');
+    void openApiPage('/door/start');
     return new Promise(() => {}); // the page is leaving
   }
   sessionStorage.removeItem(DOOR_KEY);
@@ -154,7 +183,7 @@ async function websiteSession(config: Promise<SiteConfig | null>): Promise<boole
 /** For developing inside Discord without a client ID. */
 async function activityGuest(): Promise<string> {
   const known = localStorage.getItem(SESSION_KEY) ?? undefined;
-  const answer = await askSession(serverUrl('/api/session'), { client: 'activity', session: known });
+  const answer = await askSession({ client: 'activity', session: known });
   if (typeof answer === 'string' || !answer.session) throw new Error('No guests here');
   localStorage.setItem(SESSION_KEY, answer.session);
   return answer.session;
@@ -231,7 +260,7 @@ export async function initDiscordIdentity(): Promise<DiscordIdentity> {
     scope: ['identify'],
   });
 
-  const tokenRes = await fetch(serverUrl('/api/token'), {
+  const tokenRes = await apiFetch('/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ code }),

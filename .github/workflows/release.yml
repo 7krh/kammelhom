@@ -51,6 +51,8 @@ jobs:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE }}
           aws-region: ${{ vars.AWS_REGION }}
 
+      - uses: aws-actions/amazon-ecr-login@v2
+
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: 1.15.3
@@ -78,11 +80,7 @@ jobs:
 
       - name: Update AWS
         id: apply
-        working-directory: infra/envs/prod
-        run: |
-          terraform apply -input=false -auto-approve
-          echo "url=$(terraform output -raw url)" >> "$GITHUB_OUTPUT"
-          echo "Site: $(terraform output -raw url)" >> "$GITHUB_STEP_SUMMARY"
+        run: bash infra/deploy.sh prod
 
   # Runs packages from npm, so it gets no access to AWS
   check:

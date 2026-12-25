@@ -32,6 +32,7 @@ import type { VoiceActorId } from '../audio/voiceActors';
 import { applySettings } from '../settings';
 import { isHidden } from '../components/social/hidden';
 import { shouldPing } from './chat';
+import { isLiveResting, watchLive } from './resting';
 
 export interface ChatMessage {
   id: string;
@@ -246,9 +247,12 @@ export function useGameSocket(session: string | null, discordInstanceId?: string
     });
     socketRef.current = socket;
     const stopAsking = keepAlive(socket);
+    const live = watchLive();
+    live.lost(); // until the first connection
 
     socket.on('connect', () => {
       setConnected(true);
+      live.back();
       // The server tells a new connection what still holds
       setQueue(null);
       setQuick(null);
@@ -256,6 +260,7 @@ export function useGameSocket(session: string | null, discordInstanceId?: string
     });
     socket.on('disconnect', (reason) => {
       setConnected(false);
+      live.lost();
       // Socket.IO reconnects by itself, except when the server closed the connection
       if (reason === 'io server disconnect') window.setTimeout(() => socket.connect(), 5000);
     });
@@ -329,6 +334,7 @@ export function useGameSocket(session: string | null, discordInstanceId?: string
 
     return () => {
       stopAsking();
+      live.back();
       soundEngine.cancelAll();
       dropHeld();
       socket.disconnect();
@@ -341,6 +347,11 @@ export function useGameSocket(session: string | null, discordInstanceId?: string
         const sock = socketRef.current;
         if (!sock) {
           resolve({ ok: false, error: 'غير متصل بالسيرفر' } as T);
+          return;
+        }
+        // Socket.IO would send it whenever the server is back, when nobody expects it any more
+        if (isLiveResting() && !event.startsWith('account:')) {
+          resolve({ ok: false, error: 'اللعب المباشر متوقف شوي ويرجع قريب' } as T);
           return;
         }
         const cb = (res: T & { ok?: boolean; error?: string }) => {

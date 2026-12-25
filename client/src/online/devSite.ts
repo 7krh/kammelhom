@@ -1,5 +1,5 @@
-import { isRunningInsideDiscord } from '../discord/sdk';
-import { api, apiUrl, type Answer } from './api';
+import { isRunningInsideDiscord, openApiPage } from '../discord/sdk';
+import { api, type Answer } from './api';
 
 const base64url = (bytes: Uint8Array) =>
   btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -7,7 +7,7 @@ const base64url = (bytes: Uint8Array) =>
 /** Leaves for the dev site. Only developers get in: see docs/architecture/one-sign-in.md. */
 export async function openDevSite(): Promise<Answer> {
   if (!isRunningInsideDiscord()) {
-    window.location.assign(apiUrl('/dev/enter'));
+    await openApiPage('/dev/enter');
     return { ok: true };
   }
   const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)));

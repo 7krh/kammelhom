@@ -4,8 +4,10 @@ import type { AdminHealth } from '@kammelhom/engine';
 import { useApi } from '../../online/api';
 import { count, span } from '../../online/text';
 import { t } from '../../i18n';
+import { useLive } from '../live';
 import { DevSwitch } from './DevSwitch';
 import { PlayerProblems, ServerErrors } from './Problems';
+import { Restart } from './Restart';
 import { Card, Failed, Loading, Page, QUIET, Row, Tile, useEvery, useStaff } from '../ui';
 
 const answered = (ms: number | null) => (ms === null ? t('ما ردّت') : <bdi dir="ltr">{Math.round(ms)} ms</bdi>);
@@ -13,11 +15,13 @@ const answered = (ms: number | null) => (ms === null ? t('ما ردّت') : <bdi
 const Health: React.FC = () => {
   const { data, error, reload } = useApi<AdminHealth>('/admin/health');
   const { can, site } = useStaff();
+  const { counts, offline } = useLive();
   useEvery(20_000, reload);
-  const well = data && data.silent === 0 && data.databaseMs !== null && data.sharedMs !== null;
+  const well = data && !offline && data.servers.length > 0 && data.silent === 0 && data.databaseMs !== null && data.sharedMs !== null; // left out by Lambda, which cannot reach it
   return (
     <Page title={t('السيرفرات')} onRefresh={reload}>
       {can('devSite') && site === 'real' && <DevSwitch />}
+      {can('restart') && <Restart />}
       {error && <Failed error={error} onRetry={() => void reload()} />}
       {!data && !error && <Loading />}
       {data && (
@@ -28,9 +32,9 @@ const Health: React.FC = () => {
           </p>
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5">
             <Tile label={t('قاعدة البيانات')} value={answered(data.databaseMs)} />
-            <Tile label={t('الذاكرة المشتركة')} value={answered(data.sharedMs)} />
-            <Tile label={t('ينتظرون تنافسي')} value={data.queues.ranked} />
-            <Tile label={t('ينتظرون لعب سريع')} value={data.queues.quick} />
+            {data.sharedMs !== undefined && <Tile label={t('الذاكرة المشتركة')} value={answered(data.sharedMs)} />}
+            <Tile label={t('ينتظرون تنافسي')} value={(counts?.waiting ?? data.queues).ranked} />
+            <Tile label={t('ينتظرون لعب سريع')} value={(counts?.waiting ?? data.queues).quick} />
             <Tile label={t('مشاكل ما وصلت GitHub')} value={data.waitingProblems} />
           </div>
           <Card title={t('السيرفرات الشغالة')}>
@@ -53,11 +57,13 @@ const Health: React.FC = () => {
               ))}
             </ul>
           </Card>
-          <div className="grid lg:grid-cols-2 gap-3 lg:gap-4 items-start">
-            <ServerErrors />
-            <PlayerProblems />
-          </div>
         </>
+      )}
+      {(data || error) && (
+        <div className="grid lg:grid-cols-2 gap-3 lg:gap-4 items-start">
+          <ServerErrors />
+          <PlayerProblems />
+        </div>
       )}
     </Page>
   );

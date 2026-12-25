@@ -16,8 +16,31 @@ variable "image" {
   type        = string
 }
 
+variable "bundles" {
+  description = "Folder with players.zip, admin.zip and worker.zip out of that same image. infra/deploy.sh makes it"
+  type        = string
+}
+
+variable "release" {
+  description = "The commit the image was built from"
+  type        = string
+}
+
+variable "site_url" {
+  description = "The address the site already has, from its output `url`. Empty only the very first time"
+  type        = string
+}
+
+variable "api_limits" {
+  description = "Most requests a second, and at one moment. Above it API Gateway refuses, before anything costs money"
+  type = object({
+    players = object({ per_second = number, burst = number })
+    admin   = object({ per_second = number, burst = number })
+  })
+}
+
 variable "awake" {
-  description = "False removes everything that costs money by the hour. Accounts and the address stay"
+  description = "False removes everything that costs money by the hour. Accounts, pages, Lambdas and the address stay"
   type        = bool
 }
 

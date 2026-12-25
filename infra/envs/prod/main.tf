@@ -14,6 +14,10 @@ terraform {
 
 variable "region" { type = string }
 variable "image" { type = string }
+# These three come from infra/deploy.sh
+variable "bundles" { type = string }
+variable "release" { type = string }
+variable "site_url" { type = string }
 variable "awake" {
   description = "False closes the site and stops nearly all of its cost. Accounts are kept"
   type        = bool
@@ -47,6 +51,9 @@ module "game" {
   source          = "../../modules/game"
   name            = "kammelhom-prod"
   image           = var.image
+  bundles         = var.bundles
+  release         = var.release
+  site_url        = var.site_url
   awake           = var.awake
   developers_only = false
   backups         = true
@@ -56,6 +63,7 @@ module "game" {
   mail_from       = var.mail_from
   servers         = { min = 1, max = 4, cpu_percent = 60 }
   log_days        = 30
+  api_limits      = { players = { per_second = 60, burst = 60 }, admin = { per_second = 15, burst = 20 } }
   settings        = merge({ DISCORD_ONLY = "false" }, var.settings, { OWNER_LOGINS = var.owner_logins })
 }
 

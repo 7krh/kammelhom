@@ -3,7 +3,7 @@ import type { Me, SignInMethod } from '@kammelhom/engine';
 import { config } from '../config.js';
 import { isDeveloper } from '../auth/developers.js';
 import { clearCookie, fail, handle, sessionOf } from '../auth/http.js';
-import type { LiveSessions } from '../auth/liveSessions.js';
+import type { LiveSide } from '../live/liveSide.js';
 import type { Leagues } from '../leagues/leagues.js';
 import { cleanText } from '../net/parse.js';
 import { isFineName } from '../net/words.js';
@@ -19,11 +19,11 @@ const FRESH_MS = 15 * 60_000;
 export function createMeRouter(
   accounts: Accounts,
   leagues: Leagues,
-  live: LiveSessions,
+  live: LiveSide,
   available: SignInMethod[]
 ): Router {
   const router = Router();
-  router.use('/me', limitByAddress());
+  router.use('/me', limitByAddress('me'));
 
   router.get('/me', handle(async (req, res) => {
     const user = sessionOf(req)?.user;

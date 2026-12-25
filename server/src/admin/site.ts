@@ -45,10 +45,21 @@ export class Site {
   /** The notice everybody has. */
   private shown = JSON.stringify(this.notice);
   private version = 0;
-  private timer = setInterval(() => void this.load(), REREAD_MS).unref();
+  private readAt = 0;
+  private timer: NodeJS.Timeout | undefined;
 
-  constructor(private db: Db, private onChange: () => void, private tellOthers: () => void) {
+  /** Without `rereads` nothing happens by itself: call `refresh` before using it. */
+  constructor(private db: Db, private onChange: () => void, private tellOthers: () => void, rereads = true) {
+    if (!rereads) return;
+    this.timer = setInterval(() => void this.load(), REREAD_MS).unref();
     void this.load();
+  }
+
+  /** Reads it again when that was a while ago. */
+  async refresh(): Promise<void> {
+    if (Date.now() - this.readAt < REREAD_MS) return;
+    this.readAt = Date.now();
+    await this.load();
   }
 
   isClosed(mode: PlayMode): boolean {

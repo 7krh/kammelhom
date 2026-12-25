@@ -12,7 +12,7 @@ import {
   setCookie,
   setSessionCookie,
 } from '../auth/http.js';
-import type { LiveSessions } from '../auth/liveSessions.js';
+import type { LiveSide } from '../live/liveSide.js';
 import { knownMark, Passwords, type Asker, type SignedIn } from '../auth/passwords.js';
 import { authorizeUrl, identityFrom, isAvailable, newFlow, type Flow } from '../auth/providers.js';
 import type { Session, Sessions } from '../auth/sessions.js';
@@ -20,6 +20,7 @@ import { loginOf, type StaffSignIn } from '../auth/staff.js';
 import { config } from '../config.js';
 import type { Mailer } from '../mail/mailer.js';
 import { linkedMail } from '../mail/templates.js';
+import { inBackground } from '../net/background.js';
 import { addressOf } from '../net/address.js';
 import { limitByAddress } from '../net/rateLimit.js';
 import type { Accounts, Identity } from '../store/accounts.js';
@@ -35,7 +36,7 @@ export interface AuthParts {
   db: Db;
   accounts: Accounts;
   sessions: Sessions;
-  live: LiveSessions;
+  live: LiveSide;
   /** Null when this server sends no mail. */
   mailer: Mailer | null;
 }
@@ -51,7 +52,7 @@ export const availableMethods = (mailer: Mailer | null): SignInMethod[] => {
 /** Signing in and out, and the ways to do it. */
 export function createAuthRouter({ db, accounts, sessions, live, mailer }: AuthParts): Router {
   const router = Router();
-  const limit = limitByAddress();
+  const limit = limitByAddress('auth');
   const codes = mailer && new EmailCodes(db, mailer);
   const passwords = availableMethods(mailer).includes('password') ? new Passwords(db, accounts, codes) : null;
 
@@ -84,7 +85,7 @@ export function createAuthRouter({ db, accounts, sessions, live, mailer }: AuthP
   async function tellByMail(userId: string, method: SignInMethod): Promise<void> {
     const email = (await accounts.get(userId))?.methods.find((m) => m.method === 'email')?.subject;
     if (mailer && email && method !== 'email') {
-      mailer.send({ to: email, ...linkedMail(method) }).catch((err: Error) => console.error('[mail]', err.message));
+      inBackground(mailer.send({ to: email, ...linkedMail(method) }), 'mail');
     }
   }
 

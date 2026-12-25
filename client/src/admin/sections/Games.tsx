@@ -5,13 +5,14 @@ import { api, useApi } from '../../online/api';
 import { count, span } from '../../online/text';
 import { t } from '../../i18n';
 import { Button, ConfirmBox, Empty, Failed, Field, KIND_NAMES, Loading, Page, Person, QUIET, showDone, useEvery, useStaff } from '../ui';
+import { ASK_MS, NeedsServer, useLive } from '../live';
 import { href } from '../route';
 import { findLive, liveList } from '../gameList';
 
 const PHASES: Record<LiveGame['phase'], string> = { waiting: 'تنتظر لاعبين', playing: 'يلعبون', finished: 'خلصت' };
 
-const Game: React.FC<{ game: LiveGame; onEnd?: () => void; onSay?: () => void; watch?: string }> = ({
-  game, onEnd, onSay, watch,
+const Game: React.FC<{ game: LiveGame; onEnd?: () => void; onSay?: () => void; watch?: string; offline: boolean }> = ({
+  game, onEnd, onSay, watch, offline,
 }) => (
   <article data-testid="admin-game" className="adm-card p-3.5 flex flex-col gap-3">
     <div className="flex items-start justify-between gap-3">
@@ -50,8 +51,8 @@ const Game: React.FC<{ game: LiveGame; onEnd?: () => void; onSay?: () => void; w
     {(onEnd || onSay || watch) && (
       <div className="mt-auto grid grid-flow-col auto-cols-fr gap-2">
         {watch && <Button kind="main" href={watch} icon={<Eye className="w-4 h-4" />} className="!px-2">{t('شاهد')}</Button>}
-        {onSay && <Button onClick={onSay}>{t('اكتب لهم')}</Button>}
-        {onEnd && <Button onClick={onEnd}>{t('أنهِ الجلسة')}</Button>}
+        {onSay && <Button disabled={offline} onClick={onSay}>{t('اكتب لهم')}</Button>}
+        {onEnd && <Button disabled={offline} onClick={onEnd}>{t('أنهِ الجلسة')}</Button>}
       </div>
     )}
   </article>
@@ -92,6 +93,7 @@ export const KindSelect: React.FC<{ value: MatchKind | ''; kinds: MatchKind[]; o
 );
 
 export const EndGame: React.FC<{ game: LiveGame; onDone: () => void; onClose: () => void }> = ({ game, onDone, onClose }) => {
+  const { offline } = useLive();
   const finish = (text: string) => {
     showDone(text);
     onDone();
@@ -100,6 +102,7 @@ export const EndGame: React.FC<{ game: LiveGame; onDone: () => void; onClose: ()
     <ConfirmBox
       title={t('تنهي الجلسة؟')}
       verb={t('أنهِ الجلسة')}
+      disabled={offline}
       request={async () => {
         const answer = await api('POST', `/admin/games/${encodeURIComponent(game.id)}/end`);
         if (!answer.ok && answer.code === 'NOT_FOUND') finish(t('ما لقينا الجلسة، يمكن خلصت'));
@@ -109,17 +112,20 @@ export const EndGame: React.FC<{ game: LiveGame; onDone: () => void; onClose: ()
       onClose={onClose}
     >
       <p>{t('توقف الصكة على {0} الحين، وما يفوز أحد. ما تقدر ترجعها.', count(game.people.length, 'player'))}</p>
+      <NeedsServer />
     </ConfirmBox>
   );
 };
 
 const Games: React.FC = () => {
-  const { data, error, reload } = useApi<AdminGames>('/admin/games');
+  const { data: loaded, error, reload } = useApi<AdminGames>('/admin/games');
+  const { live, offline, games: fromLine } = useLive();
+  const data = fromLine ?? loaded;
   const [ending, setEnding] = useState<LiveGame | null>(null);
   const [writing, setWriting] = useState<LiveGame | null>(null);
   const [text, setText] = useState('');
   const { can } = useStaff();
-  useEvery(15_000, reload);
+  useEvery(ASK_MS, () => !live && reload());
   const [asked, setAsked] = useState({ ...liveList });
   useEffect(() => void Object.assign(liveList, asked), [asked]);
   const done = (text?: string) => {
@@ -154,8 +160,9 @@ const Games: React.FC = () => {
           {t('الواقفة بس')}
         </button>
       </div>
-      {error && <Failed error={error} onRetry={() => void reload()} />}
+      {error && !offline && !live && <Failed error={error} onRetry={() => void reload()} />}
       {!games && !error && <Loading />}
+      {can('endGames') && <NeedsServer />}
       {data && data.silent > 0 && (
         <p role="status" className="adm-card px-4 py-3 text-sm font-bold text-[#f0c662]">
           {t('سيرفرات ما ردّت: {0}. يمكن فيه جلسات ما تطلع هنا.', data.silent)}
@@ -167,6 +174,7 @@ const Games: React.FC = () => {
           <Game
             key={g.id || i}
             game={g}
+            offline={offline}
             watch={g.id && can('watch') ? href('games', g.id) : undefined}
             onEnd={can('endGames') && g.phase !== 'finished' ? () => setEnding(g) : undefined}
             onSay={can('endGames') ? () => setWriting(g) : undefined}
@@ -177,12 +185,13 @@ const Games: React.FC = () => {
         <ConfirmBox
           title={t('رسالة للجلسة')}
           verb={t('أرسلها')}
-          disabled={!text.trim()}
+          disabled={offline || !text.trim()}
           request={() => api('POST', `/admin/games/${encodeURIComponent(writing.id)}/say`, { text: text.trim() })}
           onDone={() => done(t('انرسلت الرسالة'))}
           onClose={() => setWriting(null)}
         >
           <Field label={t('الرسالة')} hint={t('تطلع في دردشة الجلسة باسم الإدارة.')} lines={2} maxLength={200} value={text} onChange={setText} />
+          <NeedsServer />
         </ConfirmBox>
       )}
       {ending && <EndGame game={ending} onDone={() => done()} onClose={() => setEnding(null)} />}

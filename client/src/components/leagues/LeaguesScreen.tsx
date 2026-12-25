@@ -6,6 +6,7 @@ import { count, day, dayAndTime, playerName, span, useNow } from '../../online/t
 import type { JoinParams, PublicRoomSummary } from '../../net/useGameSocket';
 import { t } from '../../i18n';
 import { Avatar } from '../lobby/LobbyParts';
+import { Resting } from '../lobby/Resting';
 import {
   COLUMN,
   ConfirmDialog,
@@ -176,7 +177,8 @@ const LeaguePage: React.FC<LeaguesScreenProps & { id: string }> = ({ id, connect
               </div>
             </div>
             {league.status === 'active' && (
-              <div className="shrink-0 px-4 pb-5 lg:px-5 flex flex-col short:pb-3.5">
+              <div className="shrink-0 px-4 pb-5 lg:px-5 flex flex-col gap-2 short:pb-3.5">
+                <Resting />
                 <button
                   type="button"
                   data-testid="league-open-table"

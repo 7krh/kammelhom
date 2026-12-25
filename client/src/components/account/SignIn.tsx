@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { KeyRound, Mail } from 'lucide-react';
 import type { SignInMethod } from '@kammelhom/engine';
-import { api, apiUrl } from '../../online/api';
+import { apiUrl, openApiPage } from '../../discord/sdk';
+import { api } from '../../online/api';
 import { useLang, t } from '../../i18n';
 import { DiscordMark, LobbyDialog, SiteLinks } from '../lobby/LobbyParts';
 import { Problem, Spinner, useAction } from '../lobby/OnlineParts';
@@ -151,36 +152,44 @@ export const SignInMethods: React.FC<{
   /** Most likely has an account already. */
   hasAccount?: boolean;
   onDone: () => void;
-}> = ({ methods, link = false, hasAccount = false, onDone }) => (
-  <div className="flex flex-col gap-3">
-    {!link && methods.includes('password') && (
-      <>
-        <PasswordSignIn start={hasAccount ? 'in' : 'new'} withEmail={methods.includes('email')} onDone={onDone} />
-        {methods.some((m) => m === 'discord' || m === 'google') && <Or />}
-      </>
-    )}
-    {link && methods.includes('email') && <LinkEmail onDone={onDone} />}
-    {link && methods.includes('email') && methods.length > 1 && <Or />}
-    {link && methods.includes('password') && <LinkPassword withEmail={methods.includes('email')} onDone={onDone} />}
-    {(['discord', 'google'] as const)
-      .filter((m) => methods.includes(m))
-      .map((m) => (
-        <a
-          key={m}
-          href={apiUrl(`/auth/${m}/start${link ? '?link=1' : ''}`)}
-          data-testid={`signin-${m}`}
-          className={`${m === 'google' ? 'btn-google' : 'btn-sand'} h-12 px-4 rounded-xl text-base font-bold flex items-center justify-center gap-2.5 cursor-pointer`}
-        >
-          <MethodMark method={m} />
-          {link
-            ? t('اربط {0}', t(METHOD_NAMES[m]))
-            : m === 'google'
-              ? t('تسجيل الدخول باستخدام Google')
-              : t('الدخول بديسكورد')}
-        </a>
-      ))}
-  </div>
-);
+}> = ({ methods, link = false, hasAccount = false, onDone }) => {
+  const startOf = (m: SignInMethod) => `/auth/${m}/start${link ? '?link=1' : ''}`;
+  return (
+    <div className="flex flex-col gap-3">
+      {!link && methods.includes('password') && (
+        <>
+          <PasswordSignIn start={hasAccount ? 'in' : 'new'} withEmail={methods.includes('email')} onDone={onDone} />
+          {methods.some((m) => m === 'discord' || m === 'google') && <Or />}
+        </>
+      )}
+      {link && methods.includes('email') && <LinkEmail onDone={onDone} />}
+      {link && methods.includes('email') && methods.length > 1 && <Or />}
+      {link && methods.includes('password') && <LinkPassword withEmail={methods.includes('email')} onDone={onDone} />}
+      {(['discord', 'google'] as const)
+        .filter((m) => methods.includes(m))
+        .map((m) => (
+          <a
+            key={m}
+            href={apiUrl(startOf(m))}
+            onClick={(e) => {
+              if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+              e.preventDefault();
+              void openApiPage(startOf(m));
+            }}
+            data-testid={`signin-${m}`}
+            className={`${m === 'google' ? 'btn-google' : 'btn-sand'} h-12 px-4 rounded-xl text-base font-bold flex items-center justify-center gap-2.5 cursor-pointer`}
+          >
+            <MethodMark method={m} />
+            {link
+              ? t('اربط {0}', t(METHOD_NAMES[m]))
+              : m === 'google'
+                ? t('تسجيل الدخول باستخدام Google')
+                : t('الدخول بديسكورد')}
+          </a>
+        ))}
+    </div>
+  );
+};
 
 const SignInDialog: React.FC<{
   available: SignInMethod[];
@@ -200,7 +209,7 @@ const SignInDialog: React.FC<{
           <SignInMethods
             methods={available}
             hasAccount={forDev}
-            onDone={() => window.location.assign(forDev ? apiUrl('/dev/enter') : '/?signin=ok')}
+            onDone={() => (forDev ? void openApiPage('/dev/enter') : window.location.assign('/?signin=ok'))}
           />
         ) : (
           <Problem error={{ ok: false, code: 'NOT_CONFIGURED' }} />

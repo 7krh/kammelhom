@@ -65,14 +65,13 @@ jobs:
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE }}
           aws-region: ${{ vars.AWS_REGION }}
+      - uses: aws-actions/amazon-ecr-login@v2
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: 1.15.3
           terraform_wrapper: false
-      - working-directory: infra/envs/dev
-        run: |
-          terraform init -input=false -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}" -backend-config="region=${{ vars.AWS_REGION }}"
-          TF_VAR_image=$(terraform output -raw image)
+      - run: |
+          terraform -chdir=infra/envs/dev init -input=false -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}" -backend-config="region=${{ vars.AWS_REGION }}"
+          TF_VAR_image=$(terraform -chdir=infra/envs/dev output -raw image)
           export TF_VAR_image
-          terraform apply -input=false -auto-approve
-          echo "Dev site: $(terraform output -raw url)" >> "$GITHUB_STEP_SUMMARY"
+          bash infra/deploy.sh dev

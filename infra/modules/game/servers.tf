@@ -78,6 +78,23 @@ locals {
     { for name, parameter in aws_ssm_parameter.given : name => parameter.arn }
   )
   boundary = "arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.me.account_id}:policy/kammelhom-boundary"
+  settings = merge({
+    DATA_DIR   = "/tmp/kammelhom"
+    TABLE_NAME = aws_dynamodb_table.game.name
+    MAIL_FROM  = var.mail_from
+    PUBLIC_URL = local.known_url
+  }, var.settings, { DEVELOPERS_ONLY = tostring(var.developers_only) })
+  may_use_table = {
+    Effect   = "Allow"
+    Action   = ["dynamodb:GetItem", "dynamodb:Query", "dynamodb:PutItem", "dynamodb:DeleteItem", "dynamodb:ConditionCheckItem"]
+    Resource = [aws_dynamodb_table.game.arn, "${aws_dynamodb_table.game.arn}/index/*"]
+  }
+  may_mail = var.mail_from == "" ? [] : [{
+    Effect    = "Allow"
+    Action    = "ses:SendEmail"
+    Resource  = "*"
+    Condition = { StringEquals = { "ses:FromAddress" = var.mail_from } }
+  }]
   trust_tasks = jsonencode({ Version = "2012-10-17", Statement = [{
     Effect = "Allow", Action = "sts:AssumeRole", Principal = { Service = "ecs-tasks.amazonaws.com" }
   }] })
@@ -107,7 +124,7 @@ resource "aws_iam_role_policy" "start" {
   ] })
 }
 
-# What the game itself may do on AWS: its own table, and mail from its own address
+# What the game itself may do on AWS: its own table, mail from its own address, and the queues
 resource "aws_iam_role" "game" {
   name                 = "${var.name}-game"
   assume_role_policy   = local.trust_tasks
@@ -117,16 +134,11 @@ resource "aws_iam_role" "game" {
 resource "aws_iam_role_policy" "game" {
   name = "game"
   role = aws_iam_role.game.id
-  policy = jsonencode({ Version = "2012-10-17", Statement = concat([{
-    Effect   = "Allow"
-    Action   = ["dynamodb:GetItem", "dynamodb:Query", "dynamodb:PutItem", "dynamodb:DeleteItem", "dynamodb:ConditionCheckItem"]
-    Resource = [aws_dynamodb_table.game.arn, "${aws_dynamodb_table.game.arn}/index/*"]
-    }], var.mail_from == "" ? [] : [{
-    Effect    = "Allow"
-    Action    = "ses:SendEmail"
-    Resource  = "*"
-    Condition = { StringEquals = { "ses:FromAddress" = var.mail_from } }
-  }]) })
+  policy = jsonencode({ Version = "2012-10-17", Statement = concat([
+    local.may_use_table,
+    { Effect = "Allow", Action = ["sqs:ReceiveMessage", "sqs:DeleteMessage"], Resource = aws_sqs_queue.this["orders"].arn },
+    { Effect = "Allow", Action = "sqs:SendMessage", Resource = aws_sqs_queue.this["jobs"].arn },
+  ], local.may_mail) })
 }
 
 resource "aws_cloudwatch_log_group" "servers" {
@@ -160,13 +172,10 @@ module "live" {
   log_group     = aws_cloudwatch_log_group.servers.name
   alerts_topics = aws_sns_topic.alerts[*].arn
   roles         = { start = aws_iam_role.start.arn, game = aws_iam_role.game.arn }
-  settings = merge({
-    TRUST_PROXY = "2" # CloudFront and the load balancer
-    DATA_DIR    = "/tmp/kammelhom"
-    TABLE_NAME  = aws_dynamodb_table.game.name
-    MAIL_FROM   = var.mail_from
-    PUBLIC_URL  = local.url
-  }, var.settings, { DEVELOPERS_ONLY = tostring(var.developers_only) })
+  settings = merge({ TRUST_PROXY = "2" }, local.settings, { # CloudFront and the load balancer
+    ORDERS_QUEUE_URL = aws_sqs_queue.this["orders"].url
+    JOBS_QUEUE_URL   = aws_sqs_queue.this["jobs"].url
+  })
   network = {
     vpc            = aws_vpc.this.id
     public         = aws_subnet.servers[*].id

@@ -11,6 +11,7 @@ import {
   type PlaySettings,
   type Seat,
   type SeatPlayer,
+  type WatchedGame,
 } from '@kammelhom/engine';
 import { PAUSED, Site } from '../admin/site.js';
 import { isBanned, isMuted, userOf } from '../auth/sessions.js';
@@ -61,11 +62,12 @@ import {
 import { SharedTables } from './sharedTables.js';
 import { FinishedGames } from '../games/finished.js';
 import { noteRound } from '../games/replays.js';
-import { answerStaff, kindOf, noteProgress, type StaffQuestion } from './staffActions.js';
+import { answerStaff, kindOf, noteProgress, watched, type StaffQuestion } from './staffActions.js';
 import { createTable } from './table.js';
 import { RoomTurns, type RoomOutput } from './turns.js';
 import type { PublicRoomSummary, RoomContext } from './types.js';
 import { buildMeta, buildSpectatorView } from './views.js';
+import { Watching } from './watching.js';
 
 const MAX_SOCKETS_PER_ACCOUNT = 5;
 /** Guest accounts cost nothing to make, so guests also share these per address. Generous: a phone company has few addresses. */
@@ -130,6 +132,10 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
   readonly quick: Quick;
   private quickTables: QuickTables;
   readonly turns = new RoomTurns(this);
+  readonly watching = new Watching(
+    (ctx) => watched(this, ctx),
+    (server, roomId, seen) => this.cluster.sendWatched(server, roomId, seen)
+  );
 
   constructor(
     private io: Server,
@@ -216,6 +222,20 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
   async askServers<T>(question: StaffQuestion): Promise<{ answers: T[]; silent: number }> {
     const { answers, silent } = await this.cluster.askOthers<T>(question, STAFF_ANSWER_MS);
     return { answers: [this.answerStaff(question) as T, ...answers], silent };
+  }
+
+  get serverId(): string {
+    return this.cluster.id;
+  }
+
+  showWatched(roomId: string, seen: WatchedGame | null): void {
+    this.watching.show(roomId, seen);
+  }
+
+  /** Staff changed the site somewhere else: every server reads it again. */
+  async reloadSite(): Promise<void> {
+    this.cluster.siteChanged();
+    await this.site.load();
   }
 
   siteChangedElsewhere(): void {
@@ -396,6 +416,7 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
   closeBroken(ctx: RoomContext, err: unknown): void {
     console.error('[table] closed after an error', err);
     this.tables.remove(ctx.state.roomId);
+    this.watching.gone(ctx.state.roomId);
     this.letGo(ctx);
   }
 
@@ -770,6 +791,7 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
     this.turns.clearAllTimers(ctx);
     this.rooms.delete(ctx.state.roomId);
     this.tables.remove(ctx.state.roomId);
+    this.watching.gone(ctx.state.roomId);
     this.broadcastRoomList();
   }
 
@@ -948,6 +970,7 @@ export class RoomManager implements RoomOutput, ClusterHost, QueueHost, ContestH
     this.metaDue.add(ctx);
     queueMicrotask(() => {
       this.metaDue.delete(ctx);
+      if (this.rooms.get(ctx.state.roomId) === ctx) this.watching.changed(ctx);
       const playerMeta = buildMeta(ctx, false);
       for (const id of ctx.seatBySocket.keys()) this.connections.get(id)?.emit('room:meta', playerMeta);
       if (ctx.spectators.size === 0) return;

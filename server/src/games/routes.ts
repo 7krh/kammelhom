@@ -11,7 +11,7 @@ type Row = Awaited<ReturnType<FinishedGames['find']>>['items'][number];
 /** The player's own finished games. Mount under /api, after the session check. */
 export function createGamesRouter(games: FinishedGames, accounts: Accounts): Router {
   const router = Router();
-  router.use('/me/games', limitByAddress());
+  router.use('/me/games', limitByAddress('games'));
 
   /** Names and pictures only: nobody gets the account id of another player. */
   const faceOf = async (id: string) => {

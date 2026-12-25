@@ -17,7 +17,8 @@ export type StaffQuestion =
   | { what: 'kick'; userId: string; by: string }
   /** Whether both play in a match that counts for something. */
   | { what: 'together'; userId: string; by: string }
-  | { what: 'watch'; roomId: string }
+  /** `follower`: the server that wants to hear of every change for a while. */
+  | { what: 'watch'; roomId: string; follower?: string }
   /** Staff wrote something for this player. */
   | { what: 'told'; userId: string }
   | { what: 'tool'; userId: string; use: ToolUse };
@@ -112,10 +113,17 @@ function online(rooms: RoomManager): OnlineAnswer {
   return { here: [...new Set(rooms.localPlayers().map((s) => userOf(s).id))], playing };
 }
 
-function watch(rooms: RoomManager, roomId: string): WatchAnswer {
+/** Never a hidden card. */
+export const watched = (rooms: RoomManager, ctx: RoomContext): WatchedGame => ({
+  match: buildSpectatorView(ctx.state),
+  meta: buildMeta(ctx, true),
+  game: liveGame(rooms, ctx),
+});
+
+function watch(rooms: RoomManager, roomId: string, follower?: string): WatchAnswer {
+  if (follower) rooms.watching.follow(roomId, follower);
   const ctx = rooms.rooms.get(roomId);
-  if (!ctx) return 'none';
-  return { match: buildSpectatorView(ctx.state), meta: buildMeta(ctx, true), game: liveGame(rooms, ctx) };
+  return ctx ? watched(rooms, ctx) : 'none';
 }
 
 function kick(rooms: RoomManager, userId: string, by: string): KickAnswer {
@@ -184,7 +192,7 @@ export function answerStaff(rooms: RoomManager, question: StaffQuestion): unknow
     case 'together':
       return [...rooms.rooms.values()].some((r) => isPlaying(r) && isOwnMatch(r, question.by) && seatOfUser(r, question.userId) !== undefined);
     case 'watch':
-      return watch(rooms, question.roomId);
+      return watch(rooms, question.roomId, question.follower);
     case 'told':
       rooms.tellUser(question.userId, 'staff:told', {});
       return true;

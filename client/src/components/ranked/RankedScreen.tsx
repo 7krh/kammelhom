@@ -7,6 +7,7 @@ import { RANK_NAMES, count, dayAndTime, explain, playerName, rankName, span, use
 import { levelName, nameOf, t } from '../../i18n';
 import { Avatar, Choice } from '../lobby/LobbyParts';
 import { COLUMN, Empty, Failed, Loading, PAGE, PageTitle, Spinner } from '../lobby/OnlineParts';
+import { Resting } from '../lobby/Resting';
 import { RankBadge } from './RankBadge';
 
 interface RankedScreenProps {
@@ -331,6 +332,7 @@ const RankedScreen: React.FC<RankedScreenProps> = ({
               {data.me && data.me.games > 0 && <Numbers me={data.me} />}
             </div>
             <div className="shrink-0 p-4 pt-1 lg:p-5 lg:pt-1 flex flex-col gap-2.5 mb-1 short:pb-3">
+              {!blocked && <Resting />}
               {!searching && blocked && (
                 <p role="status" data-testid="ranked-blocked" className="text-center text-sm font-bold text-[#f0c662] leading-relaxed">
                   {explain(blocked)}

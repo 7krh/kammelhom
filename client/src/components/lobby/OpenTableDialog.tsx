@@ -4,6 +4,7 @@ import { Lock, Users } from 'lucide-react';
 import type { JoinAnswer } from '../../net/useGameSocket';
 import { t } from '../../i18n';
 import { Choice, DialogError, LobbyDialog, Options, RuleOptions, type TableRules } from './LobbyParts';
+import { Resting } from './Resting';
 
 interface OpenTableDialogProps {
   /** Opened to play with friends: private is chosen first. */
@@ -66,6 +67,7 @@ export const OpenTableDialog: React.FC<OpenTableDialogProps> = ({
         </Options>
         <RuleOptions rules={rules} onChange={(change) => setRules({ ...rules, ...change })} />
         {error && <DialogError text={error} />}
+        <Resting />
         <button
           type="submit"
           data-testid="create-session-submit"

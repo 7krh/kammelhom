@@ -3,6 +3,7 @@ import { lazy } from '../../lazy';
 import type { QuickStatus } from '@kammelhom/engine';
 import { BookOpen, Bot, LoaderCircle, MessageSquareWarning, Plus, Trophy, Users } from 'lucide-react';
 import type { PublicRoomSummary } from '../../net/useGameSocket';
+import { useLiveResting } from '../../net/resting';
 import { latinDigits, t } from '../../i18n';
 import type { LobbyPage } from './LobbyScreen';
 import { OpenTables } from './OpenTables';
@@ -84,6 +85,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   onHowTo,
 }) => {
   const [code, setCode] = useState('');
+  const resting = useLiveResting();
 
   return (
     <main className="lobby-in flex-1 w-full max-w-6xl mx-auto p-3 sm:px-5 lg:px-8 lg:py-5 flex flex-col gap-3 sm:gap-4 sm:justify-center">
@@ -171,11 +173,11 @@ export const HomePage: React.FC<HomePageProps> = ({
                 onClick={onQuick}
                 className={`${activeRoomId ? 'btn-sand' : 'btn-go'} h-24 short:h-20 ps-5 pe-3 rounded-2xl flex items-center justify-between cursor-pointer`}
               >
-                <span className="text-start whitespace-nowrap shrink-0">
+                <span className={`text-start ${resting ? '' : 'whitespace-nowrap shrink-0'}`}>
                   <span className="block text-3xl lg:text-4xl leading-tight font-bold">{t('لعب سريع')}</span>
-                  <span className="block text-base leading-snug font-semibold">{t('أونلاين')}</span>
+                  <span className="block text-base leading-snug font-semibold">{t(resting ? 'اللعب المباشر متوقف شوي ويرجع قريب' : 'أونلاين')}</span>
                 </span>
-                {connected ? <Fan /> : <LoaderCircle className="w-8 h-8 mx-8 animate-spin motion-reduce:animate-none" />}
+                {resting ? null : connected ? <Fan /> : <LoaderCircle className="w-8 h-8 mx-8 animate-spin motion-reduce:animate-none" />}
               </button>
             )}
 

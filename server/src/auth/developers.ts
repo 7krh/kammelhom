@@ -51,7 +51,7 @@ export function developersOnly(sessions: Sessions) {
   });
 
   const pages: RequestHandler = handle(async (req, res, next) => {
-    const isPage = req.method === 'GET' && !/^\/(api|assets)\//i.test(req.path) && req.accepts(['json', 'html']) === 'html';
+    const isPage = req.method === 'GET' && !/^\/(api|server|assets)\//i.test(req.path) && req.accepts(['json', 'html']) === 'html';
     // Discord opens pages with frame_id. No cookies there: the game brings its pass itself
     if (!isPage || req.query.frame_id !== undefined) return next();
     if (mayEnter(req.headers, await sessions.verify(readCookie(req.headers, 'session')))) return next();

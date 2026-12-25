@@ -139,6 +139,15 @@ resource "aws_iam_policy" "boundary" {
     Action   = ["dynamodb:GetItem", "dynamodb:Query", "dynamodb:PutItem", "dynamodb:DeleteItem", "dynamodb:ConditionCheckItem"]
     Resource = "arn:${data.aws_partition.current.partition}:dynamodb:*:${local.account}:table/kammelhom-*"
     }, {
+    Effect   = "Allow"
+    Action   = ["sqs:SendMessage", "sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes"]
+    Resource = "arn:${data.aws_partition.current.partition}:sqs:*:${local.account}:kammelhom-*"
+    }, {
+    # The owner's button that restarts the game servers
+    Effect   = "Allow"
+    Action   = "ecs:UpdateService"
+    Resource = "arn:${data.aws_partition.current.partition}:ecs:*:${local.account}:service/kammelhom-*/*"
+    }, {
     Effect = "Allow"
     Action = [
       "ses:SendEmail",
@@ -169,13 +178,13 @@ data "aws_iam_policy_document" "deploy_roles" {
     resources = ["${local.iam}:role/kammelhom-*"]
   }
   statement {
-    sid       = "GiveThemToTheGameServersOnly"
+    sid       = "GiveThemToTheGameOnly"
     actions   = ["iam:PassRole"]
     resources = ["${local.iam}:role/kammelhom-*"]
     condition {
       test     = "StringEquals"
       variable = "iam:PassedToService"
-      values   = ["ecs-tasks.amazonaws.com"]
+      values   = ["ecs-tasks.amazonaws.com", "lambda.amazonaws.com"]
     }
   }
 }

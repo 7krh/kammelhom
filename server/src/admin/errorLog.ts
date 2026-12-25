@@ -59,16 +59,17 @@ export class ErrorLog {
   }
 }
 
-/** Also shows in the page what goes to the log of the server. */
-export function watchErrors(db: Db): { close(): Promise<void> } {
+/** Also shows in the page what goes to the log of the server. Without `saveEveryMs` only `save` saves. */
+export function watchErrors(db: Db, saveEveryMs: number | null = SAVE_EVERY_MS): { save(): Promise<void>; close(): Promise<void> } {
   const log = new ErrorLog(db);
   const write = console.error;
   console.error = (...args: unknown[]) => {
     write(...args);
     log.add(format(...args));
   };
-  const timer = setInterval(() => void log.save(), SAVE_EVERY_MS).unref();
+  const timer = saveEveryMs === null ? undefined : setInterval(() => void log.save(), saveEveryMs).unref();
   return {
+    save: () => log.save(),
     close: () => {
       clearInterval(timer);
       return log.save();

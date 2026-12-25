@@ -1,13 +1,15 @@
 import { Router } from 'express';
 import { STAFF_FRESH_MS, type AdminMe, type AdminOverview } from '@kammelhom/engine';
 import { fail, handle, sessionOf } from '../auth/http.js';
-import type { LiveSessions } from '../auth/liveSessions.js';
 import { heldRole } from '../auth/staff.js';
 import { config } from '../config.js';
 import type { Reports } from '../reports/reports.js';
-import type { RoomManager } from '../rooms/RoomManager.js';
+import type { LiveNow, LiveSide } from '../live/liveSide.js';
 import type { Accounts } from '../store/accounts.js';
 import type { Db } from '../store/db.js';
+import type { FinishedGames } from '../games/finished.js';
+import type { Leagues } from '../leagues/leagues.js';
+import type { RankedInfo } from '../ranked/info.js';
 import type { Networks } from '../net/networks.js';
 import { actorOf, adminDoor, may } from './gate.js';
 import { gameRoutes } from './games.js';
@@ -17,7 +19,7 @@ import { Penalties } from './penalties.js';
 import { playerRoutes } from './players.js';
 import { reportRoutes } from './reports.js';
 import { seasonRoutes } from './seasons.js';
-import { siteRoutes } from './site.js';
+import { siteRoutes, type Site } from './site.js';
 import { discordRoutes } from './discord.js';
 import { devSiteRoutes } from './devSite.js';
 import { pastGameRoutes } from './pastGames.js';
@@ -27,18 +29,26 @@ import { toolRoutes } from './tools.js';
 interface AdminParts {
   db: Db;
   accounts: Accounts;
-  rooms: RoomManager;
+  ranked: Pick<RankedInfo, 'matches' | 'seasons'>;
+  leagues: Leagues;
+  games: FinishedGames;
+  site: Site;
   reports: Reports;
-  live: LiveSessions;
+  live: LiveSide;
   log: AdminLog;
   networks: Networks;
+  /** People waiting for a match, straight from the game servers' shared memory. Only a game server has it. */
+  waiting?: () => Promise<LiveNow['waiting']>;
+  /** More routes behind the same door, such as `restart`. */
+  extras?: Router[];
 }
 
 /** What the people who run the game see and do. Every route asks for the right it needs, see `staffCan`. */
-export function createAdminRouter({ db, accounts, rooms, reports, live, log, networks }: AdminParts): Router {
+export function createAdminRouter(parts: AdminParts): Router {
   const router = Router();
-  const { matches, seasons } = rooms.ranked;
-  const penalties = new Penalties(db, accounts, matches, log, live, rooms);
+  const { db, accounts, leagues, games, site, reports, live, log, networks, waiting, extras = [] } = parts;
+  const { matches, seasons } = parts.ranked;
+  const penalties = new Penalties(db, accounts, matches, log, live);
   router.use(...adminDoor());
 
   router.get('/me', handle(async (req, res) => {
@@ -59,9 +69,9 @@ export function createAdminRouter({ db, accounts, rooms, reports, live, log, net
 
   router.get('/overview', may('overview'), handle(async (req, res) => {
     const days = Math.min(90, Math.max(1, Number(req.query.days) || 30));
-    const [range, reports] = await Promise.all([accounts.days.range(Math.floor(days)), matches.reports()]);
+    const [range, reports, { people, tables, offline, seenAt }] = await Promise.all([accounts.days.range(Math.floor(days)), matches.reports(), live.now()]);
     res.json({
-      ok: true, ...rooms.counts(), reports: reports.items.length, moreReports: Boolean(reports.next), days: range,
+      ok: true, people, tables, offline, seenAt, reports: reports.items.length, moreReports: Boolean(reports.next), days: range,
     } satisfies AdminOverview & { ok: true });
   }));
 
@@ -72,16 +82,18 @@ export function createAdminRouter({ db, accounts, rooms, reports, live, log, net
   }));
 
   router.use(reportRoutes(db, accounts, matches, penalties, log, live));
-  router.use(playerRoutes(accounts, matches, penalties, log, rooms, networks));
+  router.use(playerRoutes(accounts, matches, penalties, log, live, networks, games, leagues));
   router.use(seasonRoutes(seasons, log));
   router.use(teamRoutes(db, accounts, log));
-  router.use(gameRoutes(accounts, rooms, penalties, log));
-  router.use(pastGameRoutes(accounts, rooms.games, matches, log));
-  router.use(siteRoutes(rooms.site, log));
-  router.use(healthRoutes(rooms, reports));
+  router.use(gameRoutes(db, accounts, live, penalties, log));
+  router.use(pastGameRoutes(accounts, games, matches, log));
+  router.use(siteRoutes(site, log));
+  router.use(healthRoutes(db, live, reports, waiting));
   router.use(discordRoutes(db, log));
   if (config.devSite) router.use(devSiteRoutes(log));
-  if (config.developersOnly) router.use(toolRoutes(rooms, log));
+  if (config.developersOnly) router.use(toolRoutes(live, log));
+
+  for (const extra of extras) router.use(extra);
 
   return router;
 }

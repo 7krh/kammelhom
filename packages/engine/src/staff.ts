@@ -15,15 +15,16 @@ export const STAFF_RANKS: readonly StaffRole[] = ['tester', 'moderator', 'admin'
  * `ranks`: change ranked points and undo ranked matches.
  * `networks`: from which country and network somebody plays, and who else does.
  * `devSite`: turn the dev site on and off, from the real site.
+ * `restart`: start all game servers again.
  */
 export type StaffAction =
-  | 'overview' | 'health' | 'reports' | 'players' | 'games' | 'endGames' | 'seasons' | 'site' | 'log' | 'team' | 'tools' | 'devSite' | 'watch' | 'pastGames' | 'ranks' | 'settings' | 'networks';
+  | 'overview' | 'health' | 'reports' | 'players' | 'games' | 'endGames' | 'seasons' | 'site' | 'log' | 'team' | 'tools' | 'devSite' | 'watch' | 'pastGames' | 'ranks' | 'settings' | 'networks' | 'restart';
 
 const ADMIN: readonly StaffAction[] = [
   'overview', 'health', 'reports', 'players', 'games', 'endGames', 'seasons', 'site', 'log', 'tools', 'watch', 'pastGames',
 ];
 const ALLOWED: Record<StaffRole, readonly StaffAction[]> = {
-  owner: [...ADMIN, 'team', 'devSite', 'ranks', 'settings', 'networks'],
+  owner: [...ADMIN, 'team', 'devSite', 'ranks', 'settings', 'networks', 'restart'],
   admin: ADMIN,
   moderator: ['overview', 'reports', 'games', 'watch'],
   tester: ['overview', 'health', 'tools'],
@@ -64,7 +65,16 @@ export interface AdminMe extends AdminPerson {
 // --- Overview ---
 
 /** GET /admin/overview?days=30. Days are oldest first, and days without anyone are zeros. */
-export interface AdminOverview { people: number; tables: number; reports: number; moreReports: boolean; days: DayNumbers[] }
+export interface AdminOverview {
+  people: number;
+  tables: number;
+  reports: number;
+  moreReports: boolean;
+  days: DayNumbers[];
+  /** No game server gave a sign of life lately. `seenAt`: when one last did. */
+  offline?: boolean;
+  seenAt?: number;
+}
 
 // --- Reports ---
 
@@ -182,6 +192,25 @@ export interface AdminGames { games: LiveGame[]; silent: number }
  */
 export interface WatchedGame { match: ClientMatchView; meta: unknown; game: LiveGame }
 
+// --- Live, straight from a game server ---
+
+/**
+ * POST /admin/live-pass { roomId? }  { pass }  with `games`, or with a roomId `watch`. It opens a connection within a
+ * minute: Socket.IO namespace `/staff`, path /socket.io, `auth: { pass }`. Every new connection asks for a new pass.
+ * Not let in: `connect_error`, its message is a StaffOver code. Nothing is sent from the page to the server.
+ */
+export interface LivePass { pass: string }
+/**
+ * Server to client. Without a roomId: `staff:overview` StaffOverview and `staff:games` AdminGames, whenever they change.
+ * With one: `staff:watched` WatchedGame at every change. `staff:over` StaffOver comes last, then the server hangs up.
+ */
+export interface StaffOverview { people: number; tables: number; waiting: { ranked: number; quick: number } }
+/**
+ * NOT_FOUND: the game is gone. NOT_ALLOWED: a private table for moderators, or the role or sign-in is over.
+ * UNAVAILABLE: ask for a new pass and try again. LIMIT: too many open pages.
+ */
+export interface StaffOver { code: Extract<OnlineError, 'NOT_FOUND' | 'NOT_ALLOWED' | 'UNAVAILABLE' | 'LIMIT'> }
+
 // --- Finished games, kept for 90 days ---
 
 /** Between at least two people. `winner` is null when nobody won. */
@@ -297,7 +326,8 @@ export interface AdminHealth {
   silent: number;
   /** Milliseconds an answer took. Null: it did not answer. */
   databaseMs: number | null;
-  sharedMs: number | null;
+  /** Left out where it cannot be measured, as on Lambda. */
+  sharedMs?: number | null;
   queues: { ranked: number; quick: number };
   /** Problem reports from players that are not on GitHub yet. */
   waitingProblems: number;
@@ -308,6 +338,9 @@ export interface AdminHealth {
  * `canSwitch`: false without a key for GitHub. Then `page` is where to do it by hand.
  */
 export interface DevSite { awake: boolean; changing: boolean; canSwitch: boolean; page: string }
+
+// POST /admin/restart  { ok }  with `restart` and a fresh sign-in: new game servers replace the old ones. LIMIT with
+// `retryAt` within five minutes of the last time. NOT_CONFIGURED where there is nothing to restart
 
 // --- Test tools ---
 
@@ -358,4 +391,4 @@ export interface AdminLogLine {
   /** The finished game it was about. */
   game?: string;
 }
-export type LogAction = AdminAction['action'] | 'nothing' | 'undo' | 'role' | 'season' | 'message' | 'pause' | 'words' | 'say' | 'endGame' | 'tool' | 'devSite' | 'watch' | 'undoMatch' | 'play' | 'plan' | 'discord';
+export type LogAction = AdminAction['action'] | 'nothing' | 'undo' | 'role' | 'season' | 'message' | 'pause' | 'words' | 'say' | 'endGame' | 'tool' | 'devSite' | 'watch' | 'undoMatch' | 'play' | 'plan' | 'discord' | 'restart';

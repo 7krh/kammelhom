@@ -17,7 +17,7 @@ export const wantsDev = (req: Request): boolean => readCookie(req.headers, REQUE
 /** On the real site: gives developers passes for the dev site. See docs/architecture/one-sign-in.md */
 export function createDevRouter(passes: Passes, accounts: Accounts): Router {
   const router = Router();
-  router.use('/dev', limitByAddress());
+  router.use('/dev', limitByAddress('dev'));
 
   router.get('/dev/enter', handle(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');

@@ -47,7 +47,7 @@ export class EmailCodes {
       ttl: inSeconds(Date.now() + CODE_MS),
     };
     await this.db.write({ put: item });
-    await this.mailer.send({ to: email, ...codeMail(code, lang) });
+    await this.mailer.send({ to: email, ...codeMail(code, lang) }, Date.now() + CODE_MS);
     return null;
   }
 

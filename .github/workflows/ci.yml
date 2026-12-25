@@ -203,14 +203,11 @@ jobs:
 
       - name: Update AWS and release
         id: apply
-        working-directory: infra/envs/dev
         env:
           TF_VAR_image: ${{ vars.ECR_REPOSITORY }}@${{ steps.image.outputs.digest }}
         run: |
-          terraform init -input=false -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}" -backend-config="region=${{ vars.AWS_REGION }}"
-          terraform apply -input=false -auto-approve
-          echo "url=$(terraform output -raw url)" >> "$GITHUB_OUTPUT"
-          echo "Dev site: $(terraform output -raw url)" >> "$GITHUB_STEP_SUMMARY"
+          terraform -chdir=infra/envs/dev init -input=false -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}" -backend-config="region=${{ vars.AWS_REGION }}"
+          bash infra/deploy.sh dev
 
   # Runs packages from npm, so it gets no access to AWS. GitHub drops job outputs that hold a secret, so the
   # key comes from a repository secret. Set it once, and again if Terraform ever makes a new key:

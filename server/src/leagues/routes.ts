@@ -1,6 +1,6 @@
 import { Router, type Request, type Response } from 'express';
 import type { OnlineError } from '@kammelhom/engine';
-import { KeyedBuckets } from '../net/rateLimit.js';
+import { createLimit } from '../net/rateLimit.js';
 import type { Answer, Leagues, Player } from './leagues.js';
 
 export interface LeagueUser extends Player {
@@ -20,23 +20,23 @@ const HTTP_STATUS: Partial<Record<OnlineError, number>> = {
 /** Mount under /api. `userOf` gives the signed-in player. */
 export function createLeagueRouter(leagues: Leagues, userOf: (req: Request) => LeagueUser | null | undefined): Router {
   const router = Router();
-  const requests = new KeyedBuckets(60, 2);
+  const requests = createLimit('leagues', 60, 2);
   // 31^8 codes and one try every 20 seconds: guessing leads nowhere
-  const joins = new KeyedBuckets(10, 1 / 20);
+  const joins = createLimit('league-codes', 10, 1 / 20);
 
   const answer =
-    (action: (user: LeagueUser, req: Request) => Promise<Answer>, buckets = requests) =>
+    (action: (user: LeagueUser, req: Request) => Promise<Answer>, take = requests) =>
     async (req: Request, res: Response): Promise<void> => {
       const user = userOf(req);
       if (!user || user.guest) {
         res.status(401).json({ ok: false, code: 'SIGN_IN_REQUIRED' });
         return;
       }
-      if (!buckets.take(user.id)) {
-        res.status(429).json({ ok: false, code: 'LIMIT' });
-        return;
-      }
       try {
+        if (!(await take(user.id))) {
+          res.status(429).json({ ok: false, code: 'LIMIT' });
+          return;
+        }
         const result = await action(user, req);
         res.status(result.ok ? 200 : (HTTP_STATUS[result.code] ?? 400)).json(result);
       } catch (err) {

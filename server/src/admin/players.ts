@@ -3,7 +3,9 @@ import { MANY_PLAYERS, staffCan, type AdminNetworks, type OddPairs, type AdminPl
 import { fail, handle } from '../auth/http.js';
 import { heldRole, isAbove } from '../auth/staff.js';
 import { cleanText } from '../net/parse.js';
-import type { RoomManager } from '../rooms/RoomManager.js';
+import type { LiveSide } from '../live/liveSide.js';
+import type { FinishedGames } from '../games/finished.js';
+import type { Leagues } from '../leagues/leagues.js';
 import type { Matches } from '../ranked/matches.js';
 import type { Networks } from '../net/networks.js';
 import type { Accounts, Profile } from '../store/accounts.js';
@@ -35,10 +37,11 @@ const LAST_GAMES = 150;
 const FRIENDS = 8;
 
 export function playerRoutes(
-  accounts: Accounts, matches: Matches, penalties: Penalties, log: AdminLog, rooms: RoomManager, networks: Networks
+  accounts: Accounts, matches: Matches, penalties: Penalties, log: AdminLog, live: LiveSide, networks: Networks,
+  games: FinishedGames, leagues: Leagues
 ): Router {
   const router = Router();
-  const directory = new Directory(accounts, rooms);
+  const directory = new Directory(accounts, live);
   router.use('/players', may('players'));
   const person = async (id: string) => personOf(id, await accounts.get(id));
 
@@ -68,11 +71,11 @@ export function playerRoutes(
     const id = String(req.params.id);
     const now = Date.now();
     const season = await matches.seasons.current(now);
-    const [rated, { leagues }] = await Promise.all([season && matches.rating(id, season.id), rooms.leagues.list(id)]);
+    const [rated, { leagues: joined }] = await Promise.all([season && matches.rating(id, season.id), leagues.list(id)]);
     const met = new Map<string, { together: number; against: number }>();
     let after: string | undefined;
     for (let read = 0; read < LAST_GAMES; ) {
-      const page = await rooms.games.find({ player: id, after });
+      const page = await games.find({ player: id, after });
       for (const { people } of page.items) {
         const seat = people.find((p) => p.id === id)?.seat ?? 0;
         for (const p of people.filter((o) => o.id !== id)) {
@@ -97,7 +100,7 @@ export function playerRoutes(
           }
         : null,
       // Without the code, which lets anybody in
-      leagues: leagues.map(({ name, mine, members, status }) => ({ name, mine, members, status })),
+      leagues: joined.map(({ name, mine, members, status }) => ({ name, mine, members, status })),
       friends: await Promise.all(most.map(async ([other, times]) => ({ person: personOf(other, await accounts.get(other)), ...times }))),
     };
     res.json({ ok: true, ...more });

@@ -69,5 +69,7 @@ export type Job =
   | { kind: 'mail'; mail: { to: string; subject: string; text: string; html?: string }; until?: number }
   /** Send waiting problem reports to GitHub. */
   | { kind: 'reports' }
+  /** Say on GitHub how often a known crash was reported. */
+  | { kind: 'crashCount'; issue: number; count: number }
   /** From a timer: delete accounts whose time is up, and send waiting reports. */
   | { kind: 'chores' };

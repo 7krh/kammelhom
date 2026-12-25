@@ -235,4 +235,18 @@ addEnglish({
   'كلمات ممنوعة': 'Bad words',
   'مشاكل واقتراحات اللاعبين': 'Problems and ideas from players',
   'منشور في ديسكورد': 'Discord post',
+
+  // --- The game server is down, or starts again ---
+  'سيرفر اللعب متوقف الحين، والباقي يشتغل عادي.': 'The game server is offline. Everything else works.',
+  'آخر مرة كان شغّال: قبل {0}': 'Last seen running {0} ago',
+  'يحتاج سيرفر اللعب، وهو متوقف الحين.': 'This needs the game server, which is offline.',
+  'سيرفر اللعب متوقف': 'The game server is offline',
+  'سيرفر اللعب': 'Game server',
+  'إذا علّق السيرفر أو توقف، شغّله من جديد من هنا.': 'If the server hangs or stops, start it again here.',
+  'أعد تشغيل السيرفر': 'Restart game server',
+  'تعيد تشغيل سيرفر اللعب؟': 'Restart the game server?',
+  'أعد التشغيل': 'Restart',
+  'اللي يلعبون الحين ممكن ينقطعون شوي. الحسابات والرتب ما تتأثر.': 'People playing now may lose their connection for a bit. Accounts and ranks are not affected.',
+  'إعادة تشغيل السيرفر': 'Server restarts',
+  '{0} أعاد تشغيل سيرفر اللعب': '{0} restarted the game server',
 });

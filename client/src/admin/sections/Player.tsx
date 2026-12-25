@@ -7,6 +7,7 @@ import { METHOD_NAMES } from '../../components/account/SignIn';
 import {
   Avatar, Button, Card, ConfirmBox, DAY, Failed, KIND_NAMES, ROLE_NAMES, Field, Loading, More, Page, Problem, QUIET, RoleMark, showDone, useAction, useStaff,
 } from '../ui';
+import { NeedsServer, useLive } from '../live';
 import { href } from '../route';
 import { PlayerMore } from './PlayerMore';
 import { PlayerNetworks } from './Signs';
@@ -38,6 +39,7 @@ type Act = (what: AdminAction) => ReturnType<typeof api>;
 
 const Actions: React.FC<{ player: AdminPlayer; onChanged: () => void }> = ({ player, onChanged }) => {
   const { busy, error, run } = useAction();
+  const { offline } = useLive();
   const [forever, setForever] = useState<Timed | null>(null);
   const [asking, setAsking] = useState<'rename' | 'signOut' | 'kick' | 'hidePicture' | null>(null);
   const [name, setName] = useState(player.name);
@@ -77,7 +79,8 @@ const Actions: React.FC<{ player: AdminPlayer; onChanged: () => void }> = ({ pla
     <>
       {player.playing && (
         <Card title={t('يلعب الحين: {0}', t(KIND_NAMES[player.playing]))}>
-          <Button onClick={() => setAsking('kick')}>{t('طلّعه من الجلسة')}</Button>
+          <Button disabled={offline} onClick={() => setAsking('kick')}>{t('طلّعه من الجلسة')}</Button>
+          <NeedsServer />
         </Card>
       )}
       <Card title={t('رسالة أو إنذار')}>
@@ -198,11 +201,13 @@ const Actions: React.FC<{ player: AdminPlayer; onChanged: () => void }> = ({ pla
         <ConfirmBox
           title={t('تطليع {0} من الجلسة؟', nameIn(player.name))}
           verb={t('طلّعه')}
+          disabled={offline}
           request={() => send({ action: 'kick' })}
           onDone={done(t('طلع {0} من الجلسة', nameIn(player.name)))}
           onClose={close}
         >
           <p>{t('كأنه انسحب: كمبيوتر يلعب مكانه، والتنافسي ينحسب عليه خسارة. ما يقدر يرجع لنفس الجلسة.')}</p>
+          <NeedsServer />
         </ConfirmBox>
       )}
       {asking === 'hidePicture' && (

@@ -40,6 +40,8 @@ COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/packages/engine/dist ./packages/engine/dist
 COPY --from=builder /app/server/dist ./server/dist
 COPY --from=builder /app/client/dist ./client/dist
+# Not used here: infra/deploy.sh takes them and the pages out of the image
+COPY --from=builder /app/server/dist-lambda ./server/dist-lambda
 
 # The same release as in the client, for the admin page
 ARG VITE_APP_VERSION="dev"

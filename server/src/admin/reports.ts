@@ -14,7 +14,7 @@ import { CLOSED, REPORTS, type Matches } from '../ranked/matches.js';
 import type { Changed, DecisionItem, ReportItem } from '../ranked/reported.js';
 import { profileKey, seen, type Accounts, type Profile } from '../store/accounts.js';
 import type { Db, Key, Write } from '../store/db.js';
-import type { LiveSessions } from '../auth/liveSessions.js';
+import type { LiveSide } from '../live/liveSide.js';
 import { actorOf, isFresh, may, type Actor } from './gate.js';
 import { personOf, type AdminLog } from './log.js';
 import { parseAction, warningsOf, type Failed, type Penalties } from './penalties.js';
@@ -40,7 +40,7 @@ const changedPart = (p: Profile, other: Profile): Partial<Changed> =>
   Object.fromEntries(CHANGES.filter((k) => p[k] !== other[k]).map((k) => [k, p[k] ?? null]));
 
 export function reportRoutes(
-  db: Db, accounts: Accounts, matches: Matches, penalties: Penalties, log: AdminLog, live: LiveSessions
+  db: Db, accounts: Accounts, matches: Matches, penalties: Penalties, log: AdminLog, live: LiveSide
 ): Router {
   const router = Router();
   router.use('/reports', may('reports'));

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { apiUrl } from '../online/api';
+import { openApiPage } from '../discord/sdk';
 
 export const SECTIONS = [
   'overview', 'reports', 'players', 'games', 'seasons', 'site', 'health', 'team', 'history', 'tools',
@@ -37,7 +37,7 @@ export type SignInWay = 'discord' | 'google' | 'door';
 /** Leaves for the staff sign-in, and remembers the page to come back to. */
 export function startSignIn(way: SignInWay): void {
   sessionStorage.setItem(BACK_KEY, window.location.hash);
-  window.location.assign(apiUrl(way === 'door' ? '/door/start?to=admin' : `/auth/${way}/start?staff=1`));
+  void openApiPage(way === 'door' ? '/door/start?to=admin' : `/auth/${way}/start?staff=1`);
 }
 
 /** Before the first render: back to the page from before the sign-in. True when that sign-in failed. */

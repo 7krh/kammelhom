@@ -2,6 +2,9 @@ import { randomUUID } from 'node:crypto';
 import type { ProblemReport, SentProblem } from '@kammelhom/engine';
 import { config } from '../config.js';
 import { sha256 } from '../auth/crypto.js';
+import type { Job } from '../live/liveSide.js';
+import { inBackground } from '../net/background.js';
+import type { Send } from '../net/sqs.js';
 import { inSeconds, update, type Db, type Item, type Key } from '../store/db.js';
 import { overLimit } from '../store/limits.js';
 import type { GitHub } from './github.js';
@@ -97,7 +100,8 @@ export function issueFor({ report, fingerprint }: Pick<ReportItem, 'report' | 'f
 
 /** Takes problem reports, and turns them into GitHub issues as soon as GitHub can be reached. */
 export class Reports {
-  constructor(private db: Db, private github: GitHub | null) {}
+  /** With `jobs` the worker sends them, and this only tells it that something waits. */
+  constructor(private db: Db, private github: GitHub | null, private jobs: Send<Job> | null = null) {}
 
   async add(report: ProblemReport): Promise<void> {
     const { error } = report.details;
@@ -110,7 +114,8 @@ export class Reports {
       ...{ id, report, fingerprint, tries: 0, at: now },
     };
     await this.db.write({ put: item, expect: 'new' });
-    this.send(item).catch((err: Error) => console.error('[reports]', err.message));
+    // The list of what waits can be a moment behind
+    inBackground(this.jobs ? this.jobs({ kind: 'reports' }, 5) : this.send(item), 'reports');
   }
 
   /** Counts a crash. Only the first report of it is kept. */
@@ -118,12 +123,15 @@ export class Reports {
     const key = crashKey(fingerprint);
     const ttl = inSeconds(Date.now() + CRASH_KEPT_MS);
     const crash = (await update<CrashItem>(this.db, key, (c) => ({ ...(c ?? key), ttl, issue: c?.issue, count: (c?.count ?? 0) + 1 })))!;
-    if (this.github && crash.issue && WORTH_A_COMMENT.includes(crash.count)) {
-      this.github
-        .comment(crash.issue, `Reported ${crash.count} times.`)
-        .catch((err: Error) => console.error('[reports]', err.message));
+    if (crash.issue && WORTH_A_COMMENT.includes(crash.count)) {
+      const { issue, count } = crash;
+      inBackground(this.jobs ? this.jobs({ kind: 'crashCount', issue, count }) : this.sayCount(issue, count), 'reports');
     }
     return crash.count > 1;
+  }
+
+  async sayCount(issue: number, count: number): Promise<void> {
+    await this.github?.comment(issue, `Reported ${count} times.`);
   }
 
   /** How many are not on GitHub yet. */

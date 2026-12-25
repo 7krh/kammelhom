@@ -1,4 +1,4 @@
-import type { OnlineError, Seat } from '@kammelhom/engine';
+import type { OnlineError, Seat, WatchedGame } from '@kammelhom/engine';
 import type { SessionUser } from '../auth/sessions.js';
 import type { Ack } from '../net/listen.js';
 import type { Bus } from '../net/bus.js';
@@ -25,6 +25,8 @@ type Message = { from: string } & (
   // From the admin page. Players never hear of these
   | { type: 'site' }
   | { type: 'ask'; call: number; question: StaffQuestion }
+  /** To a server that follows the table. Null: it is gone. */
+  | { type: 'watched'; roomId: string; seen: WatchedGame | null }
   | { type: 'user'; userId: string; event: string; data: unknown }
   // To the server that runs the table
   | { type: 'event'; socketId: string; user: SessionUser; event: string; payload: unknown; call?: number }
@@ -49,6 +51,7 @@ export interface ClusterHost {
   siteChangedElsewhere(): void;
   /** Never null: that means no answer. */
   answerStaff(question: StaffQuestion): unknown;
+  showWatched(roomId: string, seen: WatchedGame | null): void;
   /** The server that ran this player's table is gone: find the table again. */
   findAgain(socket: Connection, req: JoinRequest): void;
 }
@@ -181,6 +184,11 @@ export class Cluster {
     );
     const answers = all.filter((a) => a !== null && a !== undefined) as T[];
     return { answers, silent: all.length - answers.length };
+  }
+
+  sendWatched(server: string, roomId: string, seen: WatchedGame | null): void {
+    if (server === this.id) this.host.showWatched(roomId, seen);
+    else this.send(server, { type: 'watched', roomId, seen });
   }
 
   /** Reaches a player wherever they are connected, at a table or not. */
@@ -316,6 +324,8 @@ export class Cluster {
         return this.host.siteChangedElsewhere();
       case 'ask':
         return this.send(from, { type: 'answer', call: message.call, result: this.host.answerStaff(message.question) });
+      case 'watched':
+        return this.host.showWatched(message.roomId, message.seen);
       case 'user':
         return this.tellHere(message.userId, message.event, message.data);
       case 'seated':

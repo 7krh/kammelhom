@@ -20,7 +20,7 @@
     "typecheck": "npm --workspace=packages/engine run build && npm --workspace=client exec tsc -- --noEmit && npm --workspace=server exec tsc -- --noEmit",
     "test": "npm --workspace=packages/engine run test && npm --workspace=client run test && npm --workspace=server run test",
     "test:kill": "node e2e/kill-server.mjs",
-    "build": "npm --workspace=packages/engine run build && npm --workspace=client run build && npm --workspace=server run build",
+    "build": "npm --workspace=packages/engine run build && npm --workspace=client run build && npm --workspace=server run build && npm --workspace=server run build:lambda",
     "ci": "npm run check:assets && npm run typecheck && npm test && npm run build",
     "start": "npm --workspace=server run start"
   },

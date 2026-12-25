@@ -25,6 +25,8 @@ export class LiveSessions {
   private timer = setInterval(() => void this.checkAll(), CHECK_MS).unref();
   /** The bus for everyone else: messages about accounts stop here. */
   readonly bus: Bus;
+  /** For connections that are not players, such as the admin page. */
+  onCheck: (userId: string) => void = () => {};
 
   constructor(private io: Server, private fullBus: Bus, private accounts: Accounts) {
     this.bus = {
@@ -46,6 +48,7 @@ export class LiveSessions {
   }
 
   private async check(userId: string, ended?: number, kept?: Kept): Promise<void> {
+    this.onCheck(userId);
     const sockets = [...this.io.sockets.sockets.values()].filter((s) => userOf(s).id === userId);
     if (sockets.length === 0) return;
     try {

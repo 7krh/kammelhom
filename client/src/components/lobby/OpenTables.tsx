@@ -1,5 +1,6 @@
 import React from 'react';
 import { Clock, Eye, Lock, Plus } from 'lucide-react';
+import { useLiveResting } from '../../net/resting';
 import type { PublicRoomSummary } from '../../net/useGameSocket';
 import { t } from '../../i18n';
 import { Avatar, Places, useGlide } from './LobbyParts';
@@ -74,6 +75,7 @@ interface OpenTablesProps {
 /** Tables anyone can join come first, then the ones to watch. The server keeps the list fresh. */
 export const OpenTables: React.FC<OpenTablesProps> = ({ rooms, connected, onJoin, onOpen }) => {
   const list = useGlide<HTMLUListElement>();
+  const resting = useLiveResting();
   const free = rooms.filter(canSit).length;
   const sorted = [...rooms].sort((a, b) => Number(canSit(b)) - Number(canSit(a)));
   return (
@@ -86,7 +88,7 @@ export const OpenTables: React.FC<OpenTablesProps> = ({ rooms, connected, onJoin
         {rooms.length === 0 ? (
           <div className="flex-1 flex sm:flex-col items-center sm:justify-center gap-3 p-3 pb-3.5 sm:p-4 sm:pb-5 sm:text-center text-sm lg:text-base font-semibold leading-snug text-[#d9c7a4]">
             <Places accepted={0} className="h-13 sm:h-20 lg:h-32" />
-            <span className="max-sm:flex-1">{connected ? t('ما فيه جلسات مفتوحة الحين') : t('جاري الاتصال...')}</span>
+            <span className="max-sm:flex-1">{connected ? t('ما فيه جلسات مفتوحة الحين') : t(resting ? 'اللعب المباشر متوقف شوي ويرجع قريب' : 'جاري الاتصال...')}</span>
             {connected && (
               <button
                 type="button"

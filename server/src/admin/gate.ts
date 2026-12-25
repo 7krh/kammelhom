@@ -12,7 +12,7 @@ export interface Actor {
 /** Goes in front of everything under /admin. */
 export function adminDoor(): RequestHandler[] {
   return [
-    limitByAddress(),
+    limitByAddress('admin'),
     (req, res, next) => {
       res.setHeader('Cache-Control', 'no-store');
       // Only the page itself, with its cookie: a session of the Activity runs in a page of Discord

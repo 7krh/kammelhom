@@ -6,30 +6,28 @@ import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
 import { adminPage, guardPage } from './admin/page.js';
 import { AdminLog } from './admin/log.js';
-import { createAdminRouter } from './admin/routes.js';
-import { developersOnly, hasDevSite } from './auth/developers.js';
-import { checkOrigin, findSession, isAllowedOrigin, playerOf, readCookie } from './auth/http.js';
+import { restartRoutes } from './admin/restart.js';
+import { createApi, createApp } from './api.js';
+import { developersOnly } from './auth/developers.js';
+import { isAllowedOrigin, readCookie } from './auth/http.js';
 import { LiveSessions } from './auth/liveSessions.js';
-import { Passes } from './auth/passes.js';
 import { Sessions } from './auth/sessions.js';
 import { config } from './config.js';
 import { Leagues } from './leagues/leagues.js';
-import { createLeagueRouter } from './leagues/routes.js';
+import { liveHere, waitingNow } from './live/here.js';
+import { startBeat } from './live/beat.js';
+import type { Job } from './live/liveSide.js';
+import { sqsQueue, startOrders } from './live/orders.js';
+import { livePassRoutes } from './live/staffPass.js';
+import { StaffLive } from './live/staffSocket.js';
 import { createMailer, type Mailer } from './mail/mailer.js';
 import { addressOf } from './net/address.js';
 import { Networks } from './net/networks.js';
-import { createGamesRouter } from './games/routes.js';
 import { MemoryBus } from './net/bus.js';
+import { sendTo } from './net/sqs.js';
 import { createGitHub } from './reports/github.js';
 import { Reports } from './reports/reports.js';
-import { createRankedRouter } from './ranked/routes.js';
 import { RoomManager } from './rooms/RoomManager.js';
-import { availableMethods, createAuthRouter } from './routes/auth.js';
-import { createDevRouter } from './routes/dev.js';
-import { createDoorRouter } from './routes/door.js';
-import { createMeRouter } from './routes/me.js';
-import { createReportRouter } from './routes/report.js';
-import { createSessionRouter } from './routes/session.js';
 import { Accounts } from './store/accounts.js';
 import type { Db } from './store/db.js';
 import { MemoryDb } from './store/memoryDb.js';
@@ -59,16 +57,8 @@ export function createKammelhomServer(options?: {
   db?: Db;
   mailer?: Mailer | null;
 }): KammelhomServerInstance {
-  const app = express();
-  app.disable('x-powered-by');
+  const app = createApp();
   app.set('trust proxy', config.trustProxy);
-  app.use((_req, res, next) => {
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-    next();
-  });
-  app.use('/api/admin/site', express.json({ limit: '40kb' })); // its list of words can be long
-  app.use(express.json({ limit: '10kb' }));
 
   const httpServer = http.createServer(app);
   const io = new Server(httpServer, {
@@ -98,30 +88,37 @@ export function createKammelhomServer(options?: {
     bus: new MemoryBus().connect(),
   };
   const live = new LiveSessions(io, shared.bus, accounts);
-  const mailer = options?.mailer ?? createMailer();
-  const reports = new Reports(db, createGitHub());
+  /** With a worker, the mail, the reports and the chores are its work. */
+  const jobs = config.jobsQueueUrl ? sendTo<Job>(config.jobsQueueUrl) : null;
+  const mailer = options?.mailer ?? createMailer(jobs);
+  const reports = new Reports(db, createGitHub(), jobs);
 
   const door = config.developersOnly ? developersOnly(sessions) : null;
 
+  const roomManager = new RoomManager(io, db, accounts, leagues, { ...shared, bus: live.bus });
+  const networks = new Networks(db);
+  const log = new AdminLog(db, accounts);
+  const liveSide = liveHere(roomManager, live);
+
+  const staffLive = new StaffLive({ io, db, accounts, rooms: roomManager, log, door });
+  live.onCheck = (userId) => void staffLive.check(userId);
+  /** They stop before the tables are handed over. */
+  const liveExtras: { close(): void | Promise<void> }[] = [staffLive, startBeat(db, roomManager)];
+  if (config.ordersQueueUrl) liveExtras.push(startOrders({ queue: sqsQueue(config.ordersQueueUrl), db, rooms: roomManager, live }));
+
   // API routes (also reachable via Discord's /.proxy/api/*)
-  const api = express.Router();
-  if (door) {
-    app.use(door.pages);
-    api.use(door.api);
-  }
-  api.use(checkOrigin, createSessionRouter(accounts, sessions), findSession(sessions));
-  if (door) api.use(createDoorRouter(accounts, sessions));
-  if (hasDevSite) api.use(createDevRouter(new Passes(db, accounts), accounts));
-  api.use(createAuthRouter({ db, accounts, sessions, live, mailer }));
-  api.use(createMeRouter(accounts, leagues, live, availableMethods(mailer)));
-  api.use(createReportRouter(db, reports));
-  api.use(
-    createLeagueRouter(leagues, (req) => {
-      const player = playerOf(req);
-      return player && { ...player, name: player.name ?? '', guest: player.kind === 'guest' };
-    })
-  );
-  app.use('/api', api);
+  const api = createApi({
+    ...{ db, accounts, sessions, leagues, mailer, reports, log, networks, door },
+    adminExtras: [livePassRoutes(), restartRoutes(db, log, null)],
+    live: liveSide,
+    ranked: roomManager.ranked,
+    games: roomManager.games,
+    site: roomManager.site,
+    waiting: () => waitingNow(roomManager),
+  });
+  if (door) app.use(door.pages);
+  // The second door, for when the website's own API is away: the same routes and the same checks
+  app.use(['/api', '/server/api'], api);
 
   // Serve the built client
   const clientDistPath =
@@ -154,7 +151,7 @@ export function createKammelhomServer(options?: {
     );
 
     app.get('*', (req, res, next) => {
-      if (/^\/(api|socket\.io|assets)(\/|$)/.test(req.path)) {
+      if (/^\/(api|server|socket\.io|assets)(\/|$)/.test(req.path)) {
         next();
         return;
       }
@@ -177,19 +174,12 @@ export function createKammelhomServer(options?: {
     }
   });
 
-  const roomManager = new RoomManager(io, db, accounts, leagues, { ...shared, bus: live.bus });
-  const networks = new Networks(db);
   io.on('connection', (socket) => {
     networks.note(socket.data.user.id, socket.request);
     roomManager.attachSocket(socket);
   });
 
-  api.use(createRankedRouter(roomManager.ranked, accounts));
-  api.use(createGamesRouter(roomManager.games, accounts));
-  const log = new AdminLog(db, accounts);
-  api.use('/admin', createAdminRouter({ db, accounts, rooms: roomManager, reports, live, log, networks }));
-
-  const chores = setInterval(() => {
+  const chores = jobs ? undefined : setInterval(() => {
     Promise.all([accounts.removeDue(), reports.sendWaiting()]).catch((err: Error) => {
       console.error('[chores]', err.message);
     });
@@ -198,6 +188,7 @@ export function createKammelhomServer(options?: {
   const close = async () => {
     clearInterval(chores);
     live.close();
+    for (const extra of liveExtras) await extra.close();
     await roomManager.handOver();
     await new Promise<void>((resolve) => {
       io.close(() => {

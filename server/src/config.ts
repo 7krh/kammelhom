@@ -94,9 +94,16 @@ export const config = {
   ownerLogins: idsIn('OWNER_LOGINS'),
   /** A channel only the owner sees: new roles, and staff who punish too much. */
   discordStaffChannel: setting('DISCORD_STAFF_CHANNEL'),
+  /** SQS queues. Orders go from the website to the game servers, jobs to the worker. Without one the server does it itself. */
+  ordersQueueUrl: setting('ORDERS_QUEUE_URL'),
+  jobsQueueUrl: setting('JOBS_QUEUE_URL'),
+  /** CloudFront shows it to the Lambdas, so nobody can go around it. */
+  edgeSecret: setting('EDGE_SECRET'),
   /** For the dev site: only people with a pass from the real site get in. */
   developersOnly: process.env.DEVELOPERS_ONLY === 'true',
   realSite: siteIn('REAL_SITE_URL'),
   /** For the real site: owner, admins and testers get passes for the dev site. */
   devSite: siteIn('DEV_SITE_URL'),
+  /** `cluster/service`: what the owner's restart button starts again. Only on the admin Lambda. */
+  restartService: setting('RESTART_SERVICE'),
 };

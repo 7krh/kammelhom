@@ -38,7 +38,7 @@ async function personOf(code: string, verifier: string): Promise<DevPerson | nul
 /** On the dev site: lets in who brings a pass from the real site. See docs/architecture/one-sign-in.md */
 export function createDoorRouter(accounts: Accounts, sessions: Sessions): Router {
   const router = Router();
-  router.use('/door', limitByAddress());
+  router.use('/door', limitByAddress('door'));
 
   async function startSession({ discordId, googleId, name, avatarUrl, role, staffAt }: DevPerson): Promise<string> {
     const identity = discordId ? { method: 'discord' as const, subject: discordId } : { method: 'google' as const, subject: googleId! };
