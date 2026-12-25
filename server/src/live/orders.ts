@@ -17,7 +17,7 @@ export function sqsQueue(url: string): OrderQueue {
   return {
     async receive(stop) {
       const command = new ReceiveMessageCommand({ QueueUrl: url, MaxNumberOfMessages: 10, WaitTimeSeconds: 20 });
-      const { Messages = [] } = await client.send(command, { abortSignal: stop });
+      const { Messages = [] } = await client.send(command, { abortSignal: AbortSignal.any([stop, AbortSignal.timeout(30_000)]) });
       return Messages.map((m) => ({ body: m.Body ?? '', receipt: m.ReceiptHandle! }));
     },
     async remove(receipt) {

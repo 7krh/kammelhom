@@ -28,6 +28,7 @@ export class SharedLimit {
       if (i > 0) await new Promise((ok) => setTimeout(ok, Math.random() * 10 * i));
       this.seen.set(mark, (await this.db.get(key))?.v ?? 0);
     }
-    return false; // so many at once are too many
+    // Every lost turn was a request that did count, so the few that end here change little
+    return (this.seen.get(mark) ?? 0) < this.max;
   }
 }

@@ -19,8 +19,8 @@ export const useLiveResting = (): boolean =>
     isLiveResting
   );
 
-/** So long without a connection is more than a hiccup. */
-const RESTING_AFTER_MS = 6000;
+/** So long without a connection is more than a hiccup, or than the 5 seconds we wait after a server hung up. */
+const RESTING_AFTER_MS = 12_000;
 
 /** Call `lost` when there is no connection and `back` when there is one again. */
 export function watchLive() {

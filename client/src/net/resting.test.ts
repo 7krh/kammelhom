@@ -14,10 +14,10 @@ afterEach(() => {
 it('rests after a while without a connection, and is back at once', () => {
   const live = watchLive();
   live.lost();
-  vi.advanceTimersByTime(4000);
+  vi.advanceTimersByTime(9000);
   live.lost(); // every failed try says so again
   expect(isLiveResting()).toBe(false);
-  vi.advanceTimersByTime(2000);
+  vi.advanceTimersByTime(3000);
   expect(isLiveResting()).toBe(true);
   live.back();
   expect(isLiveResting()).toBe(false);
@@ -38,7 +38,7 @@ it('says nothing about a short break, or while this device has no internet', () 
   vi.advanceTimersByTime(30_000);
   expect(isLiveResting()).toBe(false);
   vi.stubGlobal('navigator', { onLine: true });
-  vi.advanceTimersByTime(6000);
+  vi.advanceTimersByTime(12_000);
   expect(isLiveResting()).toBe(true);
   live.back();
 });

@@ -85,7 +85,7 @@ resource "aws_cloudwatch_metric_alarm" "full" {
   dimensions          = { FunctionName = aws_lambda_function.this[each.key].function_name }
   statistic           = "Sum"
   comparison_operator = "GreaterThanThreshold"
-  threshold           = 0
+  threshold           = 20 # a few now and then are normal: the game tries again
   period              = 300
   evaluation_periods  = 1
   treat_missing_data  = "notBreaching"

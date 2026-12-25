@@ -63,7 +63,7 @@ module "game" {
   mail_from       = var.mail_from
   servers         = { min = 1, max = 4, cpu_percent = 60 }
   log_days        = 30
-  api_limits      = { players = { per_second = 60, burst = 60 }, admin = { per_second = 15, burst = 20 } }
+  api_limits      = { players = { per_second = 25, burst = 50 }, admin = { per_second = 15, burst = 20 } }
   settings        = merge({ DISCORD_ONLY = "false" }, var.settings, { OWNER_LOGINS = var.owner_logins })
 }
 
