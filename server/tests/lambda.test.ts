@@ -269,7 +269,8 @@ it('runs as the one packed file, and refuses to start without its secrets', () =
   const cwd = new URL('..', import.meta.url);
   expect(spawnSync(process.execPath, ['build-lambda.mjs'], { cwd }).status).toBe(0);
   const code = `
-    const { handler } = await import('./dist-lambda/players/index.mjs');
+    // Node would print the whole packed line of code with the error, more than fits here
+    const { handler } = await import('./dist-lambda/players/index.mjs').catch((err) => (console.error(err.message), process.exit(1)));
     const event = ${JSON.stringify(eventOf('GET', '/api/config'))};
     const good = await handler(event);
     event.headers['x-edge-secret'] = 'wrong';
