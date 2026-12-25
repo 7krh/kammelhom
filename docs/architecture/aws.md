@@ -83,7 +83,7 @@ access. The game server of the dev site goes to sleep when nobody uses it.
 ## Not more than the credits
 
 `credit_stop.py` (in `infra/bootstrap`) turns a site off when far more is downloaded than players could need, and says so by mail.
-The next release turns it on again. The limits are in `flood_limits`.
+A release turns it on again; wait an hour first, or it stops again. The limits are in `flood_limits`.
 
 ## Mail
 

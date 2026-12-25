@@ -10,7 +10,9 @@ import { isFineName, withoutBadWords } from '../src/net/words.js';
 import { Accounts, profileKey, type Profile } from '../src/store/accounts.js';
 import { update } from '../src/store/db.js';
 import { MemoryDb } from '../src/store/memoryDb.js';
-import { ask, createClient } from './helpers.js';
+import { clientPages, ask, createClient } from './helpers.js';
+
+const clientDistPath = clientPages();
 
 const DAY = 86_400_000;
 let db: MemoryDb;
@@ -56,7 +58,7 @@ beforeEach(async () => {
   accounts = new Accounts(db, new Leagues(db));
   sessions = new Sessions(db, accounts);
   config.ownerLogins.add('discord:discord-Boss');
-  server = createKammelhomServer({ db });
+  server = createKammelhomServer({ db, clientDistPath });
   await new Promise<void>((r) => server.httpServer.listen(0, '127.0.0.1', () => r()));
   url = `http://127.0.0.1:${(server.httpServer.address() as AddressInfo).port}`;
   owner = await person('Boss');
@@ -85,7 +87,7 @@ describe('the dev site switch', () => {
       sent.push(JSON.parse(String(init.body)));
       return new Response(null, { status: 204 });
     });
-    const again = createKammelhomServer({ db });
+    const again = createKammelhomServer({ db, clientDistPath });
     try {
       await new Promise<void>((r) => again.httpServer.listen(0, '127.0.0.1', () => r()));
       url = `http://127.0.0.1:${(again.httpServer.address() as AddressInfo).port}`;

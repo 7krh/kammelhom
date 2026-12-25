@@ -4,6 +4,9 @@ import type { Me, SignInMethod, SiteConfig } from '@kammelhom/engine';
 import { io, type Socket } from 'socket.io-client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryDb } from '../src/store/memoryDb.js';
+import { clientPages } from './helpers.js';
+
+const clientDistPath = clientPages();
 
 // The real site and the dev site, each with its own settings and data. See docs/architecture/one-sign-in.md
 const REAL = 'http://real.test';
@@ -41,7 +44,7 @@ async function startSite(env: Partial<typeof COMMON> & { PUBLIC_URL: string }) {
   const db = new MemoryDb();
   const accounts = new Accounts(db, new Leagues(db));
   const sessions = new Sessions(db, accounts);
-  const server = createKammelhomServer({ db });
+  const server = createKammelhomServer({ db, clientDistPath });
   await new Promise<void>((done) => server.httpServer.listen(0, '127.0.0.1', done));
   cleanups.push(() => server.close());
   const url = `http://127.0.0.1:${(server.httpServer.address() as AddressInfo).port}`;

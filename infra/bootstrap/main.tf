@@ -311,7 +311,7 @@ resource "aws_budgets_budget" "month" {
 # --- Turn a site off before a flood of downloads eats the credits ---
 
 variable "distributions" {
-  description = "The CloudFront ids of the sites, once they exist. Empty: nothing watches them. A release turns a stopped site on again"
+  description = "The CloudFront ids of the sites, once they exist. Empty: nothing watches them. A release turns a stopped site on again, an hour later"
   type        = object({ prod = string, dev = string })
   default     = { prod = "E8HLO7WGF9FP7", dev = "E2AOHH9XNT45OY" }
 }
@@ -320,8 +320,7 @@ locals {
   flood_topic = "arn:${data.aws_partition.current.partition}:sns:${var.region}:${local.account}:kammelhom-prod-alerts"
   flood_sites = [for id in values(var.distributions) : id if id != ""]
   # In 5 minutes, three times within an hour. Many hundreds of new players at once stay below it
-  flood_limits = { bytes = ["BytesDownloaded", 2500000000], requests = ["Requests", 300000] }
-  flood_alarms = { for pair in setproduct(local.flood_sites, keys(local.flood_limits)) : "${pair[0]}-${pair[1]}" => pair }
+  flood_limits = { BytesDownloaded = 2500000000, Requests = 300000 }
 }
 
 resource "aws_iam_role" "credit_stop" {
@@ -344,21 +343,24 @@ resource "aws_iam_role_policy" "credit_stop" {
     Resource = local.flood_topic
     }, {
     Effect   = "Allow"
+    Action   = "cloudwatch:GetMetricStatistics"
+    Resource = "*"
+    }, {
+    Effect   = "Allow"
     Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
     Resource = "${aws_cloudwatch_log_group.credit_stop.arn}:*"
   }] })
 }
 
 resource "aws_cloudwatch_log_group" "credit_stop" {
-  region            = "us-east-1"
+  region            = var.region
   name              = "/aws/lambda/kammelhom-credit-stop"
   retention_in_days = 30
 }
 
-# In us-east-1, where CloudFront counts. Pack it before `apply`:
+# Pack it before `apply`:
 #   python -m zipfile -c infra/bootstrap/credit_stop.zip infra/bootstrap/credit_stop.py
 resource "aws_lambda_function" "credit_stop" {
-  region           = "us-east-1"
   function_name    = "kammelhom-credit-stop"
   role             = aws_iam_role.credit_stop.arn
   runtime          = "python3.13"
@@ -366,33 +368,30 @@ resource "aws_lambda_function" "credit_stop" {
   filename         = "${path.module}/credit_stop.zip"
   source_code_hash = filesha256("${path.module}/credit_stop.py")
   timeout          = 60
-  environment { variables = { TOPIC = local.flood_topic } }
+  environment {
+    variables = {
+      TOPIC  = local.flood_topic
+      SITES  = jsonencode(local.flood_sites)
+      LIMITS = jsonencode(local.flood_limits)
+    }
+  }
+}
+
+resource "aws_cloudwatch_event_rule" "credit_stop" {
+  name                = "kammelhom-credit-stop"
+  schedule_expression = "rate(5 minutes)"
+}
+
+resource "aws_cloudwatch_event_target" "credit_stop" {
+  rule = aws_cloudwatch_event_rule.credit_stop.name
+  arn  = aws_lambda_function.credit_stop.arn
 }
 
 resource "aws_lambda_permission" "credit_stop" {
-  region         = "us-east-1"
-  action         = "lambda:InvokeFunction"
-  function_name  = aws_lambda_function.credit_stop.function_name
-  principal      = "lambda.alarms.cloudwatch.amazonaws.com"
-  source_account = local.account
-}
-
-resource "aws_cloudwatch_metric_alarm" "flood" {
-  for_each            = local.flood_alarms
-  region              = "us-east-1"
-  alarm_name          = "kammelhom-flood-${each.key}"
-  alarm_description   = "Turns this CloudFront distribution off"
-  namespace           = "AWS/CloudFront"
-  metric_name         = local.flood_limits[each.value[1]][0]
-  dimensions          = { DistributionId = each.value[0], Region = "Global" }
-  statistic           = "Sum"
-  period              = 300
-  evaluation_periods  = 12
-  datapoints_to_alarm = 3
-  threshold           = local.flood_limits[each.value[1]][1]
-  comparison_operator = "GreaterThanThreshold"
-  treat_missing_data  = "notBreaching"
-  alarm_actions       = [aws_lambda_function.credit_stop.arn]
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.credit_stop.function_name
+  principal     = "events.amazonaws.com"
+  source_arn    = aws_cloudwatch_event_rule.credit_stop.arn
 }
 
 output "github_variables" {
