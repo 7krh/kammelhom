@@ -252,8 +252,11 @@ resource "aws_sesv2_email_identity_mail_from_attributes" "domain" {
 # Mail to the domain goes to ImprovMX, which passes it on to the owner's own mailbox. Who that is, is set there
 resource "aws_route53_record" "mailbox" {
   for_each = var.domain == "" ? {} : {
-    MX  = ["10 mx1.improvmx.com", "20 mx2.improvmx.com"]
-    TXT = ["v=spf1 include:spf.improvmx.com ~all"]
+    MX = ["10 mx1.improvmx.com", "20 mx2.improvmx.com"]
+    TXT = [
+      "v=spf1 include:spf.improvmx.com ~all",
+      "google-site-verification=vTiP5ZPRg1tynntGlHnc8A3EZNLHNeXTKKMqdrAxRyg", # Search Console, which checks it again now and then
+    ]
   }
   zone_id = aws_route53_zone.domain[0].id
   name    = var.domain
