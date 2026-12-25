@@ -69,3 +69,34 @@ resource "aws_cloudfront_response_headers_policy" "pages" {
     }
   }
 }
+
+# Nothing uses it any more. Remove it once both sites were released without it: AWS deletes no policy in use
+resource "aws_cloudfront_response_headers_policy" "admin" {
+  name = "${var.name}-admin"
+  security_headers_config {
+    content_type_options { override = true }
+    referrer_policy {
+      referrer_policy = "strict-origin-when-cross-origin"
+      override        = true
+    }
+    content_security_policy {
+      override = true
+      content_security_policy = join("; ", [
+        "default-src 'self'",
+        "img-src 'self' data: https://cdn.discordapp.com https://*.googleusercontent.com",
+        "style-src 'self' 'unsafe-inline'",
+        "object-src 'none'",
+        "base-uri 'none'",
+        "form-action 'self'",
+        "frame-ancestors 'none'",
+      ])
+    }
+  }
+  custom_headers_config {
+    items {
+      header   = "X-Robots-Tag"
+      value    = "noindex"
+      override = true
+    }
+  }
+}
