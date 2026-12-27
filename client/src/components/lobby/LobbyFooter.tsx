@@ -59,6 +59,10 @@ export const LobbyFooter: React.FC<LobbyFooterProps> = ({ app, unread, onSupport
               GitHub
             </a>
           )}
+          {/* Search engines find the guide through this link: they read the menu, not the page before it */}
+          <a href={dir() === 'rtl' ? 'baloot.html' : 'baloot-en.html'} {...out}>
+            {t('طريقة البلوت')}
+          </a>
           <a href={page('privacy.html')} {...out}>
             {t('الخصوصية')}
           </a>
