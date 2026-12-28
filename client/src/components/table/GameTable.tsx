@@ -193,7 +193,8 @@ export const GameTable: React.FC<GameTableProps> = ({
 
   const sawaShow = useSawaShow(match);
   /** Cards lying open on the rug are no longer in the hand. */
-  const cardsHeld = (seat: Seat) => (sawaShow?.hands[seat] ? 0 : (round?.handCounts[seat] ?? 0));
+  const cardsHeld = (seat: Seat) =>
+    sawaShow?.hands[seat] ? 0 : (!sawaShow?.gathering && sawaShow?.held[seat]?.length) || (round?.handCounts[seat] ?? 0);
 
   /** How the cards in a player's fan got there: the packets of 3 and 2, then the bought card and the rest. */
   const dealTo = (seat: Seat) => ({

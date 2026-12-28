@@ -30,7 +30,7 @@ import { isCalm } from '../../animations/useMotion';
 import { soundEngine } from '../../audio/sounds';
 import { CARD_SLOTS, PlayedCardSlot } from '../../layout/stageAdapter';
 import { FloorCard } from './FloorCard';
-import { scatter } from './ThrownCard';
+import { scatter } from './throws';
 import { Packet, lieOf } from './WonPiles';
 import { CardBack, PlayingCard } from '../cards/PlayingCard';
 import { dir, t } from '../../i18n';

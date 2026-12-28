@@ -603,6 +603,22 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
   42% { transform: rotateY(80deg); }
   72%, 100% { transform: rotateY(0deg); }
 }
+/* What a project is called, at the end of its row */
+.project-name {
+  width: max-content;
+  padding: 0 16px 3px;
+  border-radius: 14px;
+  background: #f8ebcf;
+  box-shadow: 0 0 0 4px var(--line), 0 5px 0 3px var(--line), 0 14px 14px rgba(20, 10, 2, 0.4);
+  color: #2a211a;
+  font-size: 37px;
+  font-weight: 800;
+  line-height: 1.4;
+  animation: project-named var(--t-move) var(--ease-out) var(--project-named, 0ms) backwards;
+}
+.project-name[data-leaves] { opacity: 0; transition: opacity var(--t-out) var(--ease-in); }
+@keyframes project-named { from { opacity: 0; transform: translateY(14px) scale(0.8); } }
+[data-calm] .project-name { animation: fadeIn 120ms linear var(--project-named, 0ms) backwards; }
 /* Seat tabs (contract, dealer) drop out from under the nameplate */
 @keyframes tabDrop { from { transform: translateY(-46px); } }
 .animate-tab-drop { animation: tabDrop 0.28s cubic-bezier(0.22, 1, 0.36, 1); }

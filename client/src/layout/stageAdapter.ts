@@ -140,7 +140,7 @@ export function pilePoint(region: StageRegion, position: Position): { x: number;
   return { x: right ? cx + x : cx - x, y: low ? cy + y : cy - y + 14 * seatScale };
 }
 
-const FAN_FACES: Record<Position, number> = { bottom: 0, right: -90, top: 180, left: 90 };
+const CARD_FACES: Record<Position, number> = { bottom: 0, right: -90, top: 180, left: 90 };
 
 /** The nth of the cards a player holds out toward the table, fanned from behind their nameplate. */
 export function fanPoint(region: StageRegion, position: Position, n: number, cards: number): { x: number; y: number; rot: number } {
@@ -156,9 +156,84 @@ export function fanPoint(region: StageRegion, position: Position, n: number, car
           y: region.sideSeatY - (SEAT_HEIGHT * k) / 2 + plateY,
         };
   const step = Math.min(22, 120 / Math.max(1, cards - 1));
-  const rot = FAN_FACES[position] + (n - (cards - 1) / 2) * step;
+  const rot = CARD_FACES[position] + (n - (cards - 1) / 2) * step;
   const a = (rot * Math.PI) / 180;
   return { x: from.x + 122 * k * Math.sin(a), y: from.y - 122 * k * Math.cos(a), rot };
+}
+
+/** A hand thrown open on the middle of the rug: a wide, flat fan that everybody can read, leaning to the player it came from. */
+export function openFan(region: StageRegion, position: Position, cards: number): { x: number; y: number; rot: number; width: number }[] {
+  const width = Math.round(region.cardW * region.playgroundScale * 0.8);
+  const cx = region.playgroundCenterX;
+  const cy = region.playgroundCenterY + width * 0.18; // below what a side player says
+  // Between the cards the two side players lay open
+  const side = fanPoint(region, 'right', 0, 1).x - (region.fanW * 304) / 205 / 2;
+  const room = 2 * (side - cx) - 8;
+  const step = Math.min(width * 0.56, (room - width) / Math.max(1, cards - 1));
+  const radius = width * 6;
+  const lean = { bottom: 0, top: 0, left: 3, right: -3 }[position];
+  return Array.from({ length: cards }, (_, n) => {
+    const a = ((n - (cards - 1) / 2) * step) / radius;
+    const tilt = (lean * Math.PI) / 180;
+    const x = radius * Math.sin(a);
+    const y = radius * (1 - Math.cos(a));
+    return { x: cx + x * Math.cos(tilt) - y * Math.sin(tilt), y: cy + x * Math.sin(tilt) + y * Math.cos(tilt), rot: lean + (a * 180) / Math.PI, width };
+  });
+}
+
+/**
+ * How a player's projects lie: touching their owner, where no trick reaches, so it is clear whose they are.
+ * The side players' rows stand on their own cards, or outside the seat when there is too little height.
+ */
+export function projectRow(region: StageRegion, position: Position, cards: number) {
+  const { playgroundCenterX: cx, playgroundCenterY: cy, playgroundScale: ps, seatScale: k } = region;
+  const width = Math.round(134 * k);
+  const height = Math.round((width * region.cardH) / region.cardW);
+  const side = position === 'left' || position === 'right';
+  const out = position === 'left' || position === 'top' ? -1 : 1;
+  const gaps = Math.max(1, cards - 1);
+  const mid = (cards - 1) / 2;
+  const bend = (n: number): number => (n - mid) ** 2 * 1.3 * k;
+  const seatHalf = (SEAT_HEIGHT * k) / 2;
+  const seatX = region.rightSeatLeft - cx;
+  const onFan = region.sideSeatY - seatHalf - 2 * k;
+
+  const above = (onFan - region.topbarHeight - 8 - width) / gaps;
+  const beside = side && above < width * 0.32;
+  const inner = position === 'top' ? 124 * k : Math.max(122 * ps, 106 * k);
+  // Held sideways the viewer's row ends before the right player's plate
+  const end = region.mode === 'landscape' && position === 'bottom' ? seatX - 104 * k : region.canvasW / 2 - 10;
+  const room = side ? (beside ? width : above) : (end - inner - width) / gaps;
+  const step = Math.min(width * 0.42, room);
+  const length = width + (cards - 1) * step;
+
+  const sideX = Math.min(seatX + (beside ? 122 * k + height / 2 : 0), region.canvasW / 2 - height / 2 - 10 - bend(0));
+  const sideEnd = beside ? region.sideSeatY + seatHalf : onFan;
+  const lineY =
+    position === 'top'
+      ? region.topSeatTop + (SEAT_HEIGHT - 62) * k - height / 2
+      : cy + Math.min(168 * k + height / 2, handTop(region) - cy - height / 2 + 16);
+
+  /** The nth card, a little bent like a row swept out by hand. */
+  const at = (n: number): { x: number; y: number; rot: number } => {
+    const rot = CARD_FACES[position] + (n - mid) * 2.5;
+    // The left player's row grows down, toward the player
+    const along = width / 2 + (position === 'left' ? cards - 1 - n : n) * step;
+    if (side) return { x: cx + out * (sideX + bend(n)), y: sideEnd - along, rot };
+    return { x: cx + out * (inner + along), y: lineY + out * bend(n), rot };
+  };
+  /** Where the name goes: at the owner's end of the row and never on a card's face. `from` is the part of it that is at x. */
+  const name = (nameW: number): { x: number; y: number; from: number } => {
+    const half = (nameW * k) / 2;
+    const edge = region.canvasW / 2 - half - 10;
+    // On the backs of the owner's cards
+    if (side) return { x: cx + out * Math.min(seatX, edge), y: region.sideSeatY - seatHalf + 54 * k, from: 0.5 };
+    if (position === 'top') return { x: cx - 108 * k, y: lineY + height / 2 + 34 * k, from: 1 };
+    return region.mode === 'phone'
+      ? { x: cx + Math.min(inner + length / 2, edge), y: lineY + height / 2 + bend(0) + 38 * k, from: 0.5 }
+      : { x: cx + inner + length + 20 * k, y: handTop(region) - 26 * k, from: 0 };
+  };
+  return { width, height, at, name };
 }
 
 export const SEAT_WIDTH = 196;

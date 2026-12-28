@@ -1,10 +1,7 @@
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
 import { ClientMatchView, Seat, partnerOf } from '@kammelhom/engine';
-import { isStill } from '../../animations/cardMotion';
-import { isCalm } from '../../animations/useMotion';
 import { StageRegion, pilePoint } from '../../layout/stageAdapter';
 import { CardBack } from '../cards/PlayingCard';
-import { PICK_UP_MS } from './ThrownCard';
 
 const NUDGE = [-2, 2.5, 1.5, -3, 2.5, -1.5, -2.5, 2];
 
@@ -56,23 +53,6 @@ interface WonPilesProps {
 }
 
 const Pile: React.FC<{ position: string; count: number; region: StageRegion; at: { x: number; y: number } }> = ({ position, count, region, at }) => {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const before = useRef(isStill() ? count : 0);
-  // One trick has just landed by itself. After a سوا several come together: they drop as its cards arrive
-  useEffect(() => {
-    const from = before.current;
-    before.current = count;
-    if (count - from < 2 || isCalm()) return;
-    const drops = [...(ref.current?.children ?? [])].slice(from).map((packet, i) =>
-      packet.animate([{ opacity: 0, translate: '0 -40px' }, { opacity: 1, offset: 0.4 }, { translate: '0 0' }], {
-        duration: 150,
-        delay: PICK_UP_MS / 2 + i * 40,
-        easing: 'cubic-bezier(0.6, 0, 1, 0.6)',
-        fill: 'backwards',
-      })
-    );
-    return () => drops.forEach((drop) => drop.cancel());
-  }, [count]);
   const scale = region.pileW / region.cardW;
   const chip = region.mode === 'phone' ? 56 : 42;
   // Away from the played cards below; the upper outer corners are behind the side players' cards
@@ -80,7 +60,6 @@ const Pile: React.FC<{ position: string; count: number; region: StageRegion; at:
   return (
     <>
       <div
-        ref={ref}
         data-testid={`won-pile-${position}`}
         data-tricks={count}
         className="pointer-events-none absolute z-[12]"

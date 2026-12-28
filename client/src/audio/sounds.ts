@@ -95,6 +95,9 @@ export function createTakePicker(urls: readonly string[]): (rng?: () => number) 
   };
 }
 
+/** When a project hits the rug: the card played with it has been heard by then. */
+export const PROJECT_HIT_MS = 700;
+
 /** An effect that could not start within this time (still loading, or sound was paused) is dropped, not played late. */
 const MAX_LATE_SEC = 0.4;
 const FADE_SEC = 0.03;
@@ -786,9 +789,9 @@ class SoundEngine {
     if (!this.tooSoon('reveal', 1000)) this.playSoft(SFX.rankReveal, { channel: 'result', volume: 0.65 });
   }
 
-  /** A player's projects are laid open. */
+  /** A player's projects hit the rug, after the card played with them. */
   public playProject(): void {
-    if (!this.tooSoon('project', 600)) this.playSoft(SFX.project, { channel: 'result', volume: 0.45 });
+    if (!this.tooSoon('project', 600)) this.playSoft(SFX.project, { channel: 'result', volume: 0.45, delaySec: PROJECT_HIT_MS / 1000 });
   }
 
   public playBaloot(): void {

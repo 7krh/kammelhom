@@ -215,8 +215,9 @@ export function dealFrames(from: Vec, scale: number, spin: number, loose: number
       easing,
     });
   }
-  // Until it leaves, the pack is all there is to see
+  // Until it leaves, the pack is all there is to see. While it waits, the last of two keyframes at 0 would count
   card.unshift({ ...card[0], opacity: 0 });
+  card[1].offset = 0.001;
   card.push({ opacity: 1, transform: 'none' });
   shadow.push({ opacity: 0, transform: 'none' });
   return { card, shadow, ms: DEAL_MS };
