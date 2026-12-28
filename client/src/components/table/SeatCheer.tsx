@@ -35,14 +35,13 @@ const Cheer: React.FC<{ callout: Callout; position: TablePosition; region: Stage
 
   const { x, y } = avatarPoint(region, position);
   const k = region.seatScale;
-  const small = callout.kind === 'ekka';
   // Where neither the picture nor the words are
   const cards = position === 'top' ? { x: 150, y: 0 } : { x: 0, y: -150 };
   return (
     <>
       {/* From behind the seat, so the name stays readable */}
       <div className="pointer-events-none absolute z-[29]" style={{ left: x, top: y, scale: k }} data-testid={`cheer-${callout.kind}`}>
-        <Burst count={small ? 8 : 12} from={90} to={small ? 185 : 235} size={small ? 30 : 42} />
+        <Burst count={12} from={90} to={235} size={42} />
       </div>
       {callout.kind === 'baloot' && trump && (
         <div dir="ltr" className="pointer-events-none absolute z-[36]" style={{ left: x + cards.x * k, top: y + cards.y * k, scale: k }}>
@@ -57,8 +56,8 @@ const Cheer: React.FC<{ callout: Callout; position: TablePosition; region: Stage
   );
 };
 
-/** A project, a Baloot or an Ekka is cheered once, at the player who called it. */
+/** A project or a Baloot is cheered once, at the player who called it. An Ekka gets its seal, on the card (see TrickArea). */
 export const SeatCheer: React.FC<{ callout?: Callout; position: TablePosition; region: StageRegion; trump: Suit | null }> = (props) =>
-  props.callout && ['project', 'baloot', 'ekka'].includes(props.callout.kind) ? (
+  props.callout && ['project', 'baloot'].includes(props.callout.kind) ? (
     <Cheer key={props.callout.id} {...props} callout={props.callout} />
   ) : null;

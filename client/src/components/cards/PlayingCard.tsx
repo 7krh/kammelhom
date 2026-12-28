@@ -5,6 +5,14 @@ import { PlayingCardFace } from './PlayingCardFace';
 import { t } from '../../i18n';
 import { isStill } from '../../animations/cardMotion';
 
+/** The lamp stays up left however a card is turned: which way its thick edge and its shadow fall, seen from the card. */
+export function lampOn(deg: number): React.CSSProperties {
+  const a = (deg * Math.PI) / 180;
+  const x = 0.6 * Math.cos(a) + 0.8 * Math.sin(a);
+  const y = 0.8 * Math.cos(a) - 0.6 * Math.sin(a);
+  return { '--lx': x.toFixed(3), '--ly': y.toFixed(3), '--lie': `${deg}deg` } as React.CSSProperties;
+}
+
 export interface PlayingCardProps {
   card?: Card;
   /** Explicit front artwork URL (defaults to sliced 32-card Baloot WebP face for `card`) */
@@ -17,7 +25,10 @@ export interface PlayingCardProps {
   flipOnEnter?: boolean;
   /** Exact 78:116 aspect-preserving size presets */
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'trick' | 'hand';
+  /** The face with the huge number, for cards under about 55 px on the screen */
+  small?: boolean;
   selectable?: boolean;
+  /** Given for cards in the hand: whether this one lies in the shade because it may not be played. */
   dimmed?: boolean;
   selected?: boolean;
   onClick?: () => void;
@@ -47,8 +58,9 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
   faceDown = false,
   flipOnEnter = false,
   size = 'hand',
+  small = size === 'xs' || size === 'sm',
   selectable = false,
-  dimmed = false,
+  dimmed,
   selected = false,
   onClick,
   onPointerDown,
@@ -84,6 +96,7 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
         selected ? '-translate-y-7 z-40' : '',
         dimmed ? 'hover:translate-y-0' : '',
         SIZE_CLASSES[size],
+        size === 'xs' || size === 'sm' ? 'card-thin' : '',
         className,
       ].join(' ')}
       dir="ltr"
@@ -100,7 +113,7 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
         ].join(' ')}
       >
         {/* Front Face (the drawn face by default, or explicit frontImage override) */}
-        <span className="card-face card-face-front rounded-[inherit] overflow-hidden bg-white shadow-[0_0_0_2px_var(--line),0_4px_6px_rgba(0,0,0,0.35)]">
+        <span className="card-face card-face-front rounded-[inherit] overflow-hidden">
           {resolvedFront ? (
             <img
               src={resolvedFront}
@@ -109,7 +122,7 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
               className="w-full h-full object-contain block"
             />
           ) : card ? (
-            <PlayingCardFace card={card} />
+            <PlayingCardFace card={card} small={small} />
           ) : (
             <img
               src={backImage}
@@ -118,11 +131,11 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
               className="w-full h-full object-cover block"
             />
           )}
-          {dimmed && <span className="absolute inset-0 bg-[#4a4037]/30" />}
+          {dimmed !== undefined && <span className="card-shade" data-on={dimmed || undefined} />}
         </span>
 
         {/* Back Face (Original Kammelhom Sadu/Cream/Gold/Dark Back) */}
-        {!flat && <span className="card-face card-face-back rounded-[inherit] overflow-hidden shadow-[0_4px_6px_rgba(0,0,0,0.35)] border border-[#f5e7cc]/80">
+        {!flat && <span className="card-face card-face-back rounded-[inherit] overflow-hidden border border-[#f5e7cc]/80">
           <img
             src={backImage}
             alt=""
@@ -145,7 +158,7 @@ export const CardBack: React.FC<{
     <div
       style={style}
       className={[
-        'overflow-hidden border-[3px] border-[#f5e7cc] bg-[#2a221c] shadow-[0_2px_4px_rgba(0,0,0,0.35)]',
+        'card-back overflow-hidden border-[3px] border-[#f5e7cc] bg-[#2a221c]',
         SIZE_CLASSES[size],
         className,
       ].join(' ')}

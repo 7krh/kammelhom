@@ -32,7 +32,7 @@ import { CARD_SLOTS, PlayedCardSlot } from '../../layout/stageAdapter';
 import { FloorCard } from './FloorCard';
 import { scatter } from './throws';
 import { Packet, lieOf } from './WonPiles';
-import { CardBack, PlayingCard } from '../cards/PlayingCard';
+import { CardBack, PlayingCard, lampOn } from '../cards/PlayingCard';
 import { dir, t } from '../../i18n';
 
 interface TrickAreaProps {
@@ -296,6 +296,40 @@ const TrickFlight: React.FC<{ sweep: Parameters<typeof sweepFrames>[0] | null; c
         )}
       </div>
     </>
+  );
+};
+
+/** Pressed on a card that was called إكة, once it lies still, and stays there as long as the trick does. */
+const EkkaSeal: React.FC<{ pos: TablePosition; leaving: boolean; playgroundScale: number; cardH: number }> = ({
+  pos,
+  leaving,
+  playgroundScale,
+  cardH,
+}) => {
+  const [lies] = useState(isStill);
+  // Bigger where the cards are small, so the word stays readable
+  const k = Math.max(1, 0.685 / playgroundScale);
+  // The corner that the cards of the others leave free. At the top it lies lower, clear of the tags under the name.
+  const at = pos === 'top' ? { left: 150 + 95 * (k - 1), top: 70 + 54 * k } : { left: 8 + 54 * k, top: cardH - 8 - 54 * k };
+  return (
+    <div
+      data-testid="ekka-seal"
+      data-lies={lies || undefined}
+      dir={dir()}
+      className="ekka-seal"
+      style={
+        {
+          ...at,
+          scale: k,
+          rotate: `${-CARD_SLOTS[pos].cssRotDeg - 6}deg`,
+          opacity: leaving ? 0 : 1,
+          '--wait': `${hitMs(pos === 'bottom') + SETTLE_MS}ms`,
+        } as React.CSSProperties
+      }
+    >
+      <i />
+      <b>{t('إكة')}</b>
+    </div>
   );
 };
 
@@ -593,10 +627,32 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
                   <PlayingCard
                     card={play.card}
                     flipOnEnter={turnsUp}
-                    style={{ width: cardW, height: cardH }}
+                    style={{ width: cardW, height: cardH, ...lampOn(slot.cssRotDeg) }}
                   />
                 </div>
               </CardFlight>
+            </div>
+          );
+        })}
+        {/* Above all four cards, so the last ones never hide the word */}
+        {displayedPlays.map((play) => {
+          if (!play.declaredEkka) return null;
+          const pos = getRelativePosition(play.seat);
+          const { cssX, cssY, cssRotDeg } = slotOf(pos, play.card);
+          const won = trickReveal?.winnerSeat === play.seat;
+          return (
+            <div
+              key={play.card.id}
+              className="pointer-events-none absolute"
+              style={{
+                zIndex: 40,
+                width: cardW,
+                height: cardH,
+                transition: `transform var(--t-move) var(--ease-out) ${hitMs(false) + SETTLE_MS}ms`,
+                transform: `translate(${cssX - (won ? 4 : 0)}px, ${cssY - (won ? 7 : 0)}px) rotate(${cssRotDeg}deg) scale(${won ? 1.08 : 1})`,
+              }}
+            >
+              <EkkaSeal pos={pos} leaving={isSweeping} playgroundScale={playgroundScale} cardH={cardH} />
             </div>
           );
         })}

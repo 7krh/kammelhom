@@ -5,7 +5,7 @@ import { isCalm } from '../../animations/useMotion';
 import { PROJECT_HIT_MS } from '../../audio/sounds';
 import { dir, t } from '../../i18n';
 import { StageRegion, projectRow } from '../../layout/stageAdapter';
-import { PlayingCard } from '../cards/PlayingCard';
+import { PlayingCard, lampOn } from '../cards/PlayingCard';
 import { TablePosition, scatter, seatPoint } from './throws';
 
 /** A project stays this long, or until a moment after the second trick is taken. */
@@ -128,7 +128,7 @@ const RowCard: React.FC<RowCardProps> = ({ card, index, row, packet, last, turns
           className="card-dealt absolute"
           style={{ left: -width / 2, top: -height / 2, width, height, rotate: `${lie.rot}deg`, '--deal-delay': `${PROJECT_HIT_MS - FLY_MS}ms` } as React.CSSProperties}
         >
-          <PlayingCard card={card} flipOnEnter={turnsUp} faceDown={pickedUp && turnsUp} style={{ width, height, borderRadius: 8 }} />
+          <PlayingCard card={card} small flipOnEnter={turnsUp} faceDown={pickedUp && turnsUp} style={{ width, height, borderRadius: 8, ...lampOn(lie.rot) }} />
         </div>
       </div>
     </div>

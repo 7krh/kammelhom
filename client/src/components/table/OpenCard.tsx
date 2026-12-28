@@ -2,7 +2,7 @@ import React, { useLayoutEffect, useRef } from 'react';
 import { Card } from '@kammelhom/engine';
 import { SETTLE_MS, isStill } from '../../animations/cardMotion';
 import { isCalm } from '../../animations/useMotion';
-import { CardBack, PlayingCard } from '../cards/PlayingCard';
+import { CardBack, PlayingCard, lampOn } from '../cards/PlayingCard';
 
 /** How a card lies on the stage: its middle and width in stage px, and its turn in degrees. */
 export interface Lie {
@@ -109,7 +109,7 @@ export const OpenCard: React.FC<OpenCardProps> = ({ card, n, from, places, throw
     return () => moves.forEach((m) => m?.cancel());
   }, [taken]);
 
-  const size = { width: at.width, height, borderRadius: Math.round(at.width * 0.07) };
+  const size = { width: at.width, height, borderRadius: Math.round(at.width * 0.07), ...lampOn(at.rot) };
   const box = { left: -at.width / 2, top: -height / 2, width: at.width, height, zIndex };
   return (
     <>

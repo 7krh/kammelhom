@@ -1,23 +1,23 @@
 import type { Card, Rank, Suit } from '@kammelhom/engine';
 
-/** Each symbol is centred in [-12..12]. */
+/** Each symbol is centred in [-12..12]. tools/art/suit_font.py makes the letters ♠ ♥ ♦ ♣ from the same drawings. */
 const SUITS: Record<Suit, { color: string; shape: string }> = {
   spades: {
     color: '#14171d',
-    shape: '<path d="M 0,-11.6 C -1.9,-8.2 -9.6,-2.1 -9.6,3.1 C -9.6,6.5 -6.8,8.5 -3.9,8.5 C -2.1,8.5 -0.9,7.6 -0.3,6.6 C -0.4,8.7 -1.5,10.2 -3.6,11.4 L 3.6,11.4 C 1.5,10.2 0.4,8.7 0.3,6.6 C 0.9,7.6 2.1,8.5 3.9,8.5 C 6.8,8.5 9.6,6.5 9.6,3.1 C 9.6,-2.1 1.9,-8.2 0,-11.6 Z"/>',
+    shape: '<path d="M 0,-12 C -2.2,-7.6 -10.8,-3 -10.8,3.2 C -10.8,6.9 -8,9 -5,9 C -3.3,9 -2,8.3 -1.2,7.2 C -1.4,9.2 -2.6,10.8 -4.8,12 L 4.8,12 C 2.6,10.8 1.4,9.2 1.2,7.2 C 2,8.3 3.3,9 5,9 C 8,9 10.8,6.9 10.8,3.2 C 10.8,-3 2.2,-7.6 0,-12 Z"/>',
   },
   hearts: {
     color: '#d51d24',
-    shape: '<path d="M 0,11.0 C -1.8,8.0 -10.0,2.1 -10.0,-3.3 C -10.0,-7.1 -7.2,-10.0 -3.9,-10.0 C -1.8,-10.0 -0.5,-8.8 0,-7.2 C 0.5,-8.8 1.8,-10.0 3.9,-10.0 C 7.2,-10.0 10.0,-7.1 10.0,-3.3 C 10.0,2.1 1.8,8.0 0,11.0 Z"/>',
+    shape: '<path d="M 0,11.6 C -2.2,7.8 -11.2,2.6 -11.2,-4 C -11.2,-7.9 -8.5,-10.6 -5.2,-10.6 C -2.7,-10.6 -0.9,-9.2 0,-6.6 C 0.9,-9.2 2.7,-10.6 5.2,-10.6 C 8.5,-10.6 11.2,-7.9 11.2,-4 C 11.2,2.6 2.2,7.8 0,11.6 Z"/>',
   },
   diamonds: {
     color: '#d51d24',
-    shape: '<path d="M 0,-11.5 C 2.1,-6.4 5.1,-2.5 9.0,0 C 5.1,2.5 2.1,6.4 0,11.5 C -2.1,6.4 -5.1,2.5 -9.0,0 C -5.1,-2.5 -2.1,-6.4 0,-11.5 Z"/>',
+    shape: '<path d="M 0,-12.4 C 2.2,-8.2 5.6,-3.6 9.4,0 C 5.6,3.6 2.2,8.2 0,12.4 C -2.2,8.2 -5.6,3.6 -9.4,0 C -5.6,-3.6 -2.2,-8.2 0,-12.4 Z"/>',
   },
   clubs: {
     color: '#14171d',
     shape:
-      '<circle cx="0" cy="-5.1" r="4.65" /><circle cx="-5.3" cy="1.9" r="4.45" /><circle cx="5.3" cy="1.9" r="4.45" /><circle cx="0" cy="0.6" r="2.75" /><path d="M -0.85,2.7 C -0.95,6.9 -2.0,9.6 -4.0,11.2 L 4.0,11.2 C 2.0,9.6 0.95,6.9 0.85,2.7 Z" />',
+      '<path d="M -5.3,-6.7 A 5.3 5.3 0 1 1 5.3,-6.7 C 5.3,-4.6 4.2,-3.2 2.6,-1.6 C 3.6,-2.2 4.6,-2.6 6,-2.6 A 5.3 5.3 0 1 1 6,8 C 3.9,8 2.2,7 1.2,5.4 C 1.3,8.6 2.4,10.6 4.8,12 L -4.8,12 C -2.4,10.6 -1.3,8.6 -1.2,5.4 C -2.2,7 -3.9,8 -6,8 A 5.3 5.3 0 1 1 -6,-2.6 C -4.6,-2.6 -3.6,-2.2 -2.6,-1.6 C -4.2,-3.2 -5.3,-4.6 -5.3,-6.7 Z"/>',
   },
 };
 
@@ -33,74 +33,115 @@ interface PipSpec {
 /** Where the suit symbols sit on number cards */
 const PIP_LAYOUTS: Record<'7' | '8' | '9' | '10', PipSpec[]> = {
   '7': [
-    { x: 68, y: 66 },
-    { x: 132, y: 66 },
+    { x: 66, y: 66 },
+    { x: 134, y: 66 },
     { x: 100, y: 107 },
-    { x: 68, y: 148 },
-    { x: 132, y: 148 },
-    { x: 68, y: 230, inverted: true },
-    { x: 132, y: 230, inverted: true },
+    { x: 66, y: 148 },
+    { x: 134, y: 148 },
+    { x: 66, y: 230, inverted: true },
+    { x: 134, y: 230, inverted: true },
   ],
   '8': [
-    { x: 68, y: 66 },
-    { x: 132, y: 66 },
+    { x: 66, y: 66 },
+    { x: 134, y: 66 },
     { x: 100, y: 107 },
-    { x: 68, y: 148 },
-    { x: 132, y: 148 },
+    { x: 66, y: 148 },
+    { x: 134, y: 148 },
     { x: 100, y: 189, inverted: true },
-    { x: 68, y: 230, inverted: true },
-    { x: 132, y: 230, inverted: true },
+    { x: 66, y: 230, inverted: true },
+    { x: 134, y: 230, inverted: true },
   ],
   '9': [
-    { x: 68, y: 60 },
-    { x: 132, y: 60 },
-    { x: 68, y: 118 },
-    { x: 132, y: 118 },
+    { x: 66, y: 60 },
+    { x: 134, y: 60 },
+    { x: 66, y: 118 },
+    { x: 134, y: 118 },
     { x: 100, y: 148 },
-    { x: 68, y: 178, inverted: true },
-    { x: 132, y: 178, inverted: true },
-    { x: 68, y: 236, inverted: true },
-    { x: 132, y: 236, inverted: true },
+    { x: 66, y: 178, inverted: true },
+    { x: 134, y: 178, inverted: true },
+    { x: 66, y: 236, inverted: true },
+    { x: 134, y: 236, inverted: true },
   ],
   '10': [
-    { x: 68, y: 59 },
-    { x: 132, y: 59 },
+    { x: 66, y: 59 },
+    { x: 134, y: 59 },
     { x: 100, y: 89 },
-    { x: 68, y: 118 },
-    { x: 132, y: 118 },
-    { x: 68, y: 178, inverted: true },
-    { x: 132, y: 178, inverted: true },
+    { x: 66, y: 118 },
+    { x: 134, y: 118 },
+    { x: 66, y: 178, inverted: true },
+    { x: 134, y: 178, inverted: true },
     { x: 100, y: 207, inverted: true },
-    { x: 68, y: 237, inverted: true },
-    { x: 132, y: 237, inverted: true },
+    { x: 66, y: 237, inverted: true },
+    { x: 134, y: 237, inverted: true },
   ],
 };
 
-/** The medallion on the ace of spades. */
-const ACE_OF_SPADES = `<g transform="translate(100, 148)">
-  <path d="M 0,-70 L 50,0 L 0,70 L -50,0 Z" fill="none" stroke="#c79734" stroke-width="1.5" opacity="0.55" />
-  <path d="M 0,-54 C -8.5,-38 -45,-9 -45,15 C -45,31 -32,41 -18,41 C -9.5,41 -4,37 -1.5,31 C -2,42 -7,49 -17.5,55 L 17.5,55 C 7,49 2,42 1.5,31 C 4,37 9.5,41 18,41 C 32,41 45,31 45,15 C 45,-9 8.5,-38 0,-54 Z" fill="#14171d" stroke="#c79734" stroke-width="1.8" />
-  <path d="M 0,-28 L 21,5 L 0,28 L -21,5 Z" fill="none" stroke="#efd07b" stroke-width="2.1" />
-  <path d="M 0,-17 L 12.5,5 L 0,19 L -12.5,5 Z" fill="#c79734" />
-  <path d="M 0,-9.5 L 5.8,5 L 0,11.5 L -5.8,5 Z" fill="#14171d" />
-  <circle cx="0" cy="4.5" r="2.3" fill="#fff4cc" />
-  </g>`;
+const [CREAM, BRASS, LINE] = ['#fbf3e0', '#e3ac36', '#17110d'];
 
-const FONT = "'Bahnschrift Condensed', 'Arial Narrow', 'Roboto Condensed', 'Segoe UI', sans-serif";
+/** On an ace the sign is big and woven like the rug: where its band lies, and the single stitches above and below. */
+const ACE_WEAVE: Record<Suit, { band: number; up: boolean; down: boolean; stitches: number[] }> = {
+  spades: { band: 17, up: true, down: false, stitches: [-34] },
+  hearts: { band: -15, up: true, down: true, stitches: [39] },
+  diamonds: { band: 0, up: true, down: true, stitches: [-47, 47] },
+  clubs: { band: 14, up: false, down: false, stitches: [-41] },
+};
 
-/** The rank and suit in the corner: condensed numerals, so 8 fanned cards can all be read. */
-function cornerIndex(rank: Rank, suit: Suit): string {
-  const [place, size, spacing] =
-    rank === '10'
-      ? ['translate(22, 44) scale(0.72, 1.06)', 37, ' letter-spacing="-1"']
-      : ['translate(21, 44) scale(0.84, 1.06)', 39, ''];
-  return `<g transform="${place}"><text text-anchor="middle" fill="${SUITS[suit].color}" font-family="${FONT}" font-weight="700" font-size="${size}"${spacing}>${rank}</text></g>${suitAt(suit, 21, 66, 1.06)}`;
+function ace(suit: Suit): string {
+  const { shape, color } = SUITS[suit];
+  const { band, up, down, stitches } = ACE_WEAVE[suit];
+  const diamond = (x: number, y: number, r: number, fill: string) =>
+    `<path d="M${x},${y - r * 1.2}l${r},${r * 1.2}l${-r},${r * 1.2}l${-r},${-r * 1.2}Z" fill="${fill}"/>`;
+  const stitch = (x: number, y: number, r: number, fill: string) => diamond(x, y, r, fill) + diamond(x, y, r / 2, color);
+  const teeth = (side: 1 | -1) =>
+    `<path d="${[-4, -3, -2, -1, 0, 1, 2, 3].map((i) => `M${i * 19},${band + side * 29}h19l-9.5,${side * 12}Z`).join('')}" fill="${CREAM}"/>`;
+  const weave =
+    `<path d="M-90,${band - 23}H90M-90,${band + 23}H90" stroke="${CREAM}" stroke-width="4"/>` +
+    [-3, -2, -1, 0, 1, 2, 3].map((i) => stitch(i * 28, band, 12.5, i ? CREAM : BRASS)).join('') +
+    (up ? teeth(-1) : '') +
+    (down ? teeth(1) : '') +
+    stitches.map((y) => stitch(0, y, 9.5, BRASS)).join('');
+  // The lamp is up left: the side away from it is darker, as on J, Q and K
+  return `<clipPath id="sign">${shape}</clipPath><g transform="translate(100, 148) scale(6.2)">
+    <g fill="${LINE}" stroke="${LINE}" stroke-width="1.3" stroke-linejoin="round">${shape}</g>
+    <g clip-path="url(#sign)"><g fill="${color}">${shape}</g><g transform="scale(${1 / 6.2})">${weave}</g>
+      <mask id="dark"><path d="M-20,-20H20V20H-20Z" fill="#fff"/><g transform="translate(-1.5, -1)" fill="#000">${shape}</g></mask>
+      <path d="M-20,-20H20V20H-20Z" fill="#4a1d08" opacity="0.42" mask="url(#dark)"/></g></g>`;
 }
+
+/**
+ * Our own numbers, 36 high and 23 wide (10 is 33): a font of the device would look different on every phone.
+ * `line` is drawn with a thick pen, `fill` is a plain shape.
+ */
+const NUMBERS: Record<Rank, { line?: string; fill?: string }> = {
+  '7': { fill: 'M0,0H23V6.4L12.6,36H5.2L15.4,6.6H5.8V11.5H0Z' },
+  '8': { line: 'M11.5,3.2C16,3.2 18.7,5.6 18.7,9.6C18.7,13.8 16,16.4 11.5,16.4C7,16.4 4.3,13.8 4.3,9.6C4.3,5.6 7,3.2 11.5,3.2ZM11.5,16.4C16.8,16.4 19.8,19.6 19.8,24.4C19.8,29.6 16.8,32.8 11.5,32.8C6.2,32.8 3.2,29.6 3.2,24.4C3.2,19.6 6.2,16.4 11.5,16.4Z' },
+  '9': { line: 'M19.8,12C19.8,6.4 16.8,3.2 11.5,3.2C6.2,3.2 3.2,6.4 3.2,11.8C3.2,17.2 6.2,20.2 11.2,20.2C16.2,20.2 19.8,17 19.8,12V24.2C19.8,29.8 16.8,32.8 11.5,32.8C6.8,32.8 4,30.6 3.3,26.2' },
+  '10': { fill: 'M4.6,0H10.6V36H4.2V8.4L0,10.4V3.6Z', line: 'M23.8,3.2C28,3.2 30.2,5.8 30.2,10.6V25.4C30.2,30.2 28,32.8 23.8,32.8C19.6,32.8 17.4,30.2 17.4,25.4V10.6C17.4,5.8 19.6,3.2 23.8,3.2Z' },
+  J: { line: 'M8.6,3.2H19.4V24.4C19.4,29.9 16.6,32.8 11.4,32.8C6.2,32.8 3.4,29.9 3.4,24.4V21.6' },
+  Q: { line: 'M11.5,3.2C16.8,3.2 19.8,6.4 19.8,12V24C19.8,29.6 16.8,32.8 11.5,32.8C6.2,32.8 3.2,29.6 3.2,24V12C3.2,6.4 6.2,3.2 11.5,3.2Z', fill: 'M9.6,25L14.6,21.2L24.2,33.4L19.2,37.2Z' },
+  K: { fill: 'M0,0H6.4V14.6L14.6,0H22.2L13.6,14.8L23.4,36H16L9.4,21.4L6.4,26.4V36H0Z' },
+  A: { fill: 'M7.8,0H15.6L23.8,36H17L15.5,28.4H7.9L6.4,36H-0.4ZM11.7,8.4L9.1,22.4H14.3Z' },
+};
+
+const numberAt = (rank: Rank, suit: Suit, x: number, y: number, scale: number) => {
+  const { line, fill } = NUMBERS[rank];
+  const { color } = SUITS[suit];
+  return `<g transform="translate(${x}, ${y}) scale(${scale})">${fill ? `<path d="${fill}" fill="${color}" fill-rule="evenodd"/>` : ''}${line ? `<path d="${line}" fill="none" stroke="${color}" stroke-width="6.4"/>` : ''}</g>`;
+};
+
+/** The rank and suit in the corner, big enough to read when 8 cards are fanned on a phone. */
+const cornerIndex = (rank: Rank, suit: Suit) => numberAt(rank, suit, 8.5, 10, 0.96) + suitAt(suit, 19.5, 63, 1.12);
+
+/** For cards smaller than a fingertip: a huge number and suit on the left, one sign or the picture on the right. */
+const smallFace = (rank: Rank, suit: Suit) =>
+  numberAt(rank, suit, 11, 14, rank === '10' ? 1.95 : 2.05) +
+  suitAt(suit, 35, 122, 2.15) +
+  (rank === 'J' || rank === 'Q' || rank === 'K' ? '' : suitAt(suit, 129, 196, 5));
 
 function middle(rank: Rank, suit: Suit): string {
   if (rank === 'J' || rank === 'Q' || rank === 'K') return ''; // a picture of its own, see getCourtArtUrl
-  if (rank === 'A') return suit === 'spades' ? ACE_OF_SPADES : suitAt(suit, 100, 148, 3.45);
-  return PIP_LAYOUTS[rank].map((pip) => suitAt(suit, pip.x, pip.y, 1.48, pip.inverted)).join('');
+  if (rank === 'A') return ace(suit);
+  return PIP_LAYOUTS[rank].map((pip) => suitAt(suit, pip.x, pip.y, 1.64, pip.inverted)).join('');
 }
 
 const made = new Map<string, string>();
@@ -109,12 +150,13 @@ const made = new Map<string, string>();
  * The drawn face as a picture (200x296, the 78:116 of every card). As shapes in the page, one card is up to
  * 40 elements, and a window with all 32 cards took a slow phone a third of a second to open.
  */
-export function cardFaceUrl({ rank, suit }: Pick<Card, 'rank' | 'suit'>): string {
-  const key = `${rank}-${suit}`;
+export function cardFaceUrl({ rank, suit }: Pick<Card, 'rank' | 'suit'>, small = false): string {
+  const key = `${rank}-${suit}${small ? '-small' : ''}`;
   let url = made.get(key);
   if (!url) {
     const corner = cornerIndex(rank, suit);
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="296" viewBox="0 0 200 296" direction="ltr"><rect x="1" y="1" width="198" height="294" rx="14" fill="#fdf8eb" stroke="#e2d6bb" stroke-width="2"/>${corner}<g transform="rotate(180 100 148)">${corner}</g>${middle(rank, suit)}</svg>`;
+    const drawing = small ? smallFace(rank, suit) : `${corner}<g transform="rotate(180 100 148)">${corner}</g>${middle(rank, suit)}`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="296" viewBox="0 0 200 296" direction="ltr">${drawing}</svg>`;
     made.set(key, (url = `data:image/svg+xml,${encodeURIComponent(svg)}`));
   }
   return url;

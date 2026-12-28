@@ -635,6 +635,7 @@ const QaydWindow: React.FC<QaydInspectModalProps> = ({
                                       : undefined
                                   }
                                   style={handCardSize}
+                                  small
                                   className="hover:!translate-y-0"
                                 />
                               ) : (

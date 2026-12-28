@@ -30,7 +30,7 @@ export const BALOOT_VALID_SUITS: ReadonlySet<Suit> = new Set([
   'spades',
 ]);
 
-/** Classic J/Q/K figure (public domain, Byron Knoll's vector-playing-cards). */
+/** The J/Q/K figures, our own drawing. */
 export function getCourtArtUrl(card: Pick<Card, 'rank' | 'suit'>): string {
   return `assets/cards/courts/${card.rank}-${card.suit}.webp`;
 }
@@ -53,6 +53,8 @@ export function preloadCoreCardAssets(): void {
     DEFAULT_CARD_BACK,
     rugUrl(),
     'assets/cards/dealer-chip.webp',
+    'assets/look/paper.webp',
+    'assets/look/ekka.webp',
     ...[...BALOOT_VALID_SUITS].flatMap((suit) =>
       (['J', 'Q', 'K'] as Rank[]).map((rank) => getCourtArtUrl({ rank, suit }))
     ),

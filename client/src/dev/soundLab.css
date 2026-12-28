@@ -1,6 +1,6 @@
 .lab { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) 390px; height: 100vh; background: var(--night-900); font: 400 15px/1.5 "Segoe UI", Tahoma, sans-serif; color: var(--night-800); }
 /* The table is built for the whole window; the transform keeps its fixed layers inside this pane. */
-.lab-table { position: relative; overflow: hidden; transform: translateZ(0); font-family: Cairo, sans-serif; }
+.lab-table { position: relative; overflow: hidden; transform: translateZ(0); font-family: Cairo, Suits, sans-serif; }
 .lab-table > .fixed, .lab-table > * > .fixed { width: 100% !important; height: 100% !important; }
 .lab-empty { display: grid; place-items: center; height: 100%; color: var(--night-ink); font-size: 18px; }
 .lab-panel { grid-area: 1 / 2 / 3 / 3; overflow-y: auto; background: #fff7e4; padding: 18px 18px 0; border-left: 4px solid #e3ac36; }

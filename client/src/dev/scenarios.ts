@@ -196,7 +196,7 @@ export const SCENARIOS: Scenario[] = [
   { id: 'project', group: 'Cards', label: 'Projects called, then laid open', slots: ['project', ...CARDS],
     record: () => lastOf(7, find((s) => played(s) === 8 && Object.values(createClientView(s, 0).round!.placedProjectsBySeat).some((x) => x?.length))) },
   { id: 'baloot', group: 'Cards', label: 'بلوت', slots: ['baloot', ...CARDS], record: () => lastOf(3, find(said('baloot'))) },
-  { id: 'ekka', group: 'Cards', label: 'إكة', slots: CARDS, record: () => lastOf(3, find(said('ekka'))) },
+  { id: 'ekka', group: 'Cards', label: 'إكة', slots: CARDS, record: () => lastOf(6, find((s) => s.phase === 'playing' && Boolean(s.round!.completedTricks.at(-1)?.plays[0].declaredEkka))) },
   { id: 'sawa', group: 'Cards', label: 'سوا', slots: ['sawa', 'collect', 'round-win'],
     record: () => {
       const snaps = find((s) => s.phase === 'playing' && s.round!.currentTrick.length === 0 &&

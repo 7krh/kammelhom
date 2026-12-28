@@ -42,8 +42,8 @@
 #root .seat-shadow-dealt { animation: fadeIn var(--t-release) linear backwards; }
 #root .seat-shadow-face { left: 20px; top: 97px; width: 156px; height: 156px; border-radius: 50%; translate: 30px 38px; }
 #root .seat-shadow-plate { inset: 184px 0 0; border-radius: 27px; translate: 20px 26px; }
-/* A card on the rug has its own shadow element, so its face draws only the line */
-#root :is([data-testid^='played-card'], [data-testid='floor-card'], [data-thrown-card]) .card-face-front { box-shadow: 0 0 0 2px var(--line); }
+/* A card on the rug has its own shadow element, so it draws only its edge */
+#root :is([data-testid^='played-card'], [data-testid='floor-card'], [data-thrown-card]) { --shade: 0; }
 
 /* Bars */
 #root .topbar-surface { background: url('/assets/look/bar.webp') center / auto 100% repeat-x; border-bottom: 0; box-shadow: 0 2px 0 var(--line), 0 10px 18px rgba(20, 10, 2, 0.42); }
@@ -103,9 +103,69 @@
 #root .dock-surface .face-ring { --ring: 166px; }
 #root [data-layout-mode='tablet'] .dock-surface .face-ring, #root [data-layout-mode='landscape'] .dock-surface .face-ring { --ring: 132px; }
 
-/* Cards: thick warm paper. The light comes from the upper left. */
-#root .card-face-front { background: #fdf8eb; box-shadow: 0 0 0 2px var(--line), 0 5px 1px 1px rgba(20, 10, 2, 0.55), 0 12px 16px rgba(20, 10, 2, 0.34); }
-#root .card-face-front::before { content: ''; position: absolute; inset: 0; z-index: 1; border-radius: inherit; background: linear-gradient(140deg, transparent 45%, rgba(150, 105, 45, 0.16)); box-shadow: inset 0 -5px 0 #d6c39a, inset 2px 2px 0 #fff; }
+/* Cards: thick warm paper with a pressed grain. `lampOn` turns the light with the card, so every edge and shadow falls right and down. */
+#root { --lx: 0.6; --ly: 0.8; --lie: 0deg; --thick: 1px; --shade: 1; }
+#root .card-thin { --thick: 0.45px; }
+#root :is(.card-face, .card-back) {
+  --ex: calc(var(--lx) * var(--thick));
+  --ey: calc(var(--ly) * var(--thick));
+  --out: max(1px, var(--thick) * 2);
+  box-shadow:
+    /* its cut side: three layers of board, then the black line around all of it */
+    calc(var(--ex) * 2) calc(var(--ey) * 2) 0 #ecdcb8,
+    calc(var(--ex) * 3.5) calc(var(--ey) * 3.5) 0 #c9a873,
+    calc(var(--ex) * 5) calc(var(--ey) * 5) 0 #9c7743,
+    0 0 0 var(--out) var(--line),
+    calc(var(--ex) * 5) calc(var(--ey) * 5) 0 var(--out) var(--line),
+    /* where it touches, where the lamp cannot reach, and the dark all around */
+    calc(var(--ex) * 9) calc(var(--ey) * 9) calc(var(--thick) * 6) rgba(20, 10, 2, calc(0.55 * var(--shade))),
+    calc(var(--ex) * 18) calc(var(--ey) * 18) calc(var(--thick) * 22) rgba(20, 10, 2, calc(0.42 * var(--shade))),
+    0 0 calc(var(--thick) * 18) calc(var(--thick) * 2) rgba(20, 10, 2, calc(0.6 * var(--shade)));
+}
+/* Grain and lamp light lie under the ink, so numbers stay full black and red */
+#root .card-face-front {
+  background:
+    linear-gradient(calc(143deg - var(--lie)), rgba(255, 255, 255, 0.5), transparent 38%),
+    url('/assets/look/paper.webp') center / cover,
+    #fff8e7;
+}
+#root .card-face-front::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  background: linear-gradient(calc(143deg - var(--lie)), transparent 45%, rgba(140, 92, 34, 0.2));
+  box-shadow:
+    inset calc(var(--ex) * 2.5) calc(var(--ey) * 2.5) 0 #fff,
+    inset calc(var(--ex) * -5) calc(var(--ey) * -5) calc(var(--thick) * 5) rgba(140, 92, 34, 0.3);
+}
+/* A card held up is further from the ones behind it */
+#root .hand-tilt::before { content: ''; position: absolute; inset: 0; border-radius: 10px; box-shadow: 16px 22px 26px 4px rgba(20, 10, 2, 0.6); opacity: 0; transition: opacity var(--t-move) var(--ease-out); }
+#root :is([data-lifted], .card-dragging) .hand-tilt::before { opacity: 1; }
+
+/* إكة: a brass seal falls on the card (brass: high, a little past, then still) */
+.ekka-seal { position: absolute; width: 108px; height: 108px; margin: -54px; pointer-events: none; transition: opacity 120ms; }
+.ekka-seal > * { position: absolute; inset: 0; }
+.ekka-seal::before { content: ''; position: absolute; inset: 12px; border-radius: 50%; background: rgba(20, 10, 2, 0.5); box-shadow: 0 0 10px 8px rgba(20, 10, 2, 0.5); translate: 4px 6px; animation: ekkaShade 440ms var(--wait) both; }
+.ekka-seal > i { border: 5px solid #fbf3e0; border-radius: 50%; opacity: 0; animation: ekkaRing 240ms calc(var(--wait) + 200ms) var(--ease-out); }
+.ekka-seal > b { display: grid; place-items: center; padding-bottom: 5px; background: url('/assets/look/ekka.webp') center / contain no-repeat; color: #fbeecb; font-size: 34px; line-height: 1; font-weight: 800; animation: ekkaFall 440ms var(--wait) both; }
+.ekka-seal[dir='ltr'] > b { padding-bottom: 2px; letter-spacing: -1.5px; }
+@keyframes ekkaFall {
+  0% { opacity: 0; transform: translate(-14px, -46px) scale(1.7) rotate(9deg); animation-timing-function: var(--ease-drop); }
+  14% { opacity: 1; }
+  45% { transform: rotate(3deg); animation-timing-function: var(--ease-settle); }
+  55% { transform: scale(0.95) rotate(1.5deg); }
+  78% { transform: scale(1.02); }
+}
+@keyframes ekkaShade {
+  0% { opacity: 0; transform: translate(26px, 40px) scale(1.4); animation-timing-function: var(--ease-drop); }
+  45% { opacity: 1; transform: none; }
+}
+@keyframes ekkaRing { from { opacity: 0.8; } to { opacity: 0; transform: scale(1.5); } }
+[data-calm] .ekka-seal > b, [data-calm] .ekka-seal::before { animation: ekkaCalm 120ms calc(var(--wait) + 200ms) both; }
+[data-calm] .ekka-seal > i, .ekka-seal[data-lies] > *, .ekka-seal[data-lies]::before { animation: none; }
+@keyframes ekkaCalm { from { opacity: 0; } }
 
 /* The score */
 #root [data-testid='topbar-score-btn'] { border-color: transparent; border-radius: 26px; box-shadow: 0 0 0 5px var(--line), 0 9px 0 4px var(--line), 0 20px 20px rgba(20, 10, 2, 0.4); }

@@ -8,17 +8,39 @@ import {
   stageScaleOf,
 } from '../../animations/cardMotion';
 import { isCalm } from '../../animations/useMotion';
-import { PlayingCard } from '../cards/PlayingCard';
+import { PlayingCard, lampOn } from '../cards/PlayingCard';
 
 const DRAG_START_PX = 8;
 /** How far up (design px) a card must be dragged to count as played. */
 const DRAG_PLAY_DISTANCE = 120;
 /** How much of its height a chosen card stands out of the fan. */
 const LIFT = 0.45;
+/** A card chosen early waits a little lower than one that is only looked at. */
+const WAIT = 0.32;
 /** It can be interrupted anywhere. */
 const MOVE = 'transform 220ms var(--ease-out)';
 /** A finger that slid along the hand takes the card with it once it is this far up (design px). */
 const SLIDE_UP = 50;
+
+/** A blocked card was tapped: it cannot get up, and the cards that may be played show themselves. */
+function showPlayable(blocked: HTMLElement) {
+  if (isCalm()) return;
+  const hop = (slot: Element, up: number, delay: number) => {
+    const tilt = slot.querySelector('.hand-tilt');
+    if (!tilt || tilt.getAnimations().some((a) => a.id === 'hop')) return;
+    tilt.animate(
+      [
+        { translate: '0 0', easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+        { translate: `0 ${-up}px`, offset: 0.4, easing: 'cubic-bezier(0.6, 0, 1, 0.6)' },
+        { translate: '0 0' },
+      ],
+      { duration: 300, delay, id: 'hop' }
+    );
+  };
+  hop(blocked, 10, 0);
+  const free = blocked.parentElement?.querySelectorAll('[data-hand-slot]:not([data-blocked])') ?? [];
+  free.forEach((slot, i) => hop(slot, 40, 60 + i * Math.min(40, 240 / free.length)));
+}
 
 interface HandCardProps {
   card: Card;
@@ -133,7 +155,7 @@ export const HandCard: React.FC<HandCardProps> = ({
   const rest = () => {
     if (!bodyRef.current || !tiltRef.current) return;
     bodyRef.current.style.transition = MOVE;
-    bodyRef.current.style.transform = `translate(0px, ${state === 'none' ? 0 : -height * LIFT}px)`;
+    bodyRef.current.style.transform = `translate(0px, ${-height * (state === 'raised' ? LIFT : state === 'queued' ? WAIT : 0)}px)`;
     tiltRef.current.style.transform = '';
   };
 
@@ -143,6 +165,7 @@ export const HandCard: React.FC<HandCardProps> = ({
   }, [state, sent]);
 
   const onPointerDown = (e: React.PointerEvent) => {
+    if (dimmed && e.button === 0) showPlayable(e.currentTarget as HTMLElement);
     // Not while it is still being dealt
     if (!canClick || e.button !== 0 || press.current || deal.current?.playState === 'running') return;
     pointerClick.current = true;
@@ -227,6 +250,8 @@ export const HandCard: React.FC<HandCardProps> = ({
     <div
       ref={slotRef}
       data-hand-slot
+      data-lifted={state !== 'none' || undefined}
+      data-blocked={dimmed || undefined}
       className="absolute bottom-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
       style={{
         left: `calc(50% - ${width / 2}px)`,
@@ -269,7 +294,7 @@ export const HandCard: React.FC<HandCardProps> = ({
                   : undefined
               }
               className={state === 'queued' ? 'card-queued' : ''}
-              style={{ width, height, cursor: canClick ? 'pointer' : undefined }}
+              style={{ width, height, cursor: canClick ? 'pointer' : undefined, ...lampOn(rot) }}
             />
           </div>
         </div>
