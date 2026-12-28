@@ -295,10 +295,7 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
 .dock-surface {
   background: var(--night-600);
   border-top: 5px solid var(--line);
-  transition: box-shadow 160ms ease-out;
 }
-/* The player's turn: a gold strip along the top of the dock */
-.dock-turn { box-shadow: inset 0 9px 0 #eab43c, inset 0 13px 0 var(--line); }
 
 /* Held sideways the actions fill two rows: two and two, or two and three. An odd one out takes its row. */
 .land-actions { display: grid; grid-template-columns: repeat(6, 1fr); grid-auto-rows: 1fr; }
@@ -582,23 +579,12 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
 /* Will be played by itself: the whole card turns yellow */
 .card-queued .card-face-front::after { content: ''; position: absolute; inset: 0; background: rgba(255, 240, 90, 0.3); }
 
-/* The border is cut from the woven picture between two of its diamonds, so it repeats without a seam */
-.rug {
-  border: var(--rug-border) solid transparent;
-  border-image: url('/assets/table/sadu-flat.webp') 104 102 / var(--rug-border) round;
-  box-shadow: 0 0 0 max(2px, var(--rug-border) * 0.07) var(--line), 0 calc(var(--rug-border) * 0.2) 0 rgba(45, 28, 10, 0.25);
-}
-.rug-field {
-  height: 100%;
-  /* Only the picture's middle, with its black frame */
-  background: url('/assets/table/sadu-flat.webp') 50% 50% / 120.24% 124.04%;
-}
-
 /* Cards thrown on the rug */
 .thrown-shadow {
+  translate: 8px 12px;
   border-radius: 12px;
-  background: rgba(30, 16, 4, 0.5);
-  box-shadow: 0 5px 14px 4px rgba(30, 16, 4, 0.5);
+  background: rgba(20, 8, 3, 0.45);
+  box-shadow: 0 0 14px 5px rgba(20, 8, 3, 0.45);
 }
 /* Seat tabs (contract, dealer) drop out from under the nameplate */
 @keyframes tabDrop { from { transform: translateY(-46px); } }

@@ -198,6 +198,7 @@ export const EN: Record<string, string> = {
   'لون البساط': 'Rug',
   'أحمر': 'Red',
   'أخضر': 'Green',
+  'أسود': 'Black',
   'أزرق': 'Blue',
   'الحركة': 'Motion',
   'كاملة': 'Full',

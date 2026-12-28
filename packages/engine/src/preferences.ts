@@ -17,7 +17,7 @@ export interface TablePreferences {
   motion: 'full' | 'calm';
   /** Taps it takes to play a card. */
   cardTaps: 1 | 2;
-  rug: 'red' | 'green' | 'blue';
+  rug: 'red' | 'green' | 'blue' | 'black';
 }
 
 export const DEFAULT_TABLE_PREFERENCES: TablePreferences = {
@@ -38,7 +38,7 @@ export const DEFAULT_TABLE_PREFERENCES: TablePreferences = {
 const CHOICES: { [K in 'motion' | 'cardTaps' | 'rug']: readonly TablePreferences[K][] } = {
   motion: ['full', 'calm'],
   cardTaps: [1, 2],
-  rug: ['red', 'green', 'blue'],
+  rug: ['red', 'green', 'blue', 'black'],
 };
 
 /** Keeps only what is valid. */

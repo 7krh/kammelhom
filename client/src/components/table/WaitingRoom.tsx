@@ -231,7 +231,7 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
             aria-label={t('المقاعد')}
             className="sm:row-span-2 relative flex-1 min-h-80 sm:min-h-0 sm:h-[min(600px,calc(100dvh-9rem))] short:sm:h-[calc(100dvh-5.25rem)] grid grid-cols-3 grid-rows-3 gap-2 place-items-center"
           >
-            <Rug border={18} className="absolute left-1/2 top-1/2 -translate-1/2 h-[38%] aspect-7/6 max-w-[33%]" />
+            <Rug className="absolute left-1/2 top-1/2 -translate-1/2 h-[38%] aspect-7/6 max-w-[28%]" />
             {seats.map((seat, place) => (
               <SeatCard
                 key={seat}

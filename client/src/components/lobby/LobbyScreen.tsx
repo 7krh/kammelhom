@@ -3,6 +3,7 @@ import { lazy } from '../../lazy';
 import type { Me, OnlineFailure, QueueStatus, QuickStatus, SiteNotice as Notice } from '@kammelhom/engine';
 import type { JoinAnswer, JoinParams, PublicRoomSummary, UserAccount } from '../../net/useGameSocket';
 import { dir, t } from '../../i18n';
+import { HomeLife } from '../../layout/RoomLife';
 import { HomePage } from './HomePage';
 import { LobbyHeader } from './LobbyHeader';
 import { LobbyFooter, type SiteApp } from './LobbyFooter';
@@ -185,7 +186,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       data-home={page === 'home' || undefined}
       className="kammelhom-lobby-bg h-dvh w-screen overflow-y-auto flex flex-col"
     >
-      {page === 'home' && <div className="home-scene" aria-hidden="true" />}
+      {page === 'home' && <div className="home-scene" aria-hidden="true"><HomeLife /></div>}
       <LobbyHeader
         name={displayName}
         avatarUrl={avatarUrl}

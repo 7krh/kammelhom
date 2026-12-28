@@ -24,11 +24,6 @@
   }
 }
 
-.rug[data-rug='green'] { border-image-source: url('/assets/table/sadu-flat-green.webp'); }
-.rug[data-rug='blue'] { border-image-source: url('/assets/table/sadu-flat-blue.webp'); }
-.rug[data-rug='green'] .rug-field { background-image: url('/assets/table/sadu-flat-green.webp'); }
-.rug[data-rug='blue'] .rug-field { background-image: url('/assets/table/sadu-flat-blue.webp'); }
-
 /* Diamonds from the rug */
 .burst > span { position: absolute; width: 0; height: 0; }
 .burst > span::before,
@@ -61,7 +56,6 @@
 }
 
 /* My turn: the strip on the dock opens from its middle, the buttons and the hand come up */
-.kammelhom-stage .dock-turn { box-shadow: none; }
 .dock-turn::before,
 .dock-hurry::after {
   content: '';
@@ -82,6 +76,8 @@
 @keyframes hurry { 50% { opacity: 0.15; } }
 .hand-fan { transition: transform 240ms cubic-bezier(0.3, 1.4, 0.5, 1); }
 .hand-fan-turn { transform: translateY(-20px); }
+/* The open قيد row is tall on wide screens: the hand stands higher so every number and suit shows */
+.hand-fan-up { transform: translateY(-64px); }
 .seat-plate[data-turn='true'] { animation: plateTurn 300ms ease-out; }
 @keyframes plateTurn { 40% { transform: scale(1.08); } }
 .kammelhom-stage [data-live='true'] > button { animation: buttonsLive 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }

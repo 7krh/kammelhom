@@ -17,7 +17,7 @@ menus. The best check is to hold your picture next to [the game](https://kammelh
 
 | What | File in `client/public/assets` | Size in pixels |
 |---|---|---|
-| Rug | `table/sadu-flat.webp` | 1200 × 1032 |
+| Rug | `look/rug-red.webp`, and `look/wide-red.webp` for wide screens | 1209 × 690, see-through around it |
 | Card back | `cards/kammelhom-back.webp` | 468 × 696 |
 | J, Q and K, 12 pictures | `cards/courts/J-hearts.webp` and so on | 402 × 651 |
 | Dealer chip | `cards/dealer-chip.webp` | 128 × 138 |

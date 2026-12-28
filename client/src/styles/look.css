@@ -5,39 +5,65 @@
   --drop: 0 10px 16px rgba(24, 12, 3, 0.38);
 }
 
-/* The room, and the rug lying in it */
+/* The room: the floor with its mat, the things standing on it, and the rug lying in the middle */
 #root .room { background: var(--room-far) no-repeat; }
-#root .room[data-room='phone'] { background-image: url('/assets/look/room-phone.webp'); }
+#root .room[data-room='phone'] { background-image: url('/assets/look/things-phone.webp'), url('/assets/look/room-phone.webp'); }
 #root .room[data-room='wide'] { background-image: url('/assets/look/room-wide.webp'); }
-#root .rug { border: 0; border-image: none; box-shadow: 0 10px 26px 2px var(--rug-shade, rgba(40, 20, 4, 0.5)); }
-#root .rug-field { display: none; }
-/* Its picture has room around it for the fringe and the shadow; only the middle gives when the rug is shorter */
+/* On wide windows what stands beside the rug is two pictures, one at each side */
+#root .room[data-room='wide'] .room-things { background: url('/assets/look/side-left.webp') left / auto 100% no-repeat, url('/assets/look/side-right.webp') right / auto 100% no-repeat; }
+#root .rug { container-type: inline-size; box-shadow: 6px 14px 24px -4px rgba(40, 20, 4, 0.4); }
+/* Its picture has room around it for the fringe and the shadow. It is the top, one pair of bands and the bottom.
+   The pair repeats, so a shorter rug has fewer bands and its wool keeps its shape */
 #root .rug::before {
   content: '';
   position: absolute;
-  inset: -9.524%;
+  inset: -10cqw;
   border-style: solid;
   border-width: 0;
-  border-image: url('/assets/look/rug-red.webp') 26% 0 fill / 26% 0 / 0 stretch;
+  border-image: url('/assets/look/rug-red.webp') 290 100 232 fill / 28.77cqw 9.92cqw 23.02cqw / 0 stretch round;
 }
 #root .rug[data-rug='blue']::before { border-image-source: url('/assets/look/rug-blue.webp'); }
 #root .rug[data-rug='green']::before { border-image-source: url('/assets/look/rug-green.webp'); }
-#root .rug[data-wide]::before { inset: -17.07% -11.17%; border-image-source: url('/assets/look/wide-red.webp'); }
+#root .rug[data-rug='black']::before { border-image-source: url('/assets/look/rug-black.webp'); }
+#root .rug[data-wide]::before { inset: -11.17cqw; border-image: url('/assets/look/wide-red.webp') 266 100 217 fill / 29.37cqw 11.04cqw 23.96cqw / 0 stretch round; }
 #root .rug[data-wide][data-rug='blue']::before { border-image-source: url('/assets/look/wide-blue.webp'); }
 #root .rug[data-wide][data-rug='green']::before { border-image-source: url('/assets/look/wide-green.webp'); }
+#root .rug[data-wide][data-rug='black']::before { border-image-source: url('/assets/look/wide-black.webp'); }
+
+/* The lamp hangs over the upper left of the rug: a soft pool of light, and a little less light towards the corners */
+#root .lamp-light { background: url('/assets/look/lamp.webp') no-repeat; }
+/* The rug lies in the middle of that light, and gets a little less of it far from the lamp */
+#root .rug::after { content: ''; position: absolute; inset: 0; background: radial-gradient(120% 120% at 34% 26%, transparent 42%, rgba(20, 8, 3, 0.25)); }
+/* What stands or lies in the light: right and down, whichever way a card is turned */
+#root .seat-shadow { filter: blur(11px); opacity: 0.62; }
+#root .seat-shadow i { position: absolute; background: #1c0c03; }
+#root .seat-shadow-card { left: 29px; top: 4px; width: 138px; height: 204px; border-radius: 12px; transform-origin: 50% 115%; translate: 26px 34px; }
+#root .seat-shadow-face { left: 20px; top: 97px; width: 156px; height: 156px; border-radius: 50%; translate: 30px 38px; }
+#root .seat-shadow-plate { inset: 184px 0 0; border-radius: 27px; translate: 20px 26px; }
+/* A card on the rug has its own shadow element, so its face draws only the line */
+#root :is([data-testid^='played-card'], [data-thrown-card]) .card-face-front { box-shadow: 0 0 0 2px var(--line); }
 
 /* Bars */
 #root .topbar-surface { background: url('/assets/look/bar.webp') center / auto 100% repeat-x; border-bottom: 0; box-shadow: 0 2px 0 var(--line), 0 10px 18px rgba(20, 10, 2, 0.42); }
+/* The dock is one picture of a walnut card rest: its rail stands 20 above the box and in front of the cards,
+   and the picture goes 50 above and 30 past the sides for the black line and the shadow on the cards. Made at the box's own shape. */
 #root .kammelhom-stage .dock-surface {
-  border-color: transparent;
-  background: url('/assets/look/dock-wide.webp') center top / 100% auto no-repeat border-box;
-  border-radius: var(--dock-r, 32px) var(--dock-r, 32px) 0 0;
-  box-shadow: 0 0 0 4px var(--line), 0 -14px 22px rgba(20, 10, 2, 0.4);
+  border-image: url('/assets/look/dock-wide.webp') 0 fill / 0 / 50px 30px 0 stretch;
+  background: none;
+  box-shadow: none;
 }
-#root [data-layout-mode='phone'] .dock-surface { background-image: url('/assets/look/dock-phone.webp'); }
-
-/* Held sideways the dock is two corners, too narrow for the long piece */
-#root [data-layout-mode='landscape'] .dock-surface { border-image: url('/assets/look/s-board.webp') var(--cut) fill / 56px 56px 0 / 0 stretch; background: var(--u-board) padding-box; }
+#root [data-layout-mode='phone'] .dock-surface { border-image-source: url('/assets/look/dock-phone.webp'); }
+#root [data-layout-mode='landscape'] .dock-surface { border-image-source: url('/assets/look/dock-side-left.webp'); }
+#root [data-layout-mode='landscape'] .dock-surface.right-0 { border-image-source: url('/assets/look/dock-side-right.webp'); }
+/* My turn: the lamp shines on the rail */
+#root .kammelhom-stage .dock-turn::before, #root .kammelhom-stage .dock-hurry::after {
+  inset: -25px -10px auto;
+  height: 35px;
+  border-radius: 18px;
+  box-shadow: inset 0 4px 1px #ffe09a;
+  background: linear-gradient(rgba(255, 190, 70, 0.8), rgba(255, 170, 50, 0.5) 45%, rgba(255, 140, 20, 0.16));
+}
+#root .kammelhom-stage .dock-hurry::after { box-shadow: inset 0 4px 1px #ffa58a; background: linear-gradient(rgba(236, 62, 40, 0.86), rgba(214, 40, 26, 0.66) 45%, rgba(170, 24, 14, 0.4)); }
 
 /* Buttons */
 #root :is(.btn-sand, .btn-night, .btn-gold, .btn-go) {
@@ -149,5 +175,58 @@
   --foot: linear-gradient(#2b1a10, #1a0f08);
   --round-face: radial-gradient(circle at 34% 24%, #fffaf0, #f3e6c9 48%, #cdb587);
 }
-#root .kammelhom-stage .dock-surface { --dock-r: 32px; }
-#root .dock-turn::before { box-shadow: inset 0 7px 0 #ffcb5c, inset 0 26px 26px -10px rgba(255, 190, 80, 0.55); }
+
+/* Life in the room. One picture holds three wisps of steam side by side; each cup breathes out two, one after the other.
+   Nothing runs for ever: the coffee cools (10 breaths at the table, 40 in the menu), and a new round pours it again. */
+.steam { position: absolute; inset: 0; opacity: 0; --size: 8.5%; --breaths: 10; --wait: 2.4s; animation: coffee-cools 86s linear var(--wait); }
+.steam > div { position: absolute; width: var(--size); aspect-ratio: 1 / 2; translate: -50% -97%; }
+.steam i { position: absolute; inset: 0; opacity: 0; background: url('/assets/look/steam.webp') 0 0 / 300% auto no-repeat; transform-origin: 50% 97%; animation: steam-rise 8s linear calc(var(--wait) + var(--at, 0s)) var(--breaths); }
+.steam > div:nth-child(1) { --lean: 9deg; }
+.steam > div:nth-child(2) { --lean: -5deg; }
+.steam > div:nth-child(3) { --lean: 14deg; }
+.steam > div:nth-child(2) i { background-position-x: 50%; --at: 2.6s; }
+.steam > div:nth-child(3) i { background-position-x: 100%; --at: 5.3s; }
+.steam i + i { --at: 4s; background-position-x: 100%; }
+.steam > div:nth-child(2) i + i { --at: 6.6s; background-position-x: 0; }
+.steam > div:nth-child(3) i + i { --at: 9.3s; background-position-x: 50%; }
+@keyframes steam-rise {
+  0% { opacity: 0; transform: rotate(0deg) scale(0.5, 0.3); }
+  22% { opacity: 1; }
+  55% { opacity: 0.8; }
+  100% { opacity: 0; transform: translateY(-13%) rotate(var(--lean)) scale(1.35, 1.2); }
+}
+@keyframes coffee-cools { 0%, 35% { opacity: 0.8; } 100% { opacity: 0; } }
+
+/* On wide windows it follows the picture on the left, which can be smaller than the room */
+.steam[data-room='wide'] { right: auto; aspect-ratio: 2550 / 1428; }
+
+/* As large as the menu's picture, which covers its place */
+#root .home-scene { container-type: size; overflow: hidden; }
+.home-life { position: absolute; left: 50%; top: 0; width: max(100cqw, 100cqh * 860 / 1100); aspect-ratio: 860 / 1100; translate: -50% 0; }
+.home-life .steam { --size: 17%; --breaths: 40; --wait: 0.6s; animation-duration: 330s; }
+.home-life-wide { display: none; }
+@media (min-width: 1024px) and (min-height: 600px) {
+  .home-life-phone { display: none; }
+  .home-life-wide { display: block; top: 50%; width: max(100cqw, 160cqh); aspect-ratio: 8 / 5; translate: -50% -50%; }
+  .home-life-wide .steam { --size: 10%; }
+}
+
+/* Dust: nine specks sink slowly through the lamp light, and only shine while they are in it */
+.dust i { position: absolute; left: var(--x); top: var(--y); width: var(--s, 5px); aspect-ratio: 1; border-radius: 50%; opacity: 0; background: radial-gradient(circle, #ffe9bd 25%, rgba(255, 214, 140, 0.35) 45%, transparent 70%); animation: dust-sink 14s linear var(--at) 24; }
+.dust i:nth-child(1) { --x: 16%; --y: 14%; --at: 0s; --dx: 46px; }
+.dust i:nth-child(2) { --x: 31%; --y: 8%; --at: -5s; --dx: 30px; --s: 6px; }
+.dust i:nth-child(3) { --x: 24%; --y: 33%; --at: -9s; --dx: 58px; }
+.dust i:nth-child(4) { --x: 9%; --y: 27%; --at: -3s; --dx: 40px; --s: 7px; }
+.dust i:nth-child(5) { --x: 43%; --y: 20%; --at: -11s; --dx: 34px; }
+.dust i:nth-child(6) { --x: 38%; --y: 41%; --at: -7s; --dx: 52px; --s: 6px; }
+.dust i:nth-child(7) { --x: 55%; --y: 11%; --at: -13s; --dx: 26px; }
+.dust i:nth-child(8) { --x: 5%; --y: 46%; --at: -2s; --dx: 60px; }
+.dust i:nth-child(9) { --x: 62%; --y: 30%; --at: -8s; --dx: 38px; --s: 6px; }
+@keyframes dust-sink {
+  0% { opacity: 0; transform: none; }
+  18% { opacity: 0.75; }
+  34% { opacity: 0.3; }
+  52% { opacity: 0.9; transform: translate(calc(var(--dx) * 0.7), 26px); }
+  70% { opacity: 0.35; }
+  100% { opacity: 0; transform: translate(var(--dx), 78px); }
+}

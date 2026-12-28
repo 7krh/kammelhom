@@ -45,6 +45,7 @@ import { Rug } from './Rug';
 import { SawaThrow, useSawaShow } from './SawaThrow';
 import { LeaveMatchDialog, ReportPlayerDialog } from './RankedTable';
 import { SeatBadge } from './SeatBadge';
+import { SeatShadow } from './SeatShadow';
 import { SeatCheer } from './SeatCheer';
 import { PhoneChatSheet, TableTopbar } from './SidePanel';
 import { TrickArea } from './TrickArea';
@@ -351,7 +352,7 @@ export const GameTable: React.FC<GameTableProps> = ({
           onStart={onStartGame}
         />
       ) : (
-        <ReferenceStage topbarHeight={(stage) => getStageRegion(stage).topbarHeight}>
+        <ReferenceStage topbarHeight={(stage) => getStageRegion(stage).topbarHeight} coffee={roundKey}>
           {(stage) => {
             const region = getStageRegion(stage);
             const seatOffset = (x: number, y: number) => ({
@@ -392,7 +393,6 @@ export const GameTable: React.FC<GameTableProps> = ({
                 {/* Sadu rug, seen from straight above */}
                 <Rug
                   wide={region.rugWidth > region.rugHeight * 1.3}
-                  border={region.mode === 'phone' ? 62 : region.mode === 'landscape' ? 34 : 46}
                   className="absolute z-10"
                   style={{
                     left: region.playgroundCenterX - region.rugWidth / 2,
@@ -401,6 +401,11 @@ export const GameTable: React.FC<GameTableProps> = ({
                     height: region.rugHeight,
                   }}
                 />
+
+                {/* What the seats keep from the lamp */}
+                <SeatShadow x={region.playgroundCenterX} y={region.topSeatTop + (SEAT_HEIGHT * region.seatScale) / 2} scale={region.seatScale} cards={cardsHeld(seatTop)} />
+                <SeatShadow x={region.leftSeatLeft} y={region.sideSeatY} scale={region.seatScale} cards={cardsHeld(seatLeft)} />
+                <SeatShadow x={region.rightSeatLeft} y={region.sideSeatY} scale={region.seatScale} cards={cardsHeld(seatRight)} />
 
                 {/* TOP opponent seat (Partner — خويك) */}
                 <div

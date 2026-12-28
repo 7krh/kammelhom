@@ -140,7 +140,8 @@ const STEPS = 12;
 
 /**
  * The card and its shadow on the way from `from` to where they lie. It leaves fast and still moves at the hit, which is
- * when its sound is heard; the shadow is far away in the middle of the flight and closes under the card at the hit.
+ * when its sound is heard; the shadow is far away in the middle of the flight and closes under the card at the hit,
+ * where it stays.
  * Calm: the same way and time, flat.
  */
 export function throwFrames(from: Vec, scale: number, spin: number, own: boolean, calm: boolean): { card: Keyframe[]; shadow: Keyframe[]; ms: number } {
@@ -166,6 +167,6 @@ export function throwFrames(from: Vec, scale: number, spin: number, own: boolean
     });
   }
   card.push({ transform: 'translate(0px, 0px) scale(1) rotate(0deg)' });
-  shadow.push({ opacity: 0, transform: 'translate(0px, 0px) scale(1) rotate(0deg)' });
+  shadow.push({ opacity: 1, transform: 'translate(0px, 0px) scale(1) rotate(0deg)' });
   return { card, shadow, ms };
 }

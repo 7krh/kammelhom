@@ -130,8 +130,9 @@ const CardFlight: React.FC<{
   slot: PlayedCardSlot;
   playgroundScale: number;
   cardW: number;
+  isSweeping: boolean;
   children: React.ReactNode;
-}> = ({ cardId, isOwn, seatOffset, slot, playgroundScale, cardW, children }) => {
+}> = ({ cardId, isOwn, seatOffset, slot, playgroundScale, cardW, isSweeping, children }) => {
   const ref = useRef<HTMLDivElement | null>(null);
   const shadowRef = useRef<HTMLDivElement | null>(null);
 
@@ -170,7 +171,7 @@ const CardFlight: React.FC<{
 
   return (
     <>
-      <div ref={shadowRef} className="absolute inset-0 opacity-0">
+      <div ref={shadowRef} className={`absolute inset-0 transition-opacity duration-150 ${isSweeping ? 'opacity-0' : ''}`}>
         <div className="thrown-shadow h-full" style={{ rotate: `${slot.cssRotDeg}deg` }} />
       </div>
       <div ref={ref}>{children}</div>
@@ -458,6 +459,7 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
                 slot={slot}
                 playgroundScale={playgroundScale}
                 cardW={cardW}
+                isSweeping={isSweeping}
               >
                 <div
                   style={{
