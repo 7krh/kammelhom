@@ -100,7 +100,7 @@ function ace(suit: Suit): string {
     (up ? teeth(-1) : '') +
     (down ? teeth(1) : '') +
     stitches.map((y) => stitch(0, y, 9.5, BRASS)).join('');
-  // The lamp is up left: the side away from it is darker, as on J, Q and K
+  // The sun is up left: the side away from it is darker, as on J, Q and K
   return `<clipPath id="sign">${shape}</clipPath><g transform="translate(100, 148) scale(6.2)">
     <g fill="${LINE}" stroke="${LINE}" stroke-width="1.3" stroke-linejoin="round">${shape}</g>
     <g clip-path="url(#sign)"><g fill="${color}">${shape}</g><g transform="scale(${1 / 6.2})">${weave}</g>

@@ -352,7 +352,7 @@ export const GameTable: React.FC<GameTableProps> = ({
           onStart={onStartGame}
         />
       ) : (
-        <ReferenceStage topbarHeight={(stage) => getStageRegion(stage).topbarHeight} coffee={roundKey}>
+        <ReferenceStage topbarHeight={(stage) => getStageRegion(stage).topbarHeight} fire={roundKey}>
           {(stage) => {
             const region = getStageRegion(stage);
             const seatOffset = (x: number, y: number) => ({
@@ -402,7 +402,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                   }}
                 />
 
-                {/* What the seats keep from the lamp */}
+                {/* What the seats keep from the sun */}
                 <SeatShadow x={region.playgroundCenterX} y={region.topSeatTop + (SEAT_HEIGHT * region.seatScale) / 2} scale={region.seatScale} cards={cardsHeld(seatTop)} />
                 <SeatShadow x={region.leftSeatLeft} y={region.sideSeatY} scale={region.seatScale} cards={cardsHeld(seatLeft)} />
                 <SeatShadow x={region.rightSeatLeft} y={region.sideSeatY} scale={region.seatScale} cards={cardsHeld(seatRight)} />

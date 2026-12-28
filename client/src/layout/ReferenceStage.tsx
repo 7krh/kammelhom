@@ -1,21 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Steam } from './RoomLife';
+import { CampLife } from './RoomLife';
 import { StageDimensions, computeStageMetrics, getStageRegion } from './stageAdapter';
 
-/** The rendered room: 34 stage px are 1 cm. It lies with its rug mark (0, 0) under the middle of the rug. */
+/** The rendered sand with the seats, the fire and the coffee on it: 34 stage px are 7 real cm. Its rug mark (0, 0) lies under the middle of the rug. */
 const ROOMS = { phone: { w: 1360, h: 2312, down: 136 }, wide: { w: 2550, h: 1428, down: 102 } };
-/** On wide windows everything beside the rug stands in this part of its pictures' height. */
-const THINGS = { from: 0.14, to: 0.88 };
-/** The lamp's light is one small square picture with the middle of the rug in its middle. */
-const LAMP_W = 3000;
+/** The sun's light is one small square picture with the middle of the rug in its middle. */
+const SUN_W = 3000;
 
 interface ReferenceStageProps {
   children: (stage: StageDimensions) => React.ReactNode;
   backdropClassName?: string;
   /** Unscaled height of the top bar; its surface runs across the whole window, past the stage. */
   topbarHeight: (stage: StageDimensions) => number;
-  /** The coffee is poured again when this changes. */
-  coffee?: React.Key;
+  /** The fire wakes again when this changes. */
+  fire?: React.Key;
 }
 
 /**
@@ -29,7 +27,7 @@ export const ReferenceStage: React.FC<ReferenceStageProps> = ({
   children,
   backdropClassName = 'bg-[#36383a]',
   topbarHeight,
-  coffee,
+  fire,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [stage, setStage] = useState<StageDimensions>(() =>
@@ -70,12 +68,6 @@ export const ReferenceStage: React.FC<ReferenceStageProps> = ({
   const rugY = getStageRegion(stage).playgroundCenterY * stage.scale - scaledHeight / 2;
   const rugMiddle = stage.containerHeight / 2 + rugY;
   const roomTop = rugMiddle + (room.down - room.h / 2) * roomScale;
-  // The things: smaller where the window is too low for them, so the bar and the lower edge cut nothing
-  const barBottom = (stage.containerHeight - scaledHeight) / 2 + topbarHeight(stage) * stage.scale;
-  const thingScale = kind === 'phone' ? roomScale : Math.min(roomScale, (stage.containerHeight - barBottom) / ((THINGS.to - THINGS.from) * room.h));
-  const thingsH = room.h * thingScale;
-  const thingsTop = kind === 'phone' ? roomTop : Math.max(barBottom - THINGS.from * thingsH, Math.min(roomTop, stage.containerHeight - THINGS.to * thingsH));
-  const thingsSide = ((stage.containerWidth - room.w * roomScale) / 2) * (thingScale / roomScale);
 
   return (
     <div
@@ -96,22 +88,15 @@ export const ReferenceStage: React.FC<ReferenceStageProps> = ({
         style={{
           backgroundSize: `${room.w * roomScale}px ${room.h * roomScale}px`,
           backgroundPosition: `center ${roomTop}px`,
-        }}
+          '--sun-at': `center ${rugMiddle - (SUN_W / 2) * roomScale}px / ${SUN_W * roomScale}px auto`,
+        } as React.CSSProperties}
       >
-        <div
-          className="room-things absolute"
-          style={{ top: thingsTop, height: thingsH, left: thingsSide, right: thingsSide }}
-        >
-          <Steam key={`${kind} ${coffee}`} room={kind} />
-        </div>
+        <div className="sun-light absolute inset-0" />
       </div>
-      <div
-        className="lamp-light pointer-events-none absolute inset-0"
-        style={{
-          backgroundSize: `${LAMP_W * roomScale}px auto`,
-          backgroundPosition: `center ${rugMiddle - (LAMP_W / 2) * roomScale}px`,
-        }}
-      />
+      {/* Over the light, so the light itself stays one still picture */}
+      <div className="pointer-events-none absolute left-1/2" style={{ top: rugMiddle, scale: roomScale, transformOrigin: '0 0' }}>
+        <CampLife key={`${kind} ${fire}`} room={kind} />
+      </div>
 
       <div
         className="topbar-surface pointer-events-none absolute inset-x-0"

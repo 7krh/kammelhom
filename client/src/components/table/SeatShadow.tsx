@@ -1,7 +1,7 @@
 import React from 'react';
 import { SEAT_HEIGHT, SEAT_WIDTH } from '../../layout/stageAdapter';
 
-/** What a seat keeps from the lamp: its cards, face and plate as one soft shadow on the rug and the floor, right and down. */
+/** What a seat keeps from the sun: its cards, face and plate as one soft shadow on the rug and the floor, right and down. */
 export const SeatShadow: React.FC<{ x: number; y: number; scale: number; cards: number }> = ({ x, y, scale, cards }) => {
   const backs = Math.min(cards, 8);
   // As wide as the fan in SeatBadge

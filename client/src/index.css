@@ -126,7 +126,7 @@
   image-rendering: -webkit-optimize-contrast;
 }
 
-/* Sand majlis behind the lobby; the table paints its own across the whole window (ReferenceStage) */
+/* Sand behind the lobby; the table paints its own across the whole window (ReferenceStage) */
 .kammelhom-lobby-bg {
   background:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' fill='none' stroke='%237a5526' stroke-opacity='.1' stroke-width='1.5'%3E%3Cpath d='M32 8 56 32 32 56 8 32zM32 22l10 10-10 10-10-10z'/%3E%3Cpath d='M0-6 6 0 0 6-6 0zM64-6l6 6-6 6-6-6zM0 58l6 6-6 6-6-6zM64 58l6 6-6 6-6-6z'/%3E%3C/svg%3E") center top,
@@ -590,7 +590,7 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
 @media (hover: hover) {
   [data-hand-slot]:hover .hand-tilt-hover { translate: 0 -18px; }
 }
-/* May not be played: out of the lamp. Multiplied, so numbers stay black and red */
+/* May not be played: out of the light. Multiplied, so numbers stay black and red */
 .card-shade { position: absolute; inset: 0; background: linear-gradient(170deg, #cdb898, #a88d6d 75%); mix-blend-mode: multiply; opacity: 0; transition: opacity 180ms ease-out; }
 .card-shade[data-on] { opacity: 1; }
 /* Will be played by itself: yellow soaks through the whole card, under the ink */
@@ -600,12 +600,12 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
 
 /* Cards thrown on the rug */
 .thrown-shadow {
-  translate: 8px 12px;
+  translate: 11px 9px;
   border-radius: 12px;
-  background: rgba(20, 8, 3, 0.45);
-  box-shadow: 0 0 14px 5px rgba(20, 8, 3, 0.45);
+  background: rgba(22, 11, 16, 0.45);
+  box-shadow: 0 0 14px 5px rgba(22, 11, 16, 0.45);
 }
-/* A card that leans back in the air turns away from the lamp */
+/* A card that leans back in the air turns away from the sun */
 .thrown-shade { border-radius: 8px; background: linear-gradient(rgba(120, 70, 20, 0), rgba(120, 70, 20, 0.34)); }
 /* Other players' cards leave with their back up and are open before they hit */
 .card-thrown :is(.animate-card-reveal-flip, .thrown-shadow, .thrown-shade) { animation: cardThrowFlip 334ms linear; }

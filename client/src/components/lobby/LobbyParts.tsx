@@ -198,22 +198,23 @@ function fadeOut(dialog: HTMLDialogElement) {
   });
 }
 
-/** Rows that change place slide there instead of jumping. */
+/** Rows and tiles that change place slide there instead of jumping. */
 export function useGlide<T extends HTMLElement>() {
   const ref = useRef<T>(null);
-  const tops = useRef(new Map<Element, number>());
+  const places = useRef(new Map<Element, [left: number, top: number]>());
   useLayoutEffect(() => {
-    const now = new Map<Element, number>();
+    const now: typeof places.current = new Map();
     for (const row of (ref.current?.children ?? []) as Iterable<HTMLElement>) {
-      const before = tops.current.get(row);
-      now.set(row, row.offsetTop);
-      if (before === undefined || before === row.offsetTop || calm()) continue;
-      row.animate([{ transform: `translateY(${before - row.offsetTop}px)` }, { transform: 'none' }], {
+      const before = places.current.get(row);
+      const { offsetLeft: left, offsetTop: top } = row;
+      now.set(row, [left, top]);
+      if (!before || (before[0] === left && before[1] === top) || calm()) continue;
+      row.animate([{ transform: `translate(${before[0] - left}px, ${before[1] - top}px)` }, { transform: 'none' }], {
         duration: 220,
         easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
       });
     }
-    tops.current = now;
+    places.current = now;
   });
   return ref;
 }

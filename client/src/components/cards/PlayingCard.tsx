@@ -3,13 +3,13 @@ import { Card, SUIT_NAMES_AR } from '@kammelhom/engine';
 import { DEFAULT_CARD_BACK } from './cardAssets';
 import { PlayingCardFace } from './PlayingCardFace';
 import { t } from '../../i18n';
-import { isStill } from '../../animations/cardMotion';
+import { SUN, isStill } from '../../animations/cardMotion';
 
-/** The lamp stays up left however a card is turned: which way its thick edge and its shadow fall, seen from the card. */
+/** The sun stays up left however a card is turned: which way its thick edge and its shadow fall, seen from the card. */
 export function lampOn(deg: number): React.CSSProperties {
   const a = (deg * Math.PI) / 180;
-  const x = 0.6 * Math.cos(a) + 0.8 * Math.sin(a);
-  const y = 0.8 * Math.cos(a) - 0.6 * Math.sin(a);
+  const x = SUN.x * Math.cos(a) + SUN.y * Math.sin(a);
+  const y = SUN.y * Math.cos(a) - SUN.x * Math.sin(a);
   return { '--lx': x.toFixed(3), '--ly': y.toFixed(3), '--lie': `${deg}deg` } as React.CSSProperties;
 }
 

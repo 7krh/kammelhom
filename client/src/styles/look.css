@@ -1,51 +1,61 @@
-:root { --u-sand: #ecd6ac; --u-gold: #f4ae3a; --u-night: #4c2e1c; --u-off: #2b1c11; --u-paper: #f4dbaf; --u-board: #23160c; }
-/* The look: rendered materials on the shapes the game already has. Pieces are frames cut from Blender pictures (66 px corners). */
+/* The look: real materials on the shapes the game already has.
+   A surface is a seamless tile of leather, linen, dyed leather or goat hair, always at its true size (1cm of it = --cm),
+   and a frame that holds its thickness and sewn edge. So nothing is stretched, whatever the size of the piece. */
+:root { --night-400: #6b4e38; --night-500: #4b3425; --night-600: #3a271b; --night-700: #2c1d14; --night-800: #211610; --night-900: #17100b; }
 #root {
-  --cut: 66;
-  --drop: 0 10px 16px rgba(24, 12, 3, 0.38);
+  --cm: 9.6px;
+  --leather: url('/assets/look/t-leather.webp') 0 0 / calc(20 * var(--cm));
+  --linen: url('/assets/look/t-linen.webp') 0 0 / calc(20 * var(--cm));
+  --gold: url('/assets/look/t-gold.webp') 0 0 / calc(20 * var(--cm));
+  --goat: url('/assets/look/t-goat.webp') 0 0 / calc(20 * var(--cm));
+  /* The low sun on a flat piece. Not aslant: on a wide low button that makes a dark end */
+  --sun: linear-gradient(rgba(255, 244, 214, 0.2), rgba(255, 244, 214, 0) 45%, rgba(50, 20, 0, 0.12));
+  /* Saddle leather in the shade, for what words stand on */
+  --hide: linear-gradient(158deg, rgba(23, 13, 7, 0.42), rgba(23, 13, 7, 0.56)), var(--leather);
 }
+#root .kammelhom-stage { --cm: 16px; }
 
-/* The room: the floor with its mat, the things standing on it, and the rug lying in the middle */
-#root .room { background: var(--room-far) no-repeat; }
-#root .room[data-room='phone'] { background-image: url('/assets/look/things-phone.webp'), url('/assets/look/room-phone.webp'); }
+/* The room: the sand with the seats, the fire and the coffee in one picture, and the rug lying in the middle */
+#root .room { background: var(--room-far) no-repeat; isolation: isolate; }
+#root .room[data-room='phone'] { background-image: url('/assets/look/room-phone.webp'); }
 #root .room[data-room='wide'] { background-image: url('/assets/look/room-wide.webp'); }
-/* On wide windows what stands beside the rug is two pictures, one at each side */
-#root .room[data-room='wide'] .room-things { background: url('/assets/look/side-left.webp') left / auto 100% no-repeat, url('/assets/look/side-right.webp') right / auto 100% no-repeat; }
-#root .rug { container-type: inline-size; box-shadow: 6px 14px 24px -4px rgba(40, 20, 4, 0.4); }
-/* Its picture has room around it for the fringe and the shadow. It is the top, one pair of bands and the bottom.
-   The pair repeats, so a shorter rug has fewer bands and its wool keeps its shape */
-#root .rug::before {
-  content: '';
-  position: absolute;
-  inset: -10cqw;
-  border-style: solid;
-  border-width: 0;
-  border-image: url('/assets/look/rug-red.webp') 290 100 232 fill / 28.77cqw 9.92cqw 23.02cqw / 0 stretch round;
-}
-#root .rug[data-rug='blue']::before { border-image-source: url('/assets/look/rug-blue.webp'); }
-#root .rug[data-rug='green']::before { border-image-source: url('/assets/look/rug-green.webp'); }
-#root .rug[data-rug='black']::before { border-image-source: url('/assets/look/rug-black.webp'); }
-#root .rug[data-wide]::before { inset: -11.17cqw; border-image: url('/assets/look/wide-red.webp') 266 100 217 fill / 29.37cqw 11.04cqw 23.96cqw / 0 stretch round; }
-#root .rug[data-wide][data-rug='blue']::before { border-image-source: url('/assets/look/wide-blue.webp'); }
-#root .rug[data-wide][data-rug='green']::before { border-image-source: url('/assets/look/wide-green.webp'); }
-#root .rug[data-wide][data-rug='black']::before { border-image-source: url('/assets/look/wide-black.webp'); }
+/* The rug lies on the sand; its picture brings its own shadow and has 20 cm of room at the sides and 17 above and below, for the fringe and the sand.
+   The top half shows the picture from its top, the bottom half from its bottom. The bands are mirrored around the middle, so they meet at every height
+   and nothing is stretched or repeated; each fades out just past the middle */
+#root .rug { container-type: inline-size; --rug: url('/assets/look/rug-red.webp'); }
+#root .rug[data-rug='blue'] { --rug: url('/assets/look/rug-blue.webp'); }
+#root .rug[data-rug='green'] { --rug: url('/assets/look/rug-green.webp'); }
+#root .rug[data-rug='black'] { --rug: url('/assets/look/rug-black.webp'); }
+#root .rug[data-wide] { --rug: url('/assets/look/wide-red.webp'); }
+#root .rug[data-wide][data-rug='blue'] { --rug: url('/assets/look/wide-blue.webp'); }
+#root .rug[data-wide][data-rug='green'] { --rug: url('/assets/look/wide-green.webp'); }
+#root .rug[data-wide][data-rug='black'] { --rug: url('/assets/look/wide-black.webp'); }
+#root .rug i { position: absolute; inset: -11.56cqw -13.61cqw calc(50% - 8px); background: var(--rug) top / 100% auto no-repeat; mask-image: linear-gradient(to top, transparent, #000 8px); }
+#root .rug i + i { inset-block: calc(50% - 8px) -11.56cqw; background-position: bottom; mask-image: linear-gradient(transparent, #000 8px); }
+#root .rug[data-wide] i { inset-inline: -15.17cqw; top: -12.9cqw; }
+#root .rug[data-wide] i + i { top: calc(50% - 8px); bottom: -12.9cqw; }
 
-/* The lamp hangs over the upper left of the rug: a soft pool of light, and a little less light towards the corners */
-#root .lamp-light { background: url('/assets/look/lamp.webp') no-repeat; }
-/* The rug lies in the middle of that light, and gets a little less of it far from the lamp */
-#root .rug::after { content: ''; position: absolute; inset: 0; background: radial-gradient(120% 120% at 34% 26%, transparent 42%, rgba(20, 8, 3, 0.25)); }
-/* What stands or lies in the light: right and down, whichever way a card is turned */
-#root .seat-shadow { filter: blur(11px); opacity: 0.62; }
-#root .seat-shadow i { position: absolute; background: #1c0c03; }
-#root .seat-shadow-card { left: 29px; top: 4px; width: 138px; height: 204px; border-radius: 12px; transform-origin: 50% 115%; translate: 26px 34px; }
-#root .seat-shadow-face { left: 20px; top: 97px; width: 156px; height: 156px; border-radius: 50%; translate: 30px 38px; }
-#root .seat-shadow-plate { inset: 184px 0 0; border-radius: 27px; translate: 20px 26px; }
+/* The low sun comes in under the tent: warm where it enters, and the cool soft shade of the cloth towards the corners.
+   A hard-light picture: middle grey changes nothing, darker is shade, brighter is sun. It is clear over the rug and the sand its picture brings along.
+   Nothing in .room moves, so the ground with its light is drawn once */
+#root .room { --low-sun: url('/assets/look/sun-phone.webp'); }
+#root .room[data-room='wide'] { --low-sun: url('/assets/look/sun-wide.webp'); }
+#root .sun-light { background: var(--low-sun) var(--sun-at) no-repeat; mix-blend-mode: hard-light; }
+/* Where the sun comes in the sand is up to a quarter brighter. Dodge multiplies, so black wool stays black */
+#root .room::after { content: ''; position: absolute; inset: 0; background: radial-gradient(75% 62% at 24% 32%, #3c280f, #291b0a 35%, #0f0a04 72%, #000); mask: var(--low-sun) var(--sun-at) no-repeat; mix-blend-mode: color-dodge; }
+#root .room[data-room='phone']::after { opacity: 0.88; }
+/* What stands or lies in the light: right and down, whichever way a card is turned. The higher a part stands, the further its shadow lies */
+#root .seat-shadow { filter: blur(13px); opacity: 0.52; }
+#root .seat-shadow i { position: absolute; background: #160b10; }
+#root .seat-shadow-card { left: 29px; top: 4px; width: 138px; height: 204px; border-radius: 12px; transform-origin: 50% 115%; translate: 43px 34px; }
+#root .seat-shadow-face { left: 20px; top: 97px; width: 156px; height: 156px; border-radius: 50%; translate: 40px 31px; }
+#root .seat-shadow-plate { inset: 184px 0 0; border-radius: 27px; translate: 27px 21px; }
 /* A card on the rug has its own shadow element, so it draws only its edge */
 #root :is([data-testid^='played-card'], [data-testid='floor-card'], [data-thrown-card]) { --shade: 0; }
 
 /* Bars */
 #root .topbar-surface { background: url('/assets/look/bar.webp') center / auto 100% repeat-x; border-bottom: 0; box-shadow: 0 2px 0 var(--line), 0 10px 18px rgba(20, 10, 2, 0.42); }
-/* The dock is one picture of a walnut card rest: its rail ends where the box does,
+/* The dock is one picture of a saddle-leather card rest: its rolled rail ends where the box does,
    and the picture goes 30 above and 30 past the sides for the black line and the shadow on the cards. Made at the box's own shape. */
 #root .kammelhom-stage .dock-surface {
   border-image: url('/assets/look/dock-wide.webp') 0 fill / 0 / 30px 30px 20px stretch;
@@ -55,58 +65,63 @@
 #root [data-layout-mode='phone'] .dock-surface { border-image-source: url('/assets/look/dock-phone.webp'); }
 #root [data-layout-mode='landscape'] .dock-surface { border-image-source: url('/assets/look/dock-side-left.webp'); }
 #root [data-layout-mode='landscape'] .dock-surface.right-0 { border-image-source: url('/assets/look/dock-side-right.webp'); }
-/* My turn: the lamp shines on the rail, behind what lies on it */
+/* My turn: the sun shines on the rail, behind what lies on it */
 #root .kammelhom-stage .dock-turn::before, #root .kammelhom-stage .dock-hurry::after {
   z-index: -1;
   inset: -5px -10px auto;
   height: 35px;
   border-radius: 18px;
   box-shadow: inset 0 4px 1px #ffe09a;
-  background: linear-gradient(rgba(255, 190, 70, 0.8), rgba(255, 170, 50, 0.5) 45%, rgba(255, 140, 20, 0.16));
+  background: linear-gradient(rgba(255, 196, 84, 0.72), rgba(255, 176, 60, 0.4) 45%, rgba(255, 140, 20, 0.08));
 }
 #root [data-layout-mode='landscape'] .dock-turn::before, #root [data-layout-mode='landscape'] .dock-hurry::after { z-index: auto; height: 26px; }
-#root .kammelhom-stage .dock-hurry::after { box-shadow: inset 0 4px 1px #ffa58a; background: linear-gradient(rgba(236, 62, 40, 0.86), rgba(214, 40, 26, 0.66) 45%, rgba(170, 24, 14, 0.4)); }
+#root .kammelhom-stage .dock-hurry::after { box-shadow: inset 0 4px 1px #ffa58a; background: linear-gradient(rgba(244, 66, 40, 0.56), rgba(226, 42, 26, 0.42) 45%, rgba(150, 20, 10, 0.14)); }
 
-/* Buttons */
+/* Buttons: warm yellow padded leather is the main one, thick felt the normal one, a dark leather strap the quiet one */
 #root :is(.btn-sand, .btn-night, .btn-gold, .btn-go) {
-  --w: 40px;
   --out: 4px;
+
   border-color: transparent;
-  background: var(--under) padding-box;
-  border-image: var(--piece) var(--cut) fill / var(--w) / 0 var(--rep, stretch);
-  border-radius: calc(var(--w) * var(--round, 0.61));
-  box-shadow: 0 0 0 var(--out) var(--line), 0 var(--depth) 0 var(--out) var(--line), 0 calc(var(--depth) + 9px) 12px rgba(20, 10, 2, 0.35);
-  text-shadow: var(--carve, 0 1px 0 rgba(255, 255, 255, 0.45));
+  border-image: var(--frame) 45 / calc(1.607 * var(--cm)) / 0 repeat;
+  border-radius: calc(1.525 * var(--cm));
+  background: var(--sun) border-box, var(--stuff) border-box;
+  /* its side, the black line around all of it, and its shadow: right and down */
+  box-shadow: 0 var(--depth) 0 var(--side), 0 0 0 var(--out) var(--line), 0 var(--depth) 0 var(--out) var(--line), 9px calc(var(--depth) + 7px) 12px rgba(20, 10, 2, 0.42);
+  text-shadow: var(--carve);
 }
-#root .btn-sand { --under: var(--u-sand); --piece: url('/assets/look/s-sand.webp'); }
-#root :is(.btn-gold, .btn-go) { --under: var(--u-gold); --piece: url('/assets/look/s-gold.webp'); }
-#root .btn-night { --under: var(--u-night); --piece: url('/assets/look/s-night.webp'); --carve: 0 2px 2px rgba(0, 0, 0, 0.6); }
-#root :is(.btn-sand, .btn-night, .btn-gold, .btn-go):not(.kammelhom-stage *) { --w: 24px; --out: 2px; }
-#root :is(.btn-sand, .btn-night, .btn-gold, .btn-go):active:not(:disabled) { box-shadow: 0 0 0 var(--out) var(--line), 0 1px 0 var(--out) var(--line), 0 3px 4px rgba(20, 10, 2, 0.35); }
-#root :is(.btn-sand, .btn-night, .btn-gold, .btn-go):disabled { --under: var(--u-off); --piece: url('/assets/look/s-off.webp'); --carve: none; box-shadow: 0 0 0 calc(var(--out) - 1px) var(--line); }
-/* A frame has square corners inside, so a round button gets its material another way */
-#root .btn-round { border-image: none; border-radius: 9999px; background: var(--round-face); }
+#root .btn-sand { --stuff: var(--linen); --frame: url('/assets/look/f-sand.webp'); --side: #a78c60; --carve: 0 1px 0 rgba(255, 252, 240, 0.7); }
+#root :is(.btn-gold, .btn-go) { --stuff: var(--gold); --frame: url('/assets/look/f-gold-edge.webp'); --side: #96590f; --carve: 0 1px 0 rgba(255, 236, 170, 0.6); --depth: 10px; }
+/* Only a large main button is padded, with a pressed line inside its edge. On the others the line would run into the words */
+#root .btn-go:is(.home-quick, .h-14, .h-16, .kammelhom-stage *):not(:disabled) { border-image: url('/assets/look/f-gold.webp') 70 / calc(2.5 * var(--cm)) / 0 repeat; }
+#root .btn-night { --stuff: var(--leather); --frame: url('/assets/look/f-night.webp'); --side: #2a170d; --ink: #f6e9cd; --carve: 0 2px 2px rgba(0, 0, 0, 0.7); }
+#root :is(.btn-sand, .btn-night, .btn-gold, .btn-go):not(.kammelhom-stage *) { --out: 2px; }
+#root :is(.btn-gold, .btn-go):not(.kammelhom-stage *) { --depth: 5px; }
+#root :is(.btn-sand, .btn-night, .btn-gold, .btn-go):active:not(:disabled) { box-shadow: 0 1px 0 var(--side), 0 0 0 var(--out) var(--line), 0 1px 0 var(--out) var(--line), 3px 4px 4px rgba(20, 10, 2, 0.4); filter: brightness(0.94); }
+/* Nothing to press: it lies pressed into the leather, and can still be read */
+#root :is(.btn-sand, .btn-night, .btn-gold, .btn-go):disabled { --stuff: linear-gradient(rgba(20, 11, 6, 0.62), rgba(20, 11, 6, 0.5)), var(--leather); --frame: url('/assets/look/f-off.webp'); --ink: #bfad8c; --carve: 0 2px 1px rgba(0, 0, 0, 0.6); background: var(--stuff); box-shadow: 0 0 0 calc(var(--out) / 2) rgba(20, 13, 8, 0.8), 0 calc(var(--out) / 2 + 1px) 0 calc(var(--out) / 2) rgba(255, 214, 160, 0.16); }
+/* A frame has corners, so a round button gets its thickness another way */
+#root .btn-round { border-image: none; border-radius: 9999px; background: radial-gradient(circle at 36% 28%, rgba(255, 250, 232, 0.55), transparent 52%), radial-gradient(circle, transparent 60%, rgba(94, 62, 24, 0.42) 71%), var(--linen); }
 
 /* Plates, windows and boards */
-#root .seat-plate { border-color: transparent; background: var(--u-sand) padding-box; border-image: url('/assets/look/s-plate.webp') var(--cut) fill / 44px / 0 var(--rep, stretch); border-radius: 27px; box-shadow: 0 0 0 4px var(--line), 0 12px 16px rgba(20, 10, 2, 0.4); }
-#root .seat-plate[data-turn='true'] { background-color: var(--u-gold); border-image-source: url('/assets/look/s-gold.webp'); }
+#root .seat-plate { border-color: transparent; background: var(--sun) border-box, var(--linen) border-box; border-image: url('/assets/look/f-sand.webp') 45 / 28px / 0 repeat; border-radius: 27px; box-shadow: 0 5px 0 #a78c60, 0 0 0 4px var(--line), 0 5px 0 4px var(--line), 14px 16px 14px rgba(20, 10, 2, 0.42); }
+#root .seat-plate[data-turn='true'] { background: var(--sun) border-box, var(--gold) border-box; border-image-source: url('/assets/look/f-gold-edge.webp'); }
 #root .kammelhom-stage .seat-away { filter: saturate(0.4) brightness(0.8); }
-#root .seat-plate:not(.kammelhom-stage .absolute) { border-image-width: 24px; }
-#root .paper { border: 5px solid transparent; border-image: url('/assets/look/s-paper.webp') var(--cut) fill / 28px / 0 var(--rep, stretch); background: var(--u-paper) padding-box; border-radius: 32px; box-shadow: 0 0 0 5px var(--line), 0 12px 0 4px var(--line), 0 34px 50px rgba(10, 5, 0, 0.55); }
-#root :is(.tray, .shelf) { border-color: transparent; border-image: url('/assets/look/s-board.webp') var(--cut) fill / 70px / 0 var(--rep, stretch); background: var(--u-board) padding-box; box-shadow: 0 0 0 5px var(--line), 0 18px 26px rgba(20, 10, 2, 0.45); }
+/* What lies in a window keeps its place: the rolled edge is drawn around it */
+#root .paper { border: 5px solid transparent; border-image: url('/assets/look/f-paper.webp') 161 / 60px / 17px round; background: var(--sun) padding-box, var(--linen) padding-box, #3a2216; border-radius: 19px; box-shadow: 0 7px 0 17px #2a170d, 0 0 0 21px var(--line), 0 7px 0 21px var(--line), 34px 37px 46px 10px rgba(10, 5, 0, 0.55); }
+#root :is(.tray, .shelf) { border-color: transparent; border-image: url('/assets/look/f-panel.webp') 123 / 70px / 0 round; background: var(--hide) border-box; box-shadow: 0 0 0 5px var(--line), 19px 15px 26px rgba(20, 10, 2, 0.45); }
 #root .shelf { border-radius: 42px 42px 0 0; border-image-width: 70px 70px 0; }
-#root .tray { border-radius: 42px; }
+#root .tray { border-image-outset: 12px; border-radius: 30px; box-shadow: 0 0 0 17px var(--line), 19px 15px 26px 12px rgba(20, 10, 2, 0.45); }
 
 /* Faces sit in a turned ring */
-#root .face-ring { position: absolute; left: 50%; top: 50%; width: var(--ring, 156px); height: var(--ring, 156px); translate: -50% -50%; border-radius: 50%; pointer-events: none; box-shadow: 0 0 0 4px var(--line), 0 10px 14px rgba(20, 10, 2, 0.42); }
+#root .face-ring { position: absolute; left: 50%; top: 50%; width: var(--ring, 156px); height: var(--ring, 156px); translate: -50% -50%; border-radius: 50%; pointer-events: none; box-shadow: 0 0 0 4px var(--line), 13px 10px 14px rgba(20, 10, 2, 0.42); }
 #root .face-ring::after { content: ''; position: absolute; inset: -2.4%; background: url('/assets/look/ring.webp') center / contain no-repeat; }
 /* At the table it lies inside the picture's black line, so a face takes no more room */
 #root :is(.team-us, .team-them) > .face-ring { --ring: 100%; overflow: hidden; box-shadow: none; }
 #root :is(.team-us, .team-them) > .face-ring::after { inset: -9%; }
-#root :is(.team-us, .team-them):has(> .face-ring) { box-shadow: 0 10px 14px rgba(20, 10, 2, 0.42); }
+#root :is(.team-us, .team-them):has(> .face-ring) { box-shadow: 13px 10px 14px rgba(20, 10, 2, 0.42); }
 
-/* Cards: thick warm paper with a pressed grain. `lampOn` turns the light with the card, so every edge and shadow falls right and down. */
-#root { --lx: 0.6; --ly: 0.8; --lie: 0deg; --thick: 1px; --shade: 1; }
+/* Cards: thick warm paper with a pressed grain. `lampOn` turns the sun's light with the card, so every edge and shadow falls right and down. */
+#root { --lx: 0.79; --ly: 0.62; --lie: 0deg; --thick: 1px; --shade: 1; }
 #root .card-thin { --thick: 0.45px; }
 #root :is(.card-face, .card-back) {
   --ex: calc(var(--lx) * var(--thick));
@@ -119,15 +134,15 @@
     calc(var(--ex) * 5) calc(var(--ey) * 5) 0 #9c7743,
     0 0 0 var(--out) var(--line),
     calc(var(--ex) * 5) calc(var(--ey) * 5) 0 var(--out) var(--line),
-    /* where it touches, where the lamp cannot reach, and the dark all around */
+    /* where it touches, where the sun cannot reach, and the dark all around */
     calc(var(--ex) * 9) calc(var(--ey) * 9) calc(var(--thick) * 6) rgba(20, 10, 2, calc(0.55 * var(--shade))),
     calc(var(--ex) * 18) calc(var(--ey) * 18) calc(var(--thick) * 22) rgba(20, 10, 2, calc(0.42 * var(--shade))),
     0 0 calc(var(--thick) * 18) calc(var(--thick) * 2) rgba(20, 10, 2, calc(0.6 * var(--shade)));
 }
-/* Grain and lamp light lie under the ink, so numbers stay full black and red */
+/* Grain and sunlight lie under the ink, so numbers stay full black and red */
 #root .card-face-front {
   background:
-    linear-gradient(calc(143deg - var(--lie)), rgba(255, 255, 255, 0.5), transparent 38%),
+    linear-gradient(calc(128deg - var(--lie)), rgba(255, 255, 255, 0.5), transparent 38%),
     url('/assets/look/paper.webp') center / cover,
     #fff8e7;
 }
@@ -137,33 +152,50 @@
   inset: 0;
   z-index: 1;
   border-radius: inherit;
-  background: linear-gradient(calc(143deg - var(--lie)), transparent 45%, rgba(140, 92, 34, 0.2));
+  background: linear-gradient(calc(128deg - var(--lie)), transparent 45%, rgba(140, 92, 34, 0.2));
   box-shadow:
     inset calc(var(--ex) * 2.5) calc(var(--ey) * 2.5) 0 #fff,
     inset calc(var(--ex) * -5) calc(var(--ey) * -5) calc(var(--thick) * 5) rgba(140, 92, 34, 0.3);
 }
 /* A card held up is further from the ones behind it */
-#root .hand-tilt::before { content: ''; position: absolute; inset: 0; border-radius: 10px; box-shadow: 16px 22px 26px 4px rgba(20, 10, 2, 0.6); opacity: 0; transition: opacity var(--t-move) var(--ease-out); }
+#root .hand-tilt::before { content: ''; position: absolute; inset: 0; border-radius: 10px; box-shadow: 21px 17px 26px 4px rgba(22, 11, 16, 0.6); opacity: 0; transition: opacity var(--t-move) var(--ease-out); }
 #root :is([data-lifted], .card-dragging) .hand-tilt::before { opacity: 1; }
 
-/* The score */
-#root [data-testid='topbar-score-btn'] { border-color: transparent; border-radius: 26px; box-shadow: 0 0 0 5px var(--line), 0 9px 0 4px var(--line), 0 20px 20px rgba(20, 10, 2, 0.4); }
-
-#root [data-testid='topbar-score-btn'] .team-us { background: linear-gradient(#d99a26, #f0b53c 22%, #eab03a); }
-#root [data-testid='topbar-score-btn'] .team-us + div { background: linear-gradient(#d8c59c, #f5e8cb 22%, #efe0c0); }
-#root [data-testid='topbar-score-btn'] > div { box-shadow: inset 0 8px 10px -4px rgba(20, 10, 2, 0.5); }
-#root [data-testid='topbar-score-btn'] > div + div { background: linear-gradient(#120b07, #241811); }
+/* The score: felt and dyed leather let into a rolled leather edge */
+#root [data-testid='topbar-score-btn'] { position: relative; overflow: visible; border-color: transparent; border-radius: 20px; background: #17100b; box-shadow: 0 0 0 14px var(--line), 0 5px 0 14px var(--line), 15px 17px 18px 10px rgba(20, 10, 2, 0.45); }
+#root [data-testid='topbar-score-btn']::after { content: ''; position: absolute; inset: -14px; border: 0 solid transparent; border-image: url('/assets/look/f-rim.webp') 56 / 34px / 0 repeat; pointer-events: none; }
+#root [data-testid='topbar-score-btn'] .team-us { background: var(--gold); }
+#root [data-testid='topbar-score-btn'] .team-us + div { background: var(--linen); }
+#root [data-testid='topbar-score-btn'] > div { box-shadow: inset 0 14px 12px -6px rgba(20, 10, 2, 0.5); }
+#root [data-testid='topbar-score-btn'] > div:first-child > div { box-shadow: inset 6px 16px 14px -6px rgba(40, 20, 4, 0.5); }
+#root [data-testid='topbar-score-btn'] > div + div { background: var(--goat); }
+#root .kammelhom-stage :is(.team-us, .score-won, .verdict[data-good='true'], [class*='bg-[#eab43c]']) { background: var(--gold); }
+/* Little labels, boards and strips are cut from the same stuffs */
+#root .kammelhom-stage :is([class*='bg-[#fff4da]'], [class*='bg-[#ead7b0]'], [class*='bg-[#e3d0a6]']) { background: var(--linen); }
+#root .kammelhom-stage :is([class*='bg-[var(--night-600)]'], [class*='bg-[var(--night-700)]'], [class*='bg-[var(--night-500)]'], [class*='bg-[var(--night-400)]']) { background: linear-gradient(rgba(23, 13, 7, 0.36), rgba(23, 13, 7, 0.46)), var(--leather); }
+#root :is(.kammelhom-stage :is(.tray, .paper), .animate-drawer) [class*='bg-[var(--night-800)]'] { background: var(--goat); }
+#root .animate-drawer { background: var(--hide); }
 
 /* The end of a match */
 #root .match-end.match-won { margin-top: 250px; }
-/* The lamp comes on behind the prize */
+#root [data-layout-mode='tablet'] .match-end.match-won { margin-top: 160px; }
+#root [data-layout-mode='tablet'] .match-end .grid { margin-block: 22px; }
+/* Held sideways there is no room for the prize: the buttons must be on the screen */
+#root [data-layout-mode='landscape'] .match-end.match-won { margin-top: 0; padding-block: 6px; }
+#root [data-layout-mode='landscape'] .prize { display: none; }
+#root [data-layout-mode='landscape'] .winners { margin-top: 14px; }
+#root [data-layout-mode='landscape'] .winner-name { margin-top: 12px; }
+#root [data-layout-mode='landscape'] .match-end .grid { margin-block: 14px; }
+#root [data-layout-mode='landscape'] .match-end .grid > div { padding-block: 8px; }
+/* Warm light behind the prize */
 #root div:has(> .match-won) { background: radial-gradient(circle 900px at 50% 32%, rgba(255, 200, 110, 0.6), rgba(255, 180, 80, 0.16) 50%, transparent 75%), rgba(8, 4, 0, 0.62); }
 #root .match-end h2 { font-size: 58px; line-height: 1.3; }
-#root .match-end .grid > div { border-radius: 26px; box-shadow: inset 0 16px 14px -6px rgba(40, 20, 4, 0.45); }
-#root .match-end .grid > .team-us { background: linear-gradient(#d9992a, #f2b73f 40%); }
+#root .match-end .grid > div { border-radius: 26px; box-shadow: inset 7px 16px 14px -6px rgba(40, 20, 4, 0.45), 0 2px 0 rgba(255, 252, 240, 0.6); }
 #root .match-end .grid > .team-us > div:last-child { font-size: 92px; }
 #root .prize { position: relative; height: 128px; }
-#root .prize img { position: absolute; left: 50%; bottom: -34px; width: 620px; max-width: none; margin-left: -310px; filter: drop-shadow(0 18px 18px rgba(20, 10, 2, 0.5)); }
+#root .prize img { position: absolute; left: 50%; bottom: -12px; width: 600px; max-width: none; margin-left: -300px; filter: drop-shadow(20px 16px 16px rgba(20, 10, 2, 0.5)); }
+#root [data-layout-mode='tablet'] .prize { height: 98px; }
+#root [data-layout-mode='tablet'] .prize img { width: 490px; margin-left: -245px; }
 #root .winners { display: flex; justify-content: center; gap: 90px; margin-top: 34px; }
 #root .winners > div { position: relative; width: 250px; display: flex; flex-direction: column; align-items: center; }
 #root .winner-face { width: 126px; height: 126px; border-radius: 50%; overflow: hidden; background: #e0a02e; display: grid; place-items: center; font-size: 54px; }
@@ -172,54 +204,131 @@
 #root .winner-name { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 24px; font-size: 32px; font-weight: 700; white-space: nowrap; }
 
 /* The menu */
+/* Inside the tent: the low sun comes through the cloth, upper left */
+#root .kammelhom-lobby-bg:not([data-home], :has([data-home])) { background: radial-gradient(90% 80% at 20% 0, rgba(255, 176, 92, 0.26), rgba(224, 130, 60, 0.1) 45%, transparent 75%), linear-gradient(rgba(20, 12, 7, 0), rgba(20, 12, 7, 0.4)), var(--goat); }
+/* The waiting room lies on the same sand as the game */
+#root [data-testid='waiting-room'].kammelhom-lobby-bg { background: radial-gradient(90% 80% at 20% 6%, rgba(255, 190, 110, 0.3), transparent 60%), linear-gradient(150deg, rgba(60, 30, 14, 0) 40%, rgba(60, 30, 14, 0.36)), #cbab86 url('/assets/look/jalsa-sand.webp') 0 0 / 560px; }
 #root .kammelhom-lobby-bg { position: relative; isolation: isolate; background: var(--home-far); }
-#root .home-scene { position: absolute; z-index: -1; inset: 0 0 auto; height: 499px; background: url('/assets/look/home-phone.webp') center top / cover no-repeat; pointer-events: none; mask-image: linear-gradient(#000 78%, transparent); }
-#root [data-home] .topbar-surface { background: linear-gradient(rgba(14, 8, 3, 0.62), transparent); box-shadow: none; }
-#root .lobby-panel { border: 9px solid transparent; border-image: url('/assets/look/s-board.webp') var(--cut) fill / 44px / 0 var(--rep, stretch); background: var(--u-board) padding-box; border-radius: 26px; box-shadow: 0 0 0 2px var(--line), 0 5px 0 1px var(--line), 0 18px 28px rgba(14, 7, 0, 0.5); }
-#root .home-fan { height: 118px; margin: -26px 0 -10px; filter: drop-shadow(0 5px 5px rgba(20, 10, 2, 0.45)); transition: transform 240ms cubic-bezier(0.34, 1.6, 0.6, 1); }
+#root .home-scene { position: absolute; z-index: -1; inset: 0 0 auto; height: 499px; background: url('/assets/look/home-phone.webp') center top / cover no-repeat; pointer-events: none; mask-image: linear-gradient(#000 82%, transparent); }
+#root [data-home] .topbar-surface { background: linear-gradient(rgba(14, 8, 3, 0.74) 60%, transparent); box-shadow: none; }
+#root .lobby-panel { border: 13px solid transparent; border-image: url('/assets/look/f-panel.webp') 123 / 42px / 0 round; background: var(--hide) border-box; border-radius: 26px; box-shadow: 0 5px 0 #1f110a, 0 0 0 2px var(--line), 0 5px 0 2px var(--line), 18px 19px 26px rgba(14, 7, 0, 0.5); }
+/* Its head is a strap of the same leather; what is cut into it is darker, what lies on it lighter */
+#root .lobby-panel > [class*='border-b-2'] { background: linear-gradient(rgba(255, 220, 170, 0.07), rgba(0, 0, 0, 0.16)); border-bottom-color: rgba(15, 8, 4, 0.75); box-shadow: 0 1px 0 rgba(255, 214, 160, 0.13); }
+#root .lobby-tabs, #root .settings-nav { background: rgba(15, 8, 4, 0.62); box-shadow: inset 2px 3px 6px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(255, 214, 160, 0.14); }
+@media (min-width: 640px) { #root .settings-nav { background: none; box-shadow: none; } #root .settings-panel > .lobby-scroll { background-image: linear-gradient(rgba(15, 8, 4, 0.62) 0 0); } }
+#root .lobby-field { background-color: rgba(15, 8, 4, 0.72); border-color: rgba(15, 8, 4, 0.9); box-shadow: inset 2px 3px 6px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(255, 214, 160, 0.16); }
+#root .lobby-field:not(select) { background-image: none; }
+#root .lobby-field::placeholder { color: #bfad8c; }
+#root :is(.lobby-choice[aria-pressed='false'], .lobby-choice[data-selected='false'], .rug-choice[aria-pressed='false'], .online-row) { background: var(--leather); box-shadow: inset 1px 1px 0 rgba(255, 214, 160, 0.2), inset -1px -2px 2px rgba(0, 0, 0, 0.35), 1px 3px 4px rgba(10, 5, 0, 0.35); }
+#root :is(.lobby-tabs, .settings-nav) .lobby-choice[aria-pressed='false'] { background: none; box-shadow: none; }
+#root :is(.lobby-choice:is([aria-pressed='true'], [data-selected='true']), .rug-choice[aria-pressed='true'], .online-row[data-me='true']) { background: var(--sun), var(--linen); box-shadow: inset 1px 1px 0 rgba(255, 253, 244, 0.8), inset -1px -2px 2px rgba(94, 62, 24, 0.35), 1px 3px 5px rgba(10, 5, 0, 0.45); }
+#root :is(.volume-fill, .lobby-panel [class*='bg-[#e3ac36]']) { background: var(--gold); box-shadow: inset 0 2px 1px rgba(255, 240, 190, 0.55), inset 0 -3px 3px rgba(110, 62, 8, 0.45); }
+#root .volume-groove { box-shadow: inset 2px 3px 5px rgba(0, 0, 0, 0.7), 0 1px 0 rgba(255, 214, 160, 0.16); }
+#root .room-seat { background: var(--sun), var(--linen); box-shadow: 0 4px 0 #a78c60, 0 0 0 1px var(--line), 0 5px 0 1px var(--line), 11px 13px 14px rgba(20, 10, 2, 0.35); }
+#root .room-seat[data-kind='bot'] { background: var(--leather); box-shadow: 0 4px 0 #2a170d, 0 0 0 1px var(--line), 0 5px 0 1px var(--line), 11px 13px 14px rgba(20, 10, 2, 0.35); }
+#root .room-seat[data-kind='open'] { background: rgba(35, 18, 9, 0.8); border-color: #c9ad80; color: #f3e6cb; box-shadow: inset 2px 4px 8px rgba(0, 0, 0, 0.5); }
+#root .home-fan { height: 118px; margin: -26px 0 -10px; filter: drop-shadow(5px 4px 4px rgba(20, 10, 2, 0.45)); transition: transform 240ms cubic-bezier(0.34, 1.6, 0.6, 1); }
 #root button:active .home-fan { transform: rotate(-3deg) scale(1.05); }
-#root .home-quick { --w: 32px; }
 #root .home-quick span span:first-child { font-size: 34px; }
 @media (max-width: 639px) {
   #root .home-main { padding-top: 0; justify-content: flex-end; }
-  #root .home-logo { height: 306px; align-items: flex-start; padding-top: 6px; }
-  #root .home-logo img { height: 148px; }
-  #root .home-play > div { padding: 6px 4px 8px; }
-  #root .home-quick { height: 88px; }
+  #root .home-logo { height: 212px; align-items: flex-start; padding-top: 0; }
+  #root .home-logo img { height: 128px; }
+  #root .home-panels { gap: 10px; }
+  /* A narrower frame, so there is clear leather between its seam and the buttons */
+  #root .lobby-panel { border-width: 11px; border-image-width: 36px; border-radius: 22px; }
+  #root .home-play > div { padding: 11px; }
+  #root .home-quick { height: 82px; }
+  #root .home-tables > h2 { min-height: 42px; }
   #root .home-modes { grid-template-columns: repeat(4, 1fr); gap: 9px; }
-  #root .home-modes > button { height: 84px; padding: 0 2px; font-size: 13.5px; line-height: 1.25; }
-  #root .home-tables[data-empty] > h2 { display: none; }
-  #root .home-tables[data-empty] > div { border: 0; background: none; padding: 0; }
-  #root .home-tables[data-empty] > div > div { padding: 0 4px; }
-  #root .home-tables[data-empty] svg:first-child { height: 40px; }
+  #root .home-modes > button { height: 76px; padding: 0 2px; font-size: 13.5px; line-height: 1.25; }
+}
+/* Short windows show only a strip above the panels, so they get their own picture */
+@media (min-width: 640px) {
+  #root .home-scene { height: 100%; mask-image: none; background-image: linear-gradient(rgba(14, 8, 3, 0.8), transparent 100px), url('/assets/look/home-strip.webp'); }
+}
+@media (min-width: 640px) and (max-width: 1023px) and (min-height: 900px) {
+  #root .home-scene { background-image: url('/assets/look/home-wide.webp'); background-position: 50% 0; }
 }
 #root [data-home] [data-testid='lobby-footer'] { background: var(--foot); border-top-color: var(--line); }
 @media (min-width: 1024px) and (min-height: 600px) {
   #root .home-scene { height: 100%; mask-image: none; background-image: url('/assets/look/home-wide.webp'); background-position: center; }
-  #root .home-main { display: grid; grid-template: auto auto / 460px 1fr; grid-template-areas: 'play logo' 'tables .'; align-content: center; gap: 22px 40px; max-width: 1280px; }
-  #root [data-home]:dir(ltr) .home-main { grid-template: auto auto / 1fr 460px; grid-template-areas: 'logo play' '. tables'; }
+}
+/* The way to play on the right, the open tables on the left, and between them the logo over the scene */
+@media (min-width: 1200px) and (min-height: 600px) {
+  #root .home-main { display: grid; grid-template: auto auto min(660px, 100dvh - 168px) / 412px 1fr 412px; grid-template-areas: '. . .' '. . .' 'play logo tables'; place-content: center stretch; align-items: center; gap: 0 24px; max-width: 1480px; }
+  #root [data-home]:dir(ltr) .home-main { grid-template-areas: '. . .' '. . .' 'tables logo play'; }
+  #root .home-main > .lobby-panel { grid-column: 1 / -1; margin-bottom: 18px; }
   #root .home-panels { display: contents; }
   #root .home-play { grid-area: play; }
-  #root .home-tables { grid-area: tables; height: auto; min-height: 0; max-height: 250px; }
-  #root .home-tables[data-empty] > div > div { flex-direction: row; text-align: start; padding: 10px 14px; }
-  #root .home-tables[data-empty] svg:first-child { height: 58px; }
-  #root .home-tables[data-empty] > div > div > span { flex: 1; }
+  #root .home-tables { grid-area: tables; height: auto; min-height: 0; max-height: 100%; }
   #root .home-logo { grid-area: logo; align-self: start; padding-top: 4px; }
-  #root .home-logo img { height: 250px; }
+  #root .home-logo img { height: clamp(170px, 27dvh, 250px); }
 }
 #root .home-logo img { filter: drop-shadow(0 10px 14px rgba(20, 8, 0, 0.55)); }
 
-/* A. The night majlis: one lamp, walnut, ivory and felt */
+/* Open tables: every one is its own small rug on the same sand, seen from above */
+#root .jalsa-ground { background: #cbab86 url('/assets/look/jalsa-sand.webp') center top / 360px local; border-radius: 0 0 10px 10px; color: #2a1c10; box-shadow: inset 0 9px 9px -5px rgba(40, 18, 4, 0.5), inset 7px 0 8px -5px rgba(40, 18, 4, 0.35); scrollbar-color: #7a5a38 transparent; }
+.jalsa-list { position: relative; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; padding: 6px 10px 14px; }
+.jalsa { display: flex; flex-direction: column; min-width: 0; }
+.jalsa:only-child { grid-column: 1 / -1; }
+.jalsa-rug { position: relative; aspect-ratio: 146 / 118; container-type: inline-size; background: url('/assets/look/jalsa-red.webp') center / 100% 100%; }
+.jalsa-rug[data-rug='blue'] { background-image: url('/assets/look/jalsa-blue.webp'); }
+.jalsa-rug[data-rug='green'] { background-image: url('/assets/look/jalsa-green.webp'); }
+.jalsa-rug[data-rug='black'] { background-image: url('/assets/look/jalsa-black.webp'); }
+.jalsa-cards { position: absolute; left: 50%; top: 50%; width: 30%; translate: -50% -50%; }
+.jalsa-place { position: absolute; left: 50%; top: 16.9%; width: 18.4cqw; aspect-ratio: 1; translate: -50% -50%; font-size: 9cqw; }
+.jalsa-place:nth-of-type(2) { left: 16.1%; top: 50%; }
+.jalsa-place:nth-of-type(3) { left: 83.9%; top: 50%; }
+.jalsa-place:nth-of-type(4) { top: 83.1%; }
+.jalsa-place > * { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; }
+.jalsa-place > :not(.jalsa-free) { box-shadow: 1.6cqw 2.4cqw 3.4cqw rgba(24, 10, 2, 0.55); }
+.jalsa-guest { background: radial-gradient(circle at 36% 28%, #fff6e2, #e6d2ab 80%); border: 2px solid var(--line); color: #3a2718; }
+.jalsa-guest[data-computer] { background: radial-gradient(circle at 36% 28%, #5a4433, #2a1d14 78%); color: #f8ebcf; }
+.jalsa-free { color: #f8ebcf; }
+.jalsa-place svg { width: 52%; height: 52%; }
+.jalsa-about { flex: 1; min-width: 0; padding: 0 4px 8px; }
+.jalsa-join { width: 100%; }
+/* One alone: large, in the middle of the sand, and right under it its name with the button beside it */
+.jalsa-list:has(> :only-child) { flex: 1; align-content: center; }
+.jalsa:only-child { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto minmax(0, 1fr); align-items: center; column-gap: 16px; }
+.jalsa:only-child .jalsa-rug { grid-column: 1 / -1; justify-self: center; width: 376px; max-width: 100%; }
+.jalsa:only-child .jalsa-about { grid-column: 2; padding: 0; }
+.jalsa:only-child .jalsa-about > * { font-size: 13px; }
+.jalsa:only-child .jalsa-about > :first-child { font-size: 16px; }
+.jalsa:only-child .jalsa-join { width: auto; min-width: 124px; }
+@media (max-width: 1199px) { .jalsa:only-child .jalsa-rug { width: 280px; } }
+/* Nobody plays yet: the place is ready */
+.jalsa-none { flex: 1; display: flex; flex-direction: column; min-height: 0; font-size: 15px; font-weight: 700; line-height: 1.35; }
+.jalsa-none::before { content: ''; flex: 1 1 208px; min-height: 0; background: url('/assets/look/jalsa-empty.webp') center / cover no-repeat; mask-image: linear-gradient(#000 88%, transparent); }
+.jalsa-none > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 12px 22px; }
+@media (max-width: 639px) { .jalsa-none::before { flex-basis: 156px; } .jalsa-none > div { padding-bottom: 12px; } .jalsa-list { padding-top: 0; } .jalsa-about { padding-bottom: 3px; } .jalsa:only-child .jalsa-rug { width: 204px; } }
+/* Coffee on the sand where a last row has room for one more */
+@media (max-width: 639px), (min-width: 1200px) and (min-height: 600px) {
+  .jalsa-list:has(> :nth-child(odd):last-child:not(:only-child))::after { content: ''; align-self: start; aspect-ratio: 146 / 118; background: url('/assets/look/jalsa-coffee.webp') center / 100% 100%; }
+}
+@media (max-height: 500px) {
+  .jalsa, .jalsa:only-child { display: grid; grid-template-columns: 132px 1fr auto; align-items: center; column-gap: 10px; padding: 0; }
+  .jalsa-list { grid-template-columns: 1fr; gap: 2px; padding: 4px 10px 8px; }
+  .jalsa:only-child { grid-template-columns: 190px 1fr auto; }
+  .jalsa:only-child .jalsa-rug { grid-column: 1; justify-self: stretch; width: auto; }
+  .jalsa-about, .jalsa:only-child .jalsa-about { grid-column: 2; padding: 0; }
+  .jalsa-join, .jalsa:only-child .jalsa-join { width: auto; min-width: 92px; }
+  .jalsa-none { flex-direction: row; }
+  .jalsa-none::before { flex: 0 0 50%; mask-image: linear-gradient(90deg, transparent, #000 3% 97%, transparent); }
+  .jalsa-none > div { flex: 1; flex-direction: column; justify-content: center; padding: 8px 12px 14px 8px; text-align: center; }
+}
+
+/* The far ends of the pictures */
 #root {
-  --room-far: #3a2716;
+  --room-far: #c4a27a;
   --home-far: #2a1a10;
   --foot: linear-gradient(#2b1a10, #1a0f08);
-  --round-face: radial-gradient(circle at 34% 24%, #fffaf0, #f3e6c9 48%, #cdb587);
 }
 
 /* Life in the room. One picture holds three wisps of steam side by side; each cup breathes out two, one after the other.
-   Nothing runs for ever: the coffee cools (10 breaths at the table, 40 in the menu), and a new round pours it again. */
-.steam { position: absolute; inset: 0; opacity: 0; --size: 8.5%; --breaths: 10; --wait: 2.4s; animation: coffee-cools 86s linear var(--wait); }
+   Nothing runs for ever: the coffee cools (at the table every cup breathes only once, 40 times in the menu), and a new round pours it again. */
+.steam { position: absolute; inset: 0; opacity: 0; --size: 8.5%; --breaths: 1; --wait: 2.4s; animation: coffee-cools 86s linear var(--wait); }
 .steam > div { position: absolute; width: var(--size); aspect-ratio: 1 / 2; translate: -50% -97%; }
 .steam i { position: absolute; inset: 0; opacity: 0; background: url('/assets/look/steam.webp') 0 0 / 300% auto no-repeat; transform-origin: 50% 97%; animation: steam-rise 8s linear calc(var(--wait) + var(--at, 0s)) var(--breaths); }
 .steam > div:nth-child(1) { --lean: 9deg; }
@@ -238,21 +347,44 @@
 }
 @keyframes coffee-cools { 0%, 35% { opacity: 0.8; } 100% { opacity: 0; } }
 
-/* On wide windows it follows the picture on the left, which can be smaller than the room */
-.steam[data-room='wide'] { right: auto; aspect-ratio: 2550 / 1428; }
+/* The camp at the table */
+.camp { position: absolute; --wait: 2.4s; }
+.camp .steam { --size: 92px; }
+.camp .steam i + i { display: none; }
+/* The fire: `.fire` is as large as its ring of stones, and everything in it is measured from that */
+.fire { position: absolute; aspect-ratio: 1; translate: -50% -50%; container-type: size; }
+.fire > * { position: absolute; }
+/* Its light on the sand is still; only the coals breathe, very slowly. They end as they began and stay on */
+.fire-light { inset: -60%; opacity: 0.8; background: radial-gradient(closest-side, transparent 14%, rgba(255, 126, 26, 0.14) 32%, rgba(255, 124, 24, 0.27) 50%, rgba(255, 120, 24, 0.09) 76%, transparent); }
+.camp[data-room='phone'] .fire-light { inset: -40%; opacity: 0.68; }
+.fire-coals { left: 27%; top: 28%; width: 40%; height: 40%; opacity: 0.45; background: radial-gradient(closest-side, rgba(255, 176, 60, 0.6), rgba(255, 96, 10, 0.26) 45%, transparent); animation: coals-breathe 8s ease-in-out var(--wait) 11; }
+@keyframes coals-breathe { 0%, 100% { opacity: 0.45; } 40% { opacity: 0.9; } 65% { opacity: 0.6; } }
+/* Thin smoke with its own shadow on the sand (both are in the picture) */
+.fire-smoke { left: 6%; bottom: 50%; width: 100%; height: 200%; opacity: 0; background: url('/assets/look/smoke.webp') 0 0 / 200% 100% no-repeat; transform-origin: 50% 97%; animation: smoke-rises 13s linear var(--wait) 7; }
+.fire-smoke + .fire-smoke { background-position-x: 100%; animation-delay: calc(var(--wait) + 6.5s); }
+@keyframes smoke-rises {
+  0% { opacity: 0; transform: rotate(4deg) scale(0.55, 0.4); }
+  26% { opacity: 1; }
+  60% { opacity: 0.7; }
+  100% { opacity: 0; transform: translateY(-9%) rotate(15deg) scale(1.3, 1.12); }
+}
+/* Reduced motion: only the light of the fire is left, and it is still */
+.camp[data-calm] * { animation: none; }
 
 /* As large as the menu's picture, which covers its place */
 #root .home-scene { container-type: size; overflow: hidden; }
+.home-scene .dust { opacity: 0.5; }
+.home-life { opacity: 0.7; }
 .home-life { position: absolute; left: 50%; top: 0; width: max(100cqw, 100cqh * 860 / 1100); aspect-ratio: 860 / 1100; translate: -50% 0; }
-.home-life .steam { --size: 17%; --breaths: 40; --wait: 0.6s; animation-duration: 330s; }
+.home-life .steam { --size: 8%; --breaths: 40; --wait: 0.6s; animation-duration: 330s; }
 .home-life-wide { display: none; }
+@media (min-width: 640px) { .home-life-phone { display: none; } }
 @media (min-width: 1024px) and (min-height: 600px) {
-  .home-life-phone { display: none; }
   .home-life-wide { display: block; top: 50%; width: max(100cqw, 160cqh); aspect-ratio: 8 / 5; translate: -50% -50%; }
-  .home-life-wide .steam { --size: 10%; }
+  .home-life-wide .steam { --size: 6%; }
 }
 
-/* Dust: nine specks sink slowly through the lamp light, and only shine while they are in it */
+/* Dust: nine specks sink slowly through the low sun, and only shine while they are in it */
 .dust i { position: absolute; left: var(--x); top: var(--y); width: var(--s, 5px); aspect-ratio: 1; border-radius: 50%; opacity: 0; background: radial-gradient(circle, #ffe9bd 25%, rgba(255, 214, 140, 0.35) 45%, transparent 70%); animation: dust-sink 14s linear var(--at) 24; }
 .dust i:nth-child(1) { --x: 16%; --y: 14%; --at: 0s; --dx: 46px; }
 .dust i:nth-child(2) { --x: 31%; --y: 8%; --at: -5s; --dx: 30px; --s: 6px; }

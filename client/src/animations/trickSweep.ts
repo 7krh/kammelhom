@@ -1,4 +1,4 @@
-import { curve } from './cardMotion';
+import { SUN, curve } from './cardMotion';
 
 /** The server holds a taken trick for 460 ms: the cards close up, fly as one packet, hit the pile, and lie still. */
 export const GATHER_MS = 150;
@@ -44,7 +44,7 @@ export function sweepFrames(s: Sweep, calm: boolean): { packet: Keyframe[]; card
     packet.push({ transform: onPile({ ...at, rot, scale }), offset, easing });
     shadow.push({
       opacity: calm ? 0 : Math.min(1, u * 6) * (0.65 - 0.25 * height),
-      transform: onPile({ x: at.x + 3 + 24 * height, y: at.y + 4 + 38 * height, rot, scale }),
+      transform: onPile({ x: at.x + (5 + 45 * height) * SUN.x, y: at.y + (5 + 45 * height) * SUN.y, rot, scale }),
       offset,
       easing,
     });

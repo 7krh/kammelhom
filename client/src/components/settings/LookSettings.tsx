@@ -28,7 +28,7 @@ export const LookSettings: React.FC<Pick<SectionProps, 'onSave'>> = ({ onSave })
             onClick={() => onSave({ rug: id })}
             className="rug-choice p-2 pb-1.5 flex flex-col items-center gap-1 text-sm font-bold cursor-pointer"
           >
-            <img src={`assets/look/pick-${id}.webp`} alt="" width={212} height={187} className="w-full h-auto rounded-sm" />
+            <img src={`assets/look/pick-${id}.webp`} alt="" width={212} height={161} className="w-full h-auto rounded-sm" />
             {t(name)}
           </button>
         ))}

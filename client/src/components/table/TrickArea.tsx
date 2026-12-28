@@ -549,7 +549,7 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
                 playgroundScale={playgroundScale}
                 cardW={cardW}
                 isSweeping={isSweeping}
-                shadow={{ transition: rise, opacity: sweep ? 0 : risen ? 0.8 : 1, transform: risen ? 'translate(10px, 16px) scale(1.06)' : 'none' }}
+                shadow={{ transition: rise, opacity: sweep ? 0 : risen ? 0.8 : 1, transform: risen ? 'translate(15px, 12px) scale(1.06)' : 'none' }}
               >
                 {/* The winner rises off the others once the last card has landed */}
                 <div

@@ -137,6 +137,9 @@ export const hitMs = (own: boolean): number => (own ? FLIGHT_MS.own : FLIGHT_MS.
 /** A part of the way of a dealt card left for the skid. */
 const SKID = 0.03;
 const STEPS = 12;
+/** The way every shadow falls: the low sun stands up left, as in the pictures of the camp (the kit's light_top). */
+export const SUN = { x: 0.79, y: 0.62 };
+
 /** Its front edge stands up in the air (degrees), and is the last part to slap down, this long after the hit. */
 const NOSE_UP = 34;
 const NOSE_AT_HIT = 13;
@@ -186,7 +189,7 @@ export function throwFrames(
   const add = (at: number, left: number, height: number, size: number, nose: number, turn: number, opacity: number, easing = 'linear') => {
     const step = { offset: at / ms, easing };
     card.push({ ...step, transform: pose(from.x * left, from.y * left, size, nose, turn) });
-    shadow.push({ ...step, opacity, transform: pose(from.x * left + 24 * height, from.y * left + 38 * height, size, nose, turn) });
+    shadow.push({ ...step, opacity, transform: pose(from.x * left + 45 * SUN.x * height, from.y * left + 45 * SUN.y * height, size, nose, turn) });
     shade.push({ ...step, opacity: nose / NOSE_UP });
   };
   for (let i = 0; i <= STEPS; i++) {
@@ -226,7 +229,7 @@ export function dealFrames(from: Vec, scale: number, spin: number, calm: boolean
     card.push({ opacity: 1, transform: `translate(${from.x * left}px, ${from.y * left}px) scale(${size}) rotate(${turned}deg)`, offset, easing });
     shadow.push({
       opacity: calm ? 0 : 0.65 * height,
-      transform: `translate(${from.x * left + 27 * height}px, ${from.y * left + 42 * height}px) scale(${size}) rotate(${turned}deg)`,
+      transform: `translate(${from.x * left + 50 * SUN.x * height}px, ${from.y * left + 50 * SUN.y * height}px) scale(${size}) rotate(${turned}deg)`,
       offset,
       easing,
     });
@@ -255,7 +258,7 @@ export function dealAwayFrames(to: Vec, from: number, spin: number, calm: boolea
     const turned = `scale(${from + (DEALT_AWAY.to - from) * way}) rotate(${spin * way}deg)`;
     const opacity = 1 - awayAt(Math.max(0, (offset - 0.82) / 0.18));
     card.push({ opacity, transform: `translate(${to.x * way}px, ${to.y * way}px) ${turned}`, offset });
-    shadow.push({ opacity: 0.65 * height, transform: `translate(${to.x * way + 24 * height}px, ${to.y * way + 38 * height}px) ${turned}`, offset });
+    shadow.push({ opacity: 0.65 * height, transform: `translate(${to.x * way + 45 * SUN.x * height}px, ${to.y * way + 45 * SUN.y * height}px) ${turned}`, offset });
   }
   // Until it leaves, the pack is all there is to see. While it waits, the last of two keyframes at 0 would count
   card.unshift({ ...card[0], opacity: 0 });
@@ -332,18 +335,18 @@ export function floorFrames(width: number, calm: boolean) {
       strips[i].push({ transform: `translate3d(${move}px, 0px, ${z}px) rotateY(${angles[i]}rad)`, offset });
     });
     shades.forEach((shade, i) => {
-      // The lamp is up and to the left
+      // The sun is up and to the left
       const a = ((angles[i - 1] ?? angles[0]) + (angles[i] ?? angles[i - 1])) / 2;
       const light = Math.cos(a) - 0.7 * Math.sin(a);
       shade.push({ opacity: Math.min(0.5, Math.max(0, 0.5 * (1 - light))), offset });
     });
 
     card.push({ transform: `scale(${scale}) rotate(${calm ? 0 : 2.5 * u ** 3}deg)`, offset, easing });
-    // A card standing on its edge still has a wide shadow: the lamp shines from the side
+    // A card standing on its edge still has a wide shadow: the sun shines from the side
     const thin = calm ? 1 : Math.max(0.5, Math.abs(along) / width);
     shadow.push({
       opacity: calm ? 0 : 0.65 - 0.25 * height - 0.65 * Math.max(0, 1 - u * 6),
-      transform: `translate(${24 * height}px, ${38 * height}px) scale(${scale * thin}, ${scale})`,
+      transform: `translate(${45 * SUN.x * height}px, ${45 * SUN.y * height}px) scale(${scale * thin}, ${scale})`,
       offset,
       easing,
     });
