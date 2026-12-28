@@ -35,30 +35,6 @@ const TableStrip: React.FC<{ text: React.ReactNode; children: React.ReactNode }>
   </div>
 );
 
-/** Three cards in hand, the same ones as in the logo. */
-const Fan: React.FC = () => (
-  <svg viewBox="0 0 150 92" className="lobby-fan h-23 short:h-19 -mt-3 min-w-0" aria-hidden="true" stroke="#140d08" strokeWidth="3">
-    <g style={{ '--turn': '-17deg' } as React.CSSProperties}>
-      <rect x="52" y="12" width="46" height="66" rx="8" fill="#fff6e4" />
-      <path stroke="none" fill="#140d08" transform="translate(56 16) scale(.13)" d={SPADE} />
-      <path stroke="none" fill="#140d08" transform="translate(60.5 31) scale(.29)" d={SPADE} />
-    </g>
-    <g style={{ '--turn': '0deg' } as React.CSSProperties}>
-      <rect x="52" y="12" width="46" height="66" rx="8" fill="#fff6e4" />
-      <path stroke="none" fill="#140d08" transform="translate(56 16) scale(.13)" d={CLUB} />
-      <path stroke="none" fill="#140d08" transform="translate(60.5 31) scale(.29)" d={CLUB} />
-    </g>
-    <g style={{ '--turn': '17deg' } as React.CSSProperties}>
-      <rect x="52" y="12" width="46" height="66" rx="8" fill="#2a211a" />
-      <path stroke="none" fill="#eab43c" d="M75 26 89 45 75 64 61 45z" />
-    </g>
-  </svg>
-);
-const SPADE =
-  'M50 4C60 22 94 40 94 62C94 76 84 83 74 83C65 83 57 78 53 70C54 82 58 91 67 96L33 96C42 91 46 82 47 70C43 78 35 83 26 83C16 83 6 76 6 62C6 40 40 22 50 4Z';
-const CLUB =
-  'M50 5A22 22 0 0 1 66 42A22 22 0 1 1 54 66C55 80 59 91 67 96H33C41 91 45 80 46 66A22 22 0 1 1 34 42A22 22 0 0 1 50 5Z';
-
 const mode =
   'h-20 short:h-12 lg:h-16 px-2 rounded-2xl short:rounded-xl text-base lg:text-lg leading-tight font-bold flex flex-col short:flex-row lg:flex-row items-center justify-center gap-1.5 lg:gap-2.5 cursor-pointer';
 const modeIcon = 'w-7 h-7 short:w-5 short:h-5 lg:w-6 lg:h-6 shrink-0';
@@ -81,7 +57,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   const resting = useLiveResting();
 
   return (
-    <main className="lobby-in flex-1 w-full max-w-6xl mx-auto p-3 sm:px-5 lg:px-8 lg:py-5 flex flex-col gap-3 sm:gap-4 sm:justify-center">
+    <main className="home-main lobby-in flex-1 w-full max-w-6xl mx-auto p-3 sm:px-5 lg:px-8 lg:py-5 flex flex-col gap-3 sm:gap-4 sm:justify-center">
       {activeRoomId && (
         <TableStrip
           text={
@@ -125,12 +101,12 @@ export const HomePage: React.FC<HomePageProps> = ({
         </TableStrip>
       )}
 
-      <div className="flex items-center justify-center sm:short:hidden">
+      <div className="home-logo flex items-center justify-center sm:short:hidden">
         <img src="assets/kammelhom-logo.svg" alt={t('كمّلهم')} draggable={false} className="lobby-logo w-auto" />
       </div>
 
-      <div className="flex flex-col gap-3 sm:grid sm:grid-cols-[minmax(320px,5fr)_6fr] sm:gap-5 lg:gap-8">
-        <section className="lobby-panel" aria-label={t('العب')}>
+      <div className="home-panels flex flex-col gap-3 sm:grid sm:grid-cols-[minmax(320px,5fr)_6fr] sm:gap-5 lg:gap-8">
+        <section className="home-play lobby-panel" aria-label={t('العب')}>
           <div className="p-3 pb-3.5 lg:p-5 flex flex-col gap-3 lg:gap-4">
             {quick ? (
               <Suspense fallback={<div className="h-24 short:h-20" />}>
@@ -142,17 +118,17 @@ export const HomePage: React.FC<HomePageProps> = ({
                 data-testid="lobby-quick-play"
                 disabled={!connected}
                 onClick={onQuick}
-                className={`${activeRoomId ? 'btn-sand' : 'btn-go'} h-24 short:h-20 ps-5 pe-3 rounded-2xl flex items-center justify-between cursor-pointer`}
+                className={`${activeRoomId ? 'btn-sand' : 'btn-go'} home-quick h-24 short:h-20 ps-5 pe-3 rounded-2xl flex items-center justify-between cursor-pointer`}
               >
                 <span className={`text-start ${resting ? '' : 'whitespace-nowrap shrink-0'}`}>
                   <span className="block text-3xl lg:text-4xl leading-tight font-bold">{t('لعب سريع')}</span>
                   <span className="block text-base leading-snug font-semibold">{t(resting ? 'اللعب المباشر متوقف شوي ويرجع قريب' : 'أونلاين')}</span>
                 </span>
-                {resting ? null : connected ? <Fan /> : <LoaderCircle className="w-8 h-8 mx-8 animate-spin motion-reduce:animate-none" />}
+                {resting ? null : connected ? <img src="assets/look/fan.webp" alt="" draggable={false} className="home-fan" /> : <LoaderCircle className="w-8 h-8 mx-8 animate-spin motion-reduce:animate-none" />}
               </button>
             )}
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="home-modes grid grid-cols-2 gap-3">
               <button type="button" data-testid="lobby-ranked" onClick={() => onPage('ranked')} className={`${mode} btn-sand`}>
                 <Trophy className={modeIcon} />
                 {t('تنافسي')}

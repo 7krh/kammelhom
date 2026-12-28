@@ -1,0 +1,153 @@
+:root { --u-sand: #ecd6ac; --u-gold: #f4ae3a; --u-night: #4c2e1c; --u-off: #2b1c11; --u-paper: #f4dbaf; --u-board: #23160c; }
+/* The look: rendered materials on the shapes the game already has. Pieces are frames cut from Blender pictures (66 px corners). */
+#root {
+  --cut: 66;
+  --drop: 0 10px 16px rgba(24, 12, 3, 0.38);
+}
+
+/* The room, and the rug lying in it */
+#root .room { background: var(--room-far) no-repeat; }
+#root .room[data-room='phone'] { background-image: url('/assets/look/room-phone.webp'); }
+#root .room[data-room='wide'] { background-image: url('/assets/look/room-wide.webp'); }
+#root .rug { border: 0; border-image: none; box-shadow: 0 10px 26px 2px var(--rug-shade, rgba(40, 20, 4, 0.5)); }
+#root .rug-field { display: none; }
+/* Its picture has room around it for the fringe and the shadow; only the middle gives when the rug is shorter */
+#root .rug::before {
+  content: '';
+  position: absolute;
+  inset: -9.524%;
+  border-style: solid;
+  border-width: 0;
+  border-image: url('/assets/look/rug-red.webp') 26% 0 fill / 26% 0 / 0 stretch;
+}
+#root .rug[data-rug='blue']::before { border-image-source: url('/assets/look/rug-blue.webp'); }
+#root .rug[data-rug='green']::before { border-image-source: url('/assets/look/rug-green.webp'); }
+#root .rug[data-wide]::before { inset: -17.07% -11.17%; border-image-source: url('/assets/look/wide-red.webp'); }
+#root .rug[data-wide][data-rug='blue']::before { border-image-source: url('/assets/look/wide-blue.webp'); }
+#root .rug[data-wide][data-rug='green']::before { border-image-source: url('/assets/look/wide-green.webp'); }
+
+/* Bars */
+#root .topbar-surface { background: url('/assets/look/bar.webp') center / auto 100% repeat-x; border-bottom: 0; box-shadow: 0 2px 0 var(--line), 0 10px 18px rgba(20, 10, 2, 0.42); }
+#root .kammelhom-stage .dock-surface {
+  border-color: transparent;
+  background: url('/assets/look/dock-wide.webp') center top / 100% auto no-repeat border-box;
+  border-radius: var(--dock-r, 32px) var(--dock-r, 32px) 0 0;
+  box-shadow: 0 0 0 4px var(--line), 0 -14px 22px rgba(20, 10, 2, 0.4);
+}
+#root [data-layout-mode='phone'] .dock-surface { background-image: url('/assets/look/dock-phone.webp'); }
+
+/* Held sideways the dock is two corners, too narrow for the long piece */
+#root [data-layout-mode='landscape'] .dock-surface { border-image: url('/assets/look/s-board.webp') var(--cut) fill / 56px 56px 0 / 0 stretch; background: var(--u-board) padding-box; }
+
+/* Buttons */
+#root :is(.btn-sand, .btn-night, .btn-gold, .btn-go) {
+  --w: 40px;
+  --out: 4px;
+  border-color: transparent;
+  background: var(--under) padding-box;
+  border-image: var(--piece) var(--cut) fill / var(--w) / 0 var(--rep, stretch);
+  border-radius: calc(var(--w) * var(--round, 0.61));
+  box-shadow: 0 0 0 var(--out) var(--line), 0 var(--depth) 0 var(--out) var(--line), 0 calc(var(--depth) + 9px) 12px rgba(20, 10, 2, 0.35);
+  text-shadow: var(--carve, 0 1px 0 rgba(255, 255, 255, 0.45));
+}
+#root .btn-sand { --under: var(--u-sand); --piece: url('/assets/look/s-sand.webp'); }
+#root :is(.btn-gold, .btn-go) { --under: var(--u-gold); --piece: url('/assets/look/s-gold.webp'); }
+#root .btn-night { --under: var(--u-night); --piece: url('/assets/look/s-night.webp'); --carve: 0 2px 2px rgba(0, 0, 0, 0.6); }
+#root :is(.btn-sand, .btn-night, .btn-gold, .btn-go):not(.kammelhom-stage *) { --w: 24px; --out: 2px; }
+#root :is(.btn-sand, .btn-night, .btn-gold, .btn-go):active:not(:disabled) { box-shadow: 0 0 0 var(--out) var(--line), 0 1px 0 var(--out) var(--line), 0 3px 4px rgba(20, 10, 2, 0.35); }
+#root :is(.btn-sand, .btn-night, .btn-gold, .btn-go):disabled { --under: var(--u-off); --piece: url('/assets/look/s-off.webp'); --carve: none; box-shadow: 0 0 0 calc(var(--out) - 1px) var(--line); }
+/* A frame has square corners inside, so a round button gets its material another way */
+#root .btn-round { border-image: none; border-radius: 9999px; background: var(--round-face); }
+
+/* Plates, windows and boards */
+#root .seat-plate { border-color: transparent; background: var(--u-sand) padding-box; border-image: url('/assets/look/s-plate.webp') var(--cut) fill / 44px / 0 var(--rep, stretch); border-radius: 27px; box-shadow: 0 0 0 4px var(--line), 0 12px 16px rgba(20, 10, 2, 0.4); }
+#root .seat-plate[data-turn='true'] { background-color: var(--u-gold); border-image-source: url('/assets/look/s-gold.webp'); }
+#root .kammelhom-stage .seat-away { filter: saturate(0.4) brightness(0.8); }
+#root .seat-plate:not(.kammelhom-stage .absolute) { border-image-width: 24px; }
+#root .paper { border: 20px solid transparent; border-image: url('/assets/look/s-paper.webp') var(--cut) fill / 92px / 0 var(--rep, stretch); background: var(--u-paper) padding-box; border-radius: 54px; box-shadow: 0 0 0 5px var(--line), 0 12px 0 4px var(--line), 0 34px 50px rgba(10, 5, 0, 0.55); }
+#root :is(.tray, .shelf) { border-color: transparent; border-image: url('/assets/look/s-board.webp') var(--cut) fill / 70px / 0 var(--rep, stretch); background: var(--u-board) padding-box; box-shadow: 0 0 0 5px var(--line), 0 18px 26px rgba(20, 10, 2, 0.45); }
+#root .shelf { border-radius: 42px 42px 0 0; border-image-width: 70px 70px 0; }
+#root .tray { border-radius: 42px; }
+
+/* Faces sit in a turned ring */
+#root .face-ring { position: absolute; left: 50%; top: 50%; width: var(--ring, 156px); height: var(--ring, 156px); translate: -50% -50%; border-radius: 50%; pointer-events: none; box-shadow: 0 0 0 4px var(--line), 0 10px 14px rgba(20, 10, 2, 0.42); }
+#root .face-ring::after { content: ''; position: absolute; inset: -2.4%; background: url('/assets/look/ring.webp') center / contain no-repeat; }
+#root .dock-surface .face-ring { --ring: 166px; }
+#root [data-layout-mode='tablet'] .dock-surface .face-ring, #root [data-layout-mode='landscape'] .dock-surface .face-ring { --ring: 132px; }
+
+/* Cards: thick warm paper. The light comes from the upper left. */
+#root .card-face-front { background: #fdf8eb; box-shadow: 0 0 0 2px var(--line), 0 5px 1px 1px rgba(20, 10, 2, 0.55), 0 12px 16px rgba(20, 10, 2, 0.34); }
+#root .card-face-front::before { content: ''; position: absolute; inset: 0; z-index: 1; border-radius: inherit; background: linear-gradient(140deg, transparent 45%, rgba(150, 105, 45, 0.16)); box-shadow: inset 0 -5px 0 #d6c39a, inset 2px 2px 0 #fff; }
+
+/* The score */
+#root [data-testid='topbar-score-btn'] { border-color: transparent; border-radius: 26px; box-shadow: 0 0 0 5px var(--line), 0 9px 0 4px var(--line), 0 20px 20px rgba(20, 10, 2, 0.4); }
+
+#root [data-testid='topbar-score-btn'] .team-us { background: linear-gradient(#d99a26, #f0b53c 22%, #eab03a); }
+#root [data-testid='topbar-score-btn'] .team-us + div { background: linear-gradient(#d8c59c, #f5e8cb 22%, #efe0c0); }
+#root [data-testid='topbar-score-btn'] > div { box-shadow: inset 0 8px 10px -4px rgba(20, 10, 2, 0.5); }
+#root [data-testid='topbar-score-btn'] > div + div { background: linear-gradient(#120b07, #241811); }
+
+/* The end of a match */
+#root .match-end.match-won { margin-top: 250px; }
+/* The lamp comes on behind the prize */
+#root div:has(> .match-won) { background: radial-gradient(circle 900px at 50% 32%, rgba(255, 200, 110, 0.6), rgba(255, 180, 80, 0.16) 50%, transparent 75%), rgba(8, 4, 0, 0.62); }
+#root .match-end h2 { font-size: 58px; line-height: 1.3; }
+#root .match-end .grid > div { border-radius: 26px; box-shadow: inset 0 16px 14px -6px rgba(40, 20, 4, 0.45); }
+#root .match-end .grid > .team-us { background: linear-gradient(#d9992a, #f2b73f 40%); }
+#root .match-end .grid > .team-us > div:last-child { font-size: 92px; }
+#root .prize { position: relative; height: 128px; }
+#root .prize img { position: absolute; left: 50%; bottom: -34px; width: 620px; max-width: none; margin-left: -310px; filter: drop-shadow(0 18px 18px rgba(20, 10, 2, 0.5)); }
+#root .winners { display: flex; justify-content: center; gap: 90px; margin-top: 34px; }
+#root .winners > div { position: relative; width: 250px; display: flex; flex-direction: column; align-items: center; }
+#root .winner-face { width: 126px; height: 126px; border-radius: 50%; overflow: hidden; background: #e0a02e; display: grid; place-items: center; font-size: 54px; }
+#root .winner-face img { width: 100%; height: 100%; object-fit: cover; }
+#root .winners .face-ring { top: 63px; }
+#root .winner-name { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 24px; font-size: 32px; font-weight: 700; white-space: nowrap; }
+
+/* The menu */
+#root .kammelhom-lobby-bg { position: relative; isolation: isolate; background: var(--home-far); }
+#root .home-scene { position: absolute; z-index: -1; inset: 0 0 auto; height: 499px; background: url('/assets/look/home-phone.webp') center top / cover no-repeat; pointer-events: none; mask-image: linear-gradient(#000 78%, transparent); }
+#root [data-home] .topbar-surface { background: linear-gradient(rgba(14, 8, 3, 0.62), transparent); box-shadow: none; }
+#root .lobby-panel { border: 9px solid transparent; border-image: url('/assets/look/s-board.webp') var(--cut) fill / 44px / 0 var(--rep, stretch); background: var(--u-board) padding-box; border-radius: 26px; box-shadow: 0 0 0 2px var(--line), 0 5px 0 1px var(--line), 0 18px 28px rgba(14, 7, 0, 0.5); }
+#root .home-fan { height: 118px; margin: -26px 0 -10px; filter: drop-shadow(0 5px 5px rgba(20, 10, 2, 0.45)); transition: transform 240ms cubic-bezier(0.34, 1.6, 0.6, 1); }
+#root button:active .home-fan { transform: rotate(-3deg) scale(1.05); }
+#root .home-quick { --w: 32px; }
+#root .home-quick span span:first-child { font-size: 34px; }
+@media (max-width: 639px) {
+  #root .home-main { padding-top: 0; justify-content: flex-end; }
+  #root .home-logo { height: 306px; align-items: flex-start; padding-top: 6px; }
+  #root .home-logo img { height: 148px; }
+  #root .home-play > div { padding: 6px 4px 8px; }
+  #root .home-quick { height: 88px; }
+  #root .home-modes { grid-template-columns: repeat(4, 1fr); gap: 9px; }
+  #root .home-modes > button { height: 84px; padding: 0 2px; font-size: 13.5px; line-height: 1.25; }
+  #root .home-tables[data-empty] > h2 { display: none; }
+  #root .home-tables[data-empty] > div { border: 0; background: none; padding: 0; }
+  #root .home-tables[data-empty] > div > div { padding: 0 4px; }
+  #root .home-tables[data-empty] svg:first-child { height: 40px; }
+}
+#root [data-home] [data-testid='lobby-footer'] { background: var(--foot); border-top-color: var(--line); }
+@media (min-width: 1024px) and (min-height: 600px) {
+  #root .home-scene { height: 100%; mask-image: none; background-image: url('/assets/look/home-wide.webp'); background-position: center; }
+  #root .home-main { display: grid; grid-template: auto auto / 460px 1fr; grid-template-areas: 'play logo' 'tables .'; align-content: center; gap: 22px 40px; max-width: 1280px; }
+  #root [data-home]:dir(ltr) .home-main { grid-template: auto auto / 1fr 460px; grid-template-areas: 'logo play' '. tables'; }
+  #root .home-panels { display: contents; }
+  #root .home-play { grid-area: play; }
+  #root .home-tables { grid-area: tables; height: auto; min-height: 0; max-height: 250px; }
+  #root .home-tables[data-empty] > div > div { flex-direction: row; text-align: start; padding: 10px 14px; }
+  #root .home-tables[data-empty] svg:first-child { height: 58px; }
+  #root .home-tables[data-empty] > div > div > span { flex: 1; }
+  #root .home-logo { grid-area: logo; align-self: start; padding-top: 4px; }
+  #root .home-logo img { height: 250px; }
+}
+#root .home-logo img { filter: drop-shadow(0 10px 14px rgba(20, 8, 0, 0.55)); }
+
+/* A. The night majlis: one lamp, walnut, ivory and felt */
+#root {
+  --room-far: #3a2716;
+  --home-far: #2a1a10;
+  --foot: linear-gradient(#2b1a10, #1a0f08);
+  --round-face: radial-gradient(circle at 34% 24%, #fffaf0, #f3e6c9 48%, #cdb587);
+}
+#root .kammelhom-stage .dock-surface { --dock-r: 32px; }
+#root .dock-turn::before { box-shadow: inset 0 7px 0 #ffcb5c, inset 0 26px 26px -10px rgba(255, 190, 80, 0.55); }

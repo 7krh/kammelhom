@@ -9,7 +9,7 @@ export const DEFAULT_CARD_BACK = 'assets/cards/kammelhom-back.webp';
 /** The rug this player has chosen. */
 export const rugUrl = (): string => {
   const { rug } = settings();
-  return `assets/table/sadu-flat${rug === 'red' ? '' : `-${rug}`}.webp`;
+  return `assets/look/rug-${rug}.webp`;
 };
 
 export const BALOOT_VALID_RANKS: ReadonlySet<Rank> = new Set([

@@ -645,7 +645,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
           </div>
 
           {/* The player's avatar, with the countdown over it during their turn */}
-          <div className="relative shrink-0 z-30 land:-order-1" style={{ marginTop: isPhone ? -76 : -44 }}>
+          <div className="relative shrink-0 z-30 land:-order-1" style={{ marginTop: isPhone ? -58 : -34 }}>
             <div className={wonTrick ? 'seat-nod' : ''}>
             <div
               className={[
@@ -667,6 +667,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                 />
               )}
             </div>
+            <span className="face-ring" aria-hidden="true" />
             </div>
             <Said said={mySaid} call={myCallout} place="me" />
           </div>

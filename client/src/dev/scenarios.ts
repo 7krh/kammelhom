@@ -37,13 +37,13 @@ export interface Scenario {
   presses?: [at: number, play: () => void][];
 }
 
-const NAMES = ['أنت', 'كمبيوتر 2', 'كمبيوتر 3', 'كمبيوتر 4'];
+const NAMES = ['أنت', 'أبو فهد', 'أبو ناصر', 'أبو صقر'];
 const clone = (s: MatchState): Snap => structuredClone(s);
 
 function newMatch(): MatchState {
   const players = Object.fromEntries(
     ([0, 1, 2, 3] as Seat[]).map((seat): [Seat, SeatPlayer] => [
-      seat, { seat, id: `lab-${seat}`, name: NAMES[seat], isBot: seat !== 0, connected: true },
+      seat, { seat, id: `lab-${seat}`, name: NAMES[seat], isBot: seat !== 0, connected: true, avatarUrl: ['', 'assets/faces/abu-fahad.svg', 'assets/faces/abu-nasser.svg', 'assets/faces/abu-saqr.svg'][seat] || undefined },
     ])
   ) as Record<Seat, SeatPlayer>;
   const state = createMatchState('LAB', players, { ruleMode: 'qayd' });

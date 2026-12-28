@@ -5,14 +5,15 @@ import {
   RankedResult,
   SUIT_NAMES_AR,
   SUIT_SYMBOLS,
+  partnerOf,
   teamOf,
 } from '@kammelhom/engine';
-import { Trophy } from 'lucide-react';
+import { Bot } from 'lucide-react';
 import { DiamondRain } from '../../animations/Burst';
 import { CountUp } from '../../animations/CountUp';
 import { useCalm } from '../../animations/useMotion';
 import { CardBack } from '../cards/PlayingCard';
-import { dir, t } from '../../i18n';
+import { dir, nameOf, t } from '../../i18n';
 import { RankedOutcome } from '../ranked/RankedOutcome';
 import { useDialog } from './useDialog';
 
@@ -95,12 +96,12 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
           {...dialog}
           aria-labelledby="match-over-title"
           dir={dir()}
-          className={`paper ${weWon ? 'match-won' : 'match-lost'} relative px-10 ${isRanked ? 'py-7' : 'py-10'} w-[860px] text-center`}
+          className={`paper match-end ${weWon ? 'match-won' : 'match-lost'} relative px-10 ${isRanked ? 'py-7' : 'py-10'} w-[860px] text-center`}
         >
           {!isRanked &&
             (weWon ? (
-              <div className="match-prize team-us mx-auto mb-4 flex h-40 w-40 items-center justify-center rounded-full border-6 border-[var(--line)]">
-                <Trophy className="h-24 w-24" strokeWidth={2.4} />
+              <div className="prize" aria-hidden="true">
+                <img src="assets/look/prize.webp" alt="" draggable={false} className="match-prize" />
               </div>
             ) : (
               <div className="relative mx-auto mb-6 h-36 w-40" aria-hidden="true">
@@ -112,9 +113,28 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
             {match.winnerTeam === null
               ? t('الصكة ملغاة')
               : weWon
-                ? t('مبروك! فزنا بالصكة 🎉')
+                ? t('مبروك! فزنا بالصكة')
                 : t('انتهت الصكة — فاز الخصم')}
           </h2>
+          {weWon && !isRanked && (
+            <div className="winners">
+              {([match.viewerSeat, partnerOf(match.viewerSeat)] as const).map((seat) => {
+                const p = match.players[seat];
+                return (
+                  <div key={seat}>
+                    <span className="winner-face">
+                      {p.avatarUrl ? <img src={p.avatarUrl} alt="" /> : <b>{nameOf(p).slice(0, 1)}</b>}
+                    </span>
+                    <span className="face-ring" aria-hidden="true" />
+                    <bdi className="winner-name">
+                      {p.isBot && <Bot size={28} strokeWidth={2.6} aria-label={t('كمبيوتر')} />}
+                      {nameOf(p)}
+                    </bdi>
+                  </div>
+                );
+              })}
+            </div>
+          )}
           <div className={`grid grid-cols-2 gap-6 ${isRanked ? 'my-5' : 'my-8'}`}>
             {[
               [t('لنا'), myTotal, weWon, myBefore],

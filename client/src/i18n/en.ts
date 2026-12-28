@@ -384,7 +384,7 @@ export const EN: Record<string, string> = {
   'تقييد سوا: قيد خاطئ! سوا الخصم صحيحة ومضمونة': 'Sawa challenge: wrong! Their Sawa was good',
 
   // --- Results ---
-  'مبروك! فزنا بالصكة 🎉': 'We won the match! 🎉',
+  'مبروك! فزنا بالصكة': 'We won the match!',
   'انتهت الصكة — فاز الخصم': 'Match over: the opponents won',
   'صكة جديدة': 'New match',
   'فريقنا': 'Our team',

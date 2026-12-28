@@ -79,7 +79,7 @@ export const OpenTables: React.FC<OpenTablesProps> = ({ rooms, connected, onJoin
   const free = rooms.filter(canSit).length;
   const sorted = [...rooms].sort((a, b) => Number(canSit(b)) - Number(canSit(a)));
   return (
-    <section className="lobby-panel sm:h-0 sm:min-h-full flex flex-col" aria-labelledby="open-tables">
+    <section data-empty={rooms.length === 0 || undefined} className="home-tables lobby-panel sm:h-0 sm:min-h-full flex flex-col" aria-labelledby="open-tables">
       <h2 id="open-tables" className="px-4 lg:px-5 min-h-12 lg:min-h-14 flex items-center text-base lg:text-lg font-bold shrink-0">
         {t('جلسات مفتوحة')}
         {free > 0 && <span className="ms-2 min-w-6 h-6 px-1.5 rounded-full bg-[#f8ebcf] text-[var(--night-700)] text-sm flex items-center justify-center">{free}</span>}

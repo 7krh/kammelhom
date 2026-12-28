@@ -11,6 +11,7 @@ import { SCENARIOS, Scenario, Snap } from './scenarios';
 import { SOUND_SLOTS, SoundSlot } from './soundSlots';
 import { renderRecipe, toWav } from './renderSound';
 import '../index.css';
+import '../styles/look.css';
 import './soundLab.css';
 
 /**

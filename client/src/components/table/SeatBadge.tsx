@@ -149,6 +149,7 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
             />
           )}
         </div>
+        <span className="face-ring" aria-hidden="true" />
         </div>
       </div>
 
@@ -158,7 +159,7 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
         data-turn={isTurn}
         className={`${isNew ? 'seat-new-plate' : ''} ${isAway ? 'seat-away' : ''} seat-plate absolute bottom-0 left-0 z-10 h-[154px] w-full rounded-[22px] px-2 pb-2 flex flex-col items-center justify-end`}
       >
-        <span className="opacity-70 flex items-center gap-1.5 text-[28px] leading-[30px] font-bold">
+        <span className="seat-kind opacity-70 flex items-center gap-1.5 text-[28px] leading-[30px] font-bold">
           <span role="img" aria-label={player.isBot ? t('كمبيوتر') : t('لاعب')}>
             {player.isBot ? <Bot size={28} strokeWidth={2.6} /> : <User size={28} strokeWidth={2.6} />}
           </span>

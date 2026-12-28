@@ -114,7 +114,7 @@ export function cardFaceUrl({ rank, suit }: Pick<Card, 'rank' | 'suit'>): string
   let url = made.get(key);
   if (!url) {
     const corner = cornerIndex(rank, suit);
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="296" viewBox="0 0 200 296" direction="ltr"><rect x="1" y="1" width="198" height="294" rx="14" fill="#ffffff" stroke="#d4d0c7" stroke-width="2"/>${corner}<g transform="rotate(180 100 148)">${corner}</g>${middle(rank, suit)}</svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="296" viewBox="0 0 200 296" direction="ltr"><rect x="1" y="1" width="198" height="294" rx="14" fill="#fdf8eb" stroke="#e2d6bb" stroke-width="2"/>${corner}<g transform="rotate(180 100 148)">${corner}</g>${middle(rank, suit)}</svg>`;
     made.set(key, (url = `data:image/svg+xml,${encodeURIComponent(svg)}`));
   }
   return url;

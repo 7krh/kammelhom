@@ -4,6 +4,7 @@ import App from './App';
 import { installPressFeedback } from './audio/pressFeedback';
 import { markDiscordPhone } from './discord/sdk';
 import './index.css';
+import './styles/look.css';
 
 installPressFeedback();
 markDiscordPhone();

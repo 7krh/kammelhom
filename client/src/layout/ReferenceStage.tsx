@@ -1,5 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { StageDimensions, computeStageMetrics } from './stageAdapter';
+import { StageDimensions, computeStageMetrics, getStageRegion } from './stageAdapter';
+
+/** The rendered room: 34 stage px are 1 cm. It lies with its rug mark (0, 0) under the middle of the rug. */
+const ROOMS = { phone: { w: 1360, h: 2312, down: 136 }, wide: { w: 2550, h: 1428, down: 102 } };
 
 interface ReferenceStageProps {
   children: (stage: StageDimensions) => React.ReactNode;
@@ -52,6 +55,11 @@ export const ReferenceStage: React.FC<ReferenceStageProps> = ({
 
   const scaledWidth = stage.designWidth * stage.scale;
   const scaledHeight = stage.designHeight * stage.scale;
+  const kind = stage.mode === 'phone' ? 'phone' : 'wide';
+  const room = ROOMS[kind];
+  // Never smaller than the window
+  const roomScale = Math.max(stage.scale, stage.containerWidth / room.w);
+  const rugY = getStageRegion(stage).playgroundCenterY * stage.scale - scaledHeight / 2;
 
   return (
     <div
@@ -66,12 +74,12 @@ export const ReferenceStage: React.FC<ReferenceStageProps> = ({
         paddingRight: 'env(safe-area-inset-right, 0px)',
       }}
     >
-      {/* Cream background across full viewport (no dark grey letterbox bars) */}
       <div
-        className="pointer-events-none absolute inset-0"
+        className="room pointer-events-none absolute inset-0"
+        data-room={kind}
         style={{
-          background:
-            'radial-gradient(ellipse at 50% 45%, #e3d3b8 0%, #d4c09d 68%, #bfa67e 100%)',
+          backgroundSize: `${room.w * roomScale}px ${room.h * roomScale}px`,
+          backgroundPosition: `center calc(${stage.containerHeight / 2}px + ${rugY + (room.down - room.h / 2) * roomScale}px)`,
         }}
       />
 

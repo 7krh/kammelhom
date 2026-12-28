@@ -182,8 +182,10 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       ref={scroller}
       dir={dir()}
       data-testid="lobby-screen"
+      data-home={page === 'home' || undefined}
       className="kammelhom-lobby-bg h-dvh w-screen overflow-y-auto flex flex-col"
     >
+      {page === 'home' && <div className="home-scene" aria-hidden="true" />}
       <LobbyHeader
         name={displayName}
         avatarUrl={avatarUrl}
