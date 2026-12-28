@@ -3,7 +3,7 @@ import { Callout, Suit } from '@kammelhom/engine';
 import { Burst } from '../../animations/Burst';
 import { LANDSCAPE_DOCK_SIDE, SEAT_HEIGHT, StageRegion } from '../../layout/stageAdapter';
 import { PlayingCard } from '../cards/PlayingCard';
-import { TablePosition } from './throws';
+import { TablePosition } from './ThrownCard';
 
 const SHOW_MS = 1700;
 

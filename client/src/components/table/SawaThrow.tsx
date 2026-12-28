@@ -1,24 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Card, ClientMatchView, Seat, partnerOf } from '@kammelhom/engine';
-import { SAWA_LOOK_MS } from '../../animations/cardMotion';
-import { handFan } from '../../layout/handFan';
-import { StageRegion, fanPoint, handTop, openFan, pilePoint } from '../../layout/stageAdapter';
-import { GATHER_MS, Lie, OpenCard, TAKE_MS } from './OpenCard';
-import { TablePosition } from './throws';
+import { SAWA_LOOK_MS, Vec } from '../../animations/cardMotion';
+import { StageRegion, fanPoint } from '../../layout/stageAdapter';
+import { PICK_UP_MS, THROW_HIT, THROW_MS, TablePosition, ThrownCard, seatPoint } from './ThrownCard';
 
-/** The hand hits the rug, then opens; its last card stops on the snap of the sound (0.46 s into it). */
-const CALLER = { hitMs: 250, openMs: 210, lift: 0.34 };
-/** The others lay theirs open after it, one player after the other. */
-const OTHERS = { hitMs: 230, openMs: 150, lift: 0.14 };
-const OTHERS_FROM_MS = 600;
-const NEXT_PLAYER_MS = 80;
+const CARD_GAP_MS = 55;
 
 export interface SawaShow {
   key: string;
   caller: Seat;
   hands: Partial<Record<Seat, Card[]>>;
-  /** What nobody was shown: it stays in the hand until everything is gathered. */
-  held: Partial<Record<Seat, Card[]>>;
   /** The cards go to the caller's partner; the scores come right after. */
   gathering: boolean;
 }
@@ -34,7 +25,7 @@ export function useSawaShow(match: ClientMatchView): SawaShow | null {
 
   const pending: SawaShow | null =
     match.phase === 'sawa_pending' && round?.pendingSawa
-      ? { key, caller: round.pendingSawa.seat, hands: round.revealedHands, held: {}, gathering: false }
+      ? { key, caller: round.pendingSawa.seat, hands: round.revealedHands, gathering: false }
       : null;
   const lastPending = useRef<SawaShow | null>(null);
   if (pending) lastPending.current = pending;
@@ -48,10 +39,8 @@ export function useSawaShow(match: ClientMatchView): SawaShow | null {
     const swept = round.completedTricks.slice(was.round.completedTricks.length);
     if (was.phase !== 'playing' || swept.length === 0) return ending;
     const caller = swept[0].winnerSeat;
-    const left = (seat: Seat) =>
-      seat === match.viewerSeat && was.round!.myHand.length > 0 ? was.round!.myHand : swept.map((trick) => trick.plays.find((p) => p.seat === seat)!.card).reverse();
-    const held = Object.fromEntries(([0, 1, 2, 3] as Seat[]).filter((seat) => seat !== caller).map((seat) => [seat, left(seat)]));
-    return { key, caller, hands: { [caller]: left(caller) }, held, gathering: false };
+    const cards = swept.map((trick) => trick.plays.find((p) => p.seat === caller)!.card).reverse();
+    return { key, caller, hands: { [caller]: cards }, gathering: false };
   };
   // In the same render, so the piles never count these cards before they are there
   let shown = ending;
@@ -65,7 +54,7 @@ export function useSawaShow(match: ClientMatchView): SawaShow | null {
     if (!ending) return;
     const id = window.setTimeout(
       () => setEnding(ending.gathering ? null : { ...ending, gathering: true }),
-      ending.gathering ? GATHER_MS + TAKE_MS : SAWA_LOOK_MS
+      ending.gathering ? PICK_UP_MS : SAWA_LOOK_MS
     );
     return () => window.clearTimeout(id);
   }, [ending]);
@@ -80,60 +69,43 @@ interface SawaThrowProps {
   getRelativePosition: (seat: Seat) => TablePosition;
 }
 
-/** How the cards are held before they are thrown: in the viewer's hand, or in the fan of backs behind a nameplate. */
-function heldAt(region: StageRegion, position: TablePosition, cards: Card[]): Lie[] {
-  if (position === 'bottom') {
-    const { handCardW: width, handCardH, handWidth } = region;
-    const middle = handTop(region) + handCardH / 2;
-    return handFan(cards.map((c) => c.suit), width, handCardH, handWidth).map(({ x, y, rot }) => ({ x: region.playgroundCenterX + x, y: middle + y, rot, width }));
-  }
-  const k = region.seatScale;
-  const x = position === 'top' ? region.playgroundCenterX : position === 'left' ? region.leftSeatLeft : region.rightSeatLeft;
-  const top = position === 'top' ? region.topSeatTop : region.sideSeatY - 169 * k;
-  return cards.map((_, n) => {
-    const rot = (position === 'left' ? -1 : 1) * (n - (cards.length - 1) / 2) * Math.min(7, 34 / Math.max(1, cards.length - 1));
-    const a = (rot * Math.PI) / 180;
-    return { x: x + 132 * k * Math.sin(a), y: top + (239 - 132 * Math.cos(a)) * k, rot, width: 138 * k };
-  });
-}
-
-/**
- * Sawa: the caller throws the whole hand on the middle of the rug, where it slides open. The others lay theirs open in
- * front of them to be checked. At the end everything becomes one packet and goes to the caller's partner.
- */
+/** Sawa: the caller throws the whole hand down in front of them, and the others turn theirs up to be checked. */
 export const SawaThrow: React.FC<SawaThrowProps> = ({ show, viewerSeat, region, getRelativePosition }) => {
-  const pack: Lie = { x: region.playgroundCenterX, y: region.playgroundCenterY, rot: 6, width: region.fanW };
-  const home: Lie = { ...pilePoint(region, getRelativePosition(partnerOf(show.caller))), rot: 14, width: region.pileW };
+  const callerCards = show.hands[show.caller] ?? [];
+  const lastHit = (callerCards.length - 1) * CARD_GAP_MS + THROW_MS * THROW_HIT;
+  const home = seatPoint(region, getRelativePosition(partnerOf(show.caller)));
 
   const layOut = (seat: Seat) => {
     const isCaller = seat === show.caller;
     const position = getRelativePosition(seat);
+    const cards = show.hands[seat] ?? [];
+    // The viewer's own cards stay in the dock unless they are the ones thrown
+    if (cards.length === 0 || (!isCaller && seat === viewerSeat)) return null;
+    const seatAt = seatPoint(region, position);
+    const mid = (cards.length - 1) / 2;
     const own = seat === viewerSeat;
-    const shown = isCaller || (!own && Boolean(show.hands[seat]));
-    const cards = show.hands[seat] ?? show.held[seat] ?? [];
-    // Not shown to anybody: the viewer's own cards stay in the dock, the others' behind their nameplate
-    if (!shown && !show.gathering && !(own && show.held[seat])) return null;
-    const from = heldAt(region, position, cards);
-    const places = !shown
-      ? from
-      : isCaller
-        ? openFan(region, position, cards.length)
-        : cards.map((_, i) => ({ ...fanPoint(region, position, i, cards.length), width: region.fanW }));
-    const order = (seat - show.caller + 4) % 4;
-    return cards.map((card, i) => (
-      <OpenCard
-        key={card.id}
-        card={card}
-        n={i}
-        from={from[i]}
-        places={places}
-        thrown={shown ? { ...(isCaller ? CALLER : OTHERS), delayMs: isCaller ? 0 : OTHERS_FROM_MS + (order - 1) * NEXT_PLAYER_MS } : null}
-        zIndex={(isCaller ? 40 : 0) + i}
-        turnsUp={shown && !own}
-        faceDown={!shown && !own}
-        gather={show.gathering ? { pack, home } : null}
-      />
-    ));
+    const handStep = Math.min(region.handCardW * 0.63, (region.handWidth - 20 - region.handCardW) / Math.max(1, mid * 2));
+    return cards.map((card, i) => {
+      const o = i - mid;
+      const { x, y, rot } = fanPoint(region, position, i, cards.length);
+      const from: Vec = own ? { x: seatAt.x + o * handStep, y: seatAt.y - 40 } : seatAt;
+      return (
+        <ThrownCard
+          key={card.id}
+          card={card}
+          x={x}
+          y={y}
+          rot={rot}
+          width={region.fanW}
+          from={from}
+          fromScale={own ? region.handCardW / region.fanW : 0.5}
+          delayMs={isCaller ? i * CARD_GAP_MS : lastHit + 160 + i * 25}
+          zIndex={(isCaller ? 40 : 0) + i}
+          turnsUp={!own}
+          pickUpTo={show.gathering ? home : null}
+        />
+      );
+    });
   };
 
   return (

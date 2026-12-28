@@ -36,7 +36,7 @@ const HeldCard: React.FC<{ rot: number; dealt: Dealt | null }> = ({ rot, dealt }
     if (!el || !dealt) return;
     let flight: Animation | null = null;
     const callOff = measureThenMove(() => () => {
-      flight = dealFrom(el, dealt.floorCard ? 'floor' : 'pack', rot, dealt.loose * 7, dealt.delayMs, isCalm());
+      flight = dealFrom(el, rot, dealt.loose * 7, dealt.delayMs, isCalm());
     });
     return () => {
       callOff();

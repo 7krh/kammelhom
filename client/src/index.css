@@ -550,9 +550,9 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
   animation: cardRevealFlip 0.28s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* The dealer puts the pack down; one layer of it is gone once its cards have left */
-.pack-put-down { animation: packPutDown var(--t-move) var(--ease-out) backwards; }
-@keyframes packPutDown { from { opacity: 0; translate: var(--fx) var(--fy); scale: 0.7; } 30% { opacity: 1; } }
+/* The pack is put down; one layer of it is gone once its cards have left */
+.pack-put-down { animation: packPutDown var(--t-out) var(--ease-settle) backwards; }
+@keyframes packPutDown { from { opacity: 0; scale: 1.1; } }
 [data-calm] .pack-put-down { animation: packFade 120ms linear backwards; }
 @keyframes packFade { from { opacity: 0; } }
 .pack-layer { animation: packLayer 1ms linear forwards; }
@@ -590,9 +590,7 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
 @media (hover: hover) {
   [data-hand-slot]:hover .hand-tilt-hover { translate: 0 -18px; }
 }
-/* May not be played: the card slides back behind the dock, out of the lamp. Multiplied, so numbers stay black and red */
-[data-blocked] { translate: 0 40px; }
-[data-blocked] button { pointer-events: none; }
+/* May not be played: out of the lamp. Multiplied, so numbers stay black and red */
 .card-shade { position: absolute; inset: 0; background: linear-gradient(170deg, #cdb898, #a88d6d 75%); mix-blend-mode: multiply; opacity: 0; transition: opacity 180ms ease-out; }
 .card-shade[data-on] { opacity: 1; }
 /* Will be played by itself: yellow soaks through the whole card, under the ink */
@@ -616,22 +614,6 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
   42% { transform: rotateY(80deg); }
   72%, 100% { transform: rotateY(0deg); }
 }
-/* What a project is called, at the end of its row */
-.project-name {
-  width: max-content;
-  padding: 0 16px 3px;
-  border-radius: 14px;
-  background: #f8ebcf;
-  box-shadow: 0 0 0 4px var(--line), 0 5px 0 3px var(--line), 0 14px 14px rgba(20, 10, 2, 0.4);
-  color: #2a211a;
-  font-size: 37px;
-  font-weight: 800;
-  line-height: 1.4;
-  animation: project-named var(--t-move) var(--ease-out) var(--project-named, 0ms) backwards;
-}
-.project-name[data-leaves] { opacity: 0; transition: opacity var(--t-out) var(--ease-in); }
-@keyframes project-named { from { opacity: 0; transform: translateY(14px) scale(0.8); } }
-[data-calm] .project-name { animation: fadeIn 120ms linear var(--project-named, 0ms) backwards; }
 /* Seat tabs (contract, dealer) drop out from under the nameplate */
 @keyframes tabDrop { from { transform: translateY(-46px); } }
 .animate-tab-drop { animation: tabDrop 0.28s cubic-bezier(0.22, 1, 0.36, 1); }

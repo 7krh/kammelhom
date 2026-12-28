@@ -11,7 +11,9 @@ import {
   DEAL_FIRST_MS,
   DEAL_REST_MS,
   FIRST_DEAL_PACKETS_MS,
+  FLIGHT_MS,
   FLOOR_LEAD_MS,
+  FLOOR_SNAP_MS,
   REST_DEAL_PACKETS_MS,
   Vec,
   centerOf,
@@ -25,12 +27,11 @@ import {
   stageScaleOf,
   throwFrames,
 } from '../../animations/cardMotion';
-import { GATHER_MS, SWEEP_MS, onPile, quarterTurn, sweepFrames } from '../../animations/trickSweep';
+import { GATHER_MS, SWEEP_MS, onPile, sweepFrames } from '../../animations/trickSweep';
 import { isCalm } from '../../animations/useMotion';
 import { soundEngine } from '../../audio/sounds';
 import { CARD_SLOTS, PlayedCardSlot } from '../../layout/stageAdapter';
 import { FloorCard } from './FloorCard';
-import { scatter } from './throws';
 import { Packet, lieOf } from './WonPiles';
 import { CardBack, PlayingCard, lampOn } from '../cards/PlayingCard';
 import { dir, t } from '../../i18n';
@@ -65,69 +66,32 @@ interface TrickAreaProps {
 
 type TablePosition = 'bottom' | 'right' | 'top' | 'left';
 
-/** Where a played card lies. No two throws lie exactly alike. */
-function slotOf(pos: TablePosition, card: Card): PlayedCardSlot {
-  const { cssX, cssY, cssRotDeg } = CARD_SLOTS[pos];
-  const lie = scatter(card.id);
-  return { cssX: cssX + lie.x, cssY: cssY + lie.y * 0.6, cssRotDeg: cssRotDeg + lie.rot };
-}
-
 /** The shorter way round. */
 const turn = (deg: number) => ((((deg + 180) % 360) + 360) % 360) - 180;
 
-/** The pack is smaller than a card on the rug, so it never takes the eye from the floor card. */
-const PACK_SIZE = 0.78;
 /** 32 cards in layers of four, each this thick. */
-const PACK_LAYERS = 8;
-const LAYER = 4.5;
-/** The layers still there while the players bid. */
-const LEFT_OVER = 3;
+const LAYER = 2.5;
+const FIRST_PACK = 8;
+const REST_PACK = 4;
+/** The second time the cards lie smaller in the middle, as they fly. */
+const REST_SIZE = 0.7;
 
-/** From the middle of the table, just past the edge of the floor card. */
-const PACK_ASIDE = 200;
-
-interface PackSpot extends Vec {
-  angle: number;
-}
-
-/** At the dealer's right hand, nearer to them than to anyone else and clear of the floor card. */
-function packSpot(dealer: TablePosition, seats: Record<TablePosition, Vec>): PackSpot {
-  const x = seats.right.x * 0.53;
-  return {
-    top: { x: -PACK_ASIDE, y: seats.top.y * 0.57, angle: 5 },
-    bottom: { x: PACK_ASIDE, y: seats.bottom.y * 0.39, angle: 5 },
-    left: { x: -x, y: 0, angle: -6 },
-    right: { x, y: 0, angle: 6 },
-  }[dealer];
-}
-
-/** The dealer's pack, put down from the seat. The top layer goes with the cards that made it up. */
-const Pack: React.FC<{ at: PackSpot; layers: number; leavesMs: number[]; from: Vec | null; cardW: number; cardH: number }> = ({ at, layers, leavesMs, from, cardW, cardH }) => {
-  const a = (at.angle * Math.PI) / 180;
-  // The paper's edge shows below, also when the pack is turned
-  const edge = [1, 2, 3].map((n) => {
-    const down = (n * LAYER) / 3;
-    return `${down * Math.sin(a)}px ${down * Math.cos(a)}px 0 ${n === 2 ? '#a8946c' : '#efe3c8'}`;
-  });
-  const size = { width: cardW * PACK_SIZE, height: cardH * PACK_SIZE };
+/** The pack in the middle of the rug, where dealt cards start (see dealFrom). Its lowest layer goes with the cards that made it up. */
+const Pack: React.FC<{ layers: number; leavesMs: number[]; cardW: number; cardH: number }> = ({ layers, leavesMs, cardW, cardH }) => {
+  const size = { width: cardW, height: cardH };
   return (
-    <div
-      data-testid="deal-pack"
-      className={`absolute flex items-center justify-center pointer-events-none ${from ? 'pack-put-down' : ''}`}
-      style={{ transform: `translate(${at.x}px, ${at.y}px)`, '--fx': `${from?.x ?? 0}px`, '--fy': `${from?.y ?? 0}px` } as React.CSSProperties}
-    >
-      <div
-        className={`thrown-shadow absolute ${leavesMs.length === layers ? 'pack-layer' : ''}`}
-        style={{ ...size, transform: `translate(0px, ${LAYER}px) rotate(${at.angle}deg)`, animationDelay: `${leavesMs[layers - 1]}ms` }}
-      />
+    <div data-testid="deal-pack" className="pack-put-down absolute flex items-center justify-center pointer-events-none">
+      <div className={`thrown-shadow absolute ${leavesMs.length === layers ? 'pack-layer' : ''}`} style={{ ...size, animationDelay: `${leavesMs[layers - 1]}ms` }} />
       {Array.from({ length: layers }, (_, i) => {
-        const goes = leavesMs[layers - 1 - i];
+        const goes = leavesMs[i];
         return (
-          <CardBack
-            key={i}
-            className={`absolute ${goes === undefined ? '' : 'pack-layer'}`}
-            style={{ ...size, boxShadow: edge.join(', '), transform: `translate(0px, ${-i * LAYER}px) rotate(${at.angle}deg)`, animationDelay: `${goes}ms` }}
-          />
+          <div key={i} className={`absolute ${goes === undefined ? '' : 'pack-layer'}`} style={{ ...size, animationDelay: `${goes}ms` }}>
+            <CardBack
+              className="absolute"
+              // The paper's edge shows below
+              style={{ ...size, transform: `translate(0px, ${(layers - 1 - i) * LAYER}px)`, boxShadow: `0 ${LAYER / 2}px 0 #efe3c8, 0 ${LAYER}px 0 #a8946c` }}
+            />
+          </div>
         );
       })}
     </div>
@@ -135,16 +99,16 @@ const Pack: React.FC<{ at: PackSpot; layers: number; leavesMs: number[]; from: V
 };
 
 /** The shadow under one packet on its way; the cards themselves belong to the hands they fly to. */
-const PacketShadow: React.FC<{ from: PackSpot; to: Vec; delayMs: number; cardW: number; cardH: number }> = ({ from, to, delayMs, cardW, cardH }) => {
+const PacketShadow: React.FC<{ to: Vec; delayMs: number; cardW: number; cardH: number }> = ({ to, delayMs, cardW, cardH }) => {
   const ref = useRef<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
-    const { shadow, ms } = dealFrames({ x: from.x - to.x, y: from.y - to.y }, 1, from.angle, 0, isCalm());
+    const { shadow, ms } = dealFrames({ x: -to.x, y: -to.y }, 1, 0, 0, isCalm());
     const flight = ref.current?.animate(shadow, { duration: ms, delay: delayMs, fill: 'backwards' });
     return () => flight?.cancel();
   }, []);
   return (
     <div className="absolute" style={{ transform: `translate(${to.x}px, ${to.y}px)` }}>
-      <div ref={ref} className="thrown-shadow opacity-0" style={{ width: cardW * PACK_SIZE, height: cardH * PACK_SIZE }} />
+      <div ref={ref} className="thrown-shadow opacity-0" style={{ width: cardW, height: cardH }} />
     </div>
   );
 };
@@ -180,8 +144,8 @@ const CardFlight: React.FC<{
     const callOff = measureThenMove(() => {
       let dx = seatOffset.x - slot.cssX;
       let dy = seatOffset.y - slot.cssY;
-      let startScale = isOwn ? 1.5 : 0.55;
-      let spin = isOwn ? -slot.cssRotDeg : 70;
+      let startScale = isOwn ? 1.5 : 0.45;
+      let spin = isOwn ? -slot.cssRotDeg : 40;
       const origin = getCardOrigin(cardId);
       if (origin) {
         const scale = stageScaleOf(el) * playgroundScale;
@@ -192,7 +156,7 @@ const CardFlight: React.FC<{
         spin = turn(origin.angle - slot.cssRotDeg);
       }
       return () => {
-        const { ms, ...frames } = throwFrames({ x: dx, y: dy }, startScale, spin, isOwn, isCalm());
+        const { ms, ...frames } = throwFrames({ x: dx, y: dy }, startScale, spin, hitMs(isOwn), isCalm());
         for (const flying of [el, airRef.current]) {
           for (const part of ['card', 'shadow', 'shade'] as const) {
             const moved = flying?.querySelector(`[data-fly="${part}"]`)?.animate(frames[part], ms);
@@ -273,25 +237,16 @@ const TrickFlight: React.FC<{ sweep: Parameters<typeof sweepFrames>[0] | null; c
     // One flight per trick
   }, [sweeping]);
 
-  const lying = sweep && { transform: `translate(${sweep.from.x}px, ${sweep.from.y}px) rotate(${sweep.fromRot}deg)` };
   return (
     <>
-      {lying && (
-        <div ref={shadowRef} className="absolute flex items-center justify-center opacity-0">
-          <div className="absolute" style={lying}>
-            <div className="thrown-shadow" style={{ width: cardW, height: cardH }} />
-          </div>
-        </div>
-      )}
+      {sweep && <div ref={shadowRef} className="thrown-shadow absolute opacity-0" style={{ width: cardW, height: cardH }} />}
       <div ref={packetRef} className="relative flex items-center justify-center" style={{ transform: sweep ? onPile(sweep) : 'none' }}>
         <div ref={facesRef} className="absolute flex items-center justify-center" style={{ transform: sweep ? 'scaleX(0)' : 'none' }}>
           {children}
         </div>
-        {sweep && lying && (
-          <div ref={backRef} className="absolute flex items-center justify-center">
-            <div className="absolute" style={lying}>
-              <Packet cardW={cardW} cardH={cardH} rot={sweep.fromRot + sweep.rot} />
-            </div>
+        {sweep && (
+          <div ref={backRef} className="absolute">
+            <Packet cardW={cardW} cardH={cardH} rot={sweep.rot} />
           </div>
         )}
       </div>
@@ -354,7 +309,6 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
   const lastCompletionKeyRef = useRef<string>(match.phase === 'playing' ? dealt : '');
   const [dealWave, setDealWave] = useState<'idle' | 'first' | 'rest'>('idle');
   const [floorRevealed, setFloorRevealed] = useState<boolean>(true);
-  const firstPackRef = useRef<{ key: string; pack: { layers: number; leavesMs: number[] } }>({ key: '', pack: { layers: 0, leavesMs: [] } });
   /** The trick the viewer just took: it leaves the table at once, not when the server answers. */
   const [taken, setTaken] = useState<number | null>(null);
   useEffect(() => {
@@ -370,22 +324,27 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
     lastDealKeyRef.current = dealKey;
 
     setFloorRevealed(false);
-    setDealWave('first');
     const start = dealStartMs(round.dealNumber);
-    const t1 = window.setTimeout(() => soundEngine.playDeal(FIRST_DEAL_PACKETS_MS), start);
+    const t1 = window.setTimeout(() => {
+      setDealWave('first');
+      soundEngine.playDeal(FIRST_DEAL_PACKETS_MS);
+    }, start);
 
     const t2 = window.setTimeout(() => setFloorRevealed(true), start + DEAL_FIRST_MS - FLOOR_LEAD_MS);
 
     const t3 = window.setTimeout(() => {
-      setDealWave('idle');
       soundEngine.playFloorFlip();
       soundEngine.playVoice(round.dealerSeat, 'awal', 0.2);
     }, start + DEAL_FIRST_MS);
+
+    // What is left of the pack is gone once the floor card lies on it
+    const t4 = window.setTimeout(() => setDealWave((wave) => (wave === 'first' ? 'idle' : wave)), start + DEAL_FIRST_MS + FLOOR_SNAP_MS);
 
     return () => {
       window.clearTimeout(t1);
       window.clearTimeout(t2);
       window.clearTimeout(t3);
+      window.clearTimeout(t4);
       lastDealKeyRef.current = ''; // a cancelled deal must replay (React StrictMode remounts)
     };
   // Do not depend on biddingPhase here: an accepted early bid must not cancel the deal reveal/awal
@@ -416,31 +375,12 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
 
   if (!round) return null;
 
-  const dealer = getRelativePosition(round.dealerSeat);
-  const dealerAt = seatOffsets[dealer];
-  const pack = packSpot(dealer, seatOffsets);
   const packKey = `${match.roomId}-${round.dealNumber}`;
-  const dealStart = dealStartMs(round.dealNumber);
-  // A table opened in the middle of the bidding shows only what is left of the pack
-  if (firstPackRef.current.key !== packKey) {
-    const fresh = round.biddingPhase === 'r1_fresh' && !isStill();
-    firstPackRef.current = {
-      key: packKey,
-      pack: fresh ? { layers: PACK_LAYERS, leavesMs: [1, 2, 3, 5, 7].map((i) => dealStart + FIRST_DEAL_PACKETS_MS[i]) } : { layers: LEFT_OVER, leavesMs: [] },
-    };
-  }
-  const firstPack = firstPackRef.current.pack;
-  /** Where dealt cards start (see dealFrom). */
-  const dealSpots = (
-    <>
-      <span data-deal-from="pack" data-angle={pack.angle} className="absolute" style={{ width: cardW * PACK_SIZE, height: cardH * PACK_SIZE, transform: `translate(${pack.x}px, ${pack.y}px)` }} />
-      <span data-deal-from="floor" className="absolute" style={{ width: cardW, height: cardH }} />
-    </>
-  );
-  const packetShadows = (packetsMs: number[]) =>
+  /** One shadow for every packet that leaves the middle. */
+  const packetShadows = (packetsMs: number[], size: number) =>
     packetsMs.map((delayMs, i) => {
       const seat = ((round.dealerSeat + 1 + i) % 4) as Seat;
-      return <PacketShadow key={`${packKey}-${i}`} from={pack} to={seatOffsets[getRelativePosition(seat)]} delayMs={delayMs} cardW={cardW} cardH={cardH} />;
+      return <PacketShadow key={`${packKey}-${i}`} to={seatOffsets[getRelativePosition(seat)]} delayMs={delayMs} cardW={cardW * size} cardH={cardH * size} />;
     });
 
   // Deck cut stack at (0, 0)
@@ -479,19 +419,16 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
         className="relative flex items-center justify-center"
         style={{ transform: `scale(${playgroundScale})` }}
       >
-        {dealSpots}
-        <Pack
-          key={packKey}
-          at={pack}
-          {...firstPack}
-          from={firstPack.leavesMs.length ? { x: dealerAt.x - pack.x, y: dealerAt.y - pack.y } : null}
-          cardW={cardW}
-          cardH={cardH}
-        />
-        {dealWave === 'first' && packetShadows(FIRST_DEAL_PACKETS_MS.map((ms) => dealStart + ms))}
+        <span data-deal-from className="absolute" style={{ width: cardW, height: cardH }} />
+        {dealWave === 'first' && (
+          <>
+            <Pack layers={FIRST_PACK} leavesMs={[1, 2, 3, 5, 7].map((i) => FIRST_DEAL_PACKETS_MS[i])} cardW={cardW} cardH={cardH} />
+            {packetShadows(FIRST_DEAL_PACKETS_MS, 1)}
+          </>
+        )}
 
         {round.floorCard && (floorRevealed || match.phase !== 'bidding_r1') && (
-          <FloorCard key={`floor-${packKey}`} card={round.floorCard} from={pack} width={cardW} height={cardH} />
+          <FloorCard key={`floor-${packKey}`} card={round.floorCard} width={cardW} height={cardH} />
         )}
       </div>
     );
@@ -513,21 +450,13 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
   const iAlreadyTapped = Boolean(
     trickReveal?.tappedSeats.includes(match.viewerSeat)
   );
-  // The others close up under the winner's card. The packet lands exactly as the pile will show it, so the swap cannot be seen.
+  // The packet lands exactly as the pile will show it, so the swap cannot be seen.
   let sweep: Parameters<typeof sweepFrames>[0] | null = null;
   if (isSweeping && trickReveal) {
     const keeper = partnerOf(trickReveal.winnerSeat);
-    const pile = pileOffsets[getRelativePosition(keeper)];
-    const lie = lieOf(won[keeper], pileCardW);
-    const { cssX, cssY, cssRotDeg } = slotOf(getRelativePosition(trickReveal.winnerSeat), trickReveal.plays.find((p) => p.seat === trickReveal.winnerSeat)!.card);
-    const rot = quarterTurn(lie.rot - cssRotDeg);
-    sweep = {
-      from: { x: cssX * 0.5, y: cssY * 0.5 },
-      fromRot: lie.rot - rot,
-      to: { x: pile.x + lie.x / playgroundScale, y: pile.y + lie.y / playgroundScale },
-      rot,
-      scale: pileCardW / (cardW * playgroundScale),
-    };
+    const { x, y } = pileOffsets[getRelativePosition(keeper)];
+    const lie = lieOf(won[keeper]);
+    sweep = { x: x + lie.x / playgroundScale, y: y + lie.y / playgroundScale, rot: lie.rot, scale: pileCardW / (cardW * playgroundScale) };
   }
 
   return (
@@ -536,12 +465,12 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
       className="relative flex items-center justify-center"
       style={{ transform: `scale(${playgroundScale})` }}
     >
-      {dealSpots}
+      <span data-deal-from className="absolute" style={{ width: cardW * REST_SIZE, height: cardH * REST_SIZE }} />
       {/* The last three cards each */}
       {dealWave === 'rest' && displayedPlays.length === 0 && (
         <>
-          <Pack at={pack} layers={LEFT_OVER} leavesMs={REST_DEAL_PACKETS_MS.slice(1)} from={null} cardW={cardW} cardH={cardH} />
-          {packetShadows(REST_DEAL_PACKETS_MS)}
+          <Pack layers={REST_PACK} leavesMs={REST_DEAL_PACKETS_MS} cardW={cardW * REST_SIZE} cardH={cardH * REST_SIZE} />
+          {packetShadows(REST_DEAL_PACKETS_MS, REST_SIZE)}
         </>
       )}
 
@@ -575,11 +504,11 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
         </button>
       )}
 
-      {/* The trick: closes up, turns face down in the air and lands on the pile of the winner's partner */}
+      {/* The trick: gathers, turns face down in the air and lands on the pile of the winner's partner */}
       <TrickFlight sweep={sweep} cardW={cardW} cardH={cardH}>
         {displayedPlays.map((play, idx) => {
           const pos = getRelativePosition(play.seat);
-          const slot = slotOf(pos, play.card);
+          const slot = CARD_SLOTS[pos];
           const isWinnerCard = Boolean(trickReveal && trickReveal.winnerSeat === play.seat);
           const isOpponentPlay = pos !== 'bottom';
           // A card played from the rug is face up already
@@ -589,7 +518,7 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
           const risen = isWinnerCard && !sweep;
           const rise = sweep
             ? `transform ${GATHER_MS}ms var(--ease-out), opacity ${GATHER_MS}ms`
-            : ['transform', 'opacity'].map((p) => `${p} var(--t-move) var(--ease-out) ${hitMs(false) + SETTLE_MS}ms`).join(', ');
+            : ['transform', 'opacity'].map((p) => `${p} var(--t-move) var(--ease-out) ${FLIGHT_MS.other}ms`).join(', ');
 
           return (
             <div
@@ -600,7 +529,7 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
                 zIndex: 10 + idx + (isWinnerCard ? 20 : 0),
                 transition: sweep ? `transform ${GATHER_MS}ms var(--ease-out)` : 'none',
                 transform: sweep
-                  ? `translate(${sweep.from.x + under}px, ${sweep.from.y + under * 3}px)`
+                  ? `translate(${under * 2}px, ${under * 2}px)`
                   : `translate(${slot.cssX}px, ${slot.cssY}px)`,
               }}
             >
@@ -619,9 +548,7 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
                 <div
                   style={{
                     transition: rise,
-                    transform: sweep
-                      ? `rotate(${slot.cssRotDeg + quarterTurn(sweep.fromRot - slot.cssRotDeg)}deg) scale(1)`
-                      : `translate(${risen ? '-4px, -7px' : '0px, 0px'}) rotate(${slot.cssRotDeg}deg) scale(${risen ? 1.08 : 1})`,
+                    transform: sweep ? 'rotate(0deg) scale(1)' : `rotate(${slot.cssRotDeg}deg) scale(${risen ? 1.08 : 1})`,
                   }}
                 >
                   <PlayingCard
@@ -638,7 +565,7 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
         {displayedPlays.map((play) => {
           if (!play.declaredEkka) return null;
           const pos = getRelativePosition(play.seat);
-          const { cssX, cssY, cssRotDeg } = slotOf(pos, play.card);
+          const { cssX, cssY, cssRotDeg } = CARD_SLOTS[pos];
           const won = trickReveal?.winnerSeat === play.seat;
           return (
             <div
@@ -648,8 +575,8 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
                 zIndex: 40,
                 width: cardW,
                 height: cardH,
-                transition: `transform var(--t-move) var(--ease-out) ${hitMs(false) + SETTLE_MS}ms`,
-                transform: `translate(${cssX - (won ? 4 : 0)}px, ${cssY - (won ? 7 : 0)}px) rotate(${cssRotDeg}deg) scale(${won ? 1.08 : 1})`,
+                transition: `transform var(--t-move) var(--ease-out) ${FLIGHT_MS.other}ms`,
+                transform: `translate(${cssX}px, ${cssY}px) rotate(${cssRotDeg}deg) scale(${won ? 1.08 : 1})`,
               }}
             >
               <EkkaSeal pos={pos} leaving={isSweeping} playgroundScale={playgroundScale} cardH={cardH} />

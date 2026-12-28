@@ -1,9 +1,8 @@
 import React, { useLayoutEffect, useRef } from 'react';
-import { Card, Suit } from '@kammelhom/engine';
+import { Card } from '@kammelhom/engine';
 import {
   CARD_ID_ATTR,
   dealFrom,
-  isStill,
   measureThenMove,
   stageScaleOf,
 } from '../../animations/cardMotion';
@@ -15,32 +14,8 @@ const DRAG_START_PX = 8;
 const DRAG_PLAY_DISTANCE = 120;
 /** How much of its height a chosen card stands out of the fan. */
 const LIFT = 0.45;
-/** A card chosen early waits a little lower than one that is only looked at. */
-const WAIT = 0.32;
 /** It can be interrupted anywhere. */
 const MOVE = 'transform 220ms var(--ease-out)';
-/** A finger that slid along the hand takes the card with it once it is this far up (design px). */
-const SLIDE_UP = 50;
-
-/** A blocked card was tapped: it cannot get up, and the cards that may be played show themselves. */
-function showPlayable(blocked: HTMLElement) {
-  if (isCalm()) return;
-  const hop = (slot: Element, up: number, delay: number) => {
-    const tilt = slot.querySelector('.hand-tilt');
-    if (!tilt || tilt.getAnimations().some((a) => a.id === 'hop')) return;
-    tilt.animate(
-      [
-        { translate: '0 0', easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
-        { translate: `0 ${-up}px`, offset: 0.4, easing: 'cubic-bezier(0.6, 0, 1, 0.6)' },
-        { translate: '0 0' },
-      ],
-      { duration: 300, delay, id: 'hop' }
-    );
-  };
-  hop(blocked, 10, 0);
-  const free = blocked.parentElement?.querySelectorAll('[data-hand-slot]:not([data-blocked])') ?? [];
-  free.forEach((slot, i) => hop(slot, 40, 60 + i * Math.min(40, 240 / free.length)));
-}
 
 interface HandCardProps {
   card: Card;
@@ -57,15 +32,11 @@ interface HandCardProps {
   state: 'none' | 'raised' | 'queued';
   /** Lies on the table already; keeps its place here in case the server says no. */
   sent: boolean;
-  /** Once it is known, trump cards step out of the fan and go to its front. */
-  trumpSuit: Suit | null;
   onTap: () => void;
   /** One tap plays it: the press only raises it, and letting go is the tap. */
   tapPlays: boolean;
   /** Dragged up and let go. True if the card went to the table. */
   onThrow: () => boolean;
-  /** A finger slides along the hand: raises the card under it and returns that card's id. */
-  onSlide: (clientX: number) => string;
 }
 
 /** One card in the viewer's fan: dealt from the table, slides to its place, answers taps and drags. */
@@ -82,11 +53,9 @@ export const HandCard: React.FC<HandCardProps> = ({
   dimmed,
   state,
   sent,
-  trumpSuit,
   onTap,
   tapPlays,
   onThrow,
-  onSlide,
 }) => {
   const slotRef = useRef<HTMLDivElement | null>(null);
   /** Carries the lift and the drag. */
@@ -101,7 +70,6 @@ export const HandCard: React.FC<HandCardProps> = ({
     scale: number;
     /** The press itself raised the card, so letting go is not a second tap. */
     done: boolean;
-    slide: boolean;
     /** Where the finger and the card were when the drag began. */
     drag: { x: number; y: number; cardX: number; cardY: number } | null;
   } | null>(null);
@@ -111,9 +79,8 @@ export const HandCard: React.FC<HandCardProps> = ({
   useLayoutEffect(() => {
     const el = dealRef.current;
     if (!el) return;
-    // The floor card a buyer takes lay in the middle; every other card comes from the dealer's pack
     const callOff = measureThenMove(() => () => {
-      deal.current = dealFrom(el, dealDelayMs ? 'pack' : 'floor', rot, 0, dealDelayMs, isCalm());
+      deal.current = dealFrom(el, rot, 0, dealDelayMs, isCalm());
     });
     return () => {
       callOff();
@@ -122,40 +89,11 @@ export const HandCard: React.FC<HandCardProps> = ({
     // The deal flight runs once, when the card first enters the hand.
   }, []);
 
-  const place = `translate(${x}px, ${y}px) rotate(${rot}deg)`;
-  const last = useRef({ place, trumpSuit });
-  useLayoutEffect(() => {
-    const el = slotRef.current;
-    const { place: from, trumpSuit: before } = last.current;
-    last.current = { place, trumpSuit };
-    if (!el || !trumpSuit || before === trumpSuit || isStill()) return;
-    // The hand is sorted again: React moves the elements, and a moved element forgets its transition
-    const isTrump = card.suit === trumpSuit;
-    el.animate([{ transform: from }, { transform: place }], {
-      duration: 330,
-      delay: isTrump ? 70 : 0,
-      easing: 'cubic-bezier(0.45, 0, 0.25, 1)',
-      fill: 'backwards',
-    });
-    if (!isTrump || el.closest('[data-calm]')) return;
-    // Out of the fan first, then along behind the others
-    const up = `0px ${-height * 0.38}px`;
-    el.animate(
-      [
-        { translate: '0px 0px', easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
-        { translate: up, offset: 0.3 },
-        { translate: up, offset: 0.6, easing: 'cubic-bezier(0.45, 0, 0.25, 1)' },
-        { translate: '0px 0px' },
-      ],
-      480
-    );
-  }, [place, trumpSuit]);
-
   /** Back to its place in the fan, from wherever it is now. */
   const rest = () => {
     if (!bodyRef.current || !tiltRef.current) return;
     bodyRef.current.style.transition = MOVE;
-    bodyRef.current.style.transform = `translate(0px, ${-height * (state === 'raised' ? LIFT : state === 'queued' ? WAIT : 0)}px)`;
+    bodyRef.current.style.transform = `translate(0px, ${state === 'none' ? 0 : -height * LIFT}px)`;
     tiltRef.current.style.transform = '';
   };
 
@@ -165,7 +103,6 @@ export const HandCard: React.FC<HandCardProps> = ({
   }, [state, sent]);
 
   const onPointerDown = (e: React.PointerEvent) => {
-    if (dimmed && e.button === 0) showPlayable(e.currentTarget as HTMLElement);
     // Not while it is still being dealt
     if (!canClick || e.button !== 0 || press.current || deal.current?.playState === 'running') return;
     pointerClick.current = true;
@@ -175,7 +112,6 @@ export const HandCard: React.FC<HandCardProps> = ({
       y: e.clientY,
       scale: stageScaleOf(e.currentTarget),
       done: state === 'none' && !tapPlays,
-      slide: false,
       drag: null,
     };
     if (state !== 'none') return;
@@ -191,23 +127,7 @@ export const HandCard: React.FC<HandCardProps> = ({
     const body = bodyRef.current;
     if (!p || p.id !== e.pointerId || !body || !tiltRef.current) return;
     if (!p.drag) {
-      const right = Math.abs(e.clientX - p.x);
-      const up = p.y - e.clientY;
-      if (!p.slide) {
-        if (Math.hypot(right, up) < DRAG_START_PX) return;
-        // A mouse points at one card; a finger covers two of them, so it may look for its card first
-        p.slide = e.pointerType !== 'mouse' && right > 2 * Math.abs(up);
-      }
-      if (p.slide && up / p.scale < SLIDE_UP) {
-        p.done = true;
-        const slot = document.querySelector(`[${CARD_ID_ATTR}="${onSlide(e.clientX)}"]`)?.closest('[data-hand-slot]');
-        if (slot && slot !== slotRef.current) {
-          press.current = null;
-          rest();
-          slot.setPointerCapture(e.pointerId);
-        }
-        return;
-      }
+      if (Math.hypot(e.clientX - p.x, e.clientY - p.y) < DRAG_START_PX) return;
       const now = new DOMMatrix(getComputedStyle(body).transform);
       p.drag = { x: e.clientX, y: e.clientY, cardX: now.e, cardY: now.f };
       slotRef.current?.setPointerCapture(e.pointerId);
@@ -223,12 +143,6 @@ export const HandCard: React.FC<HandCardProps> = ({
     body.style.transform = `translate(${bx}px, ${by}px)`;
     const ready = (p.y - e.clientY) / p.scale > DRAG_PLAY_DISTANCE;
     tiltRef.current.style.transform = `rotate(${-rot}deg) scale(${ready ? 0.94 : 1.04})`;
-  };
-
-  /** The finger slid here from another card. */
-  const onGotPointerCapture = (e: React.PointerEvent) => {
-    if (press.current || !canClick) return;
-    press.current = { id: e.pointerId, x: e.clientX, y: e.clientY, scale: stageScaleOf(e.currentTarget), done: true, slide: true, drag: null };
   };
 
   const onPointerUp = (e: React.PointerEvent) => {
@@ -251,13 +165,12 @@ export const HandCard: React.FC<HandCardProps> = ({
       ref={slotRef}
       data-hand-slot
       data-lifted={state !== 'none' || undefined}
-      data-blocked={dimmed || undefined}
       className="absolute bottom-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
       style={{
         left: `calc(50% - ${width / 2}px)`,
         width,
         height,
-        transform: place,
+        transform: `translate(${x}px, ${y}px) rotate(${rot}deg)`,
         zIndex,
         touchAction: 'none',
         WebkitTouchCallout: 'none',
@@ -266,7 +179,6 @@ export const HandCard: React.FC<HandCardProps> = ({
       }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
-      onGotPointerCapture={onGotPointerCapture}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
       onKeyDown={() => (pointerClick.current = false)}

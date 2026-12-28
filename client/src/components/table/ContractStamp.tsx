@@ -4,7 +4,7 @@ import { Burst } from '../../animations/Burst';
 import { isCalm } from '../../animations/useMotion';
 import { StageRegion } from '../../layout/stageAdapter';
 import { dir, t } from '../../i18n';
-import { TablePosition, seatPoint } from './throws';
+import { TablePosition, seatPoint } from './ThrownCard';
 
 const STAMP_MS = 1250;
 const QAHWA_MS = 1900;
