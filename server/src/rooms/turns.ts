@@ -6,7 +6,9 @@ import {
   declareProjects,
   dismissQaydVerdict,
   finalizePendingLastTrick,
+  finishKasho,
   getAllowedBidActions,
+  isKashoForced,
   openQayd,
   performDeckCut,
   placeBid,
@@ -24,6 +26,9 @@ import { CONTEST, isRanked, missedTurn } from './contestRules.js';
 import { mindAt } from './seats.js';
 import type { RoomContext } from './types.js';
 import { buildBotView } from './views.js';
+
+/** The five cards are down after a second, and then there is time to read them. */
+export const KASHO_LOOK_MS = 3000;
 
 /** What the turn clock needs from the room it runs in. */
 export interface RoomOutput {
@@ -198,6 +203,17 @@ export class RoomTurns {
     }, CONTEST.roundPauseMs);
   }
 
+  /** The cards of whoever called كاشو lie open for a moment. Then the same dealer deals again. */
+  private showKasho(ctx: RoomContext): void {
+    if (ctx.state.phase !== 'kasho' || ctx.sawaTimer) return;
+    ctx.sawaTimer = this.later(ctx, () => {
+      ctx.sawaTimer = null;
+      if (!finishKasho(ctx.state, ctx.shuffle.rng).ok) return;
+      this.room.broadcastAll(ctx);
+      this.scheduleNextAction(ctx);
+    }, KASHO_LOOK_MS);
+  }
+
   /** Starts the clock of a table that came from another server. */
   restore(ctx: RoomContext, returnMs: number): void {
     const { decision } = ctx;
@@ -368,6 +384,7 @@ export class RoomTurns {
     if (!round) return;
     if (
       state.phase === 'waiting' ||
+      state.phase === 'kasho' ||
       state.phase === 'sawa_pending' ||
       state.phase === 'qayd_review' ||
       state.phase === 'qayd_verdict' ||
@@ -376,8 +393,9 @@ export class RoomTurns {
       round.awaitingLastTrickFinalize ||
       Boolean(ctx.trickReveal)
     ) {
-      // Paused: the Sawa, Qayd or trick timer that ends the pause must keep running.
+      // Paused: the Kasho, Sawa, Qayd or trick timer that ends the pause must keep running.
       this.clearTurnTimers(ctx);
+      this.showKasho(ctx);
       this.keepMoving(ctx);
       this.room.broadcastMeta(ctx);
       return;
@@ -391,6 +409,7 @@ export class RoomTurns {
     const activePlayer = state.players[activeSeat];
     const isBotControlled =
       activePlayer.isBot ||
+      isKashoForced(state, activeSeat) ||
       // In ranked every turn of an absent player still waits its full time for them
       (!isRanked(ctx) &&
         (!activePlayer.connected || ctx.autoPlaySeats.has(activeSeat) || Boolean(ctx.afkUntilBySeat[activeSeat])));

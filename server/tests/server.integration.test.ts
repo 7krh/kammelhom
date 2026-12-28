@@ -22,6 +22,18 @@ describe('@kammelhom/server HTTP & Socket.IO integration', () => {
     await server.close();
   });
 
+  /** A hand of only 7/8/9 may call كاشو, which these fixed biddings do not expect: it gets a higher card. */
+  const withoutKasho = () => {
+    for (const { state } of server.roomManager.rooms.values()) {
+      const isLow = ({ rank }: { rank: string }) => ['7', '8', '9'].includes(rank);
+      const { hands, deckRemaining } = state.round ?? { hands: {}, deckRemaining: [] };
+      for (const hand of Object.values(hands)) {
+        const high = deckRemaining.findIndex((c) => !isLow(c));
+        if (hand.length === 5 && hand.every(isLow)) [hand[0], deckRemaining[high]] = [deckRemaining[high], hand[0]];
+      }
+    }
+  };
+
   it('returns healthy status from GET /api/health and public config from GET /api/config', async () => {
     const res = await fetch(`${baseUrl}/api/health`);
     expect(res.status).toBe(200);
@@ -248,6 +260,7 @@ describe('@kammelhom/server HTTP & Socket.IO integration', () => {
       expect(latestBySeat[3]!.round!.allowedBidding.actions).toEqual([]);
 
       // Seat 1 passes, Seat 2 calls Sun -> Qablak offered to Seat 1
+      withoutKasho();
       expect((await new Promise<{ ok: boolean }>((r) => s1.emit('game:bid', { action: 'pass' }, r))).ok).toBe(true);
       expect((await new Promise<{ ok: boolean }>((r) => s2.emit('game:bid', { action: 'sun' }, r))).ok).toBe(true);
 
@@ -411,6 +424,7 @@ describe('@kammelhom/server HTTP & Socket.IO integration', () => {
       await new Promise((r) => setTimeout(r, 60));
       expect(latestBySeat[1]!.round!.turnSeat).toBe(1);
 
+      withoutKasho();
       // Flow: Seat 1 pass -> Seat 2 hokm -> Seat 3 pass (wala rejected) -> Seat 0 (partner, dealer) cannot double, calls Ashkal -> Qablak for Seat 3 with Ashkal
       expect((await new Promise<{ ok: boolean }>((r) => s1.emit('game:bid', { action: 'pass' }, r))).ok).toBe(true);
       expect((await new Promise<{ ok: boolean }>((r) => s2.emit('game:bid', { action: 'hokm' }, r))).ok).toBe(true);
@@ -564,6 +578,7 @@ describe('@kammelhom/server HTTP & Socket.IO integration', () => {
 
       roomB[0].emit('game:start');
       await waitFor(() => viewsB[1]?.round?.biddingPhase === 'r1_fresh', 'roomB r1_fresh');
+      withoutKasho();
 
       // Seat 1 pass, Seat 2 hokm, Seats 3, 0, 1 pass -> Seat 2 hokm_confirm
       expect((await new Promise<{ ok: boolean }>((r) => roomB[1].emit('game:bid', { action: 'pass' }, r))).ok).toBe(true);
@@ -618,6 +633,7 @@ describe('@kammelhom/server HTTP & Socket.IO integration', () => {
       await waitFor(() => viewsC[1]?.round?.biddingPhase === 'r1_fresh', 'roomC r1_fresh');
 
       // Seat 1 passes, Seat 2 (Seat 0's partner) bids Hokm, Seat 3 passes
+      withoutKasho();
       expect((await new Promise<{ ok: boolean }>((r) => roomC[1].emit('game:bid', { action: 'pass' }, r))).ok).toBe(true);
       expect((await new Promise<{ ok: boolean }>((r) => roomC[2].emit('game:bid', { action: 'hokm' }, r))).ok).toBe(true);
       expect((await new Promise<{ ok: boolean }>((r) => roomC[3].emit('game:bid', { action: 'pass' }, r))).ok).toBe(true);

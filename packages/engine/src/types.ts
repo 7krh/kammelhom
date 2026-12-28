@@ -70,6 +70,7 @@ export type Phase =
   | 'waiting'
   | 'cutting'
   | 'bidding_r1'
+  | 'kasho' // the caller's cards lie open for a moment, then the same dealer deals again
   | 'bidding_hokm_confirm'
   | 'bidding_r2'
   | 'doubling'
@@ -88,6 +89,7 @@ export type BiddingPhase =
   | 'r1_fresh'
   | 'r2_fresh'
   | 'hokm_ask'
+  | 'kasho_ask' // someone bought before this player's first turn, and they hold a كاشو
   | 'hokm_confirm'
   | 'qablak'
   | 'double_open_choice'
@@ -193,7 +195,7 @@ export interface Callout {
   id: string;
   seat: Seat;
   text: string;
-  kind: 'bid' | 'double' | 'project' | 'baloot' | 'ekka' | 'qayd' | 'sawa' | 'kaboot' | 'info';
+  kind: 'bid' | 'double' | 'project' | 'baloot' | 'ekka' | 'qayd' | 'sawa' | 'kasho' | 'kaboot' | 'info';
   /** The id of an emote. `text` says the same in words. */
   emote?: string;
   createdAt: number;
@@ -287,6 +289,10 @@ export interface RoundState {
   r2FreshCount: number;
   turnSeat: Seat;
   bids: BidRecord[];
+  /** The purchase that waits while players who had no turn yet may still call كاشو. */
+  kashoAsk?: { by: Seat; action: 'sun' | 'ashkal' | 'double' } | null;
+  /** Who called كاشو, while their cards lie open. */
+  kashoSeat: Seat | null;
   hokmBidderSeat: Seat | null;
   hokmAskQueue: Seat[];
   hokm2Pending: boolean;
@@ -352,7 +358,7 @@ export interface ClientRoundView
   > {
   myHand: Card[];
   handCounts: Record<Seat, number>;
-  /** Populated only when cards are officially revealed (sawa_pending, qayd_review, qayd_verdict, round_over, match_over) */
+  /** Populated only when cards are officially revealed (kasho: the caller's only, sawa_pending, qayd_review, qayd_verdict, round_over, match_over) */
   revealedHands: Partial<Record<Seat, Card[]>>;
   /** Never leaks unannounced projects to client. Only contains placed winning projects on Trick 2+. */
   placedProjectsBySeat: Partial<Record<Seat, Project[]>>;

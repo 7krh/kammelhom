@@ -263,6 +263,7 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
   // FloorCard (Bid Card) stays centered at (0, 0) throughout bidding and 5-card doubling
   if (
     match.phase === 'bidding_r1' ||
+    match.phase === 'kasho' ||
     match.phase === 'bidding_hokm_confirm' ||
     match.phase === 'bidding_r2' ||
     match.phase === 'doubling'

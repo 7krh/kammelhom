@@ -16,6 +16,7 @@ import {
   submitWrongEkkaQayd,
   dismissQaydVerdict,
   finalizePendingLastTrick,
+  finishKasho,
   type ClientMatchView,
   type MatchState,
   type Seat,
@@ -39,6 +40,7 @@ function step(state: MatchState, rng: () => number): void {
   if (state.phase === 'round_over') return void proceedAfterRound(state, rng);
   if (state.phase === 'qayd_verdict') return void dismissQaydVerdict(state);
   if (r.awaitingLastTrickFinalize) return void finalizePendingLastTrick(state);
+  if (state.phase === 'kasho') return void finishKasho(state, rng);
   if (state.phase === 'sawa_pending') {
     const rival = ((r.pendingSawa!.seat + 1) % 4) as Seat;
     if (chooseBotAction(state, rival).kind === 'qayd_sawa') challengePendingSawa(state, rival);
@@ -66,8 +68,9 @@ function publicCards(state: MatchState): Set<string> {
   const seen = [r.floorCard, ...r.currentTrick.map((p) => p.card), ...r.completedTricks.flatMap((t) => t.plays.map((p) => p.card))];
   const placed = r.winningProjects.filter((p) => r.placedProjectSeats.includes(p.seat)).flatMap((p) => p.cards);
   // Finished rounds (history) may show their Qayd evidence
+  const laid = r.kashoSeat === null ? [] : r.hands[r.kashoSeat]; // كاشو shows this hand and no other
   const past = JSON.stringify(state.history).matchAll(CARD_ID);
-  return new Set([...[...seen, ...placed].flatMap((c) => (c ? [c.id] : [])), ...[...past].map((m) => m[1])]);
+  return new Set([...[...seen, ...placed, ...laid].flatMap((c) => (c ? [c.id] : [])), ...[...past].map((m) => m[1])]);
 }
 
 function leaks(view: ClientMatchView, allowed: Set<string>): string[] {

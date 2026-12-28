@@ -1,4 +1,4 @@
-import { createMatchState, startMatch, type Phase } from '@kammelhom/engine';
+import { createCard, createMatchState, placeBid, startMatch, type Phase, type Seat } from '@kammelhom/engine';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MatchShuffle } from '../src/fair/shuffle.js';
 import { makeBot, mindAt } from '../src/rooms/seats.js';
@@ -10,6 +10,7 @@ describe('turn clock', () => {
 
   // Someone joining or leaving re-plans the next move; the pause must still end by itself.
   it.each<[Phase, 'sawaTimer' | 'qaydTimer' | 'trickRevealTimer']>([
+    ['kasho', 'sawaTimer'],
     ['sawa_pending', 'sawaTimer'],
     ['qayd_review', 'qaydTimer'],
     ['playing', 'trickRevealTimer'],
@@ -42,6 +43,44 @@ describe('turn clock', () => {
     const out = { broadcastAll: vi.fn(), broadcastMeta: vi.fn(), broadcastRoomList: vi.fn(), recordStatsIfMatchOver: vi.fn(), broadcastResult: vi.fn(), closeBroken: vi.fn() };
     return { ctx, state, out, round: state.round!, turns: new RoomTurns(out) };
   };
+
+  it('shows the cards of a كاشو once, whoever joins or leaves meanwhile, and deals again', () => {
+    const { ctx, state, round, out, turns } = table();
+    const by = round.turnSeat;
+    round.hands[by] = (['7', '8', '9'] as const).flatMap((r) => [createCard('spades', r), createCard('hearts', r)]).slice(0, 5);
+    turns.scheduleNextAction(ctx);
+    vi.advanceTimersByTime(4000); // the computer calls it by itself
+    expect(state).toMatchObject({ phase: 'kasho', round: { kashoSeat: by } });
+    vi.advanceTimersByTime(2000);
+    turns.resume(ctx);
+    turns.clearAllTimers(ctx); // the table moves to another server
+    turns.restore(ctx, 0);
+    expect(state.phase).toBe('kasho');
+    out.broadcastAll.mockClear();
+    vi.advanceTimersByTime(3000);
+    expect(state).toMatchObject({ phase: 'bidding_r1', round: { dealNumber: 2, dealerSeat: 0, kashoSeat: null, bids: [] } });
+    expect(out.broadcastAll).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(3500);
+    expect(state.round!.bids.length + Number(state.phase === 'kasho')).toBeGreaterThan(0); // and it goes on
+  });
+
+  it('calls كاشو for a person by itself when an opponent bought, without counting them as away', () => {
+    for (const ranked of [false, true]) {
+      const { ctx, state, round, turns } = table();
+      const [buyer, me] = [round.turnSeat, ((round.turnSeat + 1) % 4) as Seat];
+      if (ranked) ctx.contest = { kind: 'ranked' } as never;
+      Object.assign(state.players[me], { id: 'x', isBot: false, connected: true });
+      state.settings.turnTimeoutSec = 15;
+      round.hands[me] = (['7', '8', '9'] as const).flatMap((r) => [createCard('spades', r), createCard('hearts', r)]).slice(0, 5);
+      placeBid(state, buyer, 'sun');
+      turns.scheduleNextAction(ctx);
+      expect(state.phase).toBe('bidding_r1'); // everyone hears the صن first
+      vi.advanceTimersByTime(1500);
+      expect(state).toMatchObject({ phase: 'kasho', round: { kashoSeat: me } });
+      expect(ctx.afkUntilBySeat[me]).toBeUndefined();
+      vi.useRealTimers();
+    }
+  });
 
   it('closes only the broken table when a timed move fails', () => {
     const { ctx, out, turns } = table();

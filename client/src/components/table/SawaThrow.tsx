@@ -6,12 +6,14 @@ import { PICK_UP_MS, THROW_HIT, THROW_MS, TablePosition, ThrownCard, seatPoint }
 
 const CARD_GAP_MS = 55;
 
+/** Cards thrown open on the rug: a Sawa, or the hand of whoever called كاشو. */
 export interface SawaShow {
   key: string;
   caller: Seat;
   hands: Partial<Record<Seat, Card[]>>;
-  /** The cards go to the caller's partner; the scores come right after. */
+  /** The cards go to the caller's partner, and the scores come right after. After كاشو they go to the dealer. */
   gathering: boolean;
+  to: Seat;
 }
 
 const isOver = (match: ClientMatchView) => match.phase === 'round_over' || match.phase === 'match_over';
@@ -25,8 +27,10 @@ export function useSawaShow(match: ClientMatchView): SawaShow | null {
 
   const pending: SawaShow | null =
     match.phase === 'sawa_pending' && round?.pendingSawa
-      ? { key, caller: round.pendingSawa.seat, hands: round.revealedHands, gathering: false }
-      : null;
+      ? { key, caller: round.pendingSawa.seat, hands: round.revealedHands, gathering: false, to: partnerOf(round.pendingSawa.seat) }
+      : match.phase === 'kasho' && round && round.kashoSeat !== null
+        ? { key, caller: round.kashoSeat, hands: round.revealedHands, gathering: false, to: round.dealerSeat }
+        : null;
   const lastPending = useRef<SawaShow | null>(null);
   if (pending) lastPending.current = pending;
 
@@ -34,7 +38,8 @@ export function useSawaShow(match: ClientMatchView): SawaShow | null {
     const was = before.current;
     before.current = match;
     if (!isOver(match)) {
-      setEnding(null);
+      if (was.phase === 'kasho' && match.phase !== 'kasho' && lastPending.current) setEnding({ ...lastPending.current, gathering: true });
+      else if (isOver(was)) setEnding(null);
       return;
     }
     if (isOver(was) || !round || was.round?.dealNumber !== round.dealNumber) return;
@@ -47,7 +52,7 @@ export function useSawaShow(match: ClientMatchView): SawaShow | null {
     if (was.phase !== 'playing' || swept.length === 0) return;
     const caller = swept[0].winnerSeat;
     const cards = swept.map((trick) => trick.plays.find((p) => p.seat === caller)!.card).reverse();
-    setEnding({ key, caller, hands: { [caller]: cards }, gathering: false });
+    setEnding({ key, caller, hands: { [caller]: cards }, gathering: false, to: partnerOf(caller) });
   }, [match]);
 
   useEffect(() => {
@@ -73,7 +78,7 @@ interface SawaThrowProps {
 export const SawaThrow: React.FC<SawaThrowProps> = ({ show, viewerSeat, region, getRelativePosition }) => {
   const callerCards = show.hands[show.caller] ?? [];
   const lastHit = (callerCards.length - 1) * CARD_GAP_MS + THROW_MS * THROW_HIT;
-  const home = seatPoint(region, getRelativePosition(partnerOf(show.caller)));
+  const home = seatPoint(region, getRelativePosition(show.to));
 
   const layOut = (seat: Seat) => {
     const isCaller = seat === show.caller;

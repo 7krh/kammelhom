@@ -22,6 +22,7 @@ import './soundLab.css';
 function paceAfter(s: Snap): number {
   const r = s.round!;
   if (s.phase === 'round_over') return 2600;
+  if (s.phase === 'kasho') return 3000;
   if (s.phase === 'qayd_review' || s.phase === 'sawa_pending') return 1900;
   if (r.awaitingLastTrickFinalize) return 0;
   if (r.biddingPhase === 'r1_fresh' && r.bids.length === 0) return 2700 + (r.dealNumber === 1 ? 1130 : 0);

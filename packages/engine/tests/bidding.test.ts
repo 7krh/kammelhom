@@ -4,6 +4,8 @@ import {
   createCard,
   createClientView,
   createMatchState,
+  finishKasho,
+  isKashoForced,
   getAllowedBidActions,
   placeBid,
   playCard,
@@ -113,7 +115,23 @@ describe('كاشو', () => {
     expect(getAllowedBidActions(state, 3).actions).toEqual([]);
     expect(chooseBotAction(state, 2)).toEqual({ kind: 'bid', action: 'kasho' });
     expect(placeBid(state, 2, 'kasho').ok).toBe(true);
+
+    // The cards lie open first, and nobody can do anything until they were seen
+    expect(state.phase).toBe('kasho');
+    for (const s of SEATS) {
+      const view = createClientView(state, s).round!;
+      expect(view.revealedHands).toEqual({ 2: KASHO() });
+      expect(view.allowedBidding.actions).toEqual([]);
+      expect(placeBid(state, s, 'sun').ok).toBe(false);
+      expect(placeBid(state, s, 'kasho').ok).toBe(false);
+      expect(chooseBotAction(state, s)).toEqual({ kind: 'none' });
+    }
+    expect(state.round!.bids.at(-1)).toMatchObject({ seat: 2, action: 'kasho' });
+    expect(finishKasho(state).ok).toBe(true);
+    expect(finishKasho(state).ok).toBe(false);
     const r = state.round!;
+    expect(r.kashoSeat).toBeNull();
+    expect(createClientView(state, 0).round!.revealedHands).toEqual({});
     expect(state.phase).toBe('bidding_r1');
     expect([r.dealerSeat, r.turnSeat, r.roundNumber]).toEqual([0, 1, roundNumber]);
     expect(r.dealNumber).toBe(dealNumber + 1);
@@ -121,20 +139,143 @@ describe('كاشو', () => {
     expect([state.scoreUs, state.scoreThem]).toEqual([40, 22]);
   });
 
-  it('is refused with any higher card, out of turn, once Hokm is live, and in round 2', () => {
+  it('is refused with any higher card, out of turn, after a first pass, and in round 2', () => {
     const state = makeState(0);
     state.round!.hands[1] = [...KASHO().slice(0, 4), createCard('hearts', '10')];
     expect(placeBid(state, 1, 'kasho').ok).toBe(false);
     state.round!.hands[2] = KASHO();
     expect(placeBid(state, 2, 'kasho').ok).toBe(false);
-    expect(placeBid(state, 1, 'hokm').ok).toBe(true);
-    expect(getAllowedBidActions(state, 2).actions).not.toContain('kasho');
-    expect(placeBid(state, 2, 'kasho').ok).toBe(false);
+
+    // Whoever passes with such a hand has given the right away
+    const passed = makeState(0);
+    passed.round!.hands[1] = KASHO();
+    expect(placeBid(passed, 1, 'pass').ok).toBe(true);
+    expect(placeBid(passed, 1, 'kasho').ok).toBe(false);
+    placeBid(passed, 2, 'hokm');
+    placeBid(passed, 3, 'pass');
+    placeBid(passed, 0, 'pass');
+    expect(passed.round).toMatchObject({ biddingPhase: 'hokm_ask', turnSeat: 1 });
+    expect(getAllowedBidActions(passed, 1).actions).not.toContain('kasho');
+    expect(placeBid(passed, 1, 'kasho').ok).toBe(false);
 
     const r2 = makeState(0);
     for (const s of [1, 2, 3, 0] as Seat[]) placeBid(r2, s, 'pass');
     r2.round!.hands[1] = KASHO();
     expect(placeBid(r2, 1, 'kasho').ok).toBe(false);
+  });
+});
+
+describe('كاشو, again and again', () => {
+  const low = (suit: Suit, ...ranks: Rank[]) => ranks.map((r) => createCard(suit, r));
+
+  it('goes to the first of two in the order of bidding, and may be called by anyone, the dealer too', () => {
+    const state = makeState(0);
+    state.round!.hands[1] = [...low('spades', '7', '8', '9'), ...low('hearts', '7', '8')];
+    state.round!.hands[2] = [...low('clubs', '7', '8', '9'), ...low('diamonds', '7', '8')];
+    expect(placeBid(state, 2, 'kasho').ok).toBe(false);
+    expect(placeBid(state, 1, 'kasho').ok).toBe(true);
+    expect(Object.keys(createClientView(state, 0).round!.revealedHands)).toEqual(['1']);
+    finishKasho(state, () => 0.42);
+
+    for (const s of [1, 2, 3] as Seat[]) expect(placeBid(state, s, 'pass').ok).toBe(true);
+    state.round!.hands[0] = [...low('clubs', '7', '8', '9'), ...low('diamonds', '7', '8')];
+    expect(placeBid(state, 0, 'kasho').ok).toBe(true);
+    finishKasho(state, () => 0.42);
+    expect(state.round).toMatchObject({ dealerSeat: 0, turnSeat: 1, roundNumber: 1, bids: [] });
+    expect(state.history).toEqual([]);
+  });
+
+  const KASHO = () => [...low('spades', '7', '8', '9'), ...low('hearts', '7', '8')];
+
+  /** Only كاشو is possible, and the player is not asked: the server calls it. */
+  const callsItself = (state: MatchState, seat: Seat) => {
+    expect(state.round!.turnSeat).toBe(seat);
+    expect(isKashoForced(state, seat)).toBe(true);
+    expect(createClientView(state, seat).round!.allowedBidding.actions).toEqual([]);
+    expect(placeBid(state, seat, 'pass').ok).toBe(false);
+    expect(placeBid(state, seat, 'sun').ok).toBe(false);
+    expect(chooseBotAction(state, seat)).toEqual({ kind: 'bid', action: 'kasho' });
+    expect(placeBid(state, seat, 'kasho').ok).toBe(true);
+    expect(state.phase).toBe('kasho');
+  };
+
+  it('calls itself when an opponent bought صن, أشكل or حكم', () => {
+    for (const buy of ['sun', 'ashkal'] as const) {
+      const state = makeState(1);
+      state.round!.floorCard = createCard('hearts', 'K');
+      for (const s of [2, 3] as Seat[]) placeBid(state, s, 'pass');
+      state.round!.hands[1] = KASHO();
+      expect(placeBid(state, 0, buy).ok).toBe(true);
+      callsItself(state, 1);
+      finishKasho(state);
+      expect(state.round).toMatchObject({ dealerSeat: 1, dealNumber: 3, mode: null, buyerSeat: null, bids: [] });
+    }
+    const hokm = makeState(0);
+    hokm.round!.hands[2] = KASHO();
+    placeBid(hokm, 1, 'hokm');
+    callsItself(hokm, 2);
+  });
+
+  it('is a choice when the partner bought, and the purchase goes on after a pass', () => {
+    const sun = makeState(0);
+    sun.round!.hands[3] = KASHO();
+    placeBid(sun, 1, 'sun');
+    expect(sun.round).toMatchObject({ biddingPhase: 'kasho_ask', turnSeat: 3 });
+    expect(isKashoForced(sun, 3)).toBe(false);
+    expect(createClientView(sun, 3).round!.allowedBidding.actions).toEqual(['pass', 'kasho']);
+    expect(placeBid(sun, 3, 'sun').ok).toBe(false);
+    expect(chooseBotAction(sun, 3)).toEqual({ kind: 'bid', action: 'pass' }); // a computer leaves its partner the purchase
+    expect(placeBid(sun, 3, 'pass').ok).toBe(true);
+    expect(sun).toMatchObject({ phase: 'playing', round: { mode: 'sun', buyerSeat: 1, kashoAsk: null } });
+    expect(SEATS.map((s) => sun.round!.hands[s].length)).toEqual([8, 8, 8, 8]);
+
+    const hokm = () => {
+      const state = makeState(0);
+      state.round!.hands[3] = KASHO();
+      placeBid(state, 1, 'hokm');
+      return state;
+    };
+    const asked = hokm();
+    placeBid(asked, 2, 'pass');
+    expect(getAllowedBidActions(asked, 3).actions).toEqual(expect.arrayContaining(['pass', 'sun', 'kasho']));
+    expect(placeBid(asked, 3, 'kasho').ok).toBe(true);
+
+    // The opponents' دبل does not make it theirs: my partner is still the buyer
+    const doubled = hokm();
+    expect(placeBid(doubled, 2, 'double').ok).toBe(true);
+    expect(doubled.round).toMatchObject({ biddingPhase: 'kasho_ask', turnSeat: 3, doubleLevel: 1 });
+    expect(getAllowedBidActions(doubled, 3).actions).toEqual(['pass', 'kasho']);
+    expect(placeBid(doubled, 3, 'pass').ok).toBe(true);
+    expect(doubled).toMatchObject({ phase: 'doubling', round: { biddingPhase: 'double_open_choice', doublerSeat: 2, doubleTurnSeat: 2, doubleLevel: 2, buyerSeat: 1 } });
+  });
+
+  it('calls itself when my partner doubles the حكم of an opponent before my turn', () => {
+    const state = makeState(0);
+    state.round!.hands[0] = KASHO();
+    placeBid(state, 1, 'hokm');
+    placeBid(state, 2, 'double');
+    callsItself(state, 0);
+  });
+
+  it('skips the question to the partner when an opponent of the buyer has one too, and never asks who spoke', () => {
+    const state = makeState(0);
+    state.round!.hands[3] = KASHO();
+    state.round!.hands[0] = [...low('clubs', '7', '8', '9'), ...low('diamonds', '7', '8')];
+    placeBid(state, 1, 'sun');
+    callsItself(state, 0);
+
+    const spoke = makeState(0);
+    spoke.round!.hands[1] = KASHO();
+    placeBid(spoke, 1, 'pass');
+    placeBid(spoke, 2, 'sun');
+    expect(spoke.round!.biddingPhase).not.toBe('kasho_ask');
+  });
+
+  it('is a choice: such a hand may also buy', () => {
+    const state = makeState(0);
+    state.round!.hands[1] = [...low('spades', '7', '8', '9'), ...low('hearts', '7', '8')];
+    expect(getAllowedBidActions(state, 1).actions).toEqual(expect.arrayContaining(['pass', 'hokm', 'sun', 'kasho']));
+    expect(placeBid(state, 1, 'sun').ok).toBe(true);
   });
 });
 
@@ -147,6 +288,10 @@ describe('every advertised bid is accepted, and every auction ends', () => {
       state.scoreUs = i % 3 === 0 ? 120 : 10;
       let steps = 0;
       while (state.phase !== 'playing' && steps++ < 400) {
+        if (state.phase === 'kasho') {
+          finishKasho(state, rng);
+          continue;
+        }
         const seat =
           state.phase === 'doubling' ? state.round!.doubleTurnSeat! : state.round!.turnSeat;
         const { actions, suits } = getAllowedBidActions(state, seat);

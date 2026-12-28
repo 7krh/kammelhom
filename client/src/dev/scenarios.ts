@@ -13,6 +13,7 @@ import {
   createMatchState,
   declareProjects,
   finalizePendingLastTrick,
+  finishKasho,
   getAllowedBidActions,
   openQayd,
   placeBid,
@@ -57,6 +58,7 @@ type Policy = (actions: BidActionType[], state: MatchState, seat: Seat) => BidAc
 function step(state: MatchState, policy?: Policy): boolean {
   const r = state.round!;
   if (r.awaitingLastTrickFinalize) return finalizePendingLastTrick(state).ok;
+  if (state.phase === 'kasho') return finishKasho(state).ok;
   if (state.phase === 'sawa_pending') return acceptPendingSawa(state).ok;
   if (state.phase === 'round_over' || state.phase.startsWith('qayd')) return false;
   const seat = state.phase === 'doubling' ? (r.doubleTurnSeat ?? r.turnSeat) : r.turnSeat;
@@ -180,7 +182,7 @@ export const SCENARIOS: Scenario[] = [
 
   {
     id: 'kasho', group: 'Bidding', label: 'كاشو, cards dealt again', slots: ['deal', 'floor-flip'],
-    record: () => lastOf(3, find((s, prev) => s.callouts.some((x) => x.text.includes('كاشو')) && !prev.callouts.some((x) => x.text.includes('كاشو')))),
+    record: () => lastOf(3, find((s, prev) => prev.phase === 'kasho' && s.phase !== 'kasho')),
   },
   { id: 'card', group: 'Cards', label: 'One card is played', slots: CARDS,
     record: () => lastOf(2, find((s) => played(s) === 6)) },

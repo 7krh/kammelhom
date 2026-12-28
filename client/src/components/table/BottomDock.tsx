@@ -269,7 +269,8 @@ export const BottomDock: React.FC<BottomDockProps> = ({
     if (!plannedBid || !round) return;
     if (round.biddingPhase !== plannedBid.biddingPhase) {
       setPlannedBid(null);
-      if (round.biddingPhase !== 'settled') {
+      const callsItself = match.phase === 'bidding_r1' && round.turnSeat === viewer && round.allowedBidding.actions.length === 0;
+      if (round.biddingPhase !== 'settled' && !callsItself) {
         actionsRef.current.onNotify(t('تغيّر الشراء قبل دورك، اختر من جديد'));
       }
     }
@@ -466,7 +467,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
       style={{ width: `${dockWidth}px` }}
     >
       {/* Player Hand Fan (stable keys — never remounted on turns) */}
-      {myHand.length > 0 && round?.pendingSawa?.seat !== viewer && (
+      {myHand.length > 0 && round?.pendingSawa?.seat !== viewer && round?.kashoSeat !== viewer && (
         <div
           dir="ltr"
           data-testid="player-hand"

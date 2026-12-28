@@ -73,7 +73,7 @@ export function triggerAcceptedVoiceForCallout(c: Callout, view: ClientMatchView
     soundEngine.playBaloot();
   } else if (c.kind === 'ekka') {
     soundEngine.playVoice(c.seat, 'ekkah');
-  } else if (c.kind === 'sawa') {
+  } else if (c.kind === 'sawa' || c.kind === 'kasho') {
     soundEngine.playSawa();
   } else if (c.kind === 'qayd') {
     if (t.includes('صحيح')) soundEngine.playQaydVerdict(true);
@@ -103,6 +103,7 @@ const TURN_PHASES: readonly Phase[] = ['cutting', 'bidding_r1', 'bidding_hokm_co
 function isViewerTurn(v: ClientMatchView): boolean {
   const r = v.round;
   if (!r || !TURN_PHASES.includes(v.phase)) return false;
+  if (v.phase === 'bidding_r1' && r.allowedBidding.actions.length === 0) return false; // a كاشو that calls itself
   return (v.phase === 'doubling' ? (r.doubleTurnSeat ?? r.turnSeat) : r.turnSeat) === v.viewerSeat;
 }
 

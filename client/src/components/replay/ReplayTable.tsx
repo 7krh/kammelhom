@@ -172,7 +172,8 @@ export const ReplayTable: React.FC<ReplayTableProps> = ({ saved, seat: first = 0
   const thought = reel.frames[frame].until;
   const isThinking = thought > THOUGHT_MS && !state.round?.summary && !isEnd;
   /** How the deal ended, once its last picture is known. */
-  const summaryOf = (d: number) => reel.frames[(reel.deals[d + 1] ?? reel.frames.length) - 1].state.round?.summary ?? null;
+  const endOf = (d: number) => reel.frames[(reel.deals[d + 1] ?? reel.frames.length) - 1].state.round;
+  const summaryOf = (d: number) => endOf(d)?.summary ?? null;
   const mine = seat % 2;
 
   return (
@@ -239,7 +240,7 @@ export const ReplayTable: React.FC<ReplayTableProps> = ({ saved, seat: first = 0
                   <button type="button" aria-current={d === deal} onClick={() => goDeal(d)} className="rp-round">
                     <span className="w-6 tabular-nums">{d + 1}</span>
                     <span className="flex-1 min-w-0 truncate text-start">
-                      {s ? `${contractOf(s)} · \u2068${nameOf(state.players[s.buyerSeat] as never)}\u2069` : d === reel.deals.length - 1 ? t('وقفت الصكة هنا') : t('ما اشترى أحد')}
+                      {s ? `${contractOf(s)} · \u2068${nameOf(state.players[s.buyerSeat] as never)}\u2069` : d === reel.deals.length - 1 ? t('وقفت الصكة هنا') : t(typeof endOf(d)?.kashoSeat === 'number' ? 'كاشو' : 'ما اشترى أحد')}
                     </span>
                     {s && <span className="tabular-nums whitespace-nowrap">{t('لنا')} {both[mine]} · {t('لهم')} {both[1 - mine]}</span>}
                   </button>

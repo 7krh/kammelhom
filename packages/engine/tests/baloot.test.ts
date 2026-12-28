@@ -3,6 +3,7 @@ import {
   RANK_NAMES_AR,
   SAWA_MAX_CARDS_ERROR_AR,
   acceptPendingSawa,
+  finishKasho,
   canBidAshkal,
   cancelQayd,
   challengePendingSawa,
@@ -1332,6 +1333,10 @@ describe('Full Bot Match Simulation (صكة كاملة حتى 152)', () => {
       safety++;
       if (state.phase === 'round_over') {
         proceedAfterRound(state, rng);
+        continue;
+      }
+      if (state.phase === 'kasho') {
+        finishKasho(state, rng);
         continue;
       }
       if (state.phase === 'sawa_pending') {
