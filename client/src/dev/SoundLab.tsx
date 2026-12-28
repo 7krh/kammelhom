@@ -124,7 +124,7 @@ function SoundLab() {
       show(s, false, { trickReveal: reveal });
       if (!(await wait(1150))) return;
       show(s, false, { trickReveal: { ...reveal, sweeping: true } });
-      if (!(await wait(380))) return;
+      if (!(await wait(460))) return;
       if (!reveal.isLastTrick) show(s, false);
     }
     if (scenario.presses) {

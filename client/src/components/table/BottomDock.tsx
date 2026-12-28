@@ -1,7 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useReducer, useRef, useState } from 'react';
 import {
   BidActionType,
   Callout,
+  Card,
   ClientMatchView,
   ProjectType,
   SUIT_SYMBOLS,
@@ -33,10 +34,13 @@ import { CatchDispatchPayload } from '../../gameplay/qaydState';
 import {
   dealStartMs,
   firstDealDelayMs,
+  isStill,
   rememberCardOrigin,
   restDealDelayMs,
+  stageScaleOf,
 } from '../../animations/cardMotion';
 import { HandCard } from './HandCard';
+import { cardAt, handFan } from '../../layout/handFan';
 import { Leaving } from '../modals/Leaving';
 import { QaydCatchTray } from '../modals/QaydModal';
 import { CircularTimer, useLastSeconds } from './CircularTimer';
@@ -48,6 +52,11 @@ import type { Said as SaidNow } from '../social/useSocial';
 import { LANDSCAPE_DOCK_SIDE, LayoutMode } from '../../layout/stageAdapter';
 import { useSettings } from '../../settings';
 import { dir, t } from '../../i18n';
+
+/** After a packet left the dealer: the fan opens just before it is there. */
+const FAN_OPENS_MS = 170;
+/** The cards of one packet come within this time. */
+const PACKET_MS = 60;
 
 interface BottomDockProps {
   match: ClientMatchView;
@@ -152,11 +161,14 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   const [dontConfirmSawaAgain, setDontConfirmSawaAgain] = useState(false);
   const [plannedBid, setPlannedBid] = useState<PlannedBidSelection | null>(null);
   const [picked, setPicked] = useState<HandSelection>(NOTHING_SELECTED);
-  /** Order in which each hand card arrived this deal (drives the deal stagger). */
-  const dealOrderRef = useRef<{ deal: string; order: Map<string, number> }>({
+  /** Order in which each hand card arrived this deal (drives the deal stagger), and when the fan opens for it. */
+  const dealOrderRef = useRef<{ deal: string; order: Map<string, number>; opens: Map<string, number> }>({
     deal: '',
     order: new Map(),
+    opens: new Map(),
   });
+  const [, openFan] = useReducer((n: number) => n + 1, 0);
+  const handRef = useRef<HTMLDivElement | null>(null);
   // Latest callbacks, so pending auto-play timers are not restarted by parent re-renders.
   const actionsRef = useRef({ onBid, onPlayCard, onNotify });
   actionsRef.current = { onBid, onPlayCard, onNotify };
@@ -322,15 +334,6 @@ export const BottomDock: React.FC<BottomDockProps> = ({
     (iAmTentativeHokm && !round?.hokm2Pending ? round?.floorCard?.suit ?? null : null);
   const myContractIsRed = myContractSuit === 'hearts' || myContractSuit === 'diamonds';
 
-  // Distance between neighbouring cards: a wide fan that never passes the room it has.
-  const cardStep = (count: number) =>
-    Math.min(
-      handCardW * (count > 4 ? 0.63 : 0.7),
-      (handWidth - 20 - handCardW) / Math.max(1, count - 1)
-    );
-  // The fan closes as the card leaves, not when the server answers
-  const fan = myHand.filter((c) => c.id !== sentCardId);
-
   const isPhone = layoutMode === 'phone';
   /** The dock is two corners, me on the left and the actions on the right, with the hand between. */
   const isLandscape = layoutMode === 'landscape';
@@ -358,11 +361,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
 
   const dealKey = `${match.roomId}-${round?.dealNumber ?? 0}`;
   if (dealOrderRef.current.deal !== dealKey) {
-    dealOrderRef.current = { deal: dealKey, order: new Map() };
-  }
-  for (const c of myHand) {
-    const { order } = dealOrderRef.current;
-    if (!order.has(c.id)) order.set(c.id, order.size);
+    dealOrderRef.current = { deal: dealKey, order: new Map(), opens: new Map() };
   }
   // Deal order around the table starts at the dealer's right.
   const mySeatOrder = round ? (viewer - round.dealerSeat + 3) % 4 : 0;
@@ -370,6 +369,35 @@ export const BottomDock: React.FC<BottomDockProps> = ({
     const n = dealOrderRef.current.order.get(cardId) ?? 0;
     if (n >= 5 && cardId === floorCard?.id) return 0; // it lay open on the table already
     return n < 5 ? dealStartMs(round?.dealNumber ?? 0) + firstDealDelayMs(n, mySeatOrder) : restDealDelayMs(n - 5, mySeatOrder);
+  };
+  const { order, opens } = dealOrderRef.current;
+  for (const c of myHand) {
+    if (order.has(c.id)) continue;
+    // The two cards of the second packet slip in between the first three
+    order.set(c.id, [0, 3, 1, 4, 2][order.size] ?? order.size);
+    opens.set(c.id, isStill() ? 0 : performance.now() + dealDelayFor(c.id) + FAN_OPENS_MS);
+  }
+
+  // The fan opens for a packet as it comes in and closes as a card leaves, not when the server answers
+  const now = performance.now();
+  const opensAt = (c: Card) => opens.get(c.id) ?? 0;
+  const inFan = myHand.filter((c) => c.id !== sentCardId);
+  const arrived = inFan.filter((c) => opensAt(c) <= now + PACKET_MS);
+  const nextPacket = Math.min(...inFan.filter((c) => !arrived.includes(c)).map(opensAt));
+  useEffect(() => {
+    if (nextPacket === Infinity) return;
+    const timer = window.setTimeout(openFan, nextPacket - PACKET_MS / 4 - performance.now());
+    return () => window.clearTimeout(timer);
+  }, [nextPacket]);
+  const placesOf = (row: Card[], raised: number[] = []) => handFan(row.map((c) => c.suit), handCardW, handCardH, handWidth, raised);
+  const raisedAt = [selection.liftedId, queuedCard?.cardId].map((id) => arrived.findIndex((c) => c.id === id)).filter((i) => i >= 0);
+  const places = placesOf(arrived, raisedAt);
+  const placeOf = (card: Card) => {
+    const i = arrived.indexOf(card);
+    if (i >= 0) return places[i];
+    // On its way to the hand, or still there in case the server says no
+    const row = card.id === sentCardId ? myHand : inFan.filter((c) => opensAt(c) <= opensAt(card) + PACKET_MS);
+    return placesOf(row)[row.indexOf(card)];
   };
 
   const handleBiddingButtonClick = (btn: BiddingButtonItem) => {
@@ -428,6 +456,18 @@ export const BottomDock: React.FC<BottomDockProps> = ({
     return play;
   };
 
+  const slideTo = (clientX: number): string => {
+    const hand = handRef.current!;
+    const box = hand.getBoundingClientRect();
+    // Where the cards lie with none raised, so they do not run away from the finger
+    const card = arrived[cardAt(placesOf(arrived), handCardW, (clientX - box.left - box.width / 2) / stageScaleOf(hand))];
+    if (!card || dimmedSet.has(card.id) || queuedCard?.cardId === card.id) return '';
+    if (selection.liftedId !== card.id) {
+      handleCard(card.id, (sel) => ({ next: { ...sel, liftedId: card.id }, play: false }));
+    }
+    return card.id;
+  };
+
   const handleSawaButtonClick = () => {
     const sb = controls.playing.sawaButton;
     if (!sb.enabled) return;
@@ -468,6 +508,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
       {/* Player Hand Fan (stable keys — never remounted on turns) */}
       {myHand.length > 0 && round?.pendingSawa?.seat !== viewer && (
         <div
+          ref={handRef}
           dir="ltr"
           data-testid="player-hand"
           className={`hand-fan relative z-10 w-full ${controls.hand.canPlayCardNow ? 'hand-fan-turn' : ''} ${controls.panels.catchPanelOpen && !isPhone && !isLandscape ? 'hand-fan-up' : ''}`}
@@ -476,17 +517,14 @@ export const BottomDock: React.FC<BottomDockProps> = ({
           {myHand.map((card, idx) => {
             const guidedBlocked = dimmedSet.has(card.id);
             const isSent = card.id === sentCardId;
-            const row = isSent ? myHand : fan;
-            const offset = row.indexOf(card) - (row.length - 1) / 2;
-            const rot = offset * 1.6;
-            const ty = offset * offset * (isPhone ? 4 : 2.6);
+            const { x, y, rot } = placeOf(card);
 
             return (
               <HandCard
                 key={`${round?.dealNumber ?? 0}-${card.id}`}
                 card={card}
-                x={offset * cardStep(row.length)}
-                y={ty}
+                x={x}
+                y={y}
                 rot={rot}
                 zIndex={idx + 1}
                 width={handCardW}
@@ -502,9 +540,11 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                       : 'none'
                 }
                 sent={isSent}
+                trumpSuit={round?.mode === 'hokm' ? round.trumpSuit : null}
                 onTap={() => handleCard(card.id, tapPlays ? tapOnce : tapCard)}
                 tapPlays={tapPlays}
                 onThrow={() => handleCard(card.id, throwCard)}
+                onSlide={slideTo}
               />
             );
           })}

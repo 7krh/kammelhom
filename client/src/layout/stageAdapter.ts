@@ -128,18 +128,16 @@ export function handTop(region: StageRegion): number {
   return region.canvasH - dock - region.handCardH + region.handOverlap;
 }
 
-/** Where a player's pile of won tricks lies: beside the seat, or in the gap above the viewer's hand. */
+/** Where a player's pile of won tricks lies: on the corner of the rug at their right hand, clear of the plates and the played cards. */
 export function pilePoint(region: StageRegion, position: Position): { x: number; y: number } {
   const { playgroundCenterX: cx, playgroundCenterY: cy, seatScale } = region;
-  if (position === 'bottom') {
-    const gap = (cy + region.rugHeight / 2 + handTop(region)) / 2;
-    return { x: cx, y: Math.min(gap, handTop(region) + 10 - region.pileH / 2) };
-  }
-  if (position === 'top') return { x: cx, y: region.topSeatTop + (SEAT_HEIGHT + 44) * seatScale };
-  const y = cy + 11 * seatScale;
-  return position === 'left'
-    ? { x: region.leftSeatLeft + 137 * seatScale, y }
-    : { x: region.rightSeatLeft - 137 * seatScale, y };
+  const half = region.pileH / 2;
+  const x = Math.min(region.rugWidth / 2 - half - 22 * seatScale, cx - region.leftSeatLeft - (SEAT_WIDTH / 2) * seatScale - half - 6);
+  const y = region.rugHeight / 2 - half - 20 * seatScale;
+  const right = position === 'bottom' || position === 'right';
+  // A pile grows up the screen, so the upper ones begin a little lower
+  const low = position === 'bottom' || position === 'left';
+  return { x: right ? cx + x : cx - x, y: low ? cy + y : cy - y + 14 * seatScale };
 }
 
 const FAN_FACES: Record<Position, number> = { bottom: 0, right: -90, top: 180, left: 90 };
@@ -238,8 +236,8 @@ export function getStageRegion(stage: Pick<StageDimensions, 'mode' | 'designWidt
     canvasH,
     cardW: 205,
     cardH: 304,
-    pileW: Math.round(52 * base.seatScale),
-    pileH: Math.round(77 * base.seatScale),
+    pileW: Math.round(92 * base.seatScale),
+    pileH: Math.round(136 * base.seatScale),
     fanW: Math.round(114 * base.seatScale),
     // The four cards of a trick reach this far together
     playgroundScale: Math.min(1, rugHeight / (landscape ? 590 : phone ? 680 : 640)),

@@ -44,7 +44,7 @@ import { ProjectThrows } from './ProjectThrows';
 import { Rug } from './Rug';
 import { SawaThrow, useSawaShow } from './SawaThrow';
 import { LeaveMatchDialog, ReportPlayerDialog } from './RankedTable';
-import { SeatBadge } from './SeatBadge';
+import { Dealt, SeatBadge } from './SeatBadge';
 import { SeatShadow } from './SeatShadow';
 import { SeatCheer } from './SeatCheer';
 import { PhoneChatSheet, TableTopbar } from './SidePanel';
@@ -54,7 +54,7 @@ import { WaitingRoom } from './WaitingRoom';
 import { useSocial } from '../social/useSocial';
 import { WonPiles, tricksWon } from './WonPiles';
 import { t } from '../../i18n';
-import { isStill } from '../../animations/cardMotion';
+import { DEAL_LANDS_MS, dealStartMs, firstDealDelayMs, isStill, restDealDelayMs } from '../../animations/cardMotion';
 
 
 /** With no answer after this long, the card goes back to the hand. */
@@ -194,6 +194,29 @@ export const GameTable: React.FC<GameTableProps> = ({
   const sawaShow = useSawaShow(match);
   /** Cards lying open on the rug are no longer in the hand. */
   const cardsHeld = (seat: Seat) => (sawaShow?.hands[seat] ? 0 : (round?.handCounts[seat] ?? 0));
+
+  /** How the cards in a player's fan got there: the packets of 3 and 2, then the bought card and the rest. */
+  const dealTo = (seat: Seat) => ({
+    key: roundKey,
+    of: (n: number): Dealt | null => {
+      if (!round || isStill()) return null;
+      const order = (seat - round.dealerSeat + 3) % 4;
+      if (n < 5) {
+        if (round.biddingPhase !== 'r1_fresh') return null;
+        return { delayMs: dealStartMs(round.dealNumber) + firstDealDelayMs(n, order), loose: n < 3 ? n - 1 : n - 3.5 };
+      }
+      if (round.currentTrickIndex > 0) return null;
+      const bought = seat === round.buyerSeat ? 1 : 0;
+      if (n === 5 && bought) return { delayMs: 0, loose: 0, floorCard: round.floorCard ?? undefined };
+      return { delayMs: restDealDelayMs(n - 5 - bought, order), loose: n - 6 };
+    },
+  });
+
+  /** The shadow of a fan comes with its first cards. */
+  const fanShadowMs = (seat: Seat) => {
+    const first = dealTo(seat).of(0);
+    return first ? first.delayMs + DEAL_LANDS_MS : undefined;
+  };
 
   // Still in the hand as far as the server has said
   const sentCard =
@@ -403,9 +426,9 @@ export const GameTable: React.FC<GameTableProps> = ({
                 />
 
                 {/* What the seats keep from the lamp */}
-                <SeatShadow x={region.playgroundCenterX} y={region.topSeatTop + (SEAT_HEIGHT * region.seatScale) / 2} scale={region.seatScale} cards={cardsHeld(seatTop)} />
-                <SeatShadow x={region.leftSeatLeft} y={region.sideSeatY} scale={region.seatScale} cards={cardsHeld(seatLeft)} />
-                <SeatShadow x={region.rightSeatLeft} y={region.sideSeatY} scale={region.seatScale} cards={cardsHeld(seatRight)} />
+                <SeatShadow x={region.playgroundCenterX} y={region.topSeatTop + (SEAT_HEIGHT * region.seatScale) / 2} scale={region.seatScale} cards={cardsHeld(seatTop)} dealtMs={fanShadowMs(seatTop)} />
+                <SeatShadow x={region.leftSeatLeft} y={region.sideSeatY} scale={region.seatScale} cards={cardsHeld(seatLeft)} dealtMs={fanShadowMs(seatLeft)} />
+                <SeatShadow x={region.rightSeatLeft} y={region.sideSeatY} scale={region.seatScale} cards={cardsHeld(seatRight)} dealtMs={fanShadowMs(seatRight)} />
 
                 {/* TOP opponent seat (Partner — خويك) */}
                 <div
@@ -431,6 +454,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                     tentativeSuit={tentativeSuit}
                     doubleLevel={round?.doubleLevel ?? 1}
                     cardCount={cardsHeld(seatTop)}
+                    deal={dealTo(seatTop)}
                     openCards={openHands && cardsHeld(seatTop) > 0 ? openHands[seatTop] : undefined}
                     onPress={onSeat && (() => onSeat(seatTop))}
                     callout={latestCalloutBySeat[seatTop]}
@@ -463,6 +487,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                     tentativeSuit={tentativeSuit}
                     doubleLevel={round?.doubleLevel ?? 1}
                     cardCount={cardsHeld(seatLeft)}
+                    deal={dealTo(seatLeft)}
                     openCards={openHands && cardsHeld(seatLeft) > 0 ? openHands[seatLeft] : undefined}
                     onPress={onSeat && (() => onSeat(seatLeft))}
                     callout={latestCalloutBySeat[seatLeft]}
@@ -495,6 +520,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                     tentativeSuit={tentativeSuit}
                     doubleLevel={round?.doubleLevel ?? 1}
                     cardCount={cardsHeld(seatRight)}
+                    deal={dealTo(seatRight)}
                     openCards={openHands && cardsHeld(seatRight) > 0 ? openHands[seatRight] : undefined}
                     onPress={onSeat && (() => onSeat(seatRight))}
                     callout={latestCalloutBySeat[seatRight]}
@@ -538,6 +564,13 @@ export const GameTable: React.FC<GameTableProps> = ({
                     getRelativePosition={getRelativePosition}
                   />
                 </div>
+
+                {/* The viewer's card flies here, over the hand it leaves */}
+                <div
+                  data-air
+                  className="absolute z-[31] flex items-center justify-center pointer-events-none"
+                  style={{ left: region.playgroundCenterX, top: region.playgroundCenterY, width: 0, height: 0 }}
+                />
 
                 <WonPiles won={lastWonRef.current} region={region} getRelativePosition={getRelativePosition} />
 

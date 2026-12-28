@@ -544,29 +544,37 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
   animation: cardRevealFlip 0.28s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Cards leaving the deck toward a seat (distance and stagger set per card) */
-@keyframes dealFly {
-  0% { opacity: 1; transform: translate(var(--fx), var(--fy)) scale(1); animation-timing-function: cubic-bezier(0.4, 0.3, 0.7, 0.8); }
-  45% { transform: translate(calc((var(--fx) + var(--dx)) / 2), calc((var(--fy) + var(--dy)) / 2)) scale(1.1) rotate(calc(var(--spin) * 0.6)); animation-timing-function: cubic-bezier(0.3, 0.3, 0.6, 1); }
-  88% { opacity: 1; }
-  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.6) rotate(var(--spin)); }
-}
-.deal-fly { animation: dealFly 0.3s both; }
-/* One layer of the pack is gone once its cards have left */
-.deck-layer { animation: deckLayer 1ms linear forwards; }
-@keyframes deckLayer { to { opacity: 0; } }
-/* The floor card comes off the pack and hits the rug with its sound (167 ms) */
-.floor-from-deck { animation: floorFromDeck 280ms backwards; }
-@keyframes floorFromDeck {
-  from { transform: translate(var(--fx), var(--fy)) scale(0.78); animation-timing-function: cubic-bezier(0.3, 0.3, 0.7, 0.9); }
-  60% { transform: translate(calc(var(--fx) * 0.03), calc(var(--fy) * 0.03)) scale(0.98) rotate(1.5deg); animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); }
-}
+/* The dealer puts the pack down; one layer of it is gone once its cards have left */
+.pack-put-down { animation: packPutDown var(--t-move) var(--ease-out) backwards; }
+@keyframes packPutDown { from { opacity: 0; translate: var(--fx) var(--fy); scale: 0.7; } 30% { opacity: 1; } }
+[data-calm] .pack-put-down { animation: packFade 120ms linear backwards; }
+@keyframes packFade { from { opacity: 0; } }
+.pack-layer { animation: packLayer 1ms linear forwards; }
+@keyframes packLayer { to { opacity: 0; } }
+/* The bought card turns face down on its way to the buyer */
+.held-face { animation: heldFace 110ms var(--ease-in) forwards; }
+@keyframes heldFace { to { transform: scaleX(0); } }
+.held-turns-down { animation: heldBack 130ms var(--ease-settle) 110ms backwards; }
+@keyframes heldBack { from { transform: scaleX(0); } }
+/* The floor card in the air: strips of paper that bend while it is turned over (see FloorCard) */
+.floor-air { perspective: 1100px; }
+.floor-strip, .floor-turned { transform-style: preserve-3d; }
+.floor-side { position: absolute; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.floor-front { border-radius: 8px; background: #fdf8eb; box-shadow: 0 0 0 2px var(--line); }
+.floor-back { border-radius: 8px; border: 3px solid #f5e7cc; background: #2a221c; }
 
 /* The viewer's dealt cards turn face up as they land */
 .card-dealt .animate-card-reveal-flip {
   animation-duration: 0.34s;
   animation-delay: var(--deal-delay, 0ms);
   animation-fill-mode: backwards;
+}
+
+/* Out of the pack they fly face down and turn over into the hand */
+.card-from-pack .animate-card-reveal-flip { animation-name: dealTurn; animation-timing-function: linear; }
+@keyframes dealTurn {
+  0%, 34% { transform: rotateY(180deg); animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); }
+  84%, 100% { transform: rotateY(0deg); }
 }
 
 .card-dragging {
@@ -585,6 +593,15 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
   border-radius: 12px;
   background: rgba(20, 8, 3, 0.45);
   box-shadow: 0 0 14px 5px rgba(20, 8, 3, 0.45);
+}
+/* A card that leans back in the air turns away from the lamp */
+.thrown-shade { border-radius: 8px; background: linear-gradient(rgba(120, 70, 20, 0), rgba(120, 70, 20, 0.34)); }
+/* Other players' cards leave with their back up and are open before they hit */
+.card-thrown :is(.animate-card-reveal-flip, .thrown-shadow, .thrown-shade) { animation: cardThrowFlip 334ms linear; }
+@keyframes cardThrowFlip {
+  0%, 10% { transform: rotateY(180deg); }
+  42% { transform: rotateY(80deg); }
+  72%, 100% { transform: rotateY(0deg); }
 }
 /* Seat tabs (contract, dealer) drop out from under the nameplate */
 @keyframes tabDrop { from { transform: translateY(-46px); } }
