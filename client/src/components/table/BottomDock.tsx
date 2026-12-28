@@ -348,7 +348,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   /** Trays slide up from behind the dock, as wide as it is. Held sideways they lie over the hand, between its two halves. */
   const shelfPlace: React.CSSProperties = isLandscape
     ? { bottom: 0, left: LANDSCAPE_DOCK_SIDE, right: LANDSCAPE_DOCK_SIDE }
-    : { bottom: dockHeight - 34, left: 0, right: 0, ...(isPhone ? { paddingBottom: 74 } : { paddingTop: 10, paddingBottom: 58 }) };
+    : { bottom: dockHeight - 34, left: 0, right: 0, paddingBottom: isPhone ? 60 : 48 };
   const tapPlays = useSettings().cardTaps === 1;
   const lastSeconds = useLastSeconds(turnDeadlineAt);
   const surface = `dock-surface ${isMyTurn ? 'dock-turn' : ''} ${isMyTurn && lastSeconds ? 'dock-hurry' : ''}`;
@@ -645,7 +645,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
           </div>
 
           {/* The player's avatar, with the countdown over it during their turn */}
-          <div className="relative shrink-0 z-30 land:-order-1" style={{ marginTop: isPhone ? -58 : -34 }}>
+          <div className="relative shrink-0 z-30 land:-order-1" style={{ marginTop: isPhone ? -76 : -44 }}>
             <div className={wonTrick ? 'seat-nod' : ''}>
             <div
               className={[
@@ -659,6 +659,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
               ) : (
                 <span className="text-[50px] font-bold">{me.name.slice(0, 1)}</span>
               )}
+              <span className="face-ring" aria-hidden="true" />
               {isMyTurn && turnTotalSec > 0 && (
                 <CircularTimer
                   deadlineAt={turnDeadlineAt}
@@ -667,7 +668,6 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                 />
               )}
             </div>
-            <span className="face-ring" aria-hidden="true" />
             </div>
             <Said said={mySaid} call={myCallout} place="me" />
           </div>
@@ -808,7 +808,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
               <Leaving>{showEmotes && (
                 <div
                   data-emotes
-                  style={{ marginBottom: isLandscape ? 28 : isPhone ? 154 : 118, fontSize: isPhone ? 43 : isLandscape ? 34 : 28 }}
+                  style={{ marginBottom: isLandscape ? 28 : isPhone ? 154 : 98, fontSize: isPhone ? 43 : isLandscape ? 34 : 28 }}
                   className="tray animate-pop-in absolute bottom-full end-0 land:right-0 land:left-auto w-[22.6em] land:w-[41em] z-50"
                 >
                   <EmotePicker

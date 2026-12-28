@@ -70,7 +70,7 @@ export const ThrownCard: React.FC<ThrownCardProps> = ({
     const dx = from.x - x;
     const dy = from.y - y;
     const spin = (dx > 0 ? 1 : -1) * (70 + Math.abs(scatter(card.id).rot) * 12);
-    const { ms, ...frames } = throwFrames({ x: dx, y: dy }, fromScale, spin, THROW_MS * THROW_HIT, isCalm(), 0.34);
+    const { ms, ...frames } = throwFrames({ x: dx, y: dy }, fromScale, spin, THROW_MS * THROW_HIT, THROW_MS, isCalm(), 0.34);
     if (turnsUp) Object.assign(frames.card[0], { opacity: 0 });
     Object.assign(frames.card[1], { opacity: 1 });
     const timing = { duration: ms, delay: delayMs, fill: 'backwards' as const };

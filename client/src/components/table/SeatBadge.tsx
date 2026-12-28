@@ -187,6 +187,7 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
               {nameOf(player).slice(0, 1)}
             </span>
           )}
+          <span className="face-ring" aria-hidden="true" />
           {isTurn && (
             <CircularTimer
               deadlineAt={turnDeadlineAt}
@@ -195,7 +196,6 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
             />
           )}
         </div>
-        <span className="face-ring" aria-hidden="true" />
         </div>
       </div>
 

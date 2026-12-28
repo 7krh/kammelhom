@@ -47,24 +47,26 @@
 
 /* Bars */
 #root .topbar-surface { background: url('/assets/look/bar.webp') center / auto 100% repeat-x; border-bottom: 0; box-shadow: 0 2px 0 var(--line), 0 10px 18px rgba(20, 10, 2, 0.42); }
-/* The dock is one picture of a walnut card rest: its rail stands 20 above the box and in front of the cards,
-   and the picture goes 50 above and 30 past the sides for the black line and the shadow on the cards. Made at the box's own shape. */
+/* The dock is one picture of a walnut card rest: its rail ends where the box does,
+   and the picture goes 30 above and 30 past the sides for the black line and the shadow on the cards. Made at the box's own shape. */
 #root .kammelhom-stage .dock-surface {
-  border-image: url('/assets/look/dock-wide.webp') 0 fill / 0 / 50px 30px 0 stretch;
+  border-image: url('/assets/look/dock-wide.webp') 0 fill / 0 / 30px 30px 20px stretch;
   background: none;
   box-shadow: none;
 }
 #root [data-layout-mode='phone'] .dock-surface { border-image-source: url('/assets/look/dock-phone.webp'); }
 #root [data-layout-mode='landscape'] .dock-surface { border-image-source: url('/assets/look/dock-side-left.webp'); }
 #root [data-layout-mode='landscape'] .dock-surface.right-0 { border-image-source: url('/assets/look/dock-side-right.webp'); }
-/* My turn: the lamp shines on the rail */
+/* My turn: the lamp shines on the rail, behind what lies on it */
 #root .kammelhom-stage .dock-turn::before, #root .kammelhom-stage .dock-hurry::after {
-  inset: -25px -10px auto;
+  z-index: -1;
+  inset: -5px -10px auto;
   height: 35px;
   border-radius: 18px;
   box-shadow: inset 0 4px 1px #ffe09a;
   background: linear-gradient(rgba(255, 190, 70, 0.8), rgba(255, 170, 50, 0.5) 45%, rgba(255, 140, 20, 0.16));
 }
+#root [data-layout-mode='landscape'] .dock-turn::before, #root [data-layout-mode='landscape'] .dock-hurry::after { z-index: auto; height: 26px; }
 #root .kammelhom-stage .dock-hurry::after { box-shadow: inset 0 4px 1px #ffa58a; background: linear-gradient(rgba(236, 62, 40, 0.86), rgba(214, 40, 26, 0.66) 45%, rgba(170, 24, 14, 0.4)); }
 
 /* Buttons */
@@ -92,7 +94,7 @@
 #root .seat-plate[data-turn='true'] { background-color: var(--u-gold); border-image-source: url('/assets/look/s-gold.webp'); }
 #root .kammelhom-stage .seat-away { filter: saturate(0.4) brightness(0.8); }
 #root .seat-plate:not(.kammelhom-stage .absolute) { border-image-width: 24px; }
-#root .paper { border: 20px solid transparent; border-image: url('/assets/look/s-paper.webp') var(--cut) fill / 92px / 0 var(--rep, stretch); background: var(--u-paper) padding-box; border-radius: 54px; box-shadow: 0 0 0 5px var(--line), 0 12px 0 4px var(--line), 0 34px 50px rgba(10, 5, 0, 0.55); }
+#root .paper { border: 5px solid transparent; border-image: url('/assets/look/s-paper.webp') var(--cut) fill / 28px / 0 var(--rep, stretch); background: var(--u-paper) padding-box; border-radius: 32px; box-shadow: 0 0 0 5px var(--line), 0 12px 0 4px var(--line), 0 34px 50px rgba(10, 5, 0, 0.55); }
 #root :is(.tray, .shelf) { border-color: transparent; border-image: url('/assets/look/s-board.webp') var(--cut) fill / 70px / 0 var(--rep, stretch); background: var(--u-board) padding-box; box-shadow: 0 0 0 5px var(--line), 0 18px 26px rgba(20, 10, 2, 0.45); }
 #root .shelf { border-radius: 42px 42px 0 0; border-image-width: 70px 70px 0; }
 #root .tray { border-radius: 42px; }
@@ -100,8 +102,10 @@
 /* Faces sit in a turned ring */
 #root .face-ring { position: absolute; left: 50%; top: 50%; width: var(--ring, 156px); height: var(--ring, 156px); translate: -50% -50%; border-radius: 50%; pointer-events: none; box-shadow: 0 0 0 4px var(--line), 0 10px 14px rgba(20, 10, 2, 0.42); }
 #root .face-ring::after { content: ''; position: absolute; inset: -2.4%; background: url('/assets/look/ring.webp') center / contain no-repeat; }
-#root .dock-surface .face-ring { --ring: 166px; }
-#root [data-layout-mode='tablet'] .dock-surface .face-ring, #root [data-layout-mode='landscape'] .dock-surface .face-ring { --ring: 132px; }
+/* At the table it lies inside the picture's black line, so a face takes no more room */
+#root :is(.team-us, .team-them) > .face-ring { --ring: 100%; overflow: hidden; box-shadow: none; }
+#root :is(.team-us, .team-them) > .face-ring::after { inset: -9%; }
+#root :is(.team-us, .team-them):has(> .face-ring) { box-shadow: 0 10px 14px rgba(20, 10, 2, 0.42); }
 
 /* Cards: thick warm paper with a pressed grain. `lampOn` turns the light with the card, so every edge and shadow falls right and down. */
 #root { --lx: 0.6; --ly: 0.8; --lie: 0deg; --thick: 1px; --shade: 1; }
@@ -143,29 +147,6 @@
 /* A card held up is further from the ones behind it */
 #root .hand-tilt::before { content: ''; position: absolute; inset: 0; border-radius: 10px; box-shadow: 16px 22px 26px 4px rgba(20, 10, 2, 0.6); opacity: 0; transition: opacity var(--t-move) var(--ease-out); }
 #root :is([data-lifted], .card-dragging) .hand-tilt::before { opacity: 1; }
-
-/* إكة: a brass seal falls on the card (brass: high, a little past, then still) */
-.ekka-seal { position: absolute; width: 108px; height: 108px; margin: -54px; pointer-events: none; transition: opacity 120ms; }
-.ekka-seal > * { position: absolute; inset: 0; }
-.ekka-seal::before { content: ''; position: absolute; inset: 12px; border-radius: 50%; background: rgba(20, 10, 2, 0.5); box-shadow: 0 0 10px 8px rgba(20, 10, 2, 0.5); translate: 4px 6px; animation: ekkaShade 440ms var(--wait) both; }
-.ekka-seal > i { border: 5px solid #fbf3e0; border-radius: 50%; opacity: 0; animation: ekkaRing 240ms calc(var(--wait) + 200ms) var(--ease-out); }
-.ekka-seal > b { display: grid; place-items: center; padding-bottom: 5px; background: url('/assets/look/ekka.webp') center / contain no-repeat; color: #fbeecb; font-size: 34px; line-height: 1; font-weight: 800; animation: ekkaFall 440ms var(--wait) both; }
-.ekka-seal[dir='ltr'] > b { padding-bottom: 2px; letter-spacing: -1.5px; }
-@keyframes ekkaFall {
-  0% { opacity: 0; transform: translate(-14px, -46px) scale(1.7) rotate(9deg); animation-timing-function: var(--ease-drop); }
-  14% { opacity: 1; }
-  45% { transform: rotate(3deg); animation-timing-function: var(--ease-settle); }
-  55% { transform: scale(0.95) rotate(1.5deg); }
-  78% { transform: scale(1.02); }
-}
-@keyframes ekkaShade {
-  0% { opacity: 0; transform: translate(26px, 40px) scale(1.4); animation-timing-function: var(--ease-drop); }
-  45% { opacity: 1; transform: none; }
-}
-@keyframes ekkaRing { from { opacity: 0.8; } to { opacity: 0; transform: scale(1.5); } }
-[data-calm] .ekka-seal > b, [data-calm] .ekka-seal::before { animation: ekkaCalm 120ms calc(var(--wait) + 200ms) both; }
-[data-calm] .ekka-seal > i, .ekka-seal[data-lies] > *, .ekka-seal[data-lies]::before { animation: none; }
-@keyframes ekkaCalm { from { opacity: 0; } }
 
 /* The score */
 #root [data-testid='topbar-score-btn'] { border-color: transparent; border-radius: 26px; box-shadow: 0 0 0 5px var(--line), 0 9px 0 4px var(--line), 0 20px 20px rgba(20, 10, 2, 0.4); }

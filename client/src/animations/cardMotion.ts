@@ -130,11 +130,11 @@ export const SAWA_LOOK_MS = 2100;
 /** How long a played card is in the air before it touches the table. */
 export const FLIGHT_MS = { own: 280, other: 380 };
 export const LANDING_AT = 0.88;
-/** After the hit the card skids its last few pixels, straightens and lies still. */
+/** After the hit the floor card straightens and lies still. */
 export const SETTLE_MS = 110;
 export const hitMs = (own: boolean): number => (own ? FLIGHT_MS.own : FLIGHT_MS.other) * LANDING_AT;
 
-/** A part of the way left for the skid. */
+/** A part of the way of a dealt card left for the skid. */
 const SKID = 0.03;
 const STEPS = 12;
 /** Its front edge stands up in the air (degrees), and is the last part to slap down, this long after the hit. */
@@ -142,9 +142,21 @@ const NOSE_UP = 34;
 const NOSE_AT_HIT = 13;
 const SLAP_MS = 45;
 
+/** How much of a throw's way is done at `t` of its time (0 to 1): cubic-bezier(0.3, 0.5, 0.25, 1). */
+function wayAt(t: number): number {
+  let low = 0;
+  let high = 1;
+  for (let i = 0; i < 20; i++) {
+    const s = (low + high) / 2;
+    if (0.9 * s * (1 - s) ** 2 + 0.75 * s * s * (1 - s) + s ** 3 < t) low = s;
+    else high = s;
+  }
+  return 1.5 * low * (1 - low) ** 2 + 3 * low * low * (1 - low) + low ** 3;
+}
+
 /**
- * The card, its shadow and the shade on its face, on the way from `from` to where they lie. It leaves fast and still moves
- * at `hit` (ms), which is when its sound is heard. `lift`: how much bigger it looks at the top of its way.
+ * The card, its shadow and the shade on its face, on the way from `from` to where they lie. It comes down at `hit` (ms),
+ * which is when its sound is heard, and lies still at `ms`. `lift`: how much bigger it looks at the top of its way.
  * In the air it leans back with its front edge up; its near edge touches
  * first and the rest slaps down. The shadow is far away in the middle, closes under the card at the hit and stays there.
  * Calm: the same way and time, flat.
@@ -154,10 +166,10 @@ export function throwFrames(
   scale: number,
   spin: number,
   hit: number,
+  ms: number,
   calm: boolean,
   lift = 0.14
 ): { card: Keyframe[]; shadow: Keyframe[]; shade: Keyframe[]; ms: number } {
-  const ms = hit + SETTLE_MS;
   const card: Keyframe[] = [];
   const shadow: Keyframe[] = [];
   const shade: Keyframe[] = [];
@@ -175,14 +187,15 @@ export function throwFrames(
   };
   for (let i = 0; i <= STEPS; i++) {
     const u = i / STEPS;
-    const left = 1 - (1.4 * u - 0.4 * u * u) * (calm ? 1 : 1 - SKID);
+    const left = 1 - wayAt((u * hit) / ms);
     const height = calm ? 0 : 4 * u * (1 - u);
     const size = (1 + (scale - 1) * left) * (1 + lift * height) * (calm ? 1 : 1 - 0.03 * u ** 6);
     const nose = calm ? 0 : NOSE_UP * height ** 0.8 + NOSE_AT_HIT * u ** 4 * (1 - height);
     const opacity = calm ? 0 : 0.65 - 0.25 * height - 0.65 * Math.max(0, 1 - u * 6);
     add(u * hit, left, height, size, nose, spin * left + (calm ? 0 : lean * u ** 3), opacity, i === STEPS ? 'ease-in' : 'linear');
   }
-  if (!calm) add(hit + SLAP_MS, SKID * 0.3, 0, 0.99, 0, lean * 0.5, 0.85, 'cubic-bezier(0.2, 0.7, 0.3, 1)');
+  const slap = hit + Math.min(SLAP_MS, (ms - hit) * 0.7);
+  if (!calm) add(slap, 1 - wayAt(slap / ms), 0, 0.99, 0, lean * 0.5, 0.85, 'cubic-bezier(0.2, 0.7, 0.3, 1)');
   add(ms, 0, 0, 1, 0, 0, 1);
   return { card, shadow, shade, ms };
 }
@@ -241,10 +254,8 @@ export function dealFrom(el: HTMLElement, rot: number, loose: number, delay: num
   return el.animate(card, { duration: ms, delay, fill: 'backwards' });
 }
 
-/** The floor card leaves the pack this long before its sound starts, and hits the rug where the sound snaps. */
-export const FLOOR_LEAD_MS = 260;
+/** The floor card leaves the pack when its sound starts, and hits the rug where the sound snaps. */
 export const FLOOR_SNAP_MS = 167;
-const FLOOR_HIT_MS = FLOOR_LEAD_MS + FLOOR_SNAP_MS;
 /** In the air it is cut across its way into this many strips, so the paper can bend. */
 export const FLOOR_STRIPS = 6;
 /** One strip begins to turn, needs this part of the way for it, and the last strip follows the first this much later. */
@@ -258,8 +269,8 @@ const FLOOR_STEPS = 24;
  * rest of the paper follows it, and comes down on the same place. Calm: flat, the back fades.
  */
 export function floorFrames(width: number, calm: boolean) {
-  const ms = FLOOR_HIT_MS + SETTLE_MS;
-  const hitAt = FLOOR_HIT_MS / ms;
+  const ms = FLOOR_SNAP_MS + SETTLE_MS;
+  const hitAt = FLOOR_SNAP_MS / ms;
   const size = width / FLOOR_STRIPS;
   const card: Keyframe[] = [];
   const shadow: Keyframe[] = [];
@@ -313,7 +324,7 @@ export function floorFrames(width: number, calm: boolean) {
   }
   card.push({ transform: 'scale(1) rotate(0deg)' });
   shadow.push({ opacity: 1, transform: 'translate(0px, 0px) scale(1, 1)' });
-  const fadeAt = calm ? (FLOOR_HIT_MS - 120) / ms : hitAt;
+  const fadeAt = calm ? (FLOOR_SNAP_MS - 120) / ms : hitAt;
   const air: Keyframe[] = [{ opacity: 1 }, { opacity: 1, offset: fadeAt }, { opacity: 0, offset: hitAt }, { opacity: 0 }];
   const rest: Keyframe[] = calm ? [{ opacity: 1 }, { opacity: 1 }] : [{ opacity: 0 }, { opacity: 0, offset: hitAt }, { opacity: 1, offset: hitAt }, { opacity: 1 }];
   return { card, shadow, strips, shades, air, rest, ms };

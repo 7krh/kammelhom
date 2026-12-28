@@ -54,7 +54,6 @@ export function preloadCoreCardAssets(): void {
     rugUrl(),
     'assets/cards/dealer-chip.webp',
     'assets/look/paper.webp',
-    'assets/look/ekka.webp',
     ...[...BALOOT_VALID_SUITS].flatMap((suit) =>
       (['J', 'Q', 'K'] as Rank[]).map((rank) => getCourtArtUrl({ rank, suit }))
     ),
