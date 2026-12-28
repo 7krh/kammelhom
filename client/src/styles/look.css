@@ -38,8 +38,6 @@
 #root .seat-shadow { filter: blur(11px); opacity: 0.62; }
 #root .seat-shadow i { position: absolute; background: #1c0c03; }
 #root .seat-shadow-card { left: 29px; top: 4px; width: 138px; height: 204px; border-radius: 12px; transform-origin: 50% 115%; translate: 26px 34px; }
-/* They come with the first cards of a deal */
-#root .seat-shadow-dealt { animation: fadeIn var(--t-release) linear backwards; }
 #root .seat-shadow-face { left: 20px; top: 97px; width: 156px; height: 156px; border-radius: 50%; translate: 30px 38px; }
 #root .seat-shadow-plate { inset: 184px 0 0; border-radius: 27px; translate: 20px 26px; }
 /* A card on the rug has its own shadow element, so it draws only its edge */

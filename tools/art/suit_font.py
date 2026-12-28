@@ -7,22 +7,24 @@ from fontTools.pens.t2CharStringPen import T2CharStringPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.svgLib.path import parse_path
 
-SIZE, MIDDLE, WIDE = 34, 350, 860  # units per drawing step, height of the middle above the line, letter width (of 1000)
+SIZE, MIDDLE = 25, 340  # units per drawing step, height of the middle above the line (of 1000)
+# As wide as in the fonts of the system, so the words beside them stay where they were
+WIDE = {'.notdef': 600, 'spades': 570, 'hearts': 600, 'diamonds': 560, 'clubs': 620}
 source = open('client/src/components/cards/cardFace.ts', encoding='utf8').read()
 letters = {'spades': 0x2660, 'hearts': 0x2665, 'diamonds': 0x2666, 'clubs': 0x2663}
 
-def letter(path):
-    pen = T2CharStringPen(WIDE, None)
+def letter(name, path=''):
+    pen = T2CharStringPen(WIDE[name], None)
     if path:
-        parse_path(path, TransformPen(pen, Transform(SIZE, 0, 0, -SIZE, WIDE / 2, MIDDLE)))
+        parse_path(path, TransformPen(pen, Transform(SIZE, 0, 0, -SIZE, WIDE[name] / 2, MIDDLE)))
     return pen.getCharString()
 
-shapes = {n: letter(re.search(n + r": \{\s*color: '[^']+',\s*shape:\s*'<path d=\"([^\"]+)\"", source)[1]) for n in letters}
+shapes = {n: letter(n, re.search(n + r": \{\s*color: '[^']+',\s*shape:\s*'<path d=\"([^\"]+)\"", source)[1]) for n in letters}
 font = FontBuilder(1000, isTTF=False)
 font.setupGlyphOrder(['.notdef', *letters])
 font.setupCharacterMap({code: n for n, code in letters.items()})
-font.setupCFF('KammelhomSuits', {}, {'.notdef': letter(''), **shapes}, {})
-font.setupHorizontalMetrics({n: (WIDE, 0) for n in ['.notdef', *letters]})
+font.setupCFF('KammelhomSuits', {}, {'.notdef': letter('.notdef'), **shapes}, {})
+font.setupHorizontalMetrics({n: (WIDE[n], 0) for n in ['.notdef', *letters]})
 font.setupHorizontalHeader(ascent=800, descent=-200)
 font.setupNameTable({'familyName': 'Kammelhom Suits', 'styleName': 'Regular'})
 font.setupOS2(sTypoAscender=800, sTypoDescender=-200, usWinAscent=800, usWinDescent=200)

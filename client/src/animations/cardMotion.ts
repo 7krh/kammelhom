@@ -142,17 +142,21 @@ const NOSE_UP = 34;
 const NOSE_AT_HIT = 13;
 const SLAP_MS = 45;
 
-/** How much of a throw's way is done at `t` of its time (0 to 1): cubic-bezier(0.3, 0.5, 0.25, 1). */
-function wayAt(t: number): number {
-  let low = 0;
-  let high = 1;
-  for (let i = 0; i < 20; i++) {
-    const s = (low + high) / 2;
-    if (0.9 * s * (1 - s) ** 2 + 0.75 * s * s * (1 - s) + s ** 3 < t) low = s;
-    else high = s;
-  }
-  return 1.5 * low * (1 - low) ** 2 + 3 * low * low * (1 - low) + low ** 3;
+/** How much of the way is done at `t` of the time (0 to 1), as CSS cubic-bezier(x1, y1, x2, y2). */
+export function curve(x1: number, y1: number, x2: number, y2: number): (t: number) => number {
+  const at = (a: number, b: number, s: number) => 3 * a * s * (1 - s) ** 2 + 3 * b * s * s * (1 - s) + s ** 3;
+  return (t) => {
+    let low = 0;
+    let high = 1;
+    for (let i = 0; i < 20; i++) {
+      const s = (low + high) / 2;
+      if (at(x1, x2, s) < t) low = s;
+      else high = s;
+    }
+    return at(y1, y2, low);
+  };
 }
+const wayAt = curve(0.3, 0.5, 0.25, 1);
 
 /**
  * The card, its shadow and the shade on its face, on the way from `from` to where they lie. It comes down at `hit` (ms),
@@ -203,13 +207,11 @@ export function throwFrames(
 /** A dealt card is in the air until DEAL_HIT of this time, then it settles in the hand. */
 const DEAL_MS = 340;
 const DEAL_HIT = 0.74;
-export const DEAL_LANDS_MS = DEAL_MS * DEAL_HIT;
 
 /**
- * One card of a packet and the packet's shadow, from the pack to its place. The cards of a packet leave as one
- * bunch, `loose` degrees apart in the air, leaning the way they fly. Calm: the same way and time, flat.
+ * One of the viewer's cards and the shadow of its packet, from the pack to its place, leaning the way it flies. Calm: the same way and time, flat.
  */
-export function dealFrames(from: Vec, scale: number, spin: number, loose: number, calm: boolean): { card: Keyframe[]; shadow: Keyframe[]; ms: number } {
+export function dealFrames(from: Vec, scale: number, spin: number, calm: boolean): { card: Keyframe[]; shadow: Keyframe[]; ms: number } {
   const card: Keyframe[] = [];
   const shadow: Keyframe[] = [];
   const lean = Math.max(-26, Math.min(26, -from.x / 12));
@@ -218,7 +220,7 @@ export function dealFrames(from: Vec, scale: number, spin: number, loose: number
     const left = 1 - (1.4 * u - 0.4 * u * u) * (calm ? 1 : 1 - SKID);
     const height = calm ? 0 : 4 * u * (1 - u);
     const size = (1 + (scale - 1) * left) * (1 + 0.14 * height) * (calm ? 1 : 1 - 0.03 * u ** 6);
-    const turned = spin * left + (lean + loose) * height;
+    const turned = spin * left + lean * height;
     const offset = u * DEAL_HIT;
     const easing = i === STEPS ? 'cubic-bezier(0.2, 0.7, 0.3, 1)' : 'linear';
     card.push({ opacity: 1, transform: `translate(${from.x * left}px, ${from.y * left}px) scale(${size}) rotate(${turned}deg)`, offset, easing });
@@ -237,8 +239,32 @@ export function dealFrames(from: Vec, scale: number, spin: number, loose: number
   return { card, shadow, ms: DEAL_MS };
 }
 
+/** A card dealt to another player is this wide as it leaves and at the seat, as a part of a card on the rug. */
+export const DEALT_AWAY = { from: 0.7, to: 0.39 };
+const AWAY_MS = 300;
+const awayAt = curve(0.3, 0.5, 0.4, 1);
+
+/** A card dealt to another player: it flies to the seat, turning and getting smaller, and is gone behind the cards held there. */
+export function dealAwayFrames(to: Vec, from: number, spin: number, calm: boolean): { card: Keyframe[]; shadow: Keyframe[]; ms: number } {
+  const card: Keyframe[] = [];
+  const shadow: Keyframe[] = [];
+  for (let i = 0; i <= STEPS; i++) {
+    const offset = i / STEPS;
+    const way = awayAt(offset);
+    const height = calm ? 0 : 4 * way * (1 - way);
+    const turned = `scale(${from + (DEALT_AWAY.to - from) * way}) rotate(${spin * way}deg)`;
+    const opacity = 1 - awayAt(Math.max(0, (offset - 0.82) / 0.18));
+    card.push({ opacity, transform: `translate(${to.x * way}px, ${to.y * way}px) ${turned}`, offset });
+    shadow.push({ opacity: 0.65 * height, transform: `translate(${to.x * way + 24 * height}px, ${to.y * way + 38 * height}px) ${turned}`, offset });
+  }
+  // Until it leaves, the pack is all there is to see. While it waits, the last of two keyframes at 0 would count
+  card.unshift({ ...card[0], opacity: 0 });
+  card[1].offset = 0.001;
+  return { card, shadow, ms: AWAY_MS };
+}
+
 /** Deals one card out of the middle of the rug, where the pack and the floor card lie, to where `el` lies turned by `rot`. */
-export function dealFrom(el: HTMLElement, rot: number, loose: number, delay: number, calm: boolean): Animation | null {
+export function dealFrom(el: HTMLElement, rot: number, delay: number, calm: boolean): Animation | null {
   const spot = document.querySelector<HTMLElement>('[data-deal-from]');
   if (!spot) return null;
   const screen = el.getBoundingClientRect();
@@ -250,7 +276,7 @@ export function dealFrom(el: HTMLElement, rot: number, loose: number, delay: num
   const dx = (from.x - to.x) / scale;
   const dy = (from.y - to.y) / scale;
   const start = { x: dx * Math.cos(a) + dy * Math.sin(a), y: dy * Math.cos(a) - dx * Math.sin(a) };
-  const { card, ms } = dealFrames(start, spot.getBoundingClientRect().width / (el.offsetWidth * scale), -rot, loose, calm);
+  const { card, ms } = dealFrames(start, spot.getBoundingClientRect().width / (el.offsetWidth * scale), -rot, calm);
   return el.animate(card, { duration: ms, delay, fill: 'backwards' });
 }
 

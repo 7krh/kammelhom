@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Bot, User } from 'lucide-react';
 import {
   Callout,
@@ -9,57 +9,13 @@ import {
   SeatPlayer,
   Suit,
 } from '@kammelhom/engine';
-import { dealFrom, measureThenMove } from '../../animations/cardMotion';
-import { isCalm } from '../../animations/useMotion';
-import { CardBack, PlayingCard } from '../cards/PlayingCard';
+import { CardBack } from '../cards/PlayingCard';
 import { SEAT_HEIGHT, SEAT_WIDTH } from '../../layout/stageAdapter';
 import { CircularTimer } from './CircularTimer';
 import { SayBubble } from './SayBubble';
 import { Said } from '../social/Said';
 import type { Said as SaidNow } from '../social/useSocial';
 import { levelName, nameOf, t } from '../../i18n';
-
-export interface Dealt {
-  delayMs: number;
-  /** Its place in the packet, from -1 to 1. */
-  loose: number;
-  /** The bought card: taken off the rug, turning face down on the way. */
-  floorCard?: Card;
-}
-
-/** One card back in an opponent's fan, dealt there from the pack. */
-const HeldCard: React.FC<{ rot: number; dealt: Dealt | null }> = ({ rot, dealt }) => {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const [face, setFace] = useState(dealt?.floorCard ?? null);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el || !dealt) return;
-    let flight: Animation | null = null;
-    const callOff = measureThenMove(() => () => {
-      flight = dealFrom(el, rot, dealt.loose * 7, dealt.delayMs, isCalm());
-    });
-    return () => {
-      callOff();
-      flight?.cancel();
-    };
-    // Dealt once, when the card first enters the hand.
-  }, []);
-  return (
-    <div
-      className="absolute transition-transform duration-300 ease-out"
-      style={{ left: '-69px', width: '138px', height: '204px', transformOrigin: '50% 115%', transform: `rotate(${rot}deg)` }}
-    >
-      <div ref={ref} className="h-full">
-        <CardBack className={face ? 'held-turns-down' : ''} style={{ width: '100%', height: '100%' }} />
-        {face && (
-          <div className="held-face absolute inset-0" onAnimationEnd={() => setFace(null)}>
-            <PlayingCard card={face} style={{ width: '100%', height: '100%' }} />
-          </div>
-        )}
-      </div>
-    </div>
-  );
-};
 
 interface SeatBadgeProps {
   player: SeatPlayer;
@@ -76,8 +32,6 @@ interface SeatBadgeProps {
   tentativeSuit?: Suit | null;
   doubleLevel: DoubleLevel;
   cardCount: number;
-  /** Where this deal's nth card comes from and when; null if it lies in the hand already. */
-  deal?: { key: string; of: (n: number) => Dealt | null };
   callout?: Callout;
   said?: SaidNow;
   /** The trick on the table is theirs. */
@@ -110,7 +64,6 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
   tentativeSuit = null,
   doubleLevel,
   cardCount,
-  deal,
   callout,
   said,
   wonTrick = false,
@@ -130,11 +83,6 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
     const id = window.setTimeout(() => setNewcomer(false), NEW_PLAYER_MS);
     return () => window.clearTimeout(id);
   }, [who]);
-  /** Cards that came before are not dealt again. */
-  const had = useRef({ key: '', cards: 0 });
-  useEffect(() => {
-    had.current = { key: deal?.key ?? '', cards: cardCount };
-  }, [deal?.key, cardCount]);
   const isAway = !player.isBot && !player.connected;
 
   const showContractPill = Boolean(isBuyer && mode) || isTentativeHokm;
@@ -156,10 +104,16 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
             const mid = (visibleBacks - 1) / 2;
             const offset = i - mid;
             return (
-              <HeldCard
-                key={`${deal?.key}-${i}`}
-                rot={(position === 'left' ? -1 : 1) * offset * (visibleBacks > 1 ? Math.min(7, 34 / (visibleBacks - 1)) : 0)}
-                dealt={had.current.key === deal?.key && i < had.current.cards ? null : (deal?.of(i) ?? null)}
+              <CardBack
+                key={i}
+                className="absolute transition-transform duration-300 ease-out"
+                style={{
+                  left: '-69px',
+                  width: '138px',
+                  height: '204px',
+                  transformOrigin: '50% 115%',
+                  transform: `rotate(${(position === 'left' ? -1 : 1) * offset * Math.min(7, 34 / (visibleBacks - 1))}deg)`,
+                }}
               />
             );
           })}

@@ -80,7 +80,7 @@ export const HandCard: React.FC<HandCardProps> = ({
     const el = dealRef.current;
     if (!el) return;
     const callOff = measureThenMove(() => () => {
-      deal.current = dealFrom(el, rot, 0, dealDelayMs, isCalm());
+      deal.current = dealFrom(el, rot, dealDelayMs, isCalm());
     });
     return () => {
       callOff();
