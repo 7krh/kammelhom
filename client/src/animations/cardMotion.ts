@@ -130,3 +130,42 @@ export const SAWA_LOOK_MS = 2100;
 /** How long a played card is in the air before it touches the table. */
 export const FLIGHT_MS = { own: 280, other: 380 };
 export const LANDING_AT = 0.88;
+/** After the hit the card skids its last few pixels, straightens and lies still. */
+export const SETTLE_MS = 110;
+export const hitMs = (own: boolean): number => (own ? FLIGHT_MS.own : FLIGHT_MS.other) * LANDING_AT;
+
+/** A part of the way left for the skid. */
+const SKID = 0.03;
+const STEPS = 12;
+
+/**
+ * The card and its shadow on the way from `from` to where they lie. It leaves fast and still moves at the hit, which is
+ * when its sound is heard; the shadow is far away in the middle of the flight and closes under the card at the hit.
+ * Calm: the same way and time, flat.
+ */
+export function throwFrames(from: Vec, scale: number, spin: number, own: boolean, calm: boolean): { card: Keyframe[]; shadow: Keyframe[]; ms: number } {
+  const hit = hitMs(own);
+  const ms = hit + SETTLE_MS;
+  const card: Keyframe[] = [];
+  const shadow: Keyframe[] = [];
+  const lean = spin < 0 ? -2.5 : 2.5;
+  for (let i = 0; i <= STEPS; i++) {
+    const u = i / STEPS;
+    const left = 1 - (1.4 * u - 0.4 * u * u) * (calm ? 1 : 1 - SKID);
+    const height = calm ? 0 : 4 * u * (1 - u);
+    const size = (1 + (scale - 1) * left) * (1 + 0.14 * height) * (calm ? 1 : 1 - 0.03 * u ** 6);
+    const turn = spin * left + (calm ? 0 : lean * u ** 3);
+    const offset = (u * hit) / ms;
+    const easing = i === STEPS ? 'cubic-bezier(0.2, 0.7, 0.3, 1)' : 'linear';
+    card.push({ transform: `translate(${from.x * left}px, ${from.y * left}px) scale(${size}) rotate(${turn}deg)`, offset, easing });
+    shadow.push({
+      opacity: calm ? 0 : 0.65 - 0.25 * height - 0.65 * Math.max(0, 1 - u * 6),
+      transform: `translate(${from.x * left + 3 + 24 * height}px, ${from.y * left + 4 + 38 * height}px) scale(${size}) rotate(${turn}deg)`,
+      offset,
+      easing,
+    });
+  }
+  card.push({ transform: 'translate(0px, 0px) scale(1) rotate(0deg)' });
+  shadow.push({ opacity: 0, transform: 'translate(0px, 0px) scale(1) rotate(0deg)' });
+  return { card, shadow, ms };
+}

@@ -77,7 +77,8 @@ export const HandCard: React.FC<HandCardProps> = ({
 
   useLayoutEffect(() => {
     const el = dealRef.current;
-    const table = document.querySelector('[data-testid="playground-container"]');
+    // The floor card a buyer takes lay in the middle; every other card comes from the dealer's pack
+    const table = document.querySelector(dealDelayMs ? '[data-deal-deck]' : '[data-testid="playground-container"]');
     if (!el || !table) return;
     const callOff = measureThenMove(() => {
       const scale = stageScaleOf(el);
@@ -88,15 +89,16 @@ export const HandCard: React.FC<HandCardProps> = ({
       return () => {
         deal.current = el.animate(
           [
-            { transform: `translate(${dx}px, ${dy}px) scale(0.6) rotate(-14deg)`, opacity: 0 },
-            { opacity: 1, offset: 0.12 },
+            { transform: `translate(${dx}px, ${dy}px) scale(0.6) rotate(-14deg)`, opacity: 0, easing: 'cubic-bezier(0.4, 0.3, 0.7, 0.8)' },
+            { opacity: 1, offset: 0.08 },
+            { transform: `translate(${dx * 0.42}px, ${dy * 0.42}px) scale(0.98) rotate(-6deg)`, offset: 0.4, easing: 'cubic-bezier(0.3, 0.3, 0.7, 0.9)' },
+            { transform: 'translate(0px, 5px) scale(0.985) rotate(1.5deg)', offset: 0.74, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)' },
             { transform: 'none', opacity: 1 },
           ],
           {
             duration: 340,
             delay: dealDelayMs,
             fill: 'backwards',
-            easing: 'cubic-bezier(0.22, 0.8, 0.3, 1)',
           }
         );
       };

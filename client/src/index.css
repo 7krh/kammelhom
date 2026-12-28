@@ -549,11 +549,21 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
 
 /* Cards leaving the deck toward a seat (distance and stagger set per card) */
 @keyframes dealFly {
-  0% { opacity: 1; transform: scale(0.9); }
-  82% { opacity: 1; }
-  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.5) rotate(var(--spin)); }
+  0% { opacity: 1; transform: translate(var(--fx), var(--fy)) scale(1); animation-timing-function: cubic-bezier(0.4, 0.3, 0.7, 0.8); }
+  45% { transform: translate(calc((var(--fx) + var(--dx)) / 2), calc((var(--fy) + var(--dy)) / 2)) scale(1.1) rotate(calc(var(--spin) * 0.6)); animation-timing-function: cubic-bezier(0.3, 0.3, 0.6, 1); }
+  88% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.6) rotate(var(--spin)); }
 }
-.deal-fly { animation: dealFly 0.3s cubic-bezier(0.3, 0.5, 0.4, 1) both; }
+.deal-fly { animation: dealFly 0.3s both; }
+/* One layer of the pack is gone once its cards have left */
+.deck-layer { animation: deckLayer 1ms linear forwards; }
+@keyframes deckLayer { to { opacity: 0; } }
+/* The floor card comes off the pack and hits the rug with its sound (167 ms) */
+.floor-from-deck { animation: floorFromDeck 280ms backwards; }
+@keyframes floorFromDeck {
+  from { transform: translate(var(--fx), var(--fy)) scale(0.78); animation-timing-function: cubic-bezier(0.3, 0.3, 0.7, 0.9); }
+  60% { transform: translate(calc(var(--fx) * 0.03), calc(var(--fy) * 0.03)) scale(0.98) rotate(1.5deg); animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); }
+}
 
 /* The viewer's dealt cards turn face up as they land */
 .card-dealt .animate-card-reveal-flip {

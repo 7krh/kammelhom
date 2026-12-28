@@ -1,5 +1,29 @@
 /* Movement at the table. Everything here runs once and only moves, scales or fades. */
 
+:root {
+  --t-press: 60ms;
+  --t-release: 120ms;
+  --t-out: 150ms;
+  --t-move: 240ms;
+  --t-scene: 420ms;
+  --t-settle: 110ms;
+  --stagger: 40ms;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.5, 0, 0.8, 0.5);
+  --ease-travel: cubic-bezier(0.45, 0, 0.25, 1);
+  --ease-drop: cubic-bezier(0.6, 0, 1, 0.6);
+  --ease-settle: cubic-bezier(0.2, 0.7, 0.3, 1);
+  --spring-wood: cubic-bezier(0.3, 1.25, 0.5, 1);
+  --spring-light: cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+@supports (animation-timing-function: linear(0, 1)) {
+  :root {
+    --spring-wood: linear(0, 0.056, 0.187, 0.348, 0.51, 0.656, 0.778, 0.873, 0.942, 0.989, 1.017, 1.032, 1.038, 1.037, 1.033, 1.027, 1.021, 1.015, 1.01, 1.006, 1);
+    --spring-light: linear(0, 0.093, 0.301, 0.537, 0.749, 0.911, 1.018, 1.075, 1.094, 1.089, 1.071, 1.049, 1.028, 1.011, 1, 0.994, 0.991, 0.991, 0.993, 0.995, 1);
+  }
+}
+
 .rug[data-rug='green'] { border-image-source: url('/assets/table/sadu-flat-green.webp'); }
 .rug[data-rug='blue'] { border-image-source: url('/assets/table/sadu-flat-blue.webp'); }
 .rug[data-rug='green'] .rug-field { background-image: url('/assets/table/sadu-flat-green.webp'); }
