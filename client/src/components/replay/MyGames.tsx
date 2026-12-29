@@ -41,7 +41,7 @@ const List: React.FC<{ onOpen: (id: string) => void }> = ({ onOpen }) => {
             </bdi>
             <span className="block text-xs font-semibold text-[#d9c7a4]">{dayAndTime(g.endedAt)}</span>
           </span>
-          <bdi dir="ltr" className="text-lg font-bold tabular-nums">{(g.seat % 2 === 0 ? g.score : [...g.score].reverse()).join(' : ')}</bdi>
+          <bdi dir="ltr" className="rp-score" data-end={g.winner === null ? undefined : isMine(g) ? 'won' : 'lost'}>{(g.seat % 2 === 0 ? g.score : [...g.score].reverse()).join(' : ')}</bdi>
         </button>
       ))}
       {list.next && (

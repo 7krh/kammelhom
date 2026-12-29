@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp } from '../Icons';
 import { RANK_LINES, type PointPart, type RankedResult } from '@kammelhom/engine';
-import { Burst } from '../../animations/Burst';
 import { CountUp } from '../../animations/CountUp';
 import { useCalm } from '../../animations/useMotion';
 import { soundEngine } from '../../audio/sounds';
 import { count, rankName } from '../../online/text';
 import { t } from '../../i18n';
-import { RankBadge } from './RankBadge';
+import { RankBadge, loadRankBadge } from './RankBadge';
+import { RANK_TURN, RankTurn, type RankWay } from './RankTurn';
 import '../../styles/motion.css';
 
 /** The new rank comes after the reasons, and at the table once the win or loss sound has ended. */
@@ -53,11 +53,16 @@ export const RankedOutcome: React.FC<{ result: RankedResult; large?: boolean; sk
   const moved = rankAfter !== rankBefore;
   const up = moved && place(rankAfter) > place(rankBefore);
   const isPlacement = rankBefore === null;
+  const way: RankWay = isPlacement ? 'first' : up ? 'up' : 'down';
 
   const calm = useCalm();
   const [tapped, setTapped] = useState(false);
   const hurry = skipped || tapped;
   const [revealed, setRevealed] = useState(!moved);
+  useEffect(() => loadRankBadge(rankAfter), [rankAfter]);
+  /** How far into its way the badge started: a tap leaves out what comes before the sound. */
+  const [turn, setTurn] = useState<number | null>(null);
+  const [landed, setLanded] = useState(!moved);
   useEffect(() => {
     if (revealed) return;
     const show = () => {
@@ -65,13 +70,20 @@ export const RankedOutcome: React.FC<{ result: RankedResult; large?: boolean; sk
       if (isPlacement) soundEngine.playReveal();
       else soundEngine.playRankChange(up);
     };
-    const id = window.setTimeout(show, hurry ? 0 : REVEAL_MS[large ? 'table' : 'dialog']);
-    return () => window.clearTimeout(id);
+    const { lead } = RANK_TURN[way];
+    const at = hurry ? 0 : REVEAL_MS[large ? 'table' : 'dialog'];
+    const ids = [window.setTimeout(() => setTurn(hurry ? lead : 0), at && at - lead), window.setTimeout(show, at)];
+    return () => ids.forEach(clearTimeout);
   }, [revealed, hurry]);
+  useEffect(() => {
+    if (!revealed || landed) return;
+    const id = window.setTimeout(() => setLanded(true), RANK_TURN[way].hit);
+    return () => window.clearTimeout(id);
+  }, [revealed]);
   /** The first rank of the season gets the whole width. */
   const isFirstRank = isPlacement && moved;
-  const rankShown = revealed ? rankAfter : rankBefore;
-  const arrival = !moved || !revealed ? '' : up ? 'rank-drop' : 'rank-sink';
+  const rankShown = landed ? rankAfter : rankBefore;
+  const size = large ? (isFirstRank ? 'w-60 h-60 land:w-40 land:h-40' : 'w-32 h-32') : 'w-24 h-24 short:w-16 short:h-16';
 
   const gain = large ? 'text-[#8a5a08]' : 'text-[#f0c662]';
   const note = large ? 'text-[26px]' : 'text-sm';
@@ -82,30 +94,34 @@ export const RankedOutcome: React.FC<{ result: RankedResult; large?: boolean; sk
       data-calm={calm || undefined}
       data-skip={hurry || undefined}
       onPointerDown={() => setTapped(true)}
-      className={`w-full flex items-center justify-center font-bold ${large ? (isFirstRank ? 'flex-col-reverse gap-2 land:flex-row land:gap-8' : 'gap-8') : 'flex-col short:flex-row gap-3 short:gap-6'}`}
+      className={`relative isolate w-full flex items-center justify-center font-bold ${large ? (isFirstRank ? 'flex-col-reverse gap-2 land:flex-row land:gap-8' : 'gap-8') : 'flex-col short:flex-row gap-3 short:gap-6'}`}
     >
       <div data-keep className="shrink-0 flex flex-col items-center leading-tight">
-        <div className="relative">
-          {moved && revealed && up && !calm && (
-            <Burst count={12} from={large ? 60 : 40} to={large ? 190 : 110} size={large ? 30 : 16} delayMs={200} />
-          )}
-          <div key={String(rankShown)} className={arrival}>
-            <RankBadge rank={rankShown} className={large ? (isFirstRank ? 'w-60 h-60 land:w-40 land:h-40' : 'w-32 h-32') : 'w-24 h-24 short:w-16 short:h-16'} />
+        {turn !== null && !calm ? (
+          <RankTurn key={turn} from={rankBefore} to={rankAfter} way={way} place={place(rankAfter)} large={large} late={turn} className={size} />
+        ) : (
+          <div key={String(rankShown)} className={moved && landed ? 'rank-calm' : ''}>
+            <RankBadge rank={rankShown} className={size} />
           </div>
-        </div>
+        )}
         {!isPlacement && (
           <bdi dir="ltr" className={`${large ? 'text-[60px]' : 'text-4xl'} ${change > 0 ? gain : ''}`}>
             <CountUp from={0} to={change} delayMs={250} done={hurry} format={signed} />
           </bdi>
         )}
         {(rankShown || moved) && (
-          <div
-            key={revealed ? 'after' : 'before'}
-            className={`flex items-center gap-1.5 ${moved && revealed ? 'rank-name' : ''} ${large ? (isFirstRank ? 'text-[60px] land:text-[44px]' : 'text-[32px]') : 'text-lg'}`}
-            data-testid={moved && revealed ? 'ranked-moved' : undefined}
-          >
-            {rankShown ? rankName(revealed ? pointsAfter : pointsBefore) : '\u00a0'}
-            {moved && revealed && !isPlacement && (up ? <ArrowUp className="w-[1em] h-[1em]" /> : <ArrowDown className="w-[1em] h-[1em]" />)}
+          <div className={`inline-grid justify-items-center ${large ? (isFirstRank ? 'text-[60px] land:text-[44px]' : 'text-[32px]') : 'text-lg'}`}>
+            {/* Both names keep their place, so nothing moves aside when the badge lands */}
+            {(moved ? [false, true] : [true]).map((after) => (
+              <div
+                key={String(after)}
+                className={`[grid-area:1/1] flex items-center gap-1.5 ${after !== landed ? 'invisible' : moved && after ? 'rank-name' : ''}`}
+                data-testid={moved && after && landed ? 'ranked-moved' : undefined}
+              >
+                {(after ? rankAfter : rankBefore) ? rankName(after ? pointsAfter : pointsBefore) : '\u00a0'}
+                {moved && after && !isPlacement && (up ? <ArrowUp className="rank-arrow-up w-[1em] h-[1em]" /> : <ArrowDown className="rank-arrow-down w-[1em] h-[1em]" />)}
+              </div>
+            ))}
           </div>
         )}
       </div>
@@ -128,7 +144,7 @@ export const RankedOutcome: React.FC<{ result: RankedResult; large?: boolean; sk
         )}
         {isPlacement && outcome !== 'void' && (
           <div className={`text-center leading-relaxed ${large ? 'text-[34px]' : 'text-lg'}`}>
-            <div>{rankAfter ? t(revealed ? 'طلعت رتبتك!' : 'ورتبتك هي...') : t('باقي {0} وتطلع رتبتك', count(placementsLeft, 'match'))}</div>
+            <div>{rankAfter ? t(landed ? 'طلعت رتبتك!' : 'ورتبتك هي...') : t('باقي {0} وتطلع رتبتك', count(placementsLeft, 'match'))}</div>
             {result.quality !== undefined && <div className={gain}>{t('جودة لعبك {0}%', result.quality)}</div>}
           </div>
         )}

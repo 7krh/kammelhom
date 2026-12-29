@@ -10,7 +10,6 @@ import { Resting } from '../lobby/Resting';
 import {
   COLUMN,
   ConfirmDialog,
-  Empty,
   Failed,
   LABEL,
   Loading,
@@ -19,8 +18,10 @@ import {
   Problem,
   useAction,
 } from '../lobby/OnlineParts';
+import { LeagueCup, useCupInHead } from './LeagueCup';
 import { LeagueForm } from './LeagueForm';
 import { LeagueManage } from './LeagueManage';
+import '../../styles/leagues.css';
 
 interface LeaguesScreenProps {
   connected: boolean;
@@ -33,6 +34,11 @@ interface LeaguesScreenProps {
   onBack: () => void;
 }
 
+const FLAGS = ['red', 'blue', 'green', 'black', 'sand', 'camel'];
+/** The banner of a league: always the same one, for everybody in it. */
+const flagOf = (id: string) => [...id].reduce((sum, c) => sum + c.charCodeAt(0), 0) % FLAGS.length;
+const flagStyle = (id: string, i = 0) => ({ '--flag': flagOf(id), '--i': i }) as React.CSSProperties;
+
 /** When it starts, how long is left, or that it ended. */
 const When: React.FC<{ league: League }> = ({ league }) => {
   const now = useNow();
@@ -40,6 +46,13 @@ const When: React.FC<{ league: League }> = ({ league }) => {
   if (league.startsAt > now) return <>{t('يبدأ بعد {0}', span(league.startsAt - now))}</>;
   return <>{t('باقي {0}', span(league.endsAt - now))}</>;
 };
+
+const NoLeague: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <div className="league-none flex-1 min-h-40 flex flex-col items-center justify-center gap-3 p-4 text-center text-sm lg:text-base font-semibold text-[#d9c7a4]">
+    <div className="h-10" />
+    {children}
+  </div>
+);
 
 const Pair: React.FC<{ names: [string, string] }> = ({ names }) => (
   <span className="block truncate">
@@ -52,6 +65,7 @@ const LeaguePage: React.FC<LeaguesScreenProps & { id: string }> = ({ id, connect
   const [managing, setManaging] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const league = data?.league;
+  const cupInHead = useCupInHead();
   useEffect(() => onWatchLeague(id), [id]);
   const tables = rooms.filter((r) => r.contest?.kind === 'league' && r.contest.leagueId === id);
 
@@ -65,9 +79,12 @@ const LeaguePage: React.FC<LeaguesScreenProps & { id: string }> = ({ id, connect
   };
 
   return (
-    <main className={PAGE} data-testid="league-page">
+    <main className={`league-page ${PAGE}`} style={flagStyle(id)} data-testid="league-page">
       <section className={COLUMN}>
         <PageTitle title={league?.name ?? t('الدوريات')} onBack={onBack}>
+          <span className="league-flag-room" aria-hidden="true">
+            <i className="league-flag" />
+          </span>
           {league?.mine && (
             <button
               type="button"
@@ -109,7 +126,7 @@ const LeaguePage: React.FC<LeaguesScreenProps & { id: string }> = ({ id, connect
                     <output
                       dir="ltr"
                       data-testid="league-code"
-                      className="lobby-field select-all flex-1 min-w-0 h-12 rounded-xl flex items-center justify-center text-xl font-bold tracking-[0.15em]"
+                      className="league-code lobby-field select-all flex-1 min-w-0 h-12 rounded-xl flex items-center justify-center text-xl font-bold tracking-[0.15em]"
                     >
                       {league.code}
                     </output>
@@ -125,7 +142,7 @@ const LeaguePage: React.FC<LeaguesScreenProps & { id: string }> = ({ id, connect
                 </div>
               )}
 
-              <dl className="grid grid-cols-3 text-center rounded-xl bg-black/15 py-2.5">
+              <dl className="grid grid-cols-3 text-center league-groove rounded-xl py-2.5">
                 {[
                   [t('الفوز'), league.points.win],
                   [t('الخسارة'), league.points.loss],
@@ -139,6 +156,8 @@ const LeaguePage: React.FC<LeaguesScreenProps & { id: string }> = ({ id, connect
                   </div>
                 ))}
               </dl>
+
+              {league.status === 'ended' && !cupInHead && <LeagueCup leagueId={league.id} rows={data.rows} />}
 
               {tables.length > 0 && (
                 <div className="flex flex-col gap-1.5">
@@ -159,6 +178,12 @@ const LeaguePage: React.FC<LeaguesScreenProps & { id: string }> = ({ id, connect
                       </button>
                     </div>
                   ))}
+                </div>
+              )}
+
+              {league.status !== 'ended' && (
+                <div className="league-banner hidden lg:block" aria-hidden="true">
+                  <i style={{ backgroundImage: `url('/assets/look/league-${FLAGS[flagOf(id)]}.webp')` }} />
                 </div>
               )}
 
@@ -199,12 +224,13 @@ const LeaguePage: React.FC<LeaguesScreenProps & { id: string }> = ({ id, connect
         <h3 className="px-4 lg:px-5 min-h-14 flex items-center text-lg font-bold shrink-0 border-b-2 border-[var(--line)] bg-[var(--night-600)]">
           {t('الترتيب')}
         </h3>
+        {data && league?.status === 'ended' && cupInHead && <LeagueCup leagueId={league.id} rows={data.rows} inHead />}
         <div className="flex-1 min-h-0 lobby-scroll bg-black/20 p-2.5 lg:p-4 flex flex-col gap-4">
           {!data ? (
             !error && <Loading />
           ) : (
             <>
-              <table className="online-table w-full text-center font-bold" data-testid="league-standings">
+              <table className="league-table online-table w-full text-center font-bold" data-testid="league-standings">
                 <thead>
                   <tr className="text-xs text-[#d9c7a4]">
                     <th className="w-9">
@@ -219,8 +245,8 @@ const LeaguePage: React.FC<LeaguesScreenProps & { id: string }> = ({ id, connect
                 </thead>
                 <tbody>
                   {data.rows.map((r) => (
-                    <tr key={r.memberId} data-me={r.me} className="online-row">
-                      <td className={r.place <= 3 && r.played > 0 ? 'text-[#f0c662] text-lg' : 'text-[#d9c7a4]'}>{r.place}</td>
+                    <tr key={r.memberId} data-me={r.me} data-place={r.played > 0 ? r.place : undefined} className="online-row">
+                      <td className={r.place <= 3 && r.played > 0 ? 'league-place text-lg' : 'text-[#d9c7a4]'}>{r.place}</td>
                       <td className="text-start">
                         <span className="flex items-center gap-2 min-w-0">
                           <Avatar name={playerName(r.name)} url={r.avatarUrl} className="w-8 h-8 text-sm" />
@@ -255,7 +281,7 @@ const LeaguePage: React.FC<LeaguesScreenProps & { id: string }> = ({ id, connect
                           </span>
                           <span className="text-xs font-semibold text-[#bba988]">{dayAndTime(m.endedAt)}</span>
                         </div>
-                        <div className="text-center font-bold leading-relaxed self-start">
+                        <div className="league-score text-center font-bold leading-relaxed self-start">
                           <div className="text-lg text-[#f0c662] leading-normal">{m.score[0]}</div>
                           <div className="text-[#d9c7a4]">{m.score[1]}</div>
                         </div>
@@ -333,14 +359,7 @@ const LeaguesScreen: React.FC<LeaguesScreenProps> = (props) => {
           <p className="text-base font-semibold leading-relaxed">
             {t('سوّ دوري خاص لك ولأصحابك: موسم بمدته ونقاطه وترتيبه، وما يأثر على رتبتك.')}
           </p>
-          <svg viewBox="0 0 168 84" className="hidden lg:block w-full max-w-56 my-auto self-center" aria-hidden="true" stroke="#17110d" strokeWidth="2">
-            <path d="M4 82V54h52v28zM112 82V62h52v20z" fill="#5a4b3c" />
-            <path d="M56 82V36h56v46z" fill="#e3ac36" />
-            <path d="M84 4 98 18 84 32 70 18z" fill="#f8ebcf" />
-            <path d="M84 12 90 18 84 24 78 18z" fill="#17110d" stroke="none" />
-            <path d="M30 32 39 41 30 50 21 41zM138 40l9 9-9 9-9-9z" fill="#d9a566" />
-            <path d="M58 81l8.7-10 8.7 10zM75.3 81l8.7-10 8.7 10zM92.7 81l8.7-10 8.7 10z" fill="#17110d" stroke="none" />
-          </svg>
+          <div className="league-podium hidden lg:block w-full my-auto" aria-hidden="true" />
           {!signedOut && (
             <>
               <button
@@ -398,20 +417,20 @@ const LeaguesScreen: React.FC<LeaguesScreenProps> = (props) => {
         </h3>
         <div className="flex-1 min-h-0 lobby-scroll bg-black/20 p-2.5 lg:p-4 flex flex-col gap-2">
           {signedOut ? (
-            <Empty>
+            <NoLeague>
               {t('سجّل دخولك عشان تسوي دوري أو تنضم لواحد')}
               {onSignIn && (
                 <button type="button" onClick={onSignIn} className="btn-go h-12 px-6 rounded-xl text-base font-bold cursor-pointer">
                   {t('تسجيل الدخول')}
                 </button>
               )}
-            </Empty>
+            </NoLeague>
           ) : !data ? (
             error ? <Failed error={error} onRetry={() => void reload()} /> : <Loading />
           ) : data.leagues.length === 0 ? (
-            <Empty>{t('ما أنت في أي دوري للحين')}</Empty>
+            <NoLeague>{t('ما أنت في أي دوري للحين')}</NoLeague>
           ) : (
-            data.leagues.map((l) => (
+            data.leagues.map((l, i) => (
               <button
                 key={l.id}
                 type="button"
@@ -419,10 +438,7 @@ const LeaguesScreen: React.FC<LeaguesScreenProps> = (props) => {
                 onClick={() => setOpen(l.id)}
                 className="online-row lobby-switch rounded-xl px-4 py-3 text-start flex items-center gap-3 cursor-pointer"
               >
-                <span
-                  aria-hidden="true"
-                  className={`w-3.5 h-3.5 rotate-45 rounded-[3px] shrink-0 ${l.status === 'active' ? 'bg-[#e3ac36]' : 'bg-[var(--night-900)]'}`}
-                />
+                <i className="league-flag" data-status={l.status} style={flagStyle(l.id, i)} aria-hidden="true" />
                 <span className="flex-1 min-w-0 leading-snug">
                   <bdi className="block text-base font-bold truncate">{l.name}</bdi>
                   <span className="block text-sm font-semibold text-[#d9c7a4] truncate">

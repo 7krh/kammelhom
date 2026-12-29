@@ -50,7 +50,10 @@ export const LobbyHeader: React.FC<LobbyHeaderProps> = ({
           className="lobby-quiet -ms-1 ps-1 pe-2 min-h-12 rounded-xl flex items-center gap-2.5 max-[375px]:gap-1.5 max-[375px]:pe-0 min-w-0 text-start cursor-pointer"
         >
           <span className="sr-only">{t('حسابك')}</span>
-          <Avatar name={name} url={avatarUrl} />
+          <span className="me-face relative shrink-0">
+            <Avatar name={name} url={avatarUrl} />
+            <span className="face-ring" aria-hidden="true" />
+          </span>
           <span className="min-w-0 leading-tight text-[#f8ebcf]">
             <bdi className="block text-sm sm:text-base font-bold truncate">{name}</bdi>
             <span role="status" className="mt-0.5 flex items-center gap-1.5 text-xs font-semibold text-[#d9c7a4] whitespace-nowrap">

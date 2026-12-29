@@ -4,6 +4,7 @@ import { DEFAULT_TABLE_PREFERENCES, type Me } from '@kammelhom/engine';
 import { CircleUserRound, LifeBuoy, Palette, RotateCcw, Spade, Volume2 } from '../Icons';
 import { useCalm } from '../../animations/useMotion';
 import { soundEngine } from '../../audio/sounds';
+import { useSettings } from '../../settings';
 import { UserAccount, UserPreferences } from '../../net/useGameSocket';
 import { t } from '../../i18n';
 import { LookSettings } from '../settings/LookSettings';
@@ -68,6 +69,7 @@ const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
   onClose,
 }) => {
   const calm = useCalm();
+  const { rug } = useSettings();
   const [resetting, setResetting] = useState(false);
   /** Changed here, before the server has answered. */
   const [changed, setChanged] = useState<Partial<UserPreferences>>({});
@@ -142,13 +144,16 @@ const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
 
         {section === 'account' ? (
           <>
-            <div className="flex items-center gap-3">
-              <Avatar name={displayName} url={avatarUrl} className="w-14 h-14 text-xl" />
-              <div className="flex-1 min-w-0 text-base font-bold truncate">{displayName}</div>
+            <div className="me-rug flex items-center gap-3" data-rug={rug}>
+              <span className="relative shrink-0">
+                <Avatar name={displayName} url={avatarUrl} className="w-14 h-14 text-xl" />
+                <span className="face-ring" aria-hidden="true" />
+              </span>
+              <div className={`me-name flex-1 min-w-0 font-bold ${displayName.length > 9 ? 'max-sm:text-[13px]' : ''}`}><bdi>{displayName}</bdi></div>
               <dl className="flex gap-4 text-center shrink-0">
                 {statCells.map(([label, value]) => (
                   <div key={label} className="flex flex-col-reverse">
-                    <dt className="text-xs font-semibold text-[#d9c7a4]">{label}</dt>
+                    <dt className="text-xs font-semibold">{label}</dt>
                     <dd className="text-lg font-bold leading-tight">{value}</dd>
                   </div>
                 ))}

@@ -283,6 +283,9 @@
 /* Faces sit in a turned ring */
 #root .face-ring { position: absolute; left: 50%; top: 50%; width: var(--ring, 156px); height: var(--ring, 156px); translate: -50% -50%; border-radius: 50%; pointer-events: none; box-shadow: 0 0 0 4px var(--line), 13px 10px 14px rgba(20, 10, 2, 0.42); }
 #root .face-ring::after { content: ''; position: absolute; inset: -2.4%; background: url('/assets/look/ring.webp') center / contain no-repeat; }
+/* My picture at the top of the menu, in the same turned ring as at the table */
+#root .me-face .face-ring { --ring: 48px; box-shadow: 0 0 0 1px var(--line), 3px 3px 5px rgba(10, 5, 0, 0.55); }
+#root .me-face .face-ring::after { inset: 0; background-image: url('/assets/look/seat-ring.webp'); }
 /* At the table it lies inside the picture's black line, so a face takes no more room */
 #root :is(.team-us, .team-them) > .face-ring { --ring: 100%; overflow: hidden; box-shadow: none; }
 #root :is(.team-us, .team-them) > .face-ring::after { inset: 0; background-image: url('/assets/look/seat-ring.webp'); }
@@ -898,3 +901,27 @@ button.room-seat:is(:active, [data-press]) > .seat-cushion > .seat-piece { scale
 
 /* Small icons (components/Icons.tsx): a thin edge below, light under dark ink and dark under light ink */
 .icon:not(.animate-spin) { filter: drop-shadow(0 0.06em 0 oklch(from currentColor clamp(0, (0.6 - l) * 99, 1) 0 0 / 0.5)); }
+
+/* The cup of an ended league (LeagueCup.tsx): four pictures of one size, laid on each other. It stands in the empty place of the first
+   column with its winner under it. On phones it stands on the line of the standings' head, and takes no height there */
+.league-cup { position: relative; flex: 1 1 0; min-height: 168px; container-type: size; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+.cup-scene { position: relative; flex: none; height: min(340px, 100cqh - 60px, 100cqw); aspect-ratio: 620 / 678; }
+.cup-scene::before { content: ''; position: absolute; inset: -22% -34%; background: radial-gradient(closest-side, rgba(255, 196, 104, 0.3), rgba(255, 176, 76, 0.1) 55%, transparent); }
+.cup-scene img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cup-winner { position: relative; min-width: 0; max-width: 100%; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.cup-title { font-size: 14px; font-weight: 700; color: #f0c662; }
+.cup-names { display: flex; align-items: center; gap: 10px; min-width: 0; max-width: 100%; font-size: 20px; line-height: 1.3; font-weight: 700; }
+.cup-names > .rounded-full + .rounded-full { margin-inline-start: -20px; }
+.cup-names[data-many] { font-size: 15px; }
+.cup-names[data-many] bdi { display: inline-block; }
+.cup-ring { position: absolute; left: 2%; top: 58%; width: 96%; aspect-ratio: 96 / 40; border-radius: 50%; background: radial-gradient(closest-side, transparent 52%, rgba(255, 226, 160, 0.8) 74%, transparent); opacity: 0; }
+.cup-scene .win-bits { scale: 0.42; }
+.league-cup[data-head] { flex: none; height: 0; min-height: 0; container-type: normal; flex-direction: row-reverse; align-items: flex-end; justify-content: flex-start; gap: 8px; padding-inline: 104px 8px; }
+[data-head] .cup-scene { height: 62px; margin-bottom: -3px; }
+[data-head] .cup-winner { height: 56px; justify-content: center; align-items: flex-end; gap: 1px; }
+[data-head] .cup-title { font-size: 12px; line-height: 16px; white-space: nowrap; }
+[data-head] .cup-names { font-size: 15px; line-height: 1.15; gap: 6px; }
+[data-head] .cup-names[data-many] { font-size: 12px; }
+[data-head] .cup-names > .rounded-full { width: 28px; height: 28px; font-size: 13px; }
+/* Three champions: their names need the room, their faces are in the rows below */
+[data-head] .cup-names:has(> .rounded-full:nth-child(3)) > .rounded-full { display: none; }

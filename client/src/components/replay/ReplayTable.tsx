@@ -4,11 +4,14 @@ import { SUIT_SYMBOLS, createClientView, type MatchState, type RoundSummary, typ
 import { createGameAudio } from '../../audio/gameAudio';
 import { soundEngine } from '../../audio/sounds';
 import { holdStill } from '../../animations/cardMotion';
+import { useCalm } from '../../animations/useMotion';
 import { dir, nameOf, t } from '../../i18n';
 import { EMPTY_META, type RoomMeta } from '../../net/useGameSocket';
+import { Leaving } from '../modals/Leaving';
 import { GameTable } from '../table/GameTable';
 import { hintsFor, lastCard } from './hints';
 import { THOUGHT_MS, reelOf, stepAfter, stepBefore, waitAfter } from './reel';
+import { TimeLine } from './TimeLine';
 import '../../online/english';
 import './replay.css';
 
@@ -20,7 +23,12 @@ const OPEN_KEY = 'kammelhom_replay_open';
 const nothing = () => {};
 let shown = 0;
 
-const contractOf = (s: RoundSummary) => (s.mode === 'sun' ? t('صن') : `${t('حكم')}${s.trumpSuit ? ` ${SUIT_SYMBOLS[s.trumpSuit]}` : ''}`);
+const Contract: React.FC<{ of: RoundSummary }> = ({ of: { mode, trumpSuit } }) => (
+  <>
+    {mode === 'sun' ? t('صن') : t('حكم')}
+    {mode !== 'sun' && trumpSuit && <> <span className="rp-suit" data-red={trumpSuit === 'hearts' || trumpSuit === 'diamonds' || undefined}>{SUIT_SYMBOLS[trumpSuit]}</span></>}
+  </>
+);
 
 interface ReplayTableProps {
   saved: SavedReplay & { film: NonNullable<SavedReplay['film']> };
@@ -40,6 +48,7 @@ export const ReplayTable: React.FC<ReplayTableProps> = ({ saved, seat: first = 0
   const [playing, setPlaying] = useState(true);
   const [speed, setSpeed] = useState(1);
   const [listOpen, setListOpen] = useState(false);
+  const calm = useCalm();
   const box = useRef<HTMLDialogElement>(null);
   const audio = useRef(createGameAudio());
 
@@ -181,6 +190,7 @@ export const ReplayTable: React.FC<ReplayTableProps> = ({ saved, seat: first = 0
       className="rp-full"
       tabIndex={-1}
       dir={dir()}
+      data-calm={calm || undefined}
       data-testid="replay-table"
       aria-label={t('إعادة الصكة')}
       onKeyDown={onKey}
@@ -224,22 +234,22 @@ export const ReplayTable: React.FC<ReplayTableProps> = ({ saved, seat: first = 0
         />
       </div>
 
-      {listOpen && (
+      <Leaving>{listOpen && (
         <div className="rp-rounds" data-testid="replay-rounds">
-          <div className="flex items-center justify-between gap-2">
+          <div className="rp-rounds-head">
             <h2 className="text-lg font-bold">{t('الجولات')}</h2>
             <button type="button" aria-label={t('إغلاق')} onClick={() => setListOpen(false)} className="lobby-quiet w-11 h-11 rounded-xl flex items-center justify-center cursor-pointer"><X className="w-5 h-5" /></button>
           </div>
-          <ol className="flex flex-col gap-1.5">
+          <ol>
             {reel.deals.map((_, d) => {
               const s = summaryOf(d);
               const both: [number, number] = s ? [s.pointsUs, s.pointsThem] : [0, 0];
               return (
                 <li key={d}>
-                  <button type="button" aria-current={d === deal} onClick={() => goDeal(d)} className="rp-round">
+                  <button type="button" aria-current={d === deal} onClick={() => goDeal(d)} className="rp-round" data-empty={!s || undefined}>
                     <span className="w-6 tabular-nums">{d + 1}</span>
                     <span className="flex-1 min-w-0 truncate text-start">
-                      {s ? `${contractOf(s)} · \u2068${nameOf(state.players[s.buyerSeat] as never)}\u2069` : d === reel.deals.length - 1 ? t('وقفت الصكة هنا') : t('ما اشترى أحد')}
+                      {s ? <><Contract of={s} /> · <bdi>{nameOf(state.players[s.buyerSeat] as never)}</bdi></> : d === reel.deals.length - 1 ? t('وقفت الصكة هنا') : t('ما اشترى أحد')}
                     </span>
                     {s && <span className="tabular-nums whitespace-nowrap">{t('لنا')} {both[mine]} · {t('لهم')} {both[1 - mine]}</span>}
                   </button>
@@ -248,7 +258,7 @@ export const ReplayTable: React.FC<ReplayTableProps> = ({ saved, seat: first = 0
             })}
           </ol>
         </div>
-      )}
+      )}</Leaving>
 
       <div className="rp-panel">
         <div className="rp-seats" role="group" aria-label={t('شف من مكان مين؟')}>
@@ -258,31 +268,29 @@ export const ReplayTable: React.FC<ReplayTableProps> = ({ saved, seat: first = 0
             </button>
           ))}
         </div>
-        <div className="rp-line" dir="ltr">
-          <input
-            type="range"
-            className="rp-bar"
-            aria-label={t('وين وصلت في الجولة')}
+        <div dir="ltr" className="rp-time">
+          <TimeLine
             min={from}
             max={last}
             value={frame}
-            onChange={(e) => {
+            onMove={(to) => {
               setPlaying(false);
-              jump(Number(e.target.value));
+              jump(to);
             }}
-          />
-          {last > from && marks.map((m) => (
-            <button
-              key={`${m.frame}${m.kind}`}
-              type="button"
-              title={t(m.text)}
-              aria-label={t(m.text)}
-              className="rp-mark"
-              data-hint={m.kind === 'hint' || undefined}
-              style={{ left: `calc(8px + (100% - 16px) * ${(m.frame - from) / (last - from)})` }}
-              onClick={() => jump(stepBefore(reel, m.frame))}
-            />
-          ))}
+          >
+            {last > from && marks.map((m) => (
+              <button
+                key={`${m.frame}${m.kind}`}
+                type="button"
+                title={t(m.text)}
+                aria-label={t(m.text)}
+                className="rp-mark"
+                data-hint={m.kind === 'hint' || undefined}
+                style={{ left: `calc(8px + (100% - 16px) * ${(m.frame - from) / (last - from)})` }}
+                onClick={() => jump(stepBefore(reel, m.frame))}
+              />
+            ))}
+          </TimeLine>
         </div>
         <div className="rp-buttons" dir="ltr">
           <button type="button" data-testid="replay-list" aria-expanded={listOpen} onClick={() => setListOpen(!listOpen)} className="rp-chip rp-list" dir={dir()}>

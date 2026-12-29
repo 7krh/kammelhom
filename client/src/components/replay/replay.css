@@ -5,7 +5,8 @@
   padding: 10px 8px;
   border: 2px solid var(--line);
   border-radius: 16px;
-  background: var(--night-600);
+  background: #cbab86 url('/assets/look/jalsa-sand.webp') 50% 0 / 560px;
+  box-shadow: inset 0 9px 9px -5px rgba(40, 18, 4, 0.5), inset 7px 0 8px -5px rgba(40, 18, 4, 0.35), 0 1px 0 rgba(255, 214, 160, 0.2);
 }
 .rp-seat { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
 .rp-seat[data-place='0'] { grid-area: bottom; flex-direction: column-reverse; }
@@ -18,18 +19,20 @@
   gap: 4px;
   max-width: 100%;
   padding: 1px 8px;
-  border-radius: 999px;
+  border-radius: 7px;
+  background: var(--sun, none), var(--leather, var(--night-600));
+  box-shadow: inset 0 1px 0 rgba(255, 214, 160, 0.25), 0 0 0 1.5px var(--line), 3px 4px 5px rgba(40, 18, 4, 0.45);
   font-size: 13px;
   font-weight: 700;
 }
 .rp-seat:is([data-place='1'], [data-place='3']) .rp-name { max-width: 84px; }
-.rp-name[data-turn] { background: #f8ebcf; color: var(--night-700); }
+.rp-name[data-turn] { background: var(--sun, none), var(--gold, #eab43c); color: #2c1e04; }
 .rp-hand { display: flex; }
 .rp-hand > * + * { margin-inline-start: -4px; }
 .rp-seat:is([data-place='1'], [data-place='3']) .rp-hand { flex-direction: column; }
 .rp-seat:is([data-place='1'], [data-place='3']) .rp-hand > * + * { margin: -30px 0 0; }
 .rp-card { position: relative; line-height: 0; border-radius: 4px; transition: opacity 0.15s; }
-.rp-card[data-played] { opacity: 0.28; }
+.rp-card[data-played] { opacity: 0.34; }
 /* A card that broke a rule */
 .rp-card[data-wrong]::after {
   content: '';
@@ -42,6 +45,7 @@
 }
 .rp-mid { grid-area: mid; position: relative; min-height: 210px; }
 .rp-mid > .rp-card { position: absolute; left: 50%; top: 50%; }
+.rp-rug { position: absolute; inset: 12% 10%; }
 .rp-mid > .rp-card[data-place='0'] { transform: translate(-50%, 4px); }
 .rp-mid > .rp-card[data-place='1'] { transform: translate(18px, -50%); }
 .rp-mid > .rp-card[data-place='2'] { transform: translate(-50%, calc(-100% - 4px)); }
@@ -51,7 +55,8 @@
   padding: 3px 12px;
   border: 2px solid var(--line);
   border-radius: 12px;
-  background: #f8ebcf;
+  background: var(--sun, none), var(--linen, #f8ebcf);
+  box-shadow: 3px 5px 6px rgba(30, 12, 2, 0.45);
   color: var(--night-700);
   font-size: 14px;
   font-weight: 700;
@@ -61,7 +66,33 @@
 .rp-said[data-place='1'] { right: 0; top: 50%; transform: translateY(-50%); }
 .rp-said[data-place='2'] { top: 6px; left: 50%; transform: translateX(-50%); }
 .rp-said[data-place='3'] { left: 0; top: 50%; transform: translateY(-50%); }
-.rp-bar { width: 100%; height: 32px; accent-color: #e3ac36; cursor: pointer; }
+
+/* The match on a loom. The input lies over it unseen; its thumb is 16px, so the shuttle runs from 8px to 8px before the end */
+.rp-line { --way: 1; --run: calc(8px + (100cqw - 16px) * var(--at)); position: relative; height: 32px; container-type: inline-size; }
+.rp-line:dir(rtl) { --way: -1; }
+.rp-bar { position: absolute; inset: -6px 0; width: 100%; height: calc(100% + 12px); margin: 0; opacity: 0; cursor: pointer; }
+.rp-loom {
+  position: absolute;
+  inset: calc(50% - 10px) 0 auto;
+  height: 20px;
+  border: 2px solid var(--line);
+  border-radius: 6px;
+  background: #1a0f08 url('/assets/look/rp-warp.webp') 0 50% / auto 16px;
+  box-shadow: 0 1px 0 rgba(255, 214, 160, 0.22);
+  overflow: hidden;
+  pointer-events: none;
+}
+/* The band is pulled aside and its pattern back by as much, so it stays where it was woven */
+.rp-loom > div, .rp-loom > div > div { position: absolute; inset: 0; transition: transform var(--t-release, 120ms) var(--ease-out, ease-out); }
+.rp-loom > div { overflow: hidden; transform: translateX(calc((var(--run) - 100cqw) * var(--way))); }
+.rp-loom > div > div { background: #a02a1c url('/assets/look/rp-band.webp') 0 50% / auto 16px; transform: translateX(calc((100cqw - var(--run)) * var(--way))); }
+/* The shadow of the edge falls into the groove */
+.rp-loom::after { content: ''; position: absolute; inset: 0; border-radius: 4px; box-shadow: inset 2px 3px 4px rgba(10, 4, 0, 0.6); }
+.rp-shuttle { position: absolute; top: 50%; inset-inline-start: 0; transform: translateX(calc(var(--run) * var(--way))); transition: transform var(--t-release, 120ms) var(--ease-out, ease-out); pointer-events: none; }
+.rp-shuttle::before { content: ''; position: absolute; inset: -24.5px -18px; background: url('/assets/look/rp-shuttle.webp') center / 36px no-repeat; transition: transform var(--t-release, 120ms) var(--ease-settle, ease-out); }
+.rp-bar:active ~ .rp-shuttle::before { transform: scale(1.1); }
+.rp-bar:focus-visible ~ .rp-shuttle::after { content: ''; position: absolute; inset: -19px -13px; outline: 3px solid #fbbf24; border-radius: 12px; }
+[data-calm] :is(.rp-loom div, .rp-shuttle, .rp-shuttle::before) { transition: none; }
 @media (max-width: 420px) { .rp-hand > * + * { margin-inline-start: -6px; } }
 
 /* --- The real table, over the whole window --- */
@@ -87,6 +118,7 @@
 /* Nothing here can be pressed in a match that is over */
 .rp-stage :is([data-testid='tap-to-take-area'], [data-testid='match-over-rematch'], [data-testid='spectator-note'], [data-testid='spectator-tag']) { display: none; }
 .rp-stage :is([data-testid='topbar-settings'], [data-testid='phone-chat-btn']) { visibility: hidden; }
+/* Tent cloth like the bar above, hemmed with a rope */
 .rp-panel {
   position: relative;
   z-index: 5;
@@ -94,10 +126,15 @@
   gap: 6px;
   padding: 8px max(10px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
   border-top: 3px solid var(--line);
-  background: var(--night-700);
+  background: linear-gradient(rgba(10, 5, 2, 0.5), rgba(10, 5, 2, 0) 26px), var(--goat, var(--night-700));
 }
+.rp-panel::before { content: ''; position: absolute; inset: -11px 0 auto; height: 13px; background: url('/assets/look/rp-rope.webp') 0 0 / auto 13px repeat-x; pointer-events: none; }
 .rp-seats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+/* Leather straps, the chosen ones felt, and the one that plays is the padded yellow */
 .rp-chip {
+  --stuff: var(--leather, var(--night-500));
+  --frame: url('/assets/look/f-night.webp');
+  --side: #2a170d;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -105,67 +142,77 @@
   min-width: 0;
   min-height: 44px;
   padding-inline: 8px;
-  border: 2px solid var(--line);
-  border-radius: 12px;
-  background: var(--night-500);
+  border: 2px solid transparent;
+  border-image: var(--frame) 45 / 12px / 0 repeat;
+  border-radius: 11px;
+  background: var(--sun, none) border-box, var(--stuff) border-box;
+  box-shadow: 0 0 0 1.5px var(--line), 0 3px 0 var(--side), 0 3px 0 1.5px var(--line), 5px 7px 8px rgba(8, 4, 0, 0.5);
   color: #f8ebcf;
   font-size: 14px;
   font-weight: 700;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.7);
   cursor: pointer;
 }
 .rp-seats .rp-chip { min-height: 40px; }
-.rp-chip:is([aria-pressed='true'], .rp-play) { background: #f8ebcf; color: var(--night-700); }
-.rp-chip:disabled { opacity: 0.45; cursor: default; }
+/* The finger gets its 44px */
+.rp-seats .rp-chip::after { content: ''; position: absolute; inset: -4px -3px; }
+.rp-chip[aria-pressed='true'] { --stuff: var(--linen, #f8ebcf); --frame: url('/assets/look/f-sand.webp'); --side: #a78c60; color: var(--night-700); text-shadow: 0 1px 0 rgba(255, 252, 240, 0.7); }
+.rp-play { --stuff: var(--gold, #e3ac36); --frame: url('/assets/look/f-gold-edge.webp'); --side: #96590f; color: #2c1e04; text-shadow: none; }
+.rp-chip:disabled { --stuff: linear-gradient(rgba(20, 11, 6, 0.62), rgba(20, 11, 6, 0.5)), var(--leather, var(--night-600)); --frame: url('/assets/look/f-off.webp'); box-shadow: 0 0 0 1.5px var(--line), 0 2px 0 1px rgba(255, 214, 160, 0.16); color: #bfad8c; cursor: default; }
 .rp-buttons { display: grid; grid-template-columns: 2.1fr 1fr 1.5fr 1fr 1fr 1fr; gap: 6px; }
-.rp-list { white-space: nowrap; font-size: 13px; }
-.rp-line { position: relative; display: flex; }
-.rp-line .rp-bar { height: 26px; margin: 0; }
-.rp-mark {
-  position: absolute;
-  top: 0;
-  width: 12px;
-  height: 12px;
-  padding: 0;
-  border: 2px solid var(--line);
-  background: #eab43c;
-  cursor: pointer;
-  transform: translate(-50%, -4px) rotate(45deg);
-}
+.rp-list { gap: 5px; padding-inline: 3px; white-space: nowrap; font-size: 13px; }
+@media (max-width: 360px) { .rp-list { font-size: 11.5px; } }
+.rp-time .rp-line { height: 26px; }
+/* Studs on the upper edge of the loom: brass where something happened, bone where another card was better */
+.rp-mark { position: absolute; top: -13px; width: 28px; height: 28px; padding: 0; background: url('/assets/look/rp-stud.webp') center / 28px no-repeat; cursor: pointer; transform: translateX(-50%); }
+.rp-mark[data-hint] { background-image: url('/assets/look/rp-hint.webp'); }
 .rp-notes {
   position: absolute;
-  bottom: calc(100% + 10px);
+  bottom: calc(100% + 14px);
   inset-inline: 10px;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 6px;
+  gap: 8px;
   pointer-events: none;
 }
 .rp-note {
   padding: 4px 14px;
-  border: 2px solid var(--line);
-  border-radius: 999px;
-  background: var(--night-700);
+  border: 2px solid transparent;
+  border-image: url('/assets/look/f-night.webp') 45 / 12px / 0 repeat;
+  border-radius: 11px;
+  background: var(--sun, none) border-box, var(--leather, var(--night-700)) border-box;
+  box-shadow: 0 0 0 2px var(--line), 5px 7px 9px rgba(20, 10, 2, 0.45);
   font-size: 14px;
   font-weight: 700;
   white-space: nowrap;
+  animation: rpIn var(--t-move, 240ms) var(--ease-out, ease-out) backwards;
 }
-.rp-note[data-hint] { background: #f8ebcf; color: var(--night-700); }
-.rp-mark[data-hint] { background: #f8ebcf; }
+.rp-note[data-hint] { border-image-source: url('/assets/look/f-sand.webp'); background: var(--sun, none) border-box, var(--linen, #f8ebcf) border-box; color: var(--night-700); }
+@keyframes rpIn { from { opacity: 0; transform: translateY(var(--from, 10px)) scale(0.98); } }
+@keyframes rpOut { to { opacity: 0; transform: translateY(var(--from, 10px)) scale(0.98); } }
+/* The rounds: a leather board that comes up from its button */
 .rp-rounds {
+  --from: 24px;
   position: absolute;
   z-index: 6;
   inset-inline: 10px;
   bottom: 160px;
+  display: flex;
+  flex-direction: column;
   max-width: 480px;
   max-height: 60%;
   margin-inline: auto;
-  padding: 10px 12px 12px;
-  overflow-y: auto;
-  border: 2px solid var(--line);
-  border-radius: 18px;
-  background: var(--night-700);
+  border: 11px solid transparent;
+  border-image: url('/assets/look/f-panel.webp') 123 / 36px / 0 round;
+  border-radius: 22px;
+  background: var(--hide, linear-gradient(var(--night-700) 0 0)) border-box;
+  box-shadow: 0 5px 0 #1f110a, 0 0 0 2px var(--line), 0 5px 0 2px var(--line), 18px 19px 26px rgba(14, 7, 0, 0.5);
+  animation: rpIn var(--t-move, 240ms) var(--ease-out, ease-out);
 }
+[data-leaving] > .rp-rounds { animation: rpOut var(--t-out, 150ms) var(--ease-in, ease-in) forwards; }
+.rp-rounds-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px; border-bottom: 2px solid rgba(15, 8, 4, 0.75); background: linear-gradient(rgba(255, 220, 170, 0.07), rgba(0, 0, 0, 0.16)); box-shadow: 0 1px 0 rgba(255, 214, 160, 0.13); }
+.rp-rounds ol { display: flex; flex-direction: column; gap: 6px; min-height: 0; padding: 8px 8px 10px; overflow-y: auto; }
 .rp-round {
   display: flex;
   align-items: center;
@@ -173,17 +220,28 @@
   width: 100%;
   min-height: 44px;
   padding-inline: 12px;
-  border-radius: 12px;
-  background: var(--night-500);
+  border-radius: 11px;
+  background: var(--leather, var(--night-500));
+  box-shadow: inset 1px 1px 0 rgba(255, 214, 160, 0.2), inset -1px -2px 2px rgba(0, 0, 0, 0.35), 1px 3px 4px rgba(10, 5, 0, 0.35);
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
 }
-.rp-round[aria-current='true'] { background: #f8ebcf; color: var(--night-700); }
+/* Nobody bought: it lies pressed in, quieter */
+.rp-round[data-empty] { background: rgba(15, 8, 4, 0.5); box-shadow: inset 1px 2px 4px rgba(0, 0, 0, 0.55), 0 1px 0 rgba(255, 214, 160, 0.14); color: #cdb88f; }
+.rp-round[aria-current='true'] { background: var(--sun, none), var(--linen, #f8ebcf); box-shadow: inset 1px 1px 0 rgba(255, 253, 244, 0.8), inset -1px -2px 2px rgba(94, 62, 24, 0.35), 1px 3px 5px rgba(10, 5, 0, 0.45); color: var(--night-700); }
+.rp-suit { margin-inline: 1px; display: inline-grid; place-items: center; width: 18px; height: 18px; margin-block: 2px; vertical-align: middle; border-radius: 50%; background: radial-gradient(circle at 36% 28%, #fff6e2, #e6d2ab 80%); box-shadow: 0 0 0 1px var(--line), 1px 2px 2px rgba(10, 5, 0, 0.5); color: #14100c; font-size: 13px; line-height: 1; }
+.rp-suit[data-red] { color: #c3272b; }
+/* How a game ended, on a tag of the winner's leather */
+.rp-score { min-width: 98px; padding: 5px 8px; border-radius: 9px; background: rgba(15, 8, 4, 0.55); box-shadow: inset 1px 2px 4px rgba(0, 0, 0, 0.55), 0 1px 0 rgba(255, 214, 160, 0.16); font-size: 18px; font-weight: 700; line-height: 1.4; text-align: center; font-variant-numeric: tabular-nums; }
+.rp-score[data-end] { border: 2px solid transparent; border-image: url('/assets/look/f-gold-edge.webp') 45 / 12px / 0 repeat; background: var(--sun, none) border-box, var(--gold, #e3ac36) border-box; box-shadow: 0 0 0 1.5px var(--line), 3px 4px 6px rgba(10, 5, 0, 0.45); color: #2c1e04; text-shadow: 0 1px 0 rgba(255, 236, 170, 0.6); }
+.rp-score[data-end='lost'] { border-image-source: url('/assets/look/f-red.webp'); background: url('/assets/look/t-red.webp') 0 0 / 190px border-box; color: #fdeccb; text-shadow: 0 1px 1px rgba(40, 0, 0, 0.75); }
 .rp-full :is(.rp-chip, .rp-round, .rp-mark):focus-visible { outline: 3px solid #fbbf24; outline-offset: 1px; }
+[data-calm] :is(.rp-note, .rp-rounds) { animation: fadeIn 120ms linear; }
+[data-calm] [data-leaving] > .rp-rounds { animation: fadeOut 120ms linear forwards; }
 @media (min-width: 900px), (max-height: 500px) {
   .rp-panel { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: center; column-gap: 16px; }
-  .rp-line { grid-column: 1 / -1; grid-row: 1; }
+  .rp-time { grid-column: 1 / -1; grid-row: 1; }
   .rp-rounds { bottom: 104px; }
 }
 @media (max-height: 500px) { .rp-notes { justify-content: flex-end; } .rp-chip, .rp-seats .rp-chip { min-height: 36px; } }

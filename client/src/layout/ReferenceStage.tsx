@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { CampLife } from './RoomLife';
 import { StageDimensions, computeStageMetrics, getStageRegion } from './stageAdapter';
 
@@ -37,7 +37,8 @@ export const ReferenceStage: React.FC<ReferenceStageProps> = ({
     )
   );
 
-  useEffect(() => {
+  // Before it is painted: a replay puts up a new table with every jump, and its panel leaves less room than the window
+  useLayoutEffect(() => {
     const el = containerRef.current;
     if (!el) return;
 

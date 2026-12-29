@@ -432,24 +432,83 @@
 [data-calm] .qayd-pocket-card { animation: qaydSay 120ms; }
 [data-calm] .qayd-ready { animation: none; }
 
-/* A new rank: up it lands from above, down it settles quietly */
-.rank-drop { animation: rankDrop 480ms cubic-bezier(0.5, 0, 0.7, 1); }
-@keyframes rankDrop {
-  0% { opacity: 0; transform: translateY(-160px) scale(2.2) rotate(-14deg); }
-  50% { opacity: 1; transform: scale(0.88); }
-  72% { transform: scale(1.08); }
+/* A new rank. The badge is a heavy piece of metal with two sides: the old rank and the new one. --flight is its whole way through the air,
+   --hit the moment it is down, and --late (below zero) what a tap left out */
+.rank-turn { --rise: -19%; --high: 1.42; --edge: 1.5px; --deep: 420px; position: relative; }
+.rank-turn[data-large] { --rise: -112%; --high: 2; --edge: 2.5px; --deep: 700px; }
+.rank-turn[data-way='down'] { --rise: -14%; --high: 1.14; }
+.rank-turn[data-way='first'] { --rise: -34%; --high: 1.9; }
+.rank-turn[data-way='first']:not([data-large]) { --rise: -19%; --high: 1.42; }
+.rank-turn > :is(i, span), .rank-fly > span { position: absolute; inset: 0; pointer-events: none; }
+/* Behind the words and numbers beside it */
+.rank-turn > :is(.burst, i) { z-index: -1; }
+.rank-fly { position: absolute; inset: 0; animation: rankToss var(--flight) var(--late) backwards, rankLand 240ms var(--hit); }
+@keyframes rankToss {
+  0% { transform: none; animation-timing-function: var(--ease-settle); }
+  9% { transform: translateY(2%) scale(0.93); animation-timing-function: cubic-bezier(0.15, 0.6, 0.45, 1); }
+  52% { transform: translateY(var(--rise)) scale(var(--high)) rotate(-7deg); animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.55); }
 }
-.rank-sink { animation: rankSink 420ms ease-out; }
-@keyframes rankSink { from { opacity: 0; transform: translateY(-30px); } }
-.rank-name { animation: scoreRow 300ms ease-out 380ms backwards; }
+@keyframes rankLand { 0% { transform: scale(1.03, 0.92); } 38% { transform: scale(0.99, 1.025); } 70% { transform: scale(1.005, 0.995); } }
+.rank-spin { position: absolute; inset: 0; transform-style: preserve-3d; animation: rankSpin var(--flight) var(--late) linear backwards; }
+/* One and a half turns, so the new side is up at the end */
+@keyframes rankSpin { 0%, 7% { transform: perspective(var(--deep)) rotateX(-540deg); } 100% { transform: perspective(var(--deep)) rotateX(0deg); } }
+/* Drawn at twice its size, so it stays sharp near the eye */
+.rank-spin > b { position: absolute; inset: -50%; backface-visibility: hidden; transform: translateZ(calc((3 - var(--below)) * var(--edge))) scale(0.5); }
+.rank-spin > b[data-side='old'] { transform: rotateX(180deg) translateZ(calc((3 - var(--below)) * var(--edge))) scale(0.5); }
+.rank-spin > b[data-edge] { filter: brightness(0.34); animation: rankEdgeOff 1ms var(--hit) forwards; }
+/* Lying flat its edge is not seen; the shadows painted in the pictures would lie on each other */
+@keyframes rankEdgeOff { to { opacity: 0; } }
+/* Its shadow runs away to the right and down while it is up, and closes under it */
+.rank-shade { opacity: 0; border-radius: 50%; background: radial-gradient(closest-side, rgba(24, 10, 0, 0.8) 45%, rgba(24, 10, 0, 0.45) 68%, transparent); animation: rankShade var(--flight) var(--late) backwards; }
+@keyframes rankShade {
+  0% { opacity: 0.6; transform: scale(0.9); animation-timing-function: cubic-bezier(0.15, 0.6, 0.45, 1); }
+  52% { opacity: 0.3; transform: translate(34%, 40%) scale(1.15); animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.55); }
+  100% { opacity: 0.75; transform: translate(4%, 6%) scale(0.98); }
+}
+/* The hit: dust flies up around it, and the sun catches the metal once */
+.rank-turn > .rank-puff { inset: -52% -72%; opacity: 0; background: url('/assets/look/dust.webp') center / contain no-repeat; animation: rankPuff 560ms var(--hit) cubic-bezier(0.1, 0.7, 0.3, 1); }
+@keyframes rankPuff { 0% { opacity: 0; transform: scale(0.5); } 10% { opacity: 1; } 100% { opacity: 0; transform: scale(1.25); } }
+.rank-turn > .rank-glow { inset: -70%; border-radius: 50%; opacity: 0; background: radial-gradient(closest-side, rgba(255, 232, 160, 0.95) 30%, rgba(255, 196, 90, 0.45) 60%, transparent); animation: rankGlow 760ms var(--hit) ease-out; }
+@keyframes rankGlow { 0% { opacity: 0; transform: scale(0.6); } 14% { opacity: 1; } 100% { opacity: 0; transform: scale(1.1); } }
+.rank-fly > .rank-glint { opacity: 0; overflow: hidden; mask: linear-gradient(112deg, transparent 34%, #000 46% 54%, transparent 66%); animation: rankGlint 380ms calc(var(--hit) + 110ms) cubic-bezier(0.4, 0, 0.6, 1); }
+.rank-glint > span { position: absolute; inset: 0; filter: brightness(1.6) saturate(0.6); animation: rankGlintStill 380ms calc(var(--hit) + 110ms) cubic-bezier(0.4, 0, 0.6, 1); }
+@keyframes rankGlint { from { opacity: 1; transform: translateX(-70%); } to { opacity: 1; transform: translateX(70%); } }
+@keyframes rankGlintStill { from { transform: translateX(70%); } to { transform: translateX(-70%); } }
+
+/* Down: it is hardly lifted, falls over once and lies in the shade for a moment */
+[data-way='down'] .rank-spin { animation-name: rankTip; }
+@keyframes rankTip { 0% { transform: perspective(var(--deep)) rotateX(180deg); animation-timing-function: cubic-bezier(0.6, 0, 0.75, 0.6); } 100% { transform: perspective(var(--deep)) rotateX(0deg); } }
+[data-way='down'] .rank-puff { animation-name: rankPuffLow; }
+@keyframes rankPuffLow { 0% { opacity: 0; transform: scale(0.55); } 12% { opacity: 0.6; } 100% { opacity: 0; transform: scale(0.95); } }
+.rank-fly > .rank-dark { opacity: 0; filter: brightness(0.3); animation: rankDark 700ms var(--hit) ease-in-out; }
+@keyframes rankDark { 0%, 25% { opacity: 0.6; } 100% { opacity: 0; } }
+
+/* The first of the season: light gathers on the empty place, then the badge drops into it with the big chord */
+[data-way='first'] .rank-fly { animation: rankDrop var(--flight) var(--late) backwards, rankLand 240ms var(--hit); }
+@keyframes rankDrop {
+  0%, 48% { opacity: 0; transform: translateY(var(--rise)) scale(var(--high)) rotate(-10deg); animation-timing-function: var(--ease-drop); }
+  62% { opacity: 1; }
+}
+[data-way='first'] .rank-shade { animation-name: rankShadeFirst; }
+@keyframes rankShadeFirst { 0%, 44% { opacity: 0; transform: translate(34%, 40%) scale(1.3); animation-timing-function: var(--ease-drop); } 100% { opacity: 0.75; transform: translate(4%, 6%) scale(0.98); } }
+.rank-turn > .rank-empty { opacity: 0; animation: rankEmpty var(--flight) var(--late); }
+@keyframes rankEmpty { 0%, 99% { opacity: 1; } }
+[data-way='first'] .rank-glow { animation: rankGather var(--flight) var(--late) ease-in, rankGlow 760ms var(--hit) ease-out; }
+@keyframes rankGather { 0% { opacity: 0; transform: scale(1.1); } 100% { opacity: 0.8; transform: scale(0.6); } }
+
+.rank-name { animation: scoreRow var(--t-move) var(--ease-out) 40ms backwards; }
+.rank-name .rank-arrow-up { animation: rankArrow var(--t-scene) var(--spring-wood) 120ms backwards; --by: 90%; }
+.rank-name .rank-arrow-down { animation: rankArrow var(--t-scene) var(--ease-out) 120ms backwards; --by: -60%; }
+@keyframes rankArrow { from { opacity: 0; transform: translateY(var(--by)); } }
 
 /* Calm, or skipped with a tap: the same end without the way there */
 [data-calm] :is(.burst, .double-dust, .seal-dent, .vs-dust, .points-falling, .kaboot-dust, .kaboot-glint, .kaboot-roll) { display: none; }
 [data-skip] :not([data-keep], [data-keep] *),
-[data-calm] :is(.animate-pop-in, .animate-shelf, .animate-btn-in, .animate-tab-drop, .seat-nod, .seat-new-plate, .seat-new-face, .seat-plate, .timer-beat, .vs-plate, .vs-name, .vs-badge, .vs-team, .score-row, .verdict, .match-over *, .rank-drop, .rank-sink, .rank-name, .dallah-pot, .dallah-stream, [data-live='true'] > button),
+[data-calm] :is(.animate-pop-in, .animate-shelf, .animate-btn-in, .animate-tab-drop, .seat-nod, .seat-new-plate, .seat-new-face, .seat-plate, .timer-beat, .vs-plate, .vs-name, .vs-badge, .vs-team, .score-row, .verdict, .match-over *, .rank-name, .rank-arrow-up, .rank-arrow-down, .dallah-pot, .dallah-stream, [data-live='true'] > button),
 :is([data-calm], [data-skip]) .score-total[data-adds]::before,
 :is([data-calm], [data-skip]) .match-won .grid > .team-us::after,
 [data-calm] .vs-plate::before { animation: none; }
+[data-calm] :is(.rank-calm, .rank-name) { animation: calmIn 120ms; }
 [data-calm] .kaboot :is(.kaboot-band, .kaboot-band *, .kaboot-word, .kaboot-shadow) { animation: none !important; }
 /* The scores come up while it fades, so the bright table never flashes in between */
 [data-leaving] > .kaboot { animation-duration: 150ms !important; }
@@ -464,3 +523,41 @@
 [data-calm] [data-answer='right'] .qayd-shade::after { animation: qaydLight 180ms ease-out; }
 [data-calm] [data-answer] :is(.qayd-mark, .qayd-seal) { animation: qaydLight 120ms var(--hit) backwards; }
 [data-calm] .hand-fan { transition: none; }
+
+/* The cup of a league, the first time its winner is seen. --hit is the big chord: the brass lands on its stand, then the lid */
+.league-cup[data-stage='wait'] :is(.cup-stand-on, .cup-cup, .cup-lid, .cup-winner) { opacity: 0; }
+.league-cup[data-stage='live'] { z-index: 2; }
+/* It falls from in front of the page, so the leather must not cut it */
+.lobby-scroll:has(> .league-cup) { overflow-x: hidden; }
+.lobby-panel:has([data-stage='live']) { position: relative; z-index: 2; overflow: visible; }
+.lobby-scroll:has([data-stage='live']) { overflow: visible; }
+.league-cup[data-stage='live'] { contain: none; }
+/* On a phone the pieces fly past the edge: the page must not slide sideways */
+main:has(> * > [data-head][data-stage='live']) { overflow-x: clip; }
+[data-stage='live'] .cup-scene::before { animation: cupGlow 420ms var(--ease-out) calc(var(--hit) - 20ms) backwards; }
+@keyframes cupGlow { from { opacity: 0.2; } 30% { opacity: 1; transform: scale(1.18); } }
+[data-stage='live'] .cup-cup { transform-origin: 50% 74%; animation: cupLands 480ms linear calc(var(--hit) - 240ms) backwards; }
+@keyframes cupLands {
+  0% { opacity: 0; transform: translateY(-78%) rotate(-7deg) scale(1.95); animation-timing-function: var(--ease-drop); }
+  16% { opacity: 1; }
+  50% { transform: rotate(-1deg); animation-timing-function: var(--ease-settle); }
+  62% { transform: scale(1.03, 0.95); }
+  80% { transform: scale(0.99, 1.02); }
+}
+[data-stage='live'] .cup-stand-on { animation: cupShade 160ms var(--ease-drop) calc(var(--hit) - 160ms) backwards; }
+@keyframes cupShade { from { opacity: 0; } }
+[data-stage='live'] .cup-lid { transform-origin: 50% 30%; animation: lidLands 420ms linear calc(var(--hit) - 20ms) backwards; }
+@keyframes lidLands {
+  0% { opacity: 0; transform: translateY(-34%) rotate(9deg) scale(1.3); animation-timing-function: var(--ease-drop); }
+  20% { opacity: 1; }
+  43% { transform: rotate(1.5deg); animation-timing-function: var(--ease-settle); }
+  64% { transform: translateY(-1.2%) rotate(-1deg); animation-timing-function: ease-in; }
+  82% { transform: none; }
+}
+[data-stage='live'] .cup-scene { animation: standTakes 200ms var(--ease-settle) var(--hit); }
+@keyframes standTakes { 20% { transform: translateY(4px); } }
+.cup-ring { animation: winRing 520ms var(--ease-out) var(--hit); }
+[data-stage='live'] .cup-winner { animation: cupName var(--t-move) var(--ease-out) calc(var(--hit) + 200ms) backwards; }
+@keyframes cupName { from { opacity: 0; transform: translateY(14px); } }
+.league-cup[data-calm] :is(.cup-scene, .cup-scene::before) { animation: none; }
+.league-cup[data-calm][data-stage='live'] :is(.cup-stand-on, .cup-cup, .cup-lid, .cup-winner) { animation: cupShade 120ms var(--hit) backwards; }

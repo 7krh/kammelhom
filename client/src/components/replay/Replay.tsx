@@ -2,8 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Pause, Play } from '../Icons';
 import { SUIT_SYMBOLS, sortHand, unpackCards, type ReplayRound, type RoundOutcome, type Seat } from '@kammelhom/engine';
 import { t } from '../../i18n';
+import { useCalm } from '../../animations/useMotion';
 import { PlayingCard } from '../cards/PlayingCard';
+import { Rug } from '../table/Rug';
 import { momentAt, placeOf, stepsOf } from './steps';
+import { TimeLine } from './TimeLine';
 import '../../online/english';
 import './replay.css';
 
@@ -35,6 +38,7 @@ interface ReplayProps {
 export const Replay: React.FC<ReplayProps> = ({ rounds, names, below = 0 }) => {
   const [at, setAt] = useState({ round: 0, step: 0 });
   const [playing, setPlaying] = useState(false);
+  const calm = useCalm();
   const round = rounds[at.round];
   const last = stepsOf(round);
   const isEnd = at.step >= last && at.round === rounds.length - 1;
@@ -67,7 +71,7 @@ export const Replay: React.FC<ReplayProps> = ({ rounds, names, below = 0 }) => {
   const floor = round.floor ? unpackCards(round.floor)[0] : undefined;
 
   return (
-    <div className="flex flex-col gap-3 min-w-0" data-testid="replay">
+    <div className="flex flex-col gap-3 min-w-0" data-calm={calm || undefined} data-testid="replay">
       <div className="flex items-center gap-2">
         <button type="button" aria-label={t('الجولة اللي قبل')} disabled={at.round === 0} onClick={() => go(at.round - 1)} className="btn-night w-11 h-11 rounded-xl flex items-center justify-center cursor-pointer">
           <ChevronRight className="w-5 h-5 ltr:rotate-180" />
@@ -100,6 +104,7 @@ export const Replay: React.FC<ReplayProps> = ({ rounds, names, below = 0 }) => {
           </div>
         ))}
         <div className="rp-mid">
+          <Rug className="rp-rug" />
           {at.step <= round.bids.length && floor && (
             <span className="rp-card" style={{ transform: 'translate(-50%, -50%)' }}><PlayingCard card={floor} size="sm" /></span>
           )}
@@ -119,16 +124,13 @@ export const Replay: React.FC<ReplayProps> = ({ rounds, names, below = 0 }) => {
         </div>
       </div>
 
-      <input
-        type="range"
-        className="rp-bar"
-        aria-label={t('وين وصلت في الجولة')}
+      <TimeLine
         min={0}
         max={last}
         value={at.step}
-        onChange={(e) => {
+        onMove={(step) => {
           setPlaying(false);
-          setAt({ round: at.round, step: Number(e.target.value) });
+          setAt({ round: at.round, step });
         }}
       />
       <div className="grid grid-cols-3 gap-2">
@@ -142,7 +144,7 @@ export const Replay: React.FC<ReplayProps> = ({ rounds, names, below = 0 }) => {
             if (isEnd) go(0);
             setPlaying(!playing);
           }}
-          className="btn-sand h-12 rounded-xl text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
+          className="btn-go h-12 rounded-xl text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
         >
           {playing ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
           {playing ? t('وقّف') : t('شغّل')}

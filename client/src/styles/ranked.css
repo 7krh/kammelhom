@@ -1,0 +1,40 @@
+/* The ranked page: my rank lies on a long rug, spread under the strap with the title */
+.rank-mat { --mat: 480px; position: absolute; z-index: -1; inset: 56px 0 0; overflow: hidden; background: #440e04; }
+/* Each half keeps its own side of the rug, so its bands stand at the edges of every width. Its ends are under the strap and the frame */
+.rank-mat::before, .rank-mat::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(12, 4, 0, 0.75), transparent 14px, transparent 60%, rgba(12, 4, 0, 0.35)), url('/assets/look/rank-mat.webp') left bottom / var(--mat) no-repeat; }
+.rank-mat::after { left: calc(50% - 20px); background-position: 0 0, right bottom; -webkit-mask: linear-gradient(90deg, transparent, #000 40px); mask: linear-gradient(90deg, transparent, #000 40px); }
+[data-testid='ranked-screen'] > section:first-child > :not(.rank-mat, :nth-child(2)) { text-shadow: 0 1px 2px rgba(12, 4, 2, 0.85); }
+
+/* The woven figure under the badge */
+.rank-on-mat { position: relative; flex-shrink: 0; }
+.rank-on-mat::before { content: ''; position: absolute; z-index: -1; left: 50%; top: 50%; width: 214%; aspect-ratio: 3 / 2; transform: translate(-50%, -50%); background: url('/assets/look/rank-heart.webp') center / contain no-repeat; }
+/* The low sun finds it */
+.rank-on-mat::after { content: ''; position: absolute; z-index: -1; inset: -75% -110%; background: radial-gradient(closest-side at 46% 44%, rgba(255, 186, 104, 0.24), rgba(255, 170, 90, 0.08) 55%, transparent); }
+
+/* Played, won and place on a strap of leather. It reaches past its place, so nothing around it moves */
+.rank-strap { position: relative; }
+.rank-strap::before { content: ''; position: absolute; z-index: -1; inset: -7px -4px; border-radius: 13px; background: linear-gradient(rgba(255, 214, 160, 0.07), rgba(0, 0, 0, 0.2)), var(--leather); box-shadow: inset 1px 1px 0 rgba(255, 214, 160, 0.28), inset -1px -2px 3px rgba(0, 0, 0, 0.45), 0 0 0 1.5px var(--line), 5px 7px 9px rgba(8, 2, 0, 0.55); }
+
+/* A gold cord in a groove */
+.rank-groove { background: rgba(13, 6, 3, 0.92); box-shadow: inset 1px 2px 3px #000, 0 1px 0 rgba(255, 214, 160, 0.2); }
+.rank-cord { border-radius: 99px; background: url('/assets/look/set-cord.webp') 0 50% / 187px 10px; box-shadow: 2px 0 3px rgba(0, 0, 0, 0.8); animation: rankCord var(--t-scene, 420ms) var(--ease-out, ease-out) backwards; }
+@keyframes rankCord { from { transform: translateX(-100%); } }
+[dir='rtl'] .rank-cord { animation-name: rankCordRtl; }
+@keyframes rankCordRtl { from { transform: translateX(100%); } }
+[data-calm] .rank-cord { animation: none; }
+@media (prefers-reduced-motion: reduce) { .rank-cord { animation: none; } }
+
+/* A match: a brass stud in the leather, or only its hole */
+.rank-peg { position: relative; }
+.rank-peg::before { content: ''; position: absolute; inset: 0; transform: rotate(45deg); border-radius: 20%; background: #0f0704; box-shadow: inset 1.5px 0 2px #000, 0 0 0 1px rgba(10, 4, 2, 0.8), 1px 1px 0 1px rgba(255, 214, 160, 0.3); }
+.rank-peg[data-on='true']::after { content: ''; position: absolute; inset: -38%; background: url('/assets/look/x3-nails.webp') 0 0 / 200%; }
+
+/* The first three places are struck on gold, silver and bronze */
+.rank-place { position: relative; isolation: isolate; color: #1d0e03; text-shadow: 0 1px 0 rgba(255, 246, 214, 0.6); }
+.rank-place::before { content: ''; position: absolute; z-index: -1; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); background: url('/assets/look/rank-places.webp') 0 0 / 300% 100%; }
+.rank-place[data-place='2']::before { background-position-x: 50%; }
+.rank-place[data-place='3'] { color: #f8ebcf; text-shadow: 0 1px 2px rgba(20, 8, 2, 0.9); }
+.rank-place[data-place='3']::before { background-position-x: 100%; }
+
+@media (min-width: 640px) { .rank-mat { --mat: 600px; } }
+@media (max-height: 500px) { .rank-mat { --mat: 380px; } .rank-strap::before { inset: 0 -4px; } .rank-on-mat::before { width: 176%; } }
