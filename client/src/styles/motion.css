@@ -499,14 +499,14 @@
 
 /* A new rank. The badge is a heavy piece of metal with two sides: the old rank and the new one. --flight is its whole way through the air,
    --hit the moment it is down, and --late (below zero) what a tap left out */
-.rank-turn { --rise: -19%; --high: 1.42; --edge: 1.5px; --deep: 420px; position: relative; }
-.rank-turn[data-large] { --rise: -112%; --high: 2; --edge: 2.5px; --deep: 700px; }
+.rank-turn { --rise: -19%; --high: 1.42; --edge: 0.8px; --deep: 420px; position: relative; }
+.rank-turn[data-large] { --rise: -54%; --high: 1.66; --edge: 1.6px; --deep: 700px; }
 .rank-turn[data-way='down'] { --rise: -14%; --high: 1.14; }
 .rank-turn[data-way='first'] { --rise: -34%; --high: 1.9; }
 .rank-turn[data-way='first']:not([data-large]) { --rise: -19%; --high: 1.42; }
-.rank-turn > :is(i, span), .rank-fly > span { position: absolute; inset: 0; pointer-events: none; }
+.rank-turn > :is(i, span), .rank-fly > :is(span, div) { position: absolute; inset: 0; pointer-events: none; }
 /* Behind the words and numbers beside it */
-.rank-turn > :is(.burst, i) { z-index: -1; }
+.rank-turn > :is(s, i) { z-index: -1; }
 .rank-fly { position: absolute; inset: 0; animation: rankToss var(--flight) var(--late) backwards, rankLand 240ms var(--hit); }
 @keyframes rankToss {
   0% { transform: none; animation-timing-function: var(--ease-settle); }
@@ -514,54 +514,98 @@
   52% { transform: translateY(var(--rise)) scale(var(--high)) rotate(-7deg); animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.55); }
 }
 @keyframes rankLand { 0% { transform: scale(1.03, 0.92); } 38% { transform: scale(0.99, 1.025); } 70% { transform: scale(1.005, 0.995); } }
+/* In the air it is cut out of its picture and has a real thickness; on the ground the picture with its shadow takes over */
+.rank-fly > .rank-air { opacity: 0; animation: rankInAir var(--hit); }
 .rank-spin { position: absolute; inset: 0; transform-style: preserve-3d; animation: rankSpin var(--flight) var(--late) linear backwards; }
+.rank-fly > .rank-down { animation: rankNotYet var(--hit); }
+@keyframes rankInAir { from, to { opacity: 1; } }
+@keyframes rankNotYet { from, to { opacity: 0; } }
 /* One and a half turns, so the new side is up at the end */
 @keyframes rankSpin { 0%, 7% { transform: perspective(var(--deep)) rotateX(-540deg); } 100% { transform: perspective(var(--deep)) rotateX(0deg); } }
 /* Drawn at twice its size, so it stays sharp near the eye */
-.rank-spin > b { position: absolute; inset: -50%; backface-visibility: hidden; transform: translateZ(calc((3 - var(--below)) * var(--edge))) scale(0.5); }
-.rank-spin > b[data-side='old'] { transform: rotateX(180deg) translateZ(calc((3 - var(--below)) * var(--edge))) scale(0.5); }
-.rank-spin > b[data-edge] { filter: brightness(0.34); animation: rankEdgeOff 1ms var(--hit) forwards; }
-/* Lying flat its edge is not seen; the shadows painted in the pictures would lie on each other */
-@keyframes rankEdgeOff { to { opacity: 0; } }
-/* Its shadow runs away to the right and down while it is up, and closes under it */
-.rank-shade { opacity: 0; border-radius: 50%; background: radial-gradient(closest-side, rgba(24, 10, 0, 0.8) 45%, rgba(24, 10, 0, 0.45) 68%, transparent); animation: rankShade var(--flight) var(--late) backwards; }
+.rank-spin > b { --z: calc((5 - var(--below)) * var(--edge)); position: absolute; inset: -50%; backface-visibility: hidden; transform: translateZ(var(--z)) scale(0.5); }
+.rank-spin > b[data-side='old'] { transform: rotateX(180deg) translateZ(var(--z)) scale(0.5); }
+.rank-spin > b > img { position: absolute; inset: -10%; width: 120%; height: 120%; max-width: none; }
+/* The sun stands above: a side leaning back flashes, a side leaning forward is in the shade. The steps follow the turn (a quarter is 15.5%) */
+.rank-lit { filter: brightness(1.5); opacity: 0; animation: rankLitNew var(--flight) var(--late) linear; }
+.rank-dim { filter: brightness(0.3); opacity: 0; animation: rankDimNew var(--flight) var(--late) linear; }
+[data-side='old'] > .rank-lit { animation-name: rankLitOld; }
+[data-side='old'] > .rank-dim { animation-name: rankDimOld; }
+@keyframes rankLitNew { 0%, 38% { opacity: 0; } 44% { opacity: 1; } 51% { opacity: 0.25; } 54%, 100% { opacity: 0; } }
+@keyframes rankDimNew { 0%, 22% { opacity: 0.85; } 37%, 83% { opacity: 0; } 84% { opacity: 0.85; } 100% { opacity: 0; } }
+@keyframes rankLitOld { 0%, 7% { opacity: 0; } 13% { opacity: 1; } 20% { opacity: 0.25; } 23%, 69% { opacity: 0; } 75% { opacity: 1; } 82% { opacity: 0.25; } 85%, 100% { opacity: 0; } }
+@keyframes rankDimOld { 0%, 52% { opacity: 0; } 53% { opacity: 0.85; } 68%, 100% { opacity: 0; } }
+/* Its shadow runs away to the right and down while it is up, gets thin when the badge stands on its edge, and closes under it */
+.rank-turn > .rank-shade { opacity: 0; animation: rankShade var(--flight) var(--late) backwards; }
+.rank-shade::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(closest-side, rgba(24, 10, 0, 0.8) 30%, rgba(24, 10, 0, 0.62) 50%, rgba(24, 10, 0, 0.28) 74%, rgba(24, 10, 0, 0.08) 90%, transparent); animation: rankShadeTurn var(--flight) var(--late) ease-in-out; }
 @keyframes rankShade {
   0% { opacity: 0.6; transform: scale(0.9); animation-timing-function: cubic-bezier(0.15, 0.6, 0.45, 1); }
-  52% { opacity: 0.3; transform: translate(34%, 40%) scale(1.15); animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.55); }
-  100% { opacity: 0.75; transform: translate(4%, 6%) scale(0.98); }
+  52% { opacity: 0.4; transform: translate(34%, 40%) scale(1.15); animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.55); }
+  100% { opacity: 0.8; transform: translate(4%, 6%) scale(0.98); }
 }
-/* The hit: dust flies up around it, and the sun catches the metal once */
-.rank-turn > .rank-puff { inset: -52% -72%; opacity: 0; background: url('/assets/look/dust.webp') center / contain no-repeat; animation: rankPuff 560ms var(--hit) cubic-bezier(0.1, 0.7, 0.3, 1); }
-@keyframes rankPuff { 0% { opacity: 0; transform: scale(0.5); } 10% { opacity: 1; } 100% { opacity: 0; transform: scale(1.25); } }
-.rank-turn > .rank-glow { inset: -70%; border-radius: 50%; opacity: 0; background: radial-gradient(closest-side, rgba(255, 232, 160, 0.95) 30%, rgba(255, 196, 90, 0.45) 60%, transparent); animation: rankGlow 760ms var(--hit) ease-out; }
-@keyframes rankGlow { 0% { opacity: 0; transform: scale(0.6); } 14% { opacity: 1; } 100% { opacity: 0; transform: scale(1.1); } }
+@keyframes rankShadeTurn { 0%, 7%, 38%, 69%, 100% { transform: none; } 22.5%, 53.5%, 84.5% { transform: scaleY(0.35); } }
+/* The hit: dust flies up around it, scraps jump, and the sun catches the metal once */
+.rank-turn > .rank-puff { inset: -52% -72%; opacity: 0; background: url('/assets/look/dust.webp') center / contain no-repeat; filter: brightness(0.88); animation: rankPuff 560ms var(--hit) cubic-bezier(0.1, 0.7, 0.3, 1); }
+@keyframes rankPuff { 0% { opacity: 0; transform: scale(0.5); } 10% { opacity: 0.8; } 100% { opacity: 0; transform: scale(1.25); } }
+.rank-turn > .rank-glow { inset: -95%; opacity: 0; background: radial-gradient(closest-side, rgba(255, 240, 190, 0.95) 24%, rgba(255, 214, 124, 0.62) 42%, rgba(255, 192, 86, 0.26) 64%, rgba(255, 184, 76, 0.07) 84%, transparent); animation: rankGlow 760ms var(--hit) ease-out; }
+@keyframes rankGlow { 0% { opacity: 0.5; transform: scale(0.6); } 9% { opacity: 1; } 100% { opacity: 0; transform: scale(1.1); } }
+.rank-turn > s { position: absolute; left: calc(50% - var(--size) / 2); top: calc(50% - var(--size) / 2); width: var(--size); height: var(--size); opacity: 0; border: max(1px, calc(var(--size) * 0.07)) solid var(--line); border-radius: calc(var(--size) * 0.12); background: var(--gold); box-shadow: inset 1px 1px 1px rgba(255, 244, 214, 0.7), inset -1px -1px 2px rgba(60, 24, 0, 0.5); animation: rankScrap 700ms var(--hit); }
+.rank-turn > s:nth-of-type(3n + 2) { background: linear-gradient(rgba(150, 22, 14, 0.86) 0 0), var(--linen); }
+.rank-turn > s:nth-of-type(3n) { background: var(--linen); }
+/* Fast off the ground, slow at the top, and down again */
+@keyframes rankScrap {
+  0% { opacity: 1; transform: translate(calc(var(--x) * 0.3), calc(var(--y) * 0.3)) rotate3d(var(--axis), 0deg) scale(0.5); animation-timing-function: cubic-bezier(0.1, 0.6, 0.5, 1); }
+  52% { opacity: 1; transform: translate(calc(var(--x) * 0.86), calc(var(--y) - var(--size) * 1.2)) rotate3d(var(--axis), calc(var(--spin) * 0.62)); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
+  78% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--x), calc(var(--y) + var(--size) * 2.2)) rotate3d(var(--axis), var(--spin)) scale(0.85); }
+}
 .rank-fly > .rank-glint { opacity: 0; overflow: hidden; mask: linear-gradient(112deg, transparent 34%, #000 46% 54%, transparent 66%); animation: rankGlint 380ms calc(var(--hit) + 110ms) cubic-bezier(0.4, 0, 0.6, 1); }
 .rank-glint > span { position: absolute; inset: 0; filter: brightness(1.6) saturate(0.6); animation: rankGlintStill 380ms calc(var(--hit) + 110ms) cubic-bezier(0.4, 0, 0.6, 1); }
 @keyframes rankGlint { from { opacity: 1; transform: translateX(-70%); } to { opacity: 1; transform: translateX(70%); } }
 @keyframes rankGlintStill { from { transform: translateX(70%); } to { transform: translateX(-70%); } }
 
-/* Down: it is hardly lifted, falls over once and lies in the shade for a moment */
+/* Down: it is hardly lifted. The old side catches the sun a last time, falls over, and the new side comes out of the shade slowly */
 [data-way='down'] .rank-spin { animation-name: rankTip; }
-@keyframes rankTip { 0% { transform: perspective(var(--deep)) rotateX(180deg); animation-timing-function: cubic-bezier(0.6, 0, 0.75, 0.6); } 100% { transform: perspective(var(--deep)) rotateX(0deg); } }
+@keyframes rankTip { 0% { transform: perspective(var(--deep)) rotateX(-180deg); animation-timing-function: cubic-bezier(0.6, 0, 0.75, 0.6); } 100% { transform: perspective(var(--deep)) rotateX(0deg); } }
+[data-way='down'] [data-side='old'] > .rank-lit { animation-name: rankLitLast; }
+[data-way='down'] [data-side='new'] > .rank-dim { animation-name: rankDimLast; }
+[data-way='down'] :is([data-side='old'] > .rank-dim, [data-side='new'] > .rank-lit) { animation: none; }
+@keyframes rankLitLast { 0%, 22% { opacity: 0; } 50% { opacity: 1; } 68%, 100% { opacity: 0; } }
+@keyframes rankDimLast { 0%, 73% { opacity: 0.85; } 100% { opacity: 0.6; } }
+[data-way='down'] .rank-shade::before { animation-name: rankShadeTip; }
+@keyframes rankShadeTip { 0%, 40%, 100% { transform: none; } 73% { transform: scaleY(0.4); } }
 [data-way='down'] .rank-puff { animation-name: rankPuffLow; }
 @keyframes rankPuffLow { 0% { opacity: 0; transform: scale(0.55); } 12% { opacity: 0.6; } 100% { opacity: 0; transform: scale(0.95); } }
 .rank-fly > .rank-dark { opacity: 0; filter: brightness(0.3); animation: rankDark 700ms var(--hit) ease-in-out; }
-@keyframes rankDark { 0%, 25% { opacity: 0.6; } 100% { opacity: 0; } }
+@keyframes rankDark { 0%, 12% { opacity: 0.6; } 100% { opacity: 0; } }
 
 /* The first of the season: light gathers on the empty place, then the badge drops into it with the big chord */
 [data-way='first'] .rank-fly { animation: rankDrop var(--flight) var(--late) backwards, rankLand 240ms var(--hit); }
 @keyframes rankDrop {
   0%, 48% { opacity: 0; transform: translateY(var(--rise)) scale(var(--high)) rotate(-10deg); animation-timing-function: var(--ease-drop); }
-  62% { opacity: 1; }
+  53% { opacity: 1; }
 }
+[data-way='first'] .rank-spin { animation-name: rankLean; }
+@keyframes rankLean { 0%, 48% { transform: perspective(var(--deep)) rotateX(-48deg) rotateY(-14deg); } 100% { transform: perspective(var(--deep)) rotateX(0deg); } }
+[data-way='first'] .rank-lit { animation: none; }
+[data-way='first'] .rank-dim { animation-name: rankDimDrop; }
+@keyframes rankDimDrop { 0%, 48% { opacity: 0.6; } 90%, 100% { opacity: 0; } }
 [data-way='first'] .rank-shade { animation-name: rankShadeFirst; }
-@keyframes rankShadeFirst { 0%, 44% { opacity: 0; transform: translate(34%, 40%) scale(1.3); animation-timing-function: var(--ease-drop); } 100% { opacity: 0.75; transform: translate(4%, 6%) scale(0.98); } }
+[data-way='first'] .rank-shade::before { animation: none; }
+@keyframes rankShadeFirst { 0%, 44% { opacity: 0; transform: translate(34%, 40%) scale(1.3); animation-timing-function: var(--ease-drop); } 100% { opacity: 0.8; transform: translate(4%, 6%) scale(0.98); } }
+/* Its place sinks away under it */
 .rank-turn > .rank-empty { opacity: 0; animation: rankEmpty var(--flight) var(--late); }
-@keyframes rankEmpty { 0%, 99% { opacity: 1; } }
+@keyframes rankEmpty { 0%, 62% { opacity: 1; transform: none; } 92%, 100% { opacity: 0; transform: scale(0.62); } }
 [data-way='first'] .rank-glow { animation: rankGather var(--flight) var(--late) ease-in, rankGlow 760ms var(--hit) ease-out; }
 @keyframes rankGather { 0% { opacity: 0; transform: scale(1.1); } 100% { opacity: 0.8; transform: scale(0.6); } }
 
-.rank-name { animation: scoreRow var(--t-move) var(--ease-out) 40ms backwards; }
+/* The old name leaves just before the hit, the new one comes with it: up from below, down from above */
+.rank-name { --by: 0.5em; animation: rankNameIn var(--t-move) var(--ease-out) backwards; }
+.rank-name-old { --by: -0.5em; animation: rankNameOut var(--t-out) var(--ease-in) forwards; }
+.rank-name[data-way='down'] { --by: -0.5em; }
+.rank-name-old[data-way='down'] { --by: 0.5em; }
+@keyframes rankNameIn { from { opacity: 0; transform: translateY(var(--by)); } }
+@keyframes rankNameOut { to { opacity: 0; transform: translateY(var(--by)); visibility: hidden; } }
 .rank-name .rank-arrow-up { animation: rankArrow var(--t-scene) var(--spring-wood) 120ms backwards; --by: 90%; }
 .rank-name .rank-arrow-down { animation: rankArrow var(--t-scene) var(--ease-out) 120ms backwards; --by: -60%; }
 @keyframes rankArrow { from { opacity: 0; transform: translateY(var(--by)); } }
@@ -618,8 +662,8 @@ main:has(> * > [data-head][data-stage='live']) { overflow-x: clip; }
   62% { transform: scale(1.03, 0.95); }
   80% { transform: scale(0.99, 1.02); }
 }
-[data-stage='live'] .cup-stand-on { animation: cupShade 160ms var(--ease-drop) calc(var(--hit) - 160ms) backwards; }
-@keyframes cupShade { from { opacity: 0; } }
+[data-stage='live'] .cup-stand-on { animation: cupFade 160ms var(--ease-drop) calc(var(--hit) - 160ms) backwards; }
+@keyframes cupFade { from { opacity: 0; } }
 [data-stage='live'] .cup-lid { transform-origin: 50% 30%; animation: lidLands 420ms linear calc(var(--hit) - 20ms) backwards; }
 @keyframes lidLands {
   0% { opacity: 0; transform: translateY(-34%) rotate(9deg) scale(1.3); animation-timing-function: var(--ease-drop); }
@@ -630,8 +674,11 @@ main:has(> * > [data-head][data-stage='live']) { overflow-x: clip; }
 }
 [data-stage='live'] .cup-scene { animation: standTakes 200ms var(--ease-settle) var(--hit); }
 @keyframes standTakes { 20% { transform: translateY(4px); } }
+/* Once, when the lid lies still: the low sun runs over the brass, from the upper left */
+.cup-glint::before { animation: cupGlint 680ms linear calc(var(--hit) + 340ms) backwards; }
+@keyframes cupGlint { from { transform: translateX(-62%) skewX(-18deg); } }
 .cup-ring { animation: winRing 520ms var(--ease-out) var(--hit); }
 [data-stage='live'] .cup-winner { animation: cupName var(--t-move) var(--ease-out) calc(var(--hit) + 200ms) backwards; }
 @keyframes cupName { from { opacity: 0; transform: translateY(14px); } }
 .league-cup[data-calm] :is(.cup-scene, .cup-scene::before) { animation: none; }
-.league-cup[data-calm][data-stage='live'] :is(.cup-stand-on, .cup-cup, .cup-lid, .cup-winner) { animation: cupShade 120ms var(--hit) backwards; }
+.league-cup[data-calm][data-stage='live'] :is(.cup-stand-on, .cup-cup, .cup-lid, .cup-winner) { animation: cupFade 120ms var(--hit) backwards; }

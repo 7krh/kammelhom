@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Bot, Search } from '../Icons';
 import { stepAt } from '@kammelhom/engine';
 import type { BoardRow, OnlineFailure, PlayedMatch, RankedMe, RankedOverview, RankedSkills, Season } from '@kammelhom/engine';
+import { useCalm } from '../../animations/useMotion';
 import { useApi, usePages } from '../../online/api';
 import { RANK_NAMES, count, dayAndTime, explain, playerName, rankName, span, useNow } from '../../online/text';
 import { levelName, nameOf, t } from '../../i18n';
@@ -21,10 +22,10 @@ interface RankedScreenProps {
   onBack: () => void;
 }
 
-/** How far: a gold cord pulled through a groove in the leather. */
+/** How far: a gold cord with a brass tip, pulled through a groove in the leather. */
 const Cord: React.FC<{ percent: number; className?: string }> = ({ percent, className = '' }) => (
   <div className={`rank-groove h-2.5 rounded-full overflow-hidden ${className}`} aria-hidden="true">
-    <div className="rank-cord h-full" style={{ width: `${percent}%` }} />
+    {percent > 0 && <div className="rank-cord h-full" style={{ width: `${percent}%` }} />}
   </div>
 );
 
@@ -109,7 +110,7 @@ const BoardRows: React.FC<{ season: number }> = ({ season }) => {
   if (board.rows.length === 0) return <Empty>{t('ما أحد طلعت رتبته في هذا الموسم')}</Empty>;
   return (
     <>
-      <ol className="flex flex-col gap-1.5">
+      <ol className="rank-rows flex flex-col gap-1.5">
         {board.rows.map((r, i) => (
           <li key={i} data-me={r.me} className="online-row rounded-xl ps-1 pe-3 py-1.5 flex items-center gap-2.5">
             <span
@@ -189,7 +190,7 @@ const History: React.FC = () => {
   if (list.rows.length === 0) return <Empty>{t('ما لعبت أي صكة تنافسية للحين')}</Empty>;
   return (
     <>
-      <ul className="flex flex-col gap-1.5">
+      <ul className="rank-rows flex flex-col gap-1.5">
         {list.rows.map((m) => {
           const change = m.pointsAfter - m.pointsBefore;
           return (
@@ -201,17 +202,12 @@ const History: React.FC = () => {
               />
               <span className="flex-1 min-w-0 leading-tight">
                 <span className="block text-base font-bold">{t(OUTCOMES[m.outcome])}</span>
-                <span className="text-xs font-semibold text-[#d9c7a4]">
-                  {dayAndTime(m.endedAt)}
-                  {m.quality !== undefined && (
-                    <>
-                      {' · '}
-                      <span className="inline-block">{t('جودة لعبك {0}%', m.quality)}</span>
-                    </>
-                  )}
+                <span className="rank-when block text-xs font-semibold text-[#d9c7a4]">
+                  <span>{dayAndTime(m.endedAt)}</span>
+                  {m.quality !== undefined && <span>{t('جودة لعبك {0}%', m.quality)}</span>}
                 </span>
               </span>
-              <bdi dir="ltr" className={`text-lg font-bold ${change > 0 ? 'text-[#f0c662]' : ''}`}>
+              <bdi dir="ltr" className={`min-w-9 text-right tabular-nums text-lg font-bold ${change > 0 ? 'text-[#f0c662]' : ''}`}>
                 {m.placement ? '' : change > 0 ? `+${change}` : change < 0 ? `−${-change}` : '0'}
               </bdi>
               <span className="min-w-11 text-end text-sm font-semibold text-[#d9c7a4] tabular-nums">
@@ -229,7 +225,7 @@ const History: React.FC = () => {
 
 /** What I am good at, in this season. */
 const Skills: React.FC<{ skills: RankedSkills }> = ({ skills }) => (
-  <div className="p-1.5 flex flex-col gap-2.5" data-testid="ranked-skills">
+  <div className="rank-rows p-1.5 flex flex-col gap-2.5" data-testid="ranked-skills">
     {(
       [
         [t('اللعب'), skills.play],
@@ -258,7 +254,7 @@ const Skills: React.FC<{ skills: RankedSkills }> = ({ skills }) => (
 
 /** Every rank and where it starts, best first. */
 const Ranks: React.FC<{ lines: RankedOverview['lines']; mine: RankedMe | null }> = ({ lines, mine }) => (
-  <ul className="flex flex-col gap-1.5">
+  <ul className="rank-rows flex flex-col gap-1.5">
     {[...lines].reverse().map((l, i) => (
       <li key={l.rank} data-me={mine?.rank === l.rank} className="online-row rounded-xl px-3.5 py-2 flex items-center gap-4">
         <RankBadge rank={l.rank} className="w-12 h-12" small />
@@ -286,6 +282,7 @@ const RankedScreen: React.FC<RankedScreenProps> = ({
   const [refused, setRefused] = useState<OnlineFailure | null>(null);
   const [joining, setJoining] = useState(false);
   const now = useNow();
+  const calm = useCalm();
 
   const season = data?.season ?? null;
   const reason = refused ?? data?.cannotPlay ?? null;
@@ -301,9 +298,11 @@ const RankedScreen: React.FC<RankedScreenProps> = ({
   };
 
   return (
-    <main className={PAGE} data-testid="ranked-screen">
+    <main className={PAGE} data-testid="ranked-screen" data-calm={calm || undefined}>
       <section className={`${COLUMN} relative isolate`}>
-        <div className="rank-mat" aria-hidden="true" />
+        <div className="rank-mat" aria-hidden="true">
+          <i />
+        </div>
         <PageTitle title={t('اللعب التنافسي')} onBack={onBack} />
         {!data ? (
           error ? <Failed error={error} onRetry={() => void reload()} /> : <Loading />

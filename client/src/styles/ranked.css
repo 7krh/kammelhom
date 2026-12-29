@@ -3,6 +3,8 @@
 /* Each half keeps its own side of the rug, so its bands stand at the edges of every width. Its ends are under the strap and the frame */
 .rank-mat::before, .rank-mat::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(12, 4, 0, 0.75), transparent 14px, transparent 60%, rgba(12, 4, 0, 0.35)), url('/assets/look/rank-mat.webp') left bottom / var(--mat) no-repeat; }
 .rank-mat::after { left: calc(50% - 20px); background-position: 0 0, right bottom; -webkit-mask: linear-gradient(90deg, transparent, #000 40px); mask: linear-gradient(90deg, transparent, #000 40px); }
+/* The low sun comes over the upper left of the frame, which throws its own shadow on the wool */
+.rank-mat > i { position: absolute; z-index: 1; inset: 0; background: radial-gradient(130% 85% at 12% 0, rgba(255, 176, 96, 0.2), rgba(255, 160, 80, 0.07) 48%, transparent 72%); box-shadow: inset 7px 0 9px -3px rgba(8, 2, 0, 0.7), inset -3px -4px 8px -3px rgba(8, 2, 0, 0.5); }
 [data-testid='ranked-screen'] > section:first-child > :not(.rank-mat, :nth-child(2)) { text-shadow: 0 1px 2px rgba(12, 4, 2, 0.85); }
 
 /* The woven figure under the badge */
@@ -10,6 +12,24 @@
 .rank-on-mat::before { content: ''; position: absolute; z-index: -1; left: 50%; top: 50%; width: 214%; aspect-ratio: 3 / 2; transform: translate(-50%, -50%); background: url('/assets/look/rank-heart.webp') center / contain no-repeat; }
 /* The low sun finds it */
 .rank-on-mat::after { content: ''; position: absolute; z-index: -1; inset: -75% -110%; background: radial-gradient(closest-side at 46% 44%, rgba(255, 186, 104, 0.24), rgba(255, 170, 90, 0.08) 55%, transparent); }
+/* The badge is put down on the rug: heavy brass, its shadow closes under it */
+.rank-on-mat img { animation: matLand var(--t-scene, 420ms) backwards; }
+.rank-on-mat > span::before { content: ''; position: absolute; inset: 4%; border-radius: 40%; background: radial-gradient(closest-side, rgba(8, 2, 0, 0.75), transparent); opacity: 0; animation: matShade var(--t-scene, 420ms); }
+/* Not before the page itself has arrived */
+[data-going] :is(.rank-on-mat img, .rank-on-mat > span::before, .rank-cord) { animation-play-state: paused; }
+@keyframes matLand {
+  0% { opacity: 0; transform: translate(-6%, -15%) scale(1.45) rotate(-5deg); animation-timing-function: var(--ease-drop, ease-in); }
+  12% { opacity: 1; }
+  56% { transform: none; animation-timing-function: var(--ease-settle, ease-out); }
+  72% { transform: scale(0.95); animation-timing-function: ease-in-out; }
+  88% { transform: scale(1.012); }
+}
+@keyframes matShade {
+  0% { opacity: 0; transform: translate(20%, 32%) scale(1.5); animation-timing-function: var(--ease-drop, ease-in); }
+  12% { opacity: 0.55; }
+  56% { opacity: 1; transform: translate(4%, 6%); }
+  100% { opacity: 0; transform: translate(4%, 6%); }
+}
 
 /* Played, won and place on a strap of leather. It reaches past its place, so nothing around it moves */
 .rank-strap { position: relative; }
@@ -17,12 +37,44 @@
 
 /* A gold cord in a groove */
 .rank-groove { background: rgba(13, 6, 3, 0.92); box-shadow: inset 1px 2px 3px #000, 0 1px 0 rgba(255, 214, 160, 0.2); }
-.rank-cord { border-radius: 99px; background: url('/assets/look/set-cord.webp') 0 50% / 187px 10px; box-shadow: 2px 0 3px rgba(0, 0, 0, 0.8); animation: rankCord var(--t-scene, 420ms) var(--ease-out, ease-out) backwards; }
+.rank-cord { border-radius: 99px; background: url('/assets/look/set-cord.webp') 0 50% / 187px 10px; box-shadow: 2px 0 3px rgba(0, 0, 0, 0.8); position: relative; animation: rankCord var(--t-scene, 420ms) var(--ease-out, ease-out) var(--wait, 240ms) backwards; }
+/* Its end is bound in brass */
+.rank-cord::after { content: ''; position: absolute; inset-block: 0; inset-inline-end: 0; width: 9px; border-radius: 3px; background: linear-gradient(90deg, rgba(40, 18, 0, 0.75) 0 1px, transparent 1px 3px, rgba(50, 24, 0, 0.55) 3px 4px, transparent 4px 5px, rgba(50, 24, 0, 0.55) 5px 6px, transparent 6px 8px, rgba(40, 18, 0, 0.6) 8px), linear-gradient(#a9731f, #fff0b8 26%, #d79a35 48%, #7a4610 86%, #4d2906); }
 @keyframes rankCord { from { transform: translateX(-100%); } }
 [dir='rtl'] .rank-cord { animation-name: rankCordRtl; }
 @keyframes rankCordRtl { from { transform: translateX(100%); } }
-[data-calm] .rank-cord { animation: none; }
-@media (prefers-reduced-motion: reduce) { .rank-cord { animation: none; } }
+
+/* Rows are laid down one after another. Those that "more" brings do not wait */
+.rank-rows > * { animation: rankRow var(--t-move, 240ms) var(--ease-out, ease-out) var(--wait, 0ms) backwards; }
+@keyframes rankRow { from { opacity: 0; transform: translateY(12px); } }
+.rank-rows > :nth-child(2) { --wait: 30ms; }
+.rank-rows > :nth-child(3) { --wait: 60ms; }
+.rank-rows > :nth-child(4) { --wait: 90ms; }
+.rank-rows > :nth-child(5) { --wait: 120ms; }
+.rank-rows > :nth-child(6) { --wait: 150ms; }
+.rank-rows > :nth-child(7) { --wait: 180ms; }
+.rank-rows > :nth-child(8) { --wait: 210ms; }
+.rank-rows > :is(:nth-child(9), :nth-child(10), :nth-child(11), :nth-child(12)) { --wait: 240ms; }
+.rank-rows > :first-child { --wait: 0ms; }
+/* Each is cut from another part of the hide */
+#root .rank-rows > .online-row:nth-child(4n + 2):not([data-me='true']) { background-position: -210px -130px; }
+#root .rank-rows > .online-row:nth-child(4n + 3):not([data-me='true']) { background-position: -90px -310px; }
+#root .rank-rows > .online-row:nth-child(4n):not([data-me='true']) { background-position: -330px -220px; }
+[data-calm] :is(.rank-cord, .rank-rows > *, .rank-on-mat img, .rank-on-mat > span::before) { animation: none; }
+
+/* When there is more below in a list, its last line fades out and is not cut through its letters */
+@property --more { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@supports (animation-timeline: scroll()) {
+  [data-testid='ranked-screen'] > :last-child .lobby-scroll { -webkit-mask: linear-gradient(#000 calc(100% - var(--more)), transparent); mask: linear-gradient(#000 calc(100% - var(--more)), transparent); animation: rankMore linear both; animation-timeline: scroll(self); }
+}
+@keyframes rankMore { 0%, 60% { --more: var(--fade, 26px); } 100% { --more: 0px; } }
+
+/* When it was, then how well. The dot between them is gone when they stand on two lines */
+.rank-when { overflow-x: clip; }
+.rank-when > span { display: inline-block; }
+.rank-when > :first-child:not(:last-child) { padding-inline-end: 14px; }
+.rank-when > :nth-child(2) { position: relative; margin-inline-start: -14px; padding-inline-start: 14px; }
+.rank-when > :nth-child(2)::before { content: '·'; position: absolute; inset-inline-start: 0; width: 14px; text-align: center; }
 
 /* A match: a brass stud in the leather, or only its hole */
 .rank-peg { position: relative; }
@@ -37,4 +89,7 @@
 .rank-place[data-place='3']::before { background-position-x: 100%; }
 
 @media (min-width: 640px) { .rank-mat { --mat: 600px; } }
-@media (max-height: 500px) { .rank-mat { --mat: 380px; } .rank-strap::before { inset: 0 -4px; } .rank-on-mat::before { width: 176%; } }
+/* On a low screen the frame stands 44px from the middle of the badge: the woven figure sinks into its shadow in the last 7px */
+@media (max-height: 500px) { .rank-mat { --mat: 380px; } .rank-strap::before { inset: 0 -4px; } .rank-on-mat::before { width: 176%; -webkit-mask: linear-gradient(var(--to-frame, 270deg), transparent calc(50% - 44px), #000 calc(50% - 37px)); mask: linear-gradient(var(--to-frame, 270deg), transparent calc(50% - 44px), #000 calc(50% - 37px)); } [dir='ltr'] .rank-on-mat { --to-frame: 90deg; } [data-testid='ranked-screen'] > :last-child .lobby-scroll { --fade: 13px; } }
+/* Room for two English words on one line */
+@media (max-width: 639px) { [dir='ltr'] [data-testid='ranked-screen'] .lobby-tabs { grid-auto-columns: auto; } [dir='ltr'] [data-testid='ranked-screen'] .lobby-choice { padding-inline: 5px; } }

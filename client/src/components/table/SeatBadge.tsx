@@ -12,6 +12,7 @@ import {
 import { CardBack } from '../cards/PlayingCard';
 import { SEAT_HEIGHT, SEAT_WIDTH } from '../../layout/stageAdapter';
 import { CircularTimer } from './CircularTimer';
+import { OpenHand } from './OpenHand';
 import { Leaving } from '../modals/Leaving';
 import { SayBubble } from './SayBubble';
 import { Said } from '../social/Said';
@@ -92,11 +93,7 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
     <div className="relative select-none" style={{ width: SEAT_WIDTH, height: SEAT_HEIGHT }}>
       {/* Fanned Original Kammelhom Card Backs peeking behind nameplate */}
       {openCards && (
-        <div data-testid="open-hand" className="seat-open-hand" data-place={position} dir="ltr">
-          {openCards.map((c) => (
-            <span key={c.id} data-red={c.suit === 'hearts' || c.suit === 'diamonds' || undefined}>{c.rank}{SUIT_SYMBOLS[c.suit]}</span>
-          ))}
-        </div>
+        <OpenHand cards={openCards} place={position} />
       )}
       {onPress && <button type="button" aria-label={t('شف من مكان {0}', nameOf(player))} onClick={onPress} className="absolute inset-0 z-50 cursor-pointer" />}
       {!openCards && visibleBacks > 0 && (

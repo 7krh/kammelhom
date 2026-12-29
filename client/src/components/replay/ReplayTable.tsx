@@ -50,6 +50,7 @@ export const ReplayTable: React.FC<ReplayTableProps> = ({ saved, seat: first = 0
   const [listOpen, setListOpen] = useState(false);
   const calm = useCalm();
   const box = useRef<HTMLDialogElement>(null);
+  const rounds = useRef<HTMLOListElement>(null);
   const audio = useRef(createGameAudio());
 
   const { frame, take } = now;
@@ -130,6 +131,13 @@ export const ReplayTable: React.FC<ReplayTableProps> = ({ saved, seat: first = 0
       holdStill(false);
     };
   }, []);
+
+  // The list opens at the round that is on the table
+  useLayoutEffect(() => {
+    const list = rounds.current;
+    const row = listOpen && list?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (list && row) list.scrollTop += row.getBoundingClientRect().top - list.getBoundingClientRect().top - (list.clientHeight - row.offsetHeight) / 2;
+  }, [listOpen]);
 
   const toggle = () => {
     if (isEnd) jump(0);
@@ -240,7 +248,7 @@ export const ReplayTable: React.FC<ReplayTableProps> = ({ saved, seat: first = 0
             <h2 className="text-lg font-bold">{t('الجولات')}</h2>
             <button type="button" aria-label={t('إغلاق')} onClick={() => setListOpen(false)} className="lobby-quiet w-11 h-11 rounded-xl flex items-center justify-center cursor-pointer"><X className="w-5 h-5" /></button>
           </div>
-          <ol>
+          <ol ref={rounds}>
             {reel.deals.map((_, d) => {
               const s = summaryOf(d);
               const both: [number, number] = s ? [s.pointsUs, s.pointsThem] : [0, 0];
@@ -273,6 +281,7 @@ export const ReplayTable: React.FC<ReplayTableProps> = ({ saved, seat: first = 0
             min={from}
             max={last}
             value={frame}
+            glide={playing && !listOpen && !isEnd && !calm ? waitAfter(reel.frames[frame], speed) : 0}
             onMove={(to) => {
               setPlaying(false);
               jump(to);

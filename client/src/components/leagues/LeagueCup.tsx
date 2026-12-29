@@ -82,6 +82,7 @@ export const LeagueCup: React.FC<{ leagueId: string; rows: LeagueRow[]; inHead?:
           <img key={n} className={`cup-${n}`} src={`assets/look/cup-${n}.webp`} alt="" draggable={false} />
         ))}
         {stage === 'live' && !calm && <i className="cup-ring" />}
+        {stage === 'live' && !calm && <i className="cup-glint" />}
         {stage === 'live' && !calm && mine && <WinBits />}
       </div>
       <div className="cup-winner">

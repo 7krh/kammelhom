@@ -326,6 +326,10 @@
 /* My picture at the top of the menu, in the same turned ring as at the table */
 #root .me-face .face-ring { --ring: 48px; box-shadow: 0 0 0 1px var(--line), 3px 3px 5px rgba(10, 5, 0, 0.55); }
 #root .me-face .face-ring::after { inset: 0; background-image: url('/assets/look/seat-ring.webp'); }
+/* No picture: the first letter pressed large into felt, in the middle of the ring. Arabic letters that hang below the line are lifted */
+#root .me-face > :has(> .letter) { background: var(--gold); box-shadow: inset 0 2px 1px rgba(255, 240, 190, 0.55), inset 0 -3px 3px rgba(110, 62, 8, 0.45); }
+#root :is(.me-face, .me-rug) .letter { font-size: 1.45em; line-height: 1; text-shadow: 0 1px 0 rgba(255, 236, 180, 0.75); }
+#root :is(.me-face, .me-rug) .letter[data-low] { transform: translateY(-0.21em); }
 /* At the table it lies inside the picture's black line, so a face takes no more room */
 #root :is(.team-us, .team-them) > .face-ring { --ring: 100%; overflow: hidden; box-shadow: none; }
 #root :is(.team-us, .team-them) > .face-ring::after { inset: 0; background-image: url('/assets/look/seat-ring.webp'); }
@@ -1073,6 +1077,8 @@ button.room-seat:is(:active, [data-press]) > .seat-cushion > .seat-piece { scale
 .cup-names[data-many] { font-size: 15px; }
 .cup-names[data-many] bdi { display: inline-block; }
 .cup-ring { position: absolute; left: 2%; top: 58%; width: 96%; aspect-ratio: 96 / 40; border-radius: 50%; background: radial-gradient(closest-side, transparent 52%, rgba(255, 226, 160, 0.8) 74%, transparent); opacity: 0; }
+.cup-glint { position: absolute; inset: 0; overflow: hidden; mix-blend-mode: screen; -webkit-mask: url('/assets/look/cup-cup.webp') 0 0 / 100% auto, url('/assets/look/cup-lid.webp') 0 0 / 100% auto; mask: url('/assets/look/cup-cup.webp') 0 0 / 100% auto, url('/assets/look/cup-lid.webp') 0 0 / 100% auto; }
+.cup-glint::before { content: ''; position: absolute; inset: 0; transform: translateX(62%) skewX(-18deg); background: linear-gradient(90deg, transparent 38%, rgb(84, 70, 42) 46%, rgb(190, 172, 130) 50%, rgb(84, 70, 42) 53%, transparent 60%); }
 .cup-scene .win-bits { scale: 0.42; }
 .league-cup[data-head] { flex: none; height: 0; min-height: 0; container-type: normal; flex-direction: row-reverse; align-items: flex-end; justify-content: flex-start; gap: 8px; padding-inline: 104px 8px; }
 [data-head] .cup-scene { height: 62px; margin-bottom: -3px; }

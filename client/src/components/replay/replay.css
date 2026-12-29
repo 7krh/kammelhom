@@ -31,8 +31,11 @@
 .rp-hand > * + * { margin-inline-start: -4px; }
 .rp-seat:is([data-place='1'], [data-place='3']) .rp-hand { flex-direction: column; }
 .rp-seat:is([data-place='1'], [data-place='3']) .rp-hand > * + * { margin: -30px 0 0; }
-.rp-card { position: relative; line-height: 0; border-radius: 4px; transition: opacity 0.15s; }
-.rp-card[data-played] { opacity: 0.34; }
+.rp-card { position: relative; isolation: isolate; line-height: 0; border-radius: 4px; }
+/* Played: only its pale print is left in the hand. Never see-through, or the cards under it would show */
+.rp-hand .rp-card::before { content: ''; position: absolute; z-index: 11; inset: 0; border-radius: inherit; background: #cdb88e; opacity: 0; transition: opacity var(--t-release, 120ms) linear; pointer-events: none; }
+.rp-hand .rp-card[data-played]::before { opacity: 0.7; }
+.rp-hand .rp-card[data-wrong] { z-index: 1; }
 /* A card that broke a rule */
 .rp-card[data-wrong]::after {
   content: '';
@@ -46,10 +49,27 @@
 .rp-mid { grid-area: mid; position: relative; min-height: 210px; }
 .rp-mid > .rp-card { position: absolute; left: 50%; top: 50%; }
 .rp-rug { position: absolute; inset: 12% 10%; }
-.rp-mid > .rp-card[data-place='0'] { transform: translate(-50%, 4px); }
-.rp-mid > .rp-card[data-place='1'] { transform: translate(18px, -50%); }
-.rp-mid > .rp-card[data-place='2'] { transform: translate(-50%, calc(-100% - 4px)); }
-.rp-mid > .rp-card[data-place='3'] { transform: translate(calc(-100% - 18px), -50%); }
+.rp-mid > .rp-card[data-place='0'] { transform: translate(-50%, 4px) rotate(var(--lie)); --fx: 0px; --fy: 96px; }
+.rp-mid > .rp-card[data-place='1'] { transform: translate(18px, -50%) rotate(var(--lie)); --fx: 84px; --fy: 0px; }
+.rp-mid > .rp-card[data-place='2'] { transform: translate(-50%, calc(-100% - 4px)) rotate(var(--lie)); --fx: 0px; --fy: -96px; }
+.rp-mid > .rp-card[data-place='3'] { transform: translate(calc(-100% - 18px), -50%) rotate(var(--lie)); --fx: -84px; --fy: 0px; }
+/* Thrown as on the table: up, a hit at 334 ms, still at 444. Its shadow runs away from it in the air and closes at the hit */
+.rp-mid > .rp-card[data-place]::before { content: ''; position: absolute; z-index: -1; inset: 3px; border-radius: 5px; background: rgba(36, 13, 0, 0.45); box-shadow: 0 0 6px 5px rgba(36, 13, 0, 0.45); translate: 3px 3px; }
+.rp-card[data-thrown] { animation: rpThrow 334ms cubic-bezier(0.3, 0.42, 0.7, 0.82) backwards, rpHeight 444ms linear; }
+.rp-card[data-thrown]::before { animation: rpShadow 444ms linear; }
+@keyframes rpThrow { from { translate: var(--fx) var(--fy); rotate: -16deg; } }
+@keyframes rpHeight { 0% { scale: 0.76; } 38% { scale: 1.1; animation-timing-function: ease-in; } 75% { scale: 0.97; animation-timing-function: ease-out; } 100% { scale: 1; } }
+@keyframes rpShadow { 0% { opacity: 0; } 38% { translate: 15px 12px; opacity: 0.6; animation-timing-function: ease-in; } 75% { translate: 3px 3px; opacity: 1; } }
+/* The trick before goes to who won it */
+.rp-card[data-to] { animation: rpTaken 250ms var(--ease-travel, ease-in-out) forwards; }
+.rp-card[data-to='0'] { --tx: 0px; --ty: 104px; }
+.rp-card[data-to='1'] { --tx: 92px; --ty: 0px; }
+.rp-card[data-to='2'] { --tx: 0px; --ty: -104px; }
+.rp-card[data-to='3'] { --tx: -92px; --ty: 0px; }
+@keyframes rpTaken { 70% { opacity: 1; } to { translate: var(--tx) var(--ty); scale: 0.6; opacity: 0; } }
+[data-calm] .rp-card[data-thrown] { animation-name: rpThrow; animation-duration: 334ms; }
+[data-calm] .rp-card[data-to] { display: none; }
+[data-calm] .rp-card[data-thrown]::before { animation: none; }
 .rp-said {
   position: absolute;
   padding: 3px 12px;
@@ -61,7 +81,10 @@
   font-size: 14px;
   font-weight: 700;
   white-space: nowrap;
+  animation: rpSaid var(--t-move, 240ms) var(--ease-out, ease-out);
 }
+@keyframes rpSaid { from { opacity: 0; scale: 0.9; } }
+[data-calm] .rp-said { animation: fadeIn 120ms linear; }
 .rp-said[data-place='0'] { bottom: 6px; left: 50%; transform: translateX(-50%); }
 .rp-said[data-place='1'] { right: 0; top: 50%; transform: translateY(-50%); }
 .rp-said[data-place='2'] { top: 6px; left: 50%; transform: translateX(-50%); }
@@ -92,8 +115,11 @@
 .rp-shuttle::before { content: ''; position: absolute; inset: -24.5px -18px; background: url('/assets/look/rp-shuttle.webp') center / 36px no-repeat; transition: transform var(--t-release, 120ms) var(--ease-settle, ease-out); }
 .rp-bar:active ~ .rp-shuttle::before { transform: scale(1.1); }
 .rp-bar:focus-visible ~ .rp-shuttle::after { content: ''; position: absolute; inset: -19px -13px; outline: 3px solid #fbbf24; border-radius: 12px; }
+/* While it plays, the weaving never stops */
+.rp-line[data-glide] :is(.rp-loom > div, .rp-loom > div > div, .rp-shuttle) { transition: transform var(--glide) linear; }
 [data-calm] :is(.rp-loom div, .rp-shuttle, .rp-shuttle::before) { transition: none; }
 @media (max-width: 420px) { .rp-hand > * + * { margin-inline-start: -6px; } }
+@media (max-width: 350px) { .rp-hand > * + * { margin-inline-start: -12px; } }
 
 /* --- The real table, over the whole window --- */
 .rp-full {
@@ -212,7 +238,7 @@
 }
 [data-leaving] > .rp-rounds { animation: rpOut var(--t-out, 150ms) var(--ease-in, ease-in) forwards; }
 .rp-rounds-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px; border-bottom: 2px solid rgba(15, 8, 4, 0.75); background: linear-gradient(rgba(255, 220, 170, 0.07), rgba(0, 0, 0, 0.16)); box-shadow: 0 1px 0 rgba(255, 214, 160, 0.13); }
-.rp-rounds ol { display: flex; flex-direction: column; gap: 6px; min-height: 0; padding: 8px 8px 10px; overflow-y: auto; }
+.rp-rounds ol { display: flex; flex-direction: column; gap: 6px; min-height: 0; padding: 12px 8px; overflow-y: auto; -webkit-mask-image: linear-gradient(transparent, #000 12px calc(100% - 12px), transparent); mask-image: linear-gradient(transparent, #000 12px calc(100% - 12px), transparent); }
 .rp-round {
   display: flex;
   align-items: center;
@@ -250,24 +276,36 @@
   z-index: 15;
   top: -18px;
   display: grid;
-  grid-template-columns: repeat(4, 64px);
+  grid-template-columns: repeat(4, 60px);
   justify-content: center;
-  gap: 4px;
+  gap: 7px 9px;
 }
 /* Inside the window, on every side */
-.seat-open-hand[data-place='left'] { left: 0; }
-.seat-open-hand[data-place='right'] { right: 0; }
+.seat-open-hand[data-place='left'] { left: 2px; }
+.seat-open-hand[data-place='right'] { right: 6px; }
 .seat-open-hand[data-place='top'] { left: calc(100% + 16px); top: 176px; }
+/* Small cards of the same paper as on the table, cut and lit like them */
 .seat-open-hand span {
-  height: 62px;
-  border: 3px solid var(--line);
-  border-radius: 10px;
-  background: #fffaf0;
-  color: #140d08;
-  font-size: 34px;
-  font-weight: 800;
-  line-height: 56px;
-  text-align: center;
-  letter-spacing: -2px;
+  position: relative;
+  height: 59px;
+  border-radius: 9px;
+  background:
+    linear-gradient(128deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 42%, rgba(150, 98, 36, 0.2)),
+    url('/assets/look/paper.webp') var(--cut) / 170% auto,
+    #fbf5e6;
+  box-shadow:
+    inset 1.5px 1.5px 0 #fff,
+    2px 1.5px 0 #f3e4c3,
+    3px 2.5px 0 #8f6a3c,
+    4.5px 3.5px 0 #cfb07c,
+    0 0 0 2.5px var(--line),
+    4.5px 3.5px 0 2.5px var(--line),
+    13px 13px 13px rgba(30, 12, 2, 0.5);
 }
-.seat-open-hand span[data-red] { color: #c3272b; }
+.seat-open-hand img { display: block; width: 100%; height: 100%; }
+/* They come out from behind the player, one after the other */
+.seat-open-hand[data-shown] span { animation: rpShown var(--t-move, 240ms) var(--ease-out, ease-out) calc(var(--i) * 25ms) backwards; }
+@keyframes rpShown { from { opacity: 0; transform: translateY(54px) scale(0.86); } }
+.seat-open-hand[data-place='top'][data-shown] span { animation-name: rpShownTop; }
+@keyframes rpShownTop { from { opacity: 0; transform: translateX(-70px) scale(0.86); } }
+[data-calm] .seat-open-hand[data-shown] span { animation: fadeIn 120ms linear; }

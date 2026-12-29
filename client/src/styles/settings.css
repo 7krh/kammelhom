@@ -128,7 +128,7 @@ dialog:has(> .settings-at-table) { background: rgba(20, 13, 8, 0.4); }
 /* Its picture is let into the tile */
 .rug-choice img { outline: 1.5px solid var(--line); outline-offset: -1px; border-radius: 7px; box-shadow: 0 1px 0 rgba(255, 236, 200, 0.35), 2px 3px 5px rgba(20, 10, 2, 0.4); }
 
-/* The player's own place: a small rug in the colour of their rug, the picture lying on its star, the numbers on a sewn linen label.
+/* The player's own place: a small rug in the colour of their rug, the picture lying on its star, the numbers on a felt label.
    The rug picture is cut in three: the end with the star, a middle that repeats by whole figures, the other end */
 .me-rug { --cloth: url('/assets/look/me-red.webp'); --fall: 5px; position: relative; isolation: isolate; height: 56px; }
 .me-rug[data-rug='blue'] { --cloth: url('/assets/look/me-blue.webp'); }
@@ -139,12 +139,16 @@ dialog:has(> .settings-at-table) { background: rgba(20, 13, 8, 0.4); }
   position: absolute;
   z-index: -1;
   inset: -10px -14px;
-  border-image: var(--cloth) 76 88.5 76 192.8 / 38px 44.3px 38px 96.4px / 0 round;
+  border-image: var(--cloth) 114 147 114 252 / 38px 49px 38px 84px / 0 round;
   filter: drop-shadow(0 0 1px #120a05) drop-shadow(var(--fall) 5px 4px rgba(10, 5, 0, 0.6));
 }
 .me-rug:dir(rtl)::before { --fall: -5px; transform: scaleX(-1); }
 #root .me-rug .face-ring { --ring: 66px; box-shadow: 0 0 0 1.5px var(--line), 5px 5px 6px rgba(10, 5, 0, 0.6); }
 #root .me-rug .face-ring::after { inset: 0; background-image: url('/assets/look/seat-ring.webp'); }
+/* The picture is laid down on its star */
+.me-rug > span { animation: meDown var(--t-move) var(--ease-drop) 60ms backwards; }
+@keyframes meDown { from { transform: translateY(-3px) scale(1.12); } 70% { transform: scale(0.97); animation-timing-function: var(--ease-settle); } }
+[data-calm] .me-rug > span { animation: none; }
 .me-name {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -162,10 +166,11 @@ dialog:has(> .settings-at-table) { background: rgba(20, 13, 8, 0.4); }
   position: absolute;
   z-index: -1;
   inset: calc(50% - 25px) -9px;
-  border-image: url('/assets/look/me-label.webp') 50 30 fill / 25px 15px / 0 round;
+  border-image: url('/assets/look/me-label.webp') 75 45 fill / 25px 15px / 0 round;
   filter: drop-shadow(0 0 1px #120a05) drop-shadow(2px 2px 2px rgba(10, 5, 0, 0.55));
 }
-.me-rug dt { color: #5d4427; }
+.me-rug dt { color: #4a3319; }
+.me-rug :is(dt, dd) { text-shadow: 0 1px 0 rgba(255, 252, 240, 0.75); }
 .me-rug dl > div { position: relative; }
 /* Pressed lines between the numbers, in the gap they had */
 .me-rug dl > div + div::before { content: ''; position: absolute; inset-block: 4px; inset-inline-start: -9px; width: 2px; background: linear-gradient(90deg, rgba(94, 62, 24, 0.5) 50%, rgba(255, 252, 240, 0.8) 0); }

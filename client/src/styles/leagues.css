@@ -4,8 +4,9 @@
 @keyframes leagueFlag { from { transform: rotate(11deg); } }
 /* On its line it takes the 14px of the old small sign, so the name and the height of the line stay as they were */
 .online-row > .league-flag { width: 36px; margin-block: -7px -9px; margin-inline: -13px -9px; }
-.league-flag[data-status='upcoming'] { filter: grayscale(0.3) brightness(0.72); }
-.league-flag[data-status='ended'] { filter: grayscale(0.75) brightness(0.62); }
+/* Not started: still in the shade. Ended: the sun has faded it */
+.league-flag[data-status='upcoming'] { filter: brightness(0.8); }
+.league-flag[data-status='ended'] { filter: saturate(0.42) contrast(0.82); }
 /* In the head of its page, over the seam: only in the room the name leaves free (the -4px is the gap of the head) */
 .league-page .lobby-panel > [class*='border-b-2'] > h2:not(:last-child) { flex: 0 1 auto; }
 .league-page .lobby-panel > [class*='border-b-2'] > button { flex: none; }
@@ -41,12 +42,12 @@
 .league-score > :last-child { box-shadow: 0 -1px 0 rgba(255, 214, 160, 0.2); }
 
 .league-podium { flex: 0 1 205px; min-height: 112px; background: url('/assets/look/league-podium.webp') right 50% / contain no-repeat; }
-/* No league yet: the banners wait between their poles. The words and the button stand where they always did */
+/* No league yet: the banners wait between their poles, seen through a window in the leather, inside its stitches. The words and the button stand where they always did */
 .league-none { position: relative; isolation: isolate; }
-.league-none::before { content: ''; position: absolute; z-index: -1; inset: -10px -10px calc(50% + 10px); background: url('/assets/look/league-camp.webp') 50% 25% / cover no-repeat; mask-image: linear-gradient(#000 62%, transparent 97%); }
+.league-none::before { content: ''; position: absolute; z-index: -1; inset: -10px -4px calc(50% + 10px); background: url('/assets/look/league-camp.webp') 50% 0 / cover no-repeat; box-shadow: inset 0 9px 10px -6px rgba(12, 6, 2, 0.85), inset 0 0 0 1px rgba(15, 8, 4, 0.8), inset 0 0 18px rgba(30, 14, 4, 0.45); mask-image: linear-gradient(#000 76%, transparent 94%); }
 /* Without a button the words stand lower, so there is more to see */
 .league-none:not(:has(button))::before { bottom: calc(50% - 6px); mask-image: linear-gradient(#000 80%, transparent); }
-@media (min-width: 1024px) { .league-none::before { inset: -16px -16px calc(50% + 10px); } }
-/* A tablet held upright: the five banners whole, not three and two halves */
-@media (min-width: 640px) and (max-width: 1023px) and (min-height: 600px) { .league-none::before { bottom: auto; aspect-ratio: 1.88; background-size: 125% auto; } }
+@media (min-width: 1024px) { .league-none::before { inset: -16px -10px calc(50% + 10px); } }
+/* A tablet held upright: the whole picture, all five banners */
+@media (min-width: 640px) and (max-width: 1023px) and (min-height: 600px) { .league-none::before { bottom: auto; aspect-ratio: 1300 / 685; } }
 @media (prefers-reduced-motion: reduce) { .league-flag, .league-banner > i { animation: none; } }

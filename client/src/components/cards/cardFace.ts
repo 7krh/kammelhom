@@ -162,6 +162,17 @@ function middle(rank: Rank, suit: Suit): string {
 
 const made = new Map<string, string>();
 
+/** Only the number and the sign, side by side (64x62): a hand that is shown beside its player. */
+export function cardTipUrl({ rank, suit }: Pick<Card, 'rank' | 'suit'>): string {
+  const key = `${rank}-${suit}-tip`;
+  let url = made.get(key);
+  if (!url) {
+    const drawing = rank === '10' ? numberAt(rank, suit, 4, 13, 1) + suitAt(suit, 49, 32, 0.98) : numberAt(rank, suit, 6, 11, 1.12) + suitAt(suit, 47, 32, 1.12);
+    made.set(key, (url = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="62">${drawing}</svg>`)}`));
+  }
+  return url;
+}
+
 /**
  * The drawn face as a picture (200x296, the 78:116 of every card). As shapes in the page, one card is up to
  * 40 elements, and a window with all 32 cards took a slow phone a third of a second to open.

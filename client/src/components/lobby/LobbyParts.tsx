@@ -11,7 +11,7 @@ export const Avatar: React.FC<{ name: string; url?: string; className?: string }
   <span
     className={`rounded-full border-2 border-[var(--line)] bg-[#e3ac36] text-[#2c1e04] font-bold overflow-hidden shrink-0 flex items-center justify-center ${className}`}
   >
-    {url ? <img src={url} alt="" className="w-full h-full object-cover" /> : name.slice(0, 1)}
+    {url ? <img src={url} alt="" className="w-full h-full object-cover" /> : <span className="letter" data-low={/[جحخعغمرزوسشصضقلنيى]/.test(name[0]) || undefined}>{name.slice(0, 1)}</span>}
   </span>
 );
 

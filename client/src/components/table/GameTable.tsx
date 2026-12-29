@@ -408,9 +408,9 @@ export const GameTable: React.FC<GameTableProps> = ({
                 />
 
                 {/* What the seats keep from the sun */}
-                <SeatShadow x={region.playgroundCenterX} y={region.topSeatTop + (SEAT_HEIGHT * region.seatScale) / 2} scale={region.seatScale} cards={cardsHeld(seatTop)} />
-                <SeatShadow x={region.leftSeatLeft} y={region.sideSeatY} scale={region.seatScale} cards={cardsHeld(seatLeft)} />
-                <SeatShadow x={region.rightSeatLeft} y={region.sideSeatY} scale={region.seatScale} cards={cardsHeld(seatRight)} />
+                <SeatShadow x={region.playgroundCenterX} y={region.topSeatTop + (SEAT_HEIGHT * region.seatScale) / 2} scale={region.seatScale} cards={openHands ? 0 : cardsHeld(seatTop)} />
+                <SeatShadow x={region.leftSeatLeft} y={region.sideSeatY} scale={region.seatScale} cards={openHands ? 0 : cardsHeld(seatLeft)} />
+                <SeatShadow x={region.rightSeatLeft} y={region.sideSeatY} scale={region.seatScale} cards={openHands ? 0 : cardsHeld(seatRight)} />
 
                 {/* TOP opponent seat (Partner — خويك) */}
                 <div

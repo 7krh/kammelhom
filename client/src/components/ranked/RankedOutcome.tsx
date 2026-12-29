@@ -7,7 +7,7 @@ import { soundEngine } from '../../audio/sounds';
 import { count, rankName } from '../../online/text';
 import { t } from '../../i18n';
 import { RankBadge, loadRankBadge } from './RankBadge';
-import { RANK_TURN, RankTurn, type RankWay } from './RankTurn';
+import { RANK_TURN, RankTurn, cutBadge, type RankWay } from './RankTurn';
 import '../../styles/motion.css';
 
 /** The new rank comes after the reasons, and at the table once the win or loss sound has ended. */
@@ -59,7 +59,10 @@ export const RankedOutcome: React.FC<{ result: RankedResult; large?: boolean; sk
   const [tapped, setTapped] = useState(false);
   const hurry = skipped || tapped;
   const [revealed, setRevealed] = useState(!moved);
-  useEffect(() => loadRankBadge(rankAfter), [rankAfter]);
+  useEffect(() => {
+    loadRankBadge(rankAfter);
+    if (moved && !calm) void cutBadge(rankAfter).then(() => cutBadge(rankBefore));
+  }, [rankAfter]);
   /** How far into its way the badge started: a tap leaves out what comes before the sound. */
   const [turn, setTurn] = useState<number | null>(null);
   const [landed, setLanded] = useState(!moved);
@@ -115,7 +118,9 @@ export const RankedOutcome: React.FC<{ result: RankedResult; large?: boolean; sk
             {(moved ? [false, true] : [true]).map((after) => (
               <div
                 key={String(after)}
-                className={`[grid-area:1/1] flex items-center gap-1.5 ${after !== landed ? 'invisible' : moved && after ? 'rank-name' : ''}`}
+                className={`[grid-area:1/1] flex items-center gap-1.5 ${after === landed ? (moved && after ? 'rank-name' : '') : !landed && !after ? (revealed && !calm ? 'rank-name-old' : '') : 'invisible'}`}
+                style={after ? undefined : { animationDelay: `${RANK_TURN[way].hit - 150}ms` }}
+                data-way={way}
                 data-testid={moved && after && landed ? 'ranked-moved' : undefined}
               >
                 {(after ? rankAfter : rankBefore) ? rankName(after ? pointsAfter : pointsBefore) : '\u00a0'}

@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, Pause, Play } from '../Icons';
 import { SUIT_SYMBOLS, sortHand, unpackCards, type ReplayRound, type RoundOutcome, type Seat } from '@kammelhom/engine';
 import { t } from '../../i18n';
 import { useCalm } from '../../animations/useMotion';
-import { PlayingCard } from '../cards/PlayingCard';
+import { PlayingCard, lampOn } from '../cards/PlayingCard';
 import { Rug } from '../table/Rug';
 import { momentAt, placeOf, stepsOf } from './steps';
 import { TimeLine } from './TimeLine';
@@ -26,6 +26,12 @@ const contractOf = ({ mode, trump, double }: ReplayRound): string =>
     ? t('ما اشترى أحد')
     : [mode === 'sun' ? t('صن') : `${t('حكم')}${trump ? ` ${SUIT_SYMBOLS[trump]}` : ''}`, DOUBLES[double] && t(DOUBLES[double])].filter(Boolean).join(' · ');
 
+/** `still`: up to this step the cards simply lie there, because it was jumped to. Those played after it are thrown. */
+interface Place { round: number; step: number; still: number }
+const lying = (round: number, step: number): Place => ({ round, step, still: step });
+/** How a card lies on the rug, by place. */
+const LEAN = [4, -5, -3, 6];
+
 interface ReplayProps {
   rounds: ReplayRound[];
   /** By seat. Without a name it is a computer. */
@@ -36,7 +42,7 @@ interface ReplayProps {
 
 /** A finished match with open cards, step by step. */
 export const Replay: React.FC<ReplayProps> = ({ rounds, names, below = 0 }) => {
-  const [at, setAt] = useState({ round: 0, step: 0 });
+  const [at, setAt] = useState<Place>({ round: 0, step: 0, still: 0 });
   const [playing, setPlaying] = useState(false);
   const calm = useCalm();
   const round = rounds[at.round];
@@ -44,13 +50,14 @@ export const Replay: React.FC<ReplayProps> = ({ rounds, names, below = 0 }) => {
   const isEnd = at.step >= last && at.round === rounds.length - 1;
 
   const move = (by: 1 | -1) =>
-    setAt(({ round: r, step }) => {
+    setAt((was) => {
+      const { round: r, step, still } = was;
       const next = step + by;
-      if (next < 0) return r === 0 ? { round: r, step } : { round: r - 1, step: stepsOf(rounds[r - 1]) };
-      if (next > stepsOf(rounds[r])) return r === rounds.length - 1 ? { round: r, step } : { round: r + 1, step: 0 };
-      return { round: r, step: next };
+      if (next < 0) return r === 0 ? was : lying(r - 1, stepsOf(rounds[r - 1]));
+      if (next > stepsOf(rounds[r])) return r === rounds.length - 1 ? was : lying(r + 1, 0);
+      return by === 1 ? { round: r, step: next, still } : lying(r, next);
     });
-  const go = (r: number) => setAt({ round: r, step: 0 });
+  const go = (r: number) => setAt(lying(r, 0));
 
   useEffect(() => {
     if (!playing) return;
@@ -68,6 +75,12 @@ export const Replay: React.FC<ReplayProps> = ({ rounds, names, below = 0 }) => {
   );
   const marked = (id: string) => (wrong.has(id) && now.played.has(id) ? true : undefined);
   const isOver = at.step >= last;
+  const isMoving = at.step > at.still;
+  /** The trick before, on its way to who won it. */
+  const before = isMoving && now.trick.length === 1 && at.step - 1 > round.bids.length ? momentAt(round, at.step - 1) : undefined;
+  const onRug = (seat: Seat) => ({ 'data-place': placeOf(seat, below), style: lampOn(LEAN[placeOf(seat, below)]) });
+  /** The step in which this card of the trick was played. */
+  const stepOf = (i: number) => at.step - now.trick.length + 1 + i;
   const floor = round.floor ? unpackCards(round.floor)[0] : undefined;
 
   return (
@@ -108,8 +121,13 @@ export const Replay: React.FC<ReplayProps> = ({ rounds, names, below = 0 }) => {
           {at.step <= round.bids.length && floor && (
             <span className="rp-card" style={{ transform: 'translate(-50%, -50%)' }}><PlayingCard card={floor} size="sm" /></span>
           )}
-          {now.trick.map(({ seat, card }) => (
-            <span key={card.id} className="rp-card" data-place={placeOf(seat, below)} data-wrong={marked(card.id)}>
+          {before?.trick.map(({ seat, card }) => (
+            <span key={card.id} className="rp-card" {...onRug(seat)} data-to={placeOf(before.wonBy!, below)} aria-hidden="true">
+              <PlayingCard card={card} size="sm" />
+            </span>
+          ))}
+          {now.trick.map(({ seat, card }, i) => (
+            <span key={card.id} className="rp-card" {...onRug(seat)} data-thrown={stepOf(i) > at.still || undefined} data-wrong={marked(card.id)}>
               <PlayingCard card={card} size="sm" />
             </span>
           ))}
@@ -130,7 +148,7 @@ export const Replay: React.FC<ReplayProps> = ({ rounds, names, below = 0 }) => {
         value={at.step}
         onMove={(step) => {
           setPlaying(false);
-          setAt({ round: at.round, step });
+          setAt(lying(at.round, step));
         }}
       />
       <div className="grid grid-cols-3 gap-2">
