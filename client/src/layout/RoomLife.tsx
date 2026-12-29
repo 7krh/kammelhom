@@ -12,8 +12,7 @@ const CAMPS = {
 const Steam: React.FC<{ cups: number[][]; unit: '%' | 'px' }> = ({ cups, unit }) => (
   <div className="steam">
     {cups.map(([left, top], cup) => (
-      <div key={cup} style={{ left: left + unit, top: top + unit }}>
-        <i />
+      <div key={cup} className="film" style={{ left: left + unit, top: top + unit }}>
         <i />
       </div>
     ))}
@@ -21,7 +20,7 @@ const Steam: React.FC<{ cups: number[][]; unit: '%' | 'px' }> = ({ cups, unit })
 );
 
 /**
- * The camp around the table: the glow of the fire with thin smoke, and the coffee steams once when a round starts. After
+ * The camp around the table: the heat wanders through the coals, thin smoke rises, and the coffee steams once when a round starts. After
  * a minute and a half only a still glow is left; a new round wakes it. Its zero is the middle of the rug, in stage px.
  */
 export const CampLife: React.FC<{ room: keyof typeof CAMPS }> = ({ room }) => {
@@ -31,8 +30,8 @@ export const CampLife: React.FC<{ room: keyof typeof CAMPS }> = ({ room }) => {
     <div className="camp" data-room={room} data-calm={calm || undefined}>
       <div className="fire" style={{ left: fire[0], top: fire[1], width: ring }}>
         <div className="fire-light" />
-        <div className="fire-coals" />
-        {!calm && <><div className="fire-smoke" /><div className="fire-smoke" /></>}
+        <div className="fire-embers"><i /><i /><i /></div>
+        {!calm && <div className="fire-smoke film"><i /></div>}
       </div>
       {!calm && <Steam cups={cups} unit="px" />}
     </div>
@@ -95,7 +94,7 @@ export const HomeScene: React.FC = () => {
         return (
           <div key={name} className="home-life" data-view={name}>
             <i className="home-glow" style={piece(glow)} />
-            <div className="home-fire" style={{ left: `${left}%`, top: `${top}%`, width: `${width}%`, height: `${height}%` }}><i /></div>
+            <div className="home-fire film" style={{ left: `${left}%`, top: `${top}%`, width: `${width}%`, height: `${height}%` }}><i /></div>
             {lying.map(({ shadow, card, from: [x, y] }, i) => (
               <div key={i} className="home-card" style={{ '--x': `${x}%`, '--y': `${y}%`, '--turn': `${i % 2 ? 70 : -55}deg`, '--at': `${240 + i * 120}ms` } as React.CSSProperties}>
                 <i style={piece(shadow)} />

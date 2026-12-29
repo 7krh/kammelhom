@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import type { ClientMatchView, MatchSettings, Seat, SeatPlayer } from '@kammelhom/engine';
 import {
   Bot,
@@ -17,6 +17,7 @@ import {
 import type { RoomMeta } from '../../net/useGameSocket';
 import { useCalm } from '../../animations/useMotion';
 import { Rug } from './Rug';
+import { roomUrl } from '../cards/cardAssets';
 import { dir, levelName, nameOf, t } from '../../i18n';
 import { Avatar, LobbyDialog, RuleOptions } from '../lobby/LobbyParts';
 import { Spinner } from '../lobby/OnlineParts';
@@ -126,8 +127,8 @@ const RoomCamp: React.FC<{ calm: boolean }> = ({ calm }) => (
   <div className="room-camp camp" data-calm={calm || undefined} aria-hidden="true">
     <div className="room-coffee">
       <div className="steam">
-        <div style={{ left: '46.7%', top: '52%' }}><i /><i /></div>
-        <div style={{ left: '72%', top: '53%' }}><i /><i /></div>
+        <div className="film" style={{ left: '46.7%', top: '52%' }}><i /></div>
+        <div className="film" style={{ left: '72%', top: '53%' }}><i /></div>
       </div>
     </div>
     <div className="room-fire">
@@ -165,6 +166,9 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
 }) => {
   const [open, setOpen] = useState<Seat | 'rules' | null>(null);
   const calm = useCalm();
+  useEffect(() => {
+    new Image().src = roomUrl();
+  }, []);
   const { players, viewerSeat, settings, roomId } = match;
   const mine = meta.isSpectator ? null : viewerSeat;
   const isHost = mine !== null && meta.hostSeat === mine;

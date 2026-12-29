@@ -2,16 +2,24 @@ import type { Card, Rank, Suit } from '@kammelhom/engine';
 import { settings } from '../../settings';
 import { cardFaceUrl } from './cardFace';
 import { dir } from '../../i18n';
+import { computeStageMetrics, getStageRegion, selectLayoutMode } from '../../layout/stageAdapter';
 
 export const CARD_ASPECT_RATIO = 78 / 116;
 
 export const DEFAULT_CARD_BACK = 'assets/cards/kammelhom-back.webp';
 
-/** The rug this player has chosen. */
+/** The rug this player has chosen, in the shape it gets on this screen (look.css). */
 export const rugUrl = (): string => {
   const { rug } = settings();
-  return `assets/look/rug-${rug}.webp`;
+  const { rugWidth, rugHeight } = getStageRegion(computeStageMetrics(window.innerWidth, window.innerHeight));
+  const long = rugWidth / rugHeight;
+  const shape = long < 1.1 ? 'rug' : rug !== 'red' ? 'wide' : long >= 1.9 ? 'low' : long >= 1.35 ? 'wide' : 'short';
+  return `assets/look/${shape}-${rug}.webp`;
 };
+
+/** The sand and everything around the rug, the largest picture of the table. The waiting room loads it ahead. */
+export const roomUrl = (): string =>
+  `assets/look/room-${selectLayoutMode(window.innerWidth, window.innerHeight) === 'phone' ? 'phone' : 'wide'}.webp`;
 
 export const BALOOT_VALID_RANKS: ReadonlySet<Rank> = new Set([
   '7',

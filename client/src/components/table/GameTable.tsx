@@ -393,7 +393,6 @@ export const GameTable: React.FC<GameTableProps> = ({
 
                 {/* Sadu rug, seen from straight above */}
                 <Rug
-                  wide={region.rugWidth > region.rugHeight * 1.3}
                   className="absolute z-10"
                   style={{
                     left: region.playgroundCenterX - region.rugWidth / 2,

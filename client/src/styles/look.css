@@ -20,33 +20,42 @@
 #root .room[data-room='phone'] { background-image: url('/assets/look/room-phone.webp'); }
 #root .room[data-room='wide'] { background-image: url('/assets/look/room-wide.webp'); }
 /* The rug lies on the sand; its picture brings its own shadow and has 20 cm of room at the sides and 17 above and below, for the fringe and the sand.
-   The top half shows the picture from its top, the bottom half from its bottom. The bands are mirrored around the middle, so they meet at every height
-   and nothing is stretched or repeated; each fades out just past the middle */
-#root .rug { container-type: inline-size; --rug: url('/assets/look/rug-red.webp'); }
-#root .rug[data-rug='blue'] { --rug: url('/assets/look/rug-blue.webp'); }
-#root .rug[data-rug='green'] { --rug: url('/assets/look/rug-green.webp'); }
-#root .rug[data-rug='black'] { --rug: url('/assets/look/rug-black.webp'); }
-#root .rug[data-wide] { --rug: url('/assets/look/wide-red.webp'); }
-#root .rug[data-wide][data-rug='blue'] { --rug: url('/assets/look/wide-blue.webp'); }
-#root .rug[data-wide][data-rug='green'] { --rug: url('/assets/look/wide-green.webp'); }
-#root .rug[data-wide][data-rug='black'] { --rug: url('/assets/look/wide-black.webp'); }
-#root .rug i { position: absolute; inset: -11.56cqw -13.61cqw calc(50% - 8px); background: var(--rug) top / 100% auto no-repeat; mask-image: linear-gradient(to top, transparent, #000 8px); }
-#root .rug i + i { inset-block: calc(50% - 8px) -11.56cqw; background-position: bottom; mask-image: linear-gradient(transparent, #000 8px); }
-#root .rug[data-wide] i { inset-inline: -15.17cqw; top: -12.9cqw; }
-#root .rug[data-wide] i + i { top: calc(50% - 8px); bottom: -12.9cqw; }
+   Red has one whole picture for each shape of the table (rugUrl in cardAssets.ts chooses the same), stretched at most a ninth. `--h` is the length of the rug in cm.
+   The other colours make the low and the short rug out of the wide one: two of its four repeats left out or woven in twice. Both parts meet between two diamonds of the border */
+#root .rug[data-rug='red'] { --tall: url('/assets/look/rug-red.webp'); --short: url('/assets/look/short-red.webp'); --wide: url('/assets/look/wide-red.webp'); --low: url('/assets/look/low-red.webp'); }
+#root .rug[data-rug='blue'] { --tall: url('/assets/look/rug-blue.webp'); --wide: url('/assets/look/wide-blue.webp'); }
+#root .rug[data-rug='green'] { --tall: url('/assets/look/rug-green.webp'); --wide: url('/assets/look/wide-green.webp'); }
+#root .rug[data-rug='black'] { --tall: url('/assets/look/rug-black.webp'); --wide: url('/assets/look/wide-black.webp'); }
+#root .rug { container: whole-rug / size; }
+#root .rug i { position: absolute; --h: 147; --picture: var(--h); --rug: var(--tall); --cm: calc(100cqh / var(--h)); inset: calc(-17 * var(--cm)) -13.61cqw; background: var(--rug) top / 100% calc((var(--picture) + 34) * var(--cm)) no-repeat; }
+#root .rug i + i { display: none; }
+@container whole-rug (min-aspect-ratio: 11 / 10) {
+  #root .rug i { --h: 119; --rug: var(--short); }
+  #root .rug:not([data-rug='red']) i { --h: 130.3; --picture: 95.8; --rug: var(--wide); --seam: calc(76.5 * var(--cm)); mask-image: linear-gradient(#000 calc(var(--seam) + var(--cm)), transparent 0); }
+  #root .rug:not([data-rug='red']) i + i { display: block; background-position: bottom; mask-image: linear-gradient(transparent var(--seam), #000 calc(var(--seam) + var(--cm))); }
+}
+@container whole-rug (min-aspect-ratio: 27 / 20) {
+  #root .rug i, #root .rug:not([data-rug='red']) i { --h: 95.8; --rug: var(--wide); mask-image: none; }
+  #root .rug:not([data-rug='red']) i + i { display: none; }
+}
+@container whole-rug (min-aspect-ratio: 19 / 10) {
+  #root .rug i { --h: 62.5; --rug: var(--low); }
+  #root .rug:not([data-rug='red']) i { --h: 61.3; --seam: calc(52 * var(--cm)); mask-image: linear-gradient(#000 calc(var(--seam) + var(--cm)), transparent 0); }
+  #root .rug:not([data-rug='red']) i + i { display: block; mask-image: linear-gradient(transparent var(--seam), #000 calc(var(--seam) + var(--cm))); }
+}
 
-/* The low sun comes in under the tent: warm where it enters, and the cool soft shade of the cloth towards the corners.
-   A hard-light picture: middle grey changes nothing, darker is shade, brighter is sun. It is clear over the rug and the sand its picture brings along.
+/* The low sun comes in under the tent: warm where it enters, and the cool soft shade of the cloth towards the corners. The rug lies in the clearest light.
+   Three plain colours behind soft masks, so every colour keeps its hue and no steps show. Black wool stays black: the first two multiply, the last one dodges.
    Nothing in .room moves, so the ground with its light is drawn once */
-#root .room { --low-sun: url('/assets/look/sun-phone.webp'); }
-#root .room[data-room='wide'] { --low-sun: url('/assets/look/sun-wide.webp'); }
-#root .sun-light { background: var(--low-sun) var(--sun-at) no-repeat; mix-blend-mode: hard-light; }
-/* Where the sun comes in the sand is up to a quarter brighter. Dodge multiplies, so black wool stays black */
-#root .room::after { content: ''; position: absolute; inset: 0; background: radial-gradient(75% 62% at 24% 32%, #3c280f, #291b0a 35%, #0f0a04 72%, #000); mask: var(--low-sun) var(--sun-at) no-repeat; mix-blend-mode: color-dodge; }
-#root .room[data-room='phone']::after { opacity: 0.88; }
+#root .room { --rest: url('/assets/look/sun-rest-phone.webp'); --shade: url('/assets/look/sun-shade-phone.webp'); --gold: url('/assets/look/sun-gold-phone.webp'); }
+#root .room[data-room='wide'] { --rest: url('/assets/look/sun-rest-wide.webp'); --shade: url('/assets/look/sun-shade-wide.webp'); --gold: url('/assets/look/sun-gold-wide.webp'); }
+#root .sun-light::before, #root .sun-light::after, #root .room::after { content: ''; position: absolute; inset: 0; mix-blend-mode: multiply; }
+#root .sun-light::before { background: #f4e3cc; mask: var(--rest) var(--sun-at) no-repeat; }
+#root .sun-light::after { background: #8694c6; mask: var(--shade) var(--sun-at) no-repeat; }
+#root .room::after { background: #3c280f; mask: var(--gold) var(--sun-at) no-repeat; mix-blend-mode: color-dodge; }
 /* What stands or lies in the light: right and down, whichever way a card is turned. The higher a part stands, the further its shadow lies */
-#root .seat-shadow { filter: blur(13px); opacity: 0.52; }
-#root .seat-shadow i { position: absolute; background: #160b10; }
+#root .seat-shadow { filter: blur(13px); opacity: 0.57; }
+#root .seat-shadow i { position: absolute; background: #261205; }
 #root .seat-shadow-card { left: 29px; top: 4px; width: 138px; height: 204px; border-radius: 12px; transform-origin: 50% 115%; translate: 43px 34px; }
 #root .seat-shadow-face { left: 20px; top: 97px; width: 156px; height: 156px; border-radius: 50%; translate: 40px 31px; }
 #root .seat-shadow-plate { inset: 184px 0 0; border-radius: 27px; translate: 27px 21px; }
@@ -104,8 +113,8 @@
   inset: -5px 0 0;
   border: 0 solid;
   border-image: inherit;
-  filter: sepia(0.35) brightness(2.1) saturate(1.25) hue-rotate(6deg);
-  mask-image: linear-gradient(#000 40px, transparent 130px);
+  filter: sepia(0.3) brightness(1.75) saturate(1.05) hue-rotate(4deg);
+  mask-image: linear-gradient(#000 38px, transparent 76px);
   pointer-events: none;
   opacity: 0;
   transition: opacity var(--t-out) var(--ease-in);
@@ -605,7 +614,7 @@ button.room-seat:is(:active, [data-press]) > .seat-cushion > .seat-piece { scale
 .room-fire { left: 83.3%; background-image: url('/assets/look/room-fire.webp'); }
 .room-fire .fire { left: 46.4%; top: 45%; width: 42%; }
 .room-fire .fire-light { opacity: 0.55; }
-.room-camp .steam { --size: 12%; --breaths: 12; }
+.room-camp.camp .steam { --size: 21%; --breaths: 12; }
 /* The code is branded into the leather and rubbed with light wax */
 #root .room-code { text-shadow: 0 -2px 1px rgba(0, 0, 0, 0.75), 0 1px 0 rgba(255, 214, 160, 0.3); }
 /* Everybody is here: the button comes up once */
@@ -803,31 +812,40 @@ button.room-seat:is(:active, [data-press]) > .seat-cushion > .seat-piece { scale
   --foot: linear-gradient(#2b1a10, #1a0f08);
 }
 
-/* Life in the room. One picture holds three wisps of steam side by side; each cup breathes out two, one after the other.
-   Nothing runs for ever: the coffee cools (at the table every cup breathes only once, 40 times in the menu), and a new round pours it again. */
-.steam { position: absolute; inset: 0; opacity: 0; --size: 8.5%; --breaths: 1; --wait: 2.4s; animation: coffee-cools 86s linear var(--wait); }
-.steam > div { position: absolute; width: var(--size); aspect-ratio: 1 / 2; translate: -50% -97%; }
-.steam i { position: absolute; inset: 0; opacity: 0; background: url('/assets/look/steam.webp') 0 0 / 300% auto no-repeat; transform-origin: 50% 97%; animation: steam-rise 8s linear calc(var(--wait) + var(--at, 0s)) var(--breaths); }
-.steam > div:nth-child(1) { --lean: 9deg; }
-.steam > div:nth-child(2) { --lean: -5deg; }
-.steam > div:nth-child(3) { --lean: 14deg; }
-.steam > div:nth-child(2) i { background-position-x: 50%; --at: 2.6s; }
-.steam > div:nth-child(3) i { background-position-x: 100%; --at: 5.3s; }
-.steam i + i { --at: 4s; background-position-x: 100%; }
-.steam > div:nth-child(2) i + i { --at: 6.6s; background-position-x: 0; }
-.steam > div:nth-child(3) i + i { --at: 9.3s; background-position-x: 50%; }
-@keyframes steam-rise {
-  0% { opacity: 0; transform: rotate(0deg) scale(0.5, 0.3); }
-  22% { opacity: 1; }
-  55% { opacity: 0.8; }
-  100% { opacity: 0; transform: translateY(-13%) rotate(var(--lean)) scale(1.35, 1.2); }
+/* Life in the room. Steam, smoke and flames are small films: 48 pictures on one sheet, 8 across and 6 down, that begin again without a seam.
+   The window stays, the sheet jumps from picture to picture. `step-start` between two rows, so no empty picture is ever seen */
+.film { overflow: hidden; }
+.film > i { position: absolute; left: 0; top: 0; width: 800%; height: 600%; background: var(--film) 0 0 / 100% auto no-repeat; animation: film var(--loop) steps(8) var(--film-at, 0s) var(--loops); }
+@keyframes film {
+  0% { transform: none; }
+  16.66% { transform: translate(-100%, 0); animation-timing-function: step-start; }
+  16.67% { transform: translate(0, -16.6667%); }
+  33.33% { transform: translate(-100%, -16.6667%); animation-timing-function: step-start; }
+  33.34% { transform: translate(0, -33.3333%); }
+  49.99% { transform: translate(-100%, -33.3333%); animation-timing-function: step-start; }
+  50% { transform: translate(0, -50%); }
+  66.66% { transform: translate(-100%, -50%); animation-timing-function: step-start; }
+  66.67% { transform: translate(0, -66.6667%); }
+  83.33% { transform: translate(-100%, -66.6667%); animation-timing-function: step-start; }
+  83.34% { transform: translate(0, -83.3333%); }
+  100% { transform: translate(-100%, -83.3333%); }
+}
+/* Nothing runs for ever: the coffee cools (at the table every cup breathes only once, 40 times in the menu), and a new round pours it again. */
+.steam { position: absolute; inset: 0; opacity: 0; --size: 8.5%; --breaths: 1; --wait: 2.4s; --film: url('/assets/look/steam.webp'); --loop: 3.2s; --loops: calc(var(--breaths) * 2.5 + 3); animation: coffee-cools 86s linear var(--wait); }
+.steam > div { position: absolute; width: var(--size); aspect-ratio: 1 / 2; translate: -50% -97%; opacity: 0; transform-origin: 50% 97%; animation: steam-breathes 8s linear calc(var(--wait) + var(--at, 0s)) var(--breaths); }
+.steam > div:nth-child(2) { --at: 2.6s; --film-at: -1.3s; scale: -1 1; }
+.steam > div:nth-child(3) { --at: 5.3s; --film-at: -2.3s; }
+@keyframes steam-breathes {
+  0% { opacity: 0; transform: scale(0.8, 0.5); }
+  26% { opacity: 1; transform: none; }
+  62% { opacity: 0.8; }
+  100% { opacity: 0; transform: scale(1.12, 1.06); }
 }
 @keyframes coffee-cools { 0%, 35% { opacity: 0.8; } 100% { opacity: 0; } }
 
 /* The camp at the table */
 .camp { position: absolute; --wait: 2.4s; }
 .camp .steam { --size: 92px; }
-.camp .steam i + i { display: none; }
 /* The fire: `.fire` is as large as its ring of stones, and everything in it is measured from that */
 .fire { position: absolute; aspect-ratio: 1; translate: -50% -50%; container-type: size; }
 .fire > * { position: absolute; }
@@ -836,15 +854,16 @@ button.room-seat:is(:active, [data-press]) > .seat-cushion > .seat-piece { scale
 .camp[data-room='phone'] .fire-light { inset: -40%; opacity: 0.68; }
 .fire-coals { left: 27%; top: 28%; width: 40%; height: 40%; opacity: 0.45; background: radial-gradient(closest-side, rgba(255, 176, 60, 0.6), rgba(255, 96, 10, 0.26) 45%, transparent); animation: coals-breathe 8s ease-in-out var(--wait) 11; }
 @keyframes coals-breathe { 0%, 100% { opacity: 0.45; } 40% { opacity: 0.9; } 65% { opacity: 0.6; } }
-/* Thin smoke with its own shadow on the sand (both are in the picture) */
-.fire-smoke { left: 6%; bottom: 50%; width: 100%; height: 200%; opacity: 0; background: url('/assets/look/smoke.webp') 0 0 / 200% 100% no-repeat; transform-origin: 50% 97%; animation: smoke-rises 13s linear var(--wait) 7; }
-.fire-smoke + .fire-smoke { background-position-x: 100%; animation-delay: calc(var(--wait) + 6.5s); }
-@keyframes smoke-rises {
-  0% { opacity: 0; transform: rotate(4deg) scale(0.55, 0.4); }
-  26% { opacity: 1; }
-  60% { opacity: 0.7; }
-  100% { opacity: 0; transform: translateY(-9%) rotate(15deg) scale(1.3, 1.12); }
-}
+/* At the table the coals themselves glow: three patches cut from the room's own picture, one after the other, so the heat wanders through them */
+.fire-embers { left: 50%; top: 50%; width: 192px; aspect-ratio: 1; translate: -50% -50%; --coals: url('/assets/look/coals-phone.webp'); }
+.camp[data-room='wide'] .fire-embers { --coals: url('/assets/look/coals-wide.webp'); }
+.fire-embers > i { position: absolute; inset: 0; opacity: 0.35; background: var(--coals) 0 0 / 300% auto no-repeat; animation: embers-breathe 8s ease-in-out calc(var(--wait) + var(--at, 0s)) 11; }
+.fire-embers > i:nth-child(2) { background-position-x: 50%; --at: 2.7s; }
+.fire-embers > i:nth-child(3) { background-position-x: 100%; --at: 5.4s; }
+@keyframes embers-breathe { 0%, 100% { opacity: 0.35; } 38% { opacity: 0.95; } 70% { opacity: 0.2; } }
+/* Thin smoke with its own shadow on the sand (both are in the film) */
+.fire-smoke { left: 0; bottom: 50%; width: 100%; height: 200%; opacity: 0; --film: url('/assets/look/smoke.webp'); --loop: 4.2s; --loops: 22; --film-at: var(--wait); animation: smoke-lives 91s linear var(--wait); }
+@keyframes smoke-lives { 0%, 100% { opacity: 0; } 5%, 70% { opacity: 0.85; } }
 /* Reduced motion: only the light of the fire is left, and it is still */
 .camp[data-calm] * { animation: none; }
 
@@ -870,13 +889,11 @@ button.room-seat:is(:active, [data-press]) > .seat-cushion > .seat-piece { scale
   .home-life[data-view='wide'] { top: 50%; translate: -50% -50%; }
 }
 .home-life > .steam { --size: 8%; --breaths: 40; --wait: 0.6s; animation-duration: 330s; }
-.home-life > .steam > div { opacity: 0.7; }
+.home-life > .steam i { opacity: 0.8; }
 .home-life[data-view='wide'] > .steam { --size: 6%; }
 :is(.home-glow, .home-card > i) { position: absolute; background-image: var(--live); background-repeat: no-repeat; }
-/* The flames: 24 pictures side by side, two seconds. After five minutes the fire stands still */
-.home-fire { position: absolute; overflow: hidden; }
-.home-fire > i { position: absolute; inset: 0 auto 0 0; width: 2400%; background: var(--flames) 0 0 / 100% auto no-repeat; animation: home-flames 2s steps(24) 165; }
-@keyframes home-flames { to { transform: translateX(-100%); } }
+/* The flames: two seconds. After five minutes the fire stands still */
+.home-fire { position: absolute; --film: var(--flames); --loop: 2s; --loops: 165; }
 .home-glow { opacity: 0.4; animation: home-flicker 3.1s ease-in-out 106; }
 @keyframes home-flicker { 0%, 100% { opacity: 0.4; } 11% { opacity: 0.75; } 19% { opacity: 0.5; } 34% { opacity: 0.95; } 47% { opacity: 0.55; } 58% { opacity: 0.8; } 71% { opacity: 0.3; } 86% { opacity: 0.65; } }
 /* A card on the rug: it hits at 334 ms, skids the last bit and lies still at 444. Its shadow comes from the right, where the sun throws it, and meets it at the hit */
