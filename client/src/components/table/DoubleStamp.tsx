@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { Seat } from '@kammelhom/engine';
-import { Burst } from '../../animations/Burst';
+import { Tufts } from '../../animations/Tufts';
 import { isCalm } from '../../animations/useMotion';
 import { StageRegion } from '../../layout/stageAdapter';
 import { dir, t } from '../../i18n';
@@ -18,19 +18,24 @@ const STEPS = {
 /** When it hits the rug, as a part of the time above. */
 const HIT = 0.2;
 
-const PICTURES = ['x3-nails', 'x4-corners', 'dallah', 'finjan', 'dust'];
+const PICTURES = ['x3-nails', 'x4-corners', 'dallah', 'finjan-empty', 'finjan', 'dust'];
 /** Fetched before anybody doubles, so the first plate does not land without its brass. */
 export function usePlatePictures(): void {
   useEffect(() => {
-    for (const name of PICTURES) new Image().src = `assets/look/${name}.webp`;
+    for (const name of [...PICTURES, dir() === 'rtl' ? 'qahwa-ar' : 'qahwa-en']) new Image().src = `assets/look/${name}.webp`;
   }, []);
 }
 
-/** The pot pours one cup. */
+/** The pot pours one cup, and it steams. */
 const Dallah: React.FC = () => (
   <div className="dallah" aria-hidden="true">
     <i className="dallah-stream" />
-    <img src="assets/look/finjan.webp" alt="" className="dallah-cup" />
+    <img src="assets/look/finjan-empty.webp" alt="" className="dallah-cup" />
+    <img src="assets/look/finjan.webp" alt="" className="dallah-cup dallah-full" />
+    <svg viewBox="0 0 60 90" className="dallah-steam">
+      <path d="M22 86c-16-16 12-26 2-44s4-24 6-36" />
+      <path d="M40 84c12-14-10-22 0-38s2-18-2-26" />
+    </svg>
     <img src="assets/look/dallah.webp" alt="" className="dallah-pot" />
   </div>
 );
@@ -120,17 +125,13 @@ export const DoubleStamp: React.FC<{
       <div ref={dark} className="double-dark pointer-events-none absolute z-[29]" />
       <div className="pointer-events-none absolute z-[35]" style={{ left: x, top: y, scale }} data-testid="contract-stamp">
         <div className="double-dust" style={{ '--dust': dust, animationDelay: `${ms * HIT}ms` } as React.CSSProperties} data-level={level} />
-        {coffee ? (
-          <Burst count={pieces} from={120} to={390} size={52} delayMs={ms * HIT} />
-        ) : (
-          <Burst count={pieces} from={90} to={215 + pieces * 4} size={18 + pieces} delayMs={ms * HIT} />
-        )}
+        <Tufts count={pieces} size={coffee ? 1.45 : 1 + (pieces - 8) * 0.04} wider={coffee ? 40 : 0} delayMs={ms * HIT} />
         <div ref={way} className="absolute">
           <div className="double-place">
             <div ref={shadow} className="double-shadow" />
             <div ref={plate} dir={dir()} data-level={level} className="double-plate">
               {coffee && <Dallah />}
-              <span>{t(word)}</span>
+              <span data-word={t(word)}>{t(word)}</span>
             </div>
           </div>
         </div>

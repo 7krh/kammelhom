@@ -1,12 +1,13 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { SUIT_SYMBOLS } from '@kammelhom/engine';
-import { Burst } from '../../animations/Burst';
+import { Tufts } from '../../animations/Tufts';
 import { SETTLE_MS, throwFrames } from '../../animations/cardMotion';
 import { isCalm, useCalm } from '../../animations/useMotion';
 import { dir, t } from '../../i18n';
 import { PlayingCard, lampOn } from '../cards/PlayingCard';
 import { RotateCcw } from '../Icons';
 import { Rug } from '../table/Rug';
+import { SEAL_WORDS, Seal } from '../table/Seal';
 import type { TablePosition } from '../table/ThrownCard';
 import { CARD_W, CardPiece, LESSONS, LESSON_H, LESSON_W, Lesson, PlatePiece, Spot, lengthOf } from './lessons';
 
@@ -107,7 +108,7 @@ const LessonPlate: React.FC<{ piece: PlatePiece }> = ({ piece }) => {
   const red = suit === 'hearts' || suit === 'diamonds' || undefined;
   return (
     <div ref={place} className="lesson-piece" style={{ transform: at(to), zIndex: 200 }}>
-      {piece.burst && <Burst count={8} from={90} to={250} size={26} delayMs={piece.at + PLATE_MS * PLATE_HIT} />}
+      {piece.burst && <Tufts count={8} delayMs={piece.at + PLATE_MS * PLATE_HIT} />}
       <div ref={plate}>
         {look === 'double' ? (
           <div className="double-place">
@@ -123,10 +124,14 @@ const LessonPlate: React.FC<{ piece: PlatePiece }> = ({ piece }) => {
         ) : (
           <>
             <i className="seal-shadow" data-seal={look} />
-            <div dir={dir()} data-seal={look} data-only={!word || undefined} className="seal">
-              {word && <span>{t(word)}</span>}
-              {(suit || num) && <span className={word ? 'seal-suit' : ''} data-num={num ? '' : undefined} data-red={red}>{suit ? SUIT_SYMBOLS[suit] : num}</span>}
-            </div>
+            {word === SEAL_WORDS[look] && !num ? (
+              <Seal look={look} suit={suit} />
+            ) : (
+              <div dir={dir()} data-seal={look} data-only={!word || undefined} className="seal">
+                {word && <span>{t(word)}</span>}
+                {(suit || num) && <span className={word ? 'seal-suit' : ''} data-num={num ? '' : undefined} data-red={red}>{suit ? SUIT_SYMBOLS[suit] : num}</span>}
+              </div>
+            )}
           </>
         )}
       </div>

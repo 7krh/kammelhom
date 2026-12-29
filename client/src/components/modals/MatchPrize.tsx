@@ -53,6 +53,11 @@ export const LosePrize: React.FC = () => (
   </div>
 );
 
+/** Fetches the pictures while النشرة of the last round is read, so nothing is missing when the music starts. */
+export const loadPrize = (won: boolean): void => {
+  for (const name of won ? ['win-tray', 'win-parts', 'win-bits'] : ['lose-parts']) new Image().src = `/assets/look/${name}.webp`;
+};
+
 const BITS = 20;
 
 /** Woven diamonds thrown up from behind the window when the pot lands. */

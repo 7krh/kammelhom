@@ -1,11 +1,11 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ClientMatchView, SUIT_SYMBOLS, Seat, Suit } from '@kammelhom/engine';
-import { Burst } from '../../animations/Burst';
+import { ClientMatchView, Seat, Suit } from '@kammelhom/engine';
+import { Tufts } from '../../animations/Tufts';
 import { isCalm } from '../../animations/useMotion';
 import { soundEngine } from '../../audio/sounds';
 import { StageRegion } from '../../layout/stageAdapter';
-import { dir, t } from '../../i18n';
 import { DoubleLevel, DoubleStamp, usePlatePictures } from './DoubleStamp';
+import { Seal, SealLook, sealPictures } from './Seal';
 import { TablePosition, seatPoint } from './ThrownCard';
 
 const STAMP_MS = 1250;
@@ -52,19 +52,17 @@ function stampOf({ round }: ClientMatchView): Stamp | null {
   };
 }
 
-/** A buy is a carved wooden seal: light and open for صن, dark with its suit on a piece of bone for حكم. */
-const Seal: React.FC<{ stamp: Stamp }> = ({ stamp }) => (
-  <div dir={dir()} data-seal={sealOf(stamp)} className="seal">
-    <span>{t(stamp.word)}</span>
-    {stamp.suit && (
-      <span className="seal-suit" data-red={stamp.suit === 'hearts' || stamp.suit === 'diamonds' || undefined}>
-        {SUIT_SYMBOLS[stamp.suit]}
-      </span>
-    )}
-  </div>
-);
+const sealOf = ({ word, suit }: Stamp): SealLook => (suit ? 'hokm' : word === 'صن' ? 'sun' : 'ashkal');
 
-const sealOf = ({ word, suit }: Stamp) => (suit ? 'hokm' : word === 'صن' ? 'sun' : 'ashkal');
+/** Fetched before anybody buys, so the first seal does not land empty. */
+function useSealPictures(): void {
+  useEffect(() => {
+    for (const src of sealPictures()) new Image().src = src;
+  }, []);
+}
+
+/** How much further the long seals throw the yarn sideways. */
+const WIDER = { sun: 0, ashkal: 16, hokm: 20 };
 
 const SealShow: React.FC<{ stamp: Stamp; region: StageRegion; at: (seat: Seat) => TablePosition; onDone: () => void }> = ({
   stamp,
@@ -81,24 +79,24 @@ const SealShow: React.FC<{ stamp: Stamp; region: StageRegion; at: (seat: Seat) =
 
   useLayoutEffect(() => {
     const from = seatPoint(region, at(stamp.from));
-    /** Part of the way to the seat, how large, how it lies, and how far its shadow is (0 on the rug). */
-    const pose = (part: number, size: number, turn: number, high = 0) => {
+    /** Part of the way to the seat, how large, how it lies, how far its shadow is (0 on the rug), and how it leans in the air. */
+    const pose = (part: number, size: number, turn: number, high = 0, lean = 0) => {
       const dx = ((from.x - x) * part) / scale;
       const dy = ((from.y - y) * part) / scale;
       const after = `scale(${size}) rotate(${turn}deg)`;
-      return { seal: `translate(${dx}px, ${dy}px) ${after}`, shadow: `translate(${dx + 6 + 42 * high}px, ${dy + 8 + 64 * high}px) ${after}`, dark: 0.65 - 0.15 * high };
+      return { seal: `translate(${dx}px, ${dy}px) perspective(1100px) rotateX(${lean}deg) rotateY(${lean * -0.7}deg) ${after}`, shadow: `translate(${dx + 6 + 42 * high}px, ${dy + 8 + 64 * high}px) ${after}`, dark: 0.65 - 0.15 * high };
     };
     const steps: [number, number, string, ReturnType<typeof pose>][] = isCalm()
       ? [[0, 0, 'linear', pose(0, 1, -5)], [0.1, 1, 'linear', pose(0, 1, -5)], [0.88, 1, 'linear', pose(0, 1, -5)], [1, 0, 'linear', pose(0, 1, -5)]]
       : [
-          [0, 0, 'ease-out', pose(0.6, 0.6, -5, 0.5)],
-          [HIT * 0.25, 1, 'ease-out', pose(0.4, 1.15, -9, 0.8)],
-          [HIT * 0.6, 1, 'cubic-bezier(0.6, 0, 1, 0.6)', pose(0.2, 1.75, -11, 1)],
-          [HIT, 1, 'ease-out', pose(0, 0.92, -5)],
-          [HIT + 0.06, 1, 'ease-in-out', pose(0, 1.04, -5, 0.06)],
+          [0, 0, 'ease-out', pose(0.6, 0.6, -5, 0.5, 26)],
+          [HIT * 0.25, 1, 'ease-out', pose(0.4, 1.15, -9, 0.8, 20)],
+          [HIT * 0.6, 1, 'cubic-bezier(0.6, 0, 1, 0.6)', pose(0.2, 1.75, -11, 1, 8)],
+          [HIT, 1, 'ease-out', pose(0, 0.92, -5, 0, -4)],
+          [HIT + 0.06, 1, 'ease-in-out', pose(0, 1.04, -5, 0.06, 5)],
           [HIT + 0.13, 1, 'linear', pose(0, 1, -5)],
           [0.82, 1, 'cubic-bezier(0.5, 0, 0.8, 0.5)', pose(0, 1, -5)],
-          [0.94, 1, 'linear', pose(0.4, 0.68, -2, 0.4)],
+          [0.94, 1, 'linear', pose(0.4, 0.68, -2, 0.4, -14)],
           [1, 0, 'linear', pose(0.9, 0.3, 0, 0.2)],
         ];
     const time = { duration: STAMP_MS, fill: 'both' as const };
@@ -116,13 +114,13 @@ const SealShow: React.FC<{ stamp: Stamp; region: StageRegion; at: (seat: Seat) =
 
   return (
     <div className="pointer-events-none absolute z-[35]" style={{ left: x, top: y, scale }} data-testid="contract-stamp">
-      <Burst count={8} from={90} to={230} size={24} delayMs={STAMP_MS * HIT} />
       <i className="seal-dent" data-seal={sealOf(stamp)} style={{ animationDelay: `${STAMP_MS * HIT}ms` }} />
+      <Tufts count={8} wider={WIDER[sealOf(stamp)]} delayMs={STAMP_MS * HIT} />
       <div ref={shadowRef} className="absolute">
         <i className="seal-shadow" data-seal={sealOf(stamp)} />
       </div>
       <div ref={ref} className="absolute">
-        <Seal stamp={stamp} />
+        <Seal look={sealOf(stamp)} suit={stamp.suit} />
       </div>
     </div>
   );
@@ -136,6 +134,7 @@ export const ContractStamp: React.FC<{
 }> = ({ match, region, getRelativePosition }) => {
   const now = stampOf(match);
   usePlatePictures();
+  useSealPictures();
   const seen = useRef(now?.key);
   const [shown, setShown] = useState<Stamp | null>(null);
 

@@ -11,7 +11,7 @@ import { CountUp, STEP_MS, countSteps } from '../../animations/CountUp';
 import { useCalm } from '../../animations/useMotion';
 import { dir, t } from '../../i18n';
 import { RankedOutcome } from '../ranked/RankedOutcome';
-import { LosePrize, WinBits, WinPrize } from './MatchPrize';
+import { LosePrize, WinBits, WinPrize, loadPrize } from './MatchPrize';
 import { useDialog } from './useDialog';
 
 interface RoundSummaryModalProps {
@@ -23,11 +23,13 @@ interface RoundSummaryModalProps {
   onLeave: () => void;
 }
 
+const NONE = <span className="score-none">—</span>;
+
 const projectList = (items: { labelAr: string; abnat: number }[]) =>
   items.length === 0 ? (
-    '—'
+    NONE
   ) : (
-    <div className="mx-auto grid w-max grid-cols-[auto_auto] gap-x-7 text-[30px] leading-[44px]">
+    <div className="mx-auto grid w-max grid-cols-[auto_auto] gap-x-7 text-[30px] leading-[44px] land:leading-[35px]">
       {items.map((p, i) => (
         <React.Fragment key={i}>
           <span className="text-start">{t(p.labelAr)}</span>
@@ -41,7 +43,7 @@ const projectList = (items: { labelAr: string; abnat: number }[]) =>
 const COUNT_AT_MS = 380;
 const STUD_FALL_MS = 170;
 
-/** The round's points on their way down into the total: brass studs, each hitting as the number changes. */
+/** The round's points on their way down into the total: brass studs that slip out under the strap and go in behind the number as it changes. */
 const PointsFalling: React.FC<{ points: number }> = ({ points }) => {
   const steps = countSteps(points);
   const studs = Math.min(10, steps);
@@ -54,8 +56,8 @@ const PointsFalling: React.FC<{ points: number }> = ({ points }) => {
             key={i}
             style={
               {
-                '--x': `${side * (92 + ((i * 29) % 46))}px`,
-                '--turn': `${side * (30 + ((i * 47) % 60))}deg`,
+                '--x': `${side * (44 + ((i * 29) % 40))}px`,
+                '--turn': `${side * (10 + ((i * 17) % 24))}deg`,
                 animationDelay: `${COUNT_AT_MS - STUD_FALL_MS + Math.round((i * steps) / studs) * STEP_MS}ms`,
               } as React.CSSProperties
             }
@@ -95,6 +97,11 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
   const myTeam = teamOf(match.viewerSeat);
 
   const weWon = match.winnerTeam === myTeam;
+  const lastRound = !!summary && Math.max(summary.totalUsAfter, summary.totalThemAfter) >= match.settings.targetScore;
+  const weLead = !!summary && summary.totalUsAfter > summary.totalThemAfter === (myTeam === 'us');
+  useEffect(() => {
+    if (lastRound && contest?.kind !== 'ranked') loadPrize(weLead);
+  }, [lastRound, weLead, contest?.kind]);
   const open = delayedVisible && Boolean(summary || isMatchOver);
   const dialog = useDialog(open);
 
@@ -225,7 +232,7 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
 
   const rows: { label: string; us: React.ReactNode; them: React.ReactNode }[] = [
     { label: t('الأكلات'), us: trickUs, them: trickThem },
-    { label: t('الأرض'), us: ardForUs ? 10 : '—', them: ardForThem ? 10 : '—' },
+    { label: t('الأرض'), us: ardForUs ? 10 : NONE, them: ardForThem ? 10 : NONE },
     { label: t('المشاريع'), us: projectList(projectsForUs), them: projectList(projectsForThem) },
     { label: t('الأبناط'), us: abnatTotalUs, them: abnatTotalThem },
   ];

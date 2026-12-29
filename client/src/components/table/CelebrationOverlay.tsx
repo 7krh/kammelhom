@@ -1,6 +1,5 @@
 import React, { useEffect } from 'react';
 import { teamOf, type RoundState } from '@kammelhom/engine';
-import { Burst } from '../../animations/Burst';
 import { t, useLang, type Lang } from '../../i18n';
 
 const SHOW_MS = 1050;
@@ -8,8 +7,20 @@ const SHOW_MS = 1050;
 const picture = (name: string) => `assets/look/kaboot-${name}.webp`;
 const pictures = (won: boolean, lang: Lang) => {
   const kind = won ? 'win' : 'lose';
-  return { band: picture(`band-${kind}`), word: picture(`${lang}-${kind}`), shadow: picture(`${lang}-shadow`) };
+  return {
+    band: picture(`band-${kind}`),
+    roll: picture(`roll-${kind}`),
+    word: picture(`${lang}-${kind}`),
+    shadow: picture(`${lang}-shadow`),
+    ...(won && { pieces: picture('pieces'), dust: picture('dust') }),
+  };
 };
+
+/** Scraps of the band that jump up when the word hits it: where each one flies, how big it is and how it turns. */
+const SCRAPS = [
+  [-500, -70, 89, 210], [-420, -250, 68, -160], [-300, -330, 94, 130], [-170, -250, 57, 260], [-60, -400, 81, -190], [90, -290, 62, 150], [210, -380, 92, -120], [330, -240, 65, 230],
+  [470, -290, 78, -210], [520, -40, 86, 170], [430, 190, 62, -250], [300, 330, 89, 140], [130, 260, 59, -170], [-70, 370, 78, 200], [-260, 280, 65, -140], [-430, 230, 92, 180],
+];
 
 /** Fetches the pictures as soon as one team has taken the first three tricks. */
 export function useKabootPictures(round: Pick<RoundState, 'completedTricks'> | null | undefined, myTeam: 'us' | 'them'): void {
@@ -31,14 +42,14 @@ export const CelebrationOverlay: React.FC<{ won: boolean; onDone: () => void }> 
     return () => window.clearTimeout(id);
   }, []);
 
-  const { band, word, shadow } = pictures(won, lang);
+  const { band, roll, word, shadow } = pictures(won, lang);
   return (
     <div
       data-testid="kaboot-overlay"
       data-won={won}
       onClick={onDone}
       className="kaboot absolute inset-y-0 -inset-x-[2000px] z-50 flex items-center justify-center cursor-pointer"
-      style={{ '--band': `url('/${band}')`, '--word': `url('/${word}')` } as React.CSSProperties}
+      style={{ '--band': `url('/${band}')`, '--roll': `url('/${roll}')`, '--word': `url('/${word}')` } as React.CSSProperties}
     >
       <div className="animate-fade-in absolute inset-0 bg-black/55" />
       <div aria-hidden="true" className="kaboot-band">
@@ -47,6 +58,8 @@ export const CelebrationOverlay: React.FC<{ won: boolean; onDone: () => void }> 
           <div key={side} className="kaboot-half" style={{ '--side': side } as React.CSSProperties}>
             <div className="kaboot-open">
               <div className="kaboot-cloth" />
+            </div>
+            <div className="kaboot-edge">
               <div className="kaboot-roll" />
             </div>
           </div>
@@ -54,7 +67,15 @@ export const CelebrationOverlay: React.FC<{ won: boolean; onDone: () => void }> 
       </div>
       <div className="relative">
         {won && <div aria-hidden="true" className="kaboot-dust" />}
-        {won && <Burst count={16} from={190} to={520} size={64} delayMs={390} />}
+        {won &&
+          SCRAPS.map(([x, y, size, turn], i) => (
+            <i
+              key={i}
+              aria-hidden="true"
+              className="kaboot-scrap"
+              style={{ '--x': `${x}px`, '--y': `${y}px`, '--size': `${size}px`, '--turn': `${turn}deg`, '--long': 0.86 + (i % 3) * 0.07, backgroundPosition: `${((i * 2) % 5) * 25}% 0` } as React.CSSProperties}
+            />
+          ))}
         <img src={shadow} alt="" draggable={false} className="kaboot-shadow" />
         <div className="kaboot-word">
           <img src={word} alt={t('كبوت!')} draggable={false} />

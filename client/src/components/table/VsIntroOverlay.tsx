@@ -56,7 +56,8 @@ export const VsIntroOverlay: React.FC<VsIntroOverlayProps> = ({
           </div>
         </div>
         <div className="min-w-0 flex-1 text-start">
-          <div dir="auto" className="truncate text-[42px] leading-[58px] font-bold">{nameOf(p)}</div>
+          {/* As wide as the name, so it stands beside the face in either script and is cut at its own end */}
+          <div dir="auto" className="w-fit max-w-full truncate text-[42px] leading-[58px] font-bold">{nameOf(p)}</div>
           {p.isBot && (
             <div className="flex items-center gap-2 text-[29px] leading-[38px] font-bold text-[#664518]">
               <Bot size={30} strokeWidth={2.6} className="shrink-0" />
@@ -80,11 +81,11 @@ export const VsIntroOverlay: React.FC<VsIntroOverlayProps> = ({
     <div
       data-testid="vs-intro-overlay"
       onClick={() => onCompleteRef.current()}
-      className="vs-intro absolute inset-y-0 -inset-x-[2000px] z-50 flex flex-col items-center justify-center gap-4 bg-black/60 cursor-pointer land:gap-0"
+      className="vs-intro absolute inset-y-0 -inset-x-[2000px] z-50 flex flex-col items-center justify-center gap-4 cursor-pointer land:gap-0"
       title={t('اضغط للتخطي')}
     >
       {team('us', usSeats)}
-      <div className="vs-word relative flex h-[300px] w-[300px] shrink-0 items-center justify-center land:h-[190px]">
+      <div className="vs-word relative z-20 flex h-[300px] w-[300px] shrink-0 items-center justify-center land:h-[190px]">
         <span className="vs-dust" />
         <img src={versusUrl()} alt={t('ضد')} draggable={false} className="vs-badge" />
       </div>

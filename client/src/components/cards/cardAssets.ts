@@ -13,7 +13,7 @@ export const rugUrl = (): string => {
   const { rug } = settings();
   const { rugWidth, rugHeight } = getStageRegion(computeStageMetrics(window.innerWidth, window.innerHeight));
   const long = rugWidth / rugHeight;
-  const shape = long < 1.1 ? 'rug' : 'wide';
+  const shape = long < 1.1 && rug === 'red' ? 'rug' : 'wide';
   return `assets/look/${shape}-${rug}.webp`;
 };
 
@@ -65,7 +65,6 @@ export function preloadCoreCardAssets(): void {
     DEFAULT_CARD_BACK,
     rugUrl(),
     'assets/look/paper.webp',
-    ...['sun', 'ashkal', 'hokm', 'suit'].map((seal) => `assets/look/seal-${seal}.webp`),
     'assets/look/vs-plate-us.webp',
     'assets/look/vs-plate-them.webp',
     versusUrl(),
