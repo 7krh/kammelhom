@@ -3,7 +3,7 @@ import { Card } from '@kammelhom/engine';
 import { FLOOR_STRIPS, floorFrames, isStill } from '../../animations/cardMotion';
 import { isCalm } from '../../animations/useMotion';
 import { DEFAULT_CARD_BACK } from '../cards/cardAssets';
-import { PlayingCard } from '../cards/PlayingCard';
+import { PlayingCard, cutOf } from '../cards/PlayingCard';
 import { PlayingCardFace } from '../cards/PlayingCardFace';
 
 const STRIPS = Array.from({ length: FLOOR_STRIPS }, (_, i) => i);
@@ -71,7 +71,7 @@ export const FloorCard: React.FC<FloorCardProps> = ({ card, width, height }) => 
                   style={{ transformOrigin: `${(i + 0.5) * size}px 50%` }}
                 >
                   <div className="floor-side" style={front.box}>
-                    <div className="floor-front absolute" style={front.whole}>
+                    <div className="floor-front absolute" style={{ ...front.whole, ...cutOf(card) }}>
                       <PlayingCardFace card={card} />
                     </div>
                     {['-90deg', '90deg'].map((way, end) => (

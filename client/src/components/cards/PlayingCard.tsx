@@ -13,6 +13,12 @@ export function lampOn(deg: number): React.CSSProperties {
   return { '--lx': x.toFixed(3), '--ly': y.toFixed(3), '--lie': `${deg}deg` } as React.CSSProperties;
 }
 
+/** Where in the sheet of paper this card was cut out, so no two look the same. */
+export const cutOf = ({ id }: Card) => {
+  const n = [...id].reduce((sum, letter) => sum * 7 + letter.charCodeAt(0), 0);
+  return { '--cut': `${(n * 37) % 101}% ${(n * 61) % 101}%` } as React.CSSProperties;
+};
+
 export interface PlayingCardProps {
   card?: Card;
   /** Explicit front artwork URL (defaults to sliced 32-card Baloot WebP face for `card`) */
@@ -113,7 +119,7 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
         ].join(' ')}
       >
         {/* Front Face (the drawn face by default, or explicit frontImage override) */}
-        <span className="card-face card-face-front rounded-[inherit] overflow-hidden">
+        <span className="card-face card-face-front rounded-[inherit] overflow-hidden" style={card && cutOf(card)}>
           {resolvedFront ? (
             <img
               src={resolvedFront}
@@ -131,11 +137,10 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
               className="w-full h-full object-cover block"
             />
           )}
-          {dimmed !== undefined && <span className="card-shade" data-on={dimmed || undefined} />}
         </span>
 
         {/* Back Face (Original Kammelhom Sadu/Cream/Gold/Dark Back) */}
-        {!flat && <span className="card-face card-face-back rounded-[inherit] overflow-hidden border border-[#f5e7cc]/80">
+        {!flat && <span className="card-face card-face-back rounded-[inherit] overflow-hidden p-px">
           <img
             src={backImage}
             alt=""
@@ -144,6 +149,7 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
           />
         </span>}
       </span>
+      {dimmed !== undefined && <span className="card-shade" data-on={dimmed || undefined} />}
     </button>
   );
 };
@@ -158,7 +164,7 @@ export const CardBack: React.FC<{
     <div
       style={style}
       className={[
-        'card-back overflow-hidden border-[3px] border-[#f5e7cc] bg-[#2a221c]',
+        'card-back overflow-hidden p-[3px]',
         SIZE_CLASSES[size],
         className,
       ].join(' ')}

@@ -77,35 +77,51 @@ const PIP_LAYOUTS: Record<'7' | '8' | '9' | '10', PipSpec[]> = {
 };
 
 const [CREAM, BRASS, LINE] = ['#fbf3e0', '#e3ac36', '#17110d'];
+/** The side of an ace away from the sun (up left): each colour has one darker flat tone, as on J, Q and K. */
+const ACE_SHADE: Record<string, string> = { '#d51d24': '#98151b', '#14171d': '#06070a', [CREAM]: '#cbbb9c', [BRASS]: '#b57c1f' };
 
-/** On an ace the sign is big and woven like the rug: where its band lies, and the single stitches above and below. */
-const ACE_WEAVE: Record<Suit, { band: number; up: boolean; down: boolean; stitches: number[] }> = {
-  spades: { band: 17, up: true, down: false, stitches: [-34] },
-  hearts: { band: -15, up: true, down: true, stitches: [39] },
-  diamonds: { band: 0, up: true, down: true, stitches: [-47, 47] },
-  clubs: { band: 14, up: false, down: false, stitches: [-41] },
+/**
+ * On an ace the sign is big and woven like the rug: where its band lies, the whole stitches in it, the lines along it (from edge to edge),
+ * the teeth above and below, the single stitches, and the side that lies in the shade.
+ */
+const ACE_WEAVE: Record<Suit, { band: number; row: number[]; lines: string; up: boolean; down: boolean; single: number[]; shade: string }> = {
+  spades: {
+    band: 15, row: [-51, -25.5, 0, 25.5, 51], lines: 'M-90,-8H90M-90,38H90', up: true, down: false, single: [-42],
+    shade: 'M0,-12C2.4,-6.4 8.9,-2.6 8.9,3.1C8.9,6.4 5.6,8.4 1,6.4C1.1,8.4 1.4,10.4 2.4,12H12V-12ZM-11,5C-9.2,8.4 -4.4,8.6 -1,6.2V7.4L-5,10H-11Z',
+  },
+  hearts: {
+    band: -12, row: [-52, -26, 0, 26, 52], lines: 'M-90,-35H90M-90,11H90', up: true, down: true, single: [43],
+    shade: 'M6.4,-11C10.2,-9.2 10.3,-3.4 7.7,.6C5.2,4.4 1.5,7.4 0,11.6H12V-12Z',
+  },
+  diamonds: {
+    band: 0, row: [-28.5, 0, 28.5], lines: 'M-90,-23H90M-90,23H90', up: true, down: true, single: [-49, 49],
+    shade: 'M0,-12.4C2.3,-7.6 4.6,-3.4 7.2,0C3.9,3.8 1.5,7.8 0,12.4H12V-12.4Z',
+  },
+  clubs: {
+    band: 16, row: [-53, -26.5, 0, 26.5, 53], lines: 'M-90,-7H90M-90,39H-11M11,39H90', up: false, down: false, single: [-42],
+    shade: 'M1.8,-12C4.9,-9.8 4.9,-4.6 1.6,-1.2L4,-2.4L6,-6V-12ZM8,-3C10.9,-.2 10.6,5 8.4,6.8C6,7.3 3.4,7.1 1.6,6.8L1,4.6C1,7.8 1.4,10.4 2.4,12H12V-3ZM-11,5C-10,6.6 -9.2,6.8 -8.4,6.8C-6,7.3 -3.4,7.1 -1.4,6.8L-5,9H-11Z',
+  },
 };
 
 function ace(suit: Suit): string {
   const { shape, color } = SUITS[suit];
-  const { band, up, down, stitches } = ACE_WEAVE[suit];
-  const diamond = (x: number, y: number, r: number, fill: string) =>
-    `<path d="M${x},${y - r * 1.2}l${r},${r * 1.2}l${-r},${r * 1.2}l${-r},${-r * 1.2}Z" fill="${fill}"/>`;
-  const stitch = (x: number, y: number, r: number, fill: string) => diamond(x, y, r, fill) + diamond(x, y, r / 2, color);
-  const teeth = (side: 1 | -1) =>
-    `<path d="${[-4, -3, -2, -1, 0, 1, 2, 3].map((i) => `M${i * 19},${band + side * 29}h19l-9.5,${side * 12}Z`).join('')}" fill="${CREAM}"/>`;
-  const weave =
-    `<path d="M-90,${band - 23}H90M-90,${band + 23}H90" stroke="${CREAM}" stroke-width="4"/>` +
-    [-3, -2, -1, 0, 1, 2, 3].map((i) => stitch(i * 28, band, 12.5, i ? CREAM : BRASS)).join('') +
-    (up ? teeth(-1) : '') +
-    (down ? teeth(1) : '') +
-    stitches.map((y) => stitch(0, y, 9.5, BRASS)).join('');
-  // The sun is up left: the side away from it is darker, as on J, Q and K
-  return `<clipPath id="sign">${shape}</clipPath><g transform="translate(100, 148) scale(6.2)">
+  const { band, row, lines, up, down, single, shade } = ACE_WEAVE[suit];
+  const cloth = (tone: (c: string) => string) => {
+    const diamond = (x: number, y: number, r: number, fill: string) =>
+      `<path d="M${x},${y - r * 1.2}l${r},${r * 1.2}l${-r},${r * 1.2}l${-r},${-r * 1.2}Z" fill="${tone(fill)}"/>`;
+    const stitch = (x: number, y: number, r: number, fill: string) => diamond(x, y, r, fill) + diamond(x, y, r / 2, color);
+    const teeth = (side: 1 | -1) => [-4, -3, -2, -1, 0, 1, 2, 3].map((i) => `M${i * 19},${band + side * 29}h19l-9.5,${side * 12}Z`).join('');
+    return (
+      `<g fill="${tone(color)}">${shape}</g><g transform="scale(${1 / 6.2})"><path d="${lines}" stroke="${tone(CREAM)}" stroke-width="4"/>` +
+      `<path d="${up ? teeth(-1) : ''}${down ? teeth(1) : ''}" fill="${tone(CREAM)}"/>` +
+      row.map((x) => stitch(x, band, 11, x ? CREAM : BRASS)).join('') +
+      single.map((y) => stitch(0, y, 9.5, BRASS)).join('') +
+      '</g>'
+    );
+  };
+  return `<clipPath id="sign">${shape}</clipPath><mask id="shade"><path d="${shade}" fill="#fff"/></mask><g transform="translate(100, 148) scale(6.2)">
     <g fill="${LINE}" stroke="${LINE}" stroke-width="1.3" stroke-linejoin="round">${shape}</g>
-    <g clip-path="url(#sign)"><g fill="${color}">${shape}</g><g transform="scale(${1 / 6.2})">${weave}</g>
-      <mask id="dark"><path d="M-20,-20H20V20H-20Z" fill="#fff"/><g transform="translate(-1.5, -1)" fill="#000">${shape}</g></mask>
-      <path d="M-20,-20H20V20H-20Z" fill="#4a1d08" opacity="0.42" mask="url(#dark)"/></g></g>`;
+    <g clip-path="url(#sign)">${cloth((c) => c)}<g mask="url(#shade)">${cloth((c) => ACE_SHADE[c])}</g></g></g>`;
 }
 
 /**

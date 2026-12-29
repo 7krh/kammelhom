@@ -585,8 +585,8 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
 .floor-air { perspective: 1100px; }
 .floor-strip, .floor-turned { transform-style: preserve-3d; }
 .floor-side { position: absolute; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-.floor-front { border-radius: 8px; background: url('/assets/look/paper.webp') center / cover, #fff8e7; box-shadow: 0 0 0 2px var(--line); }
-.floor-back { border-radius: 8px; border: 3px solid #f5e7cc; background: #2a221c; }
+.floor-front { border-radius: 8px; background: url('/assets/look/paper.webp') var(--cut) / 170% auto, #fbf5e6; box-shadow: 0 0 0 2px var(--line); }
+.floor-back { border-radius: 8px; border: 3px solid #f8ebcf; background: #f8ebcf; }
 
 /* The viewer's dealt cards turn face up as they land */
 .card-dealt .animate-card-reveal-flip {
@@ -609,21 +609,24 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
 @media (hover: hover) {
   [data-hand-slot]:hover .hand-tilt-hover { translate: 0 -18px; }
 }
-/* May not be played: out of the light. Multiplied, so numbers stay black and red */
-.card-shade { position: absolute; inset: 0; background: linear-gradient(170deg, #cdb898, #a88d6d 75%); mix-blend-mode: multiply; opacity: 0; transition: opacity 180ms ease-out; }
-.card-shade[data-on] { opacity: 1; }
+/* May not be played: in the shade, lit only by the cool sky, with its edges and cut side. Multiplied, so numbers stay black and red */
+.card-shade { --side: #968d86; position: absolute; inset: 0; z-index: 11; border-radius: inherit; pointer-events: none; background: linear-gradient(170deg, #c6c0b9, #958d88 75%); box-shadow: calc(var(--lx) * var(--thick) * 4.4) calc(var(--ly) * var(--thick) * 4.4) 0 var(--side); mix-blend-mode: multiply; opacity: 0; transition: opacity 180ms ease-out; }
+.card-shade[data-on], .card-queued .card-shade { opacity: 1; }
+/* The yellow card is dyed through: only its cut side is coloured here */
+.card-queued .card-shade { --side: #ffe58a; background: none; }
 /* Will be played by itself: yellow soaks through the whole card, under the ink */
-.hand-tilt .card-face-front::after { content: ''; position: absolute; left: 50%; top: 50%; width: 260%; aspect-ratio: 1; margin: -130% 0 0 -130%; border-radius: 50%; background: #ffec9c; mix-blend-mode: multiply; opacity: 0; scale: 0.05; transition: opacity 150ms ease-in, scale 0s 150ms; }
-.hand-tilt .card-queued .card-face-front::after { opacity: 1; scale: 1; transition: opacity 60ms, scale 240ms cubic-bezier(0.22, 1, 0.36, 1); }
+.hand-tilt .card-face-front::after { content: ''; position: absolute; z-index: 2; left: 50%; top: 50%; width: 260%; aspect-ratio: 1; margin: -130% 0 0 -130%; border-radius: 50%; background: radial-gradient(closest-side, #ffec9c 72%, rgba(255, 236, 156, 0)); mix-blend-mode: multiply; opacity: 0; scale: 0.05; transition: opacity 150ms ease-in, scale 0s 150ms; }
+.hand-tilt .card-queued .card-face-front::after { opacity: 1; scale: 1; transition: opacity 60ms, scale 240ms cubic-bezier(0.3, 0.4, 0.4, 1); }
 [data-calm] .hand-tilt .card-queued .card-face-front::after { transition: opacity 120ms; }
 
 /* Cards thrown on the rug */
-.thrown-shadow {
-  translate: 11px 9px;
-  border-radius: 12px;
-  background: rgba(22, 11, 16, 0.45);
-  box-shadow: 0 0 14px 5px rgba(22, 11, 16, 0.45);
-}
+.thrown-shadow { translate: 6px 5px; }
+/* Dark and close where the card touches, wide and thin where the sky still lights it. Each is as soft as its spread, so no edge shows */
+.thrown-shadow::before, .thrown-shadow::after { content: ''; position: absolute; inset: 9px; border-radius: 6px; background: rgba(36, 13, 0, 0.5); box-shadow: 0 0 9px 9px rgba(36, 13, 0, 0.5); }
+.thrown-shadow::after { inset: 14px; translate: 9px 7px; background: rgba(36, 13, 0, 0.36); box-shadow: 0 0 20px 20px rgba(36, 13, 0, 0.36); }
+/* Those that are only ever in the air touch nothing */
+.thrown-shadow.opacity-0::before { display: none; }
+.thrown-shadow.opacity-0::after { background: rgba(36, 13, 0, 0.5); box-shadow: 0 0 20px 20px rgba(36, 13, 0, 0.5); }
 /* A card that leans back in the air turns away from the sun */
 .thrown-shade { border-radius: 8px; background: linear-gradient(rgba(120, 70, 20, 0), rgba(120, 70, 20, 0.34)); }
 /* Other players' cards leave with their back up and are open before they hit */

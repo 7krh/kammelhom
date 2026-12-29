@@ -340,23 +340,24 @@
   --ey: calc(var(--ly) * var(--thick));
   --out: max(1px, var(--thick) * 2);
   box-shadow:
-    /* its cut side: three layers of board, then the black line around all of it */
-    calc(var(--ex) * 2) calc(var(--ey) * 2) 0 #ecdcb8,
-    calc(var(--ex) * 3.5) calc(var(--ey) * 3.5) 0 #c9a873,
-    calc(var(--ex) * 5) calc(var(--ey) * 5) 0 #9c7743,
+    /* its cut side: the upper sheet in the light, the dark glue, the lower sheet; then the black line around all of it */
+    calc(var(--ex) * 1.9) calc(var(--ey) * 1.9) 0 #f3e4c3,
+    calc(var(--ex) * 2.8) calc(var(--ey) * 2.8) 0 #8f6a3c,
+    calc(var(--ex) * 4.4) calc(var(--ey) * 4.4) 0 #cfb07c,
     0 0 0 var(--out) var(--line),
-    calc(var(--ex) * 5) calc(var(--ey) * 5) 0 var(--out) var(--line),
+    calc(var(--ex) * 2.2) calc(var(--ey) * 2.2) 0 var(--out) var(--line),
+    calc(var(--ex) * 4.4) calc(var(--ey) * 4.4) 0 var(--out) var(--line),
     /* where it touches, where the sun cannot reach, and the dark all around */
-    calc(var(--ex) * 9) calc(var(--ey) * 9) calc(var(--thick) * 6) rgba(20, 10, 2, calc(0.55 * var(--shade))),
-    calc(var(--ex) * 18) calc(var(--ey) * 18) calc(var(--thick) * 22) rgba(20, 10, 2, calc(0.42 * var(--shade))),
-    0 0 calc(var(--thick) * 18) calc(var(--thick) * 2) rgba(20, 10, 2, calc(0.6 * var(--shade)));
+    calc(var(--ex) * 8) calc(var(--ey) * 8) calc(var(--thick) * 6) rgba(44, 18, 2, calc(0.55 * var(--shade))),
+    calc(var(--ex) * 18) calc(var(--ey) * 18) calc(var(--thick) * 24) rgba(44, 18, 2, calc(0.4 * var(--shade))),
+    0 0 calc(var(--thick) * 22) calc(var(--thick) * 1) rgba(44, 18, 2, calc(0.6 * var(--shade)));
 }
-/* Grain and sunlight lie under the ink, so numbers stay full black and red */
+/* Fibres and sunlight lie under the ink, so numbers stay full black and red. Every card is cut from its own place in the sheet (--cut) */
 #root .card-face-front {
   background:
-    linear-gradient(calc(128deg - var(--lie)), rgba(255, 255, 255, 0.5), transparent 38%),
-    url('/assets/look/paper.webp') center / cover,
-    #fff8e7;
+    linear-gradient(calc(128deg - var(--lie)), rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 42%),
+    url('/assets/look/paper.webp') var(--cut, 0% 0%) / 170% auto,
+    #fbf5e6;
 }
 #root .card-face-front::before {
   content: '';
@@ -364,10 +365,24 @@
   inset: 0;
   z-index: 1;
   border-radius: inherit;
-  background: linear-gradient(calc(128deg - var(--lie)), transparent 45%, rgba(140, 92, 34, 0.2));
+  background: linear-gradient(calc(128deg - var(--lie)), rgba(150, 98, 36, 0) 40%, rgba(150, 98, 36, 0.17));
+  /* The cutter leaves a sharp lit rim and a thin worn one */
   box-shadow:
-    inset calc(var(--ex) * 2.5) calc(var(--ey) * 2.5) 0 #fff,
-    inset calc(var(--ex) * -5) calc(var(--ey) * -5) calc(var(--thick) * 5) rgba(140, 92, 34, 0.3);
+    inset calc(var(--ex) * 1.6) calc(var(--ey) * 1.6) 0 #fff,
+    inset calc(var(--ex) * -1.6) calc(var(--ey) * -1.6) 0 rgba(140, 92, 34, 0.2);
+}
+/* The back lies in the same sun: paper right up to the print, light upper left, shade lower right, an edge bent by the press */
+#root :is(.card-face-back, .card-back) { background: #f8ebcf; }
+#root .card-back:not(.absolute) { position: relative; }
+#root :is(.card-face-back, .card-back)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(calc(128deg - var(--lie)), rgba(255, 224, 170, 0.17), rgba(255, 224, 170, 0) 46%, rgba(38, 10, 4, 0) 54%, rgba(38, 10, 4, 0.32));
+  box-shadow:
+    inset calc(var(--ex) * 2) calc(var(--ey) * 2) 0 #fffaf0,
+    inset calc(var(--ex) * -4) calc(var(--ey) * -4) calc(var(--thick) * 4) rgba(110, 66, 20, 0.36);
 }
 /* A card held up is further from the ones behind it */
 #root .hand-tilt::before { content: ''; position: absolute; inset: 0; border-radius: 10px; box-shadow: 21px 17px 26px 4px rgba(22, 11, 16, 0.6); opacity: 0; transition: opacity var(--t-move) var(--ease-out); }

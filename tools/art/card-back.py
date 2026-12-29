@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../client/public/assets/')
 W, H, K = 468, 696, 4
-PAPER, INK, RED, DEEP, GOLD = '#f8ebcf', '#1d1410', '#a92f27', '#8d251f', '#e9b23a'
+PAPER, INK, RED, DEEP, DARK, LIT, GOLD = '#f8ebcf', '#1d1410', '#a92f27', '#8b231d', '#5f1512', '#c4493a', '#e9b23a'
 
 art = Image.new('RGB', (W * K, H * K), PAPER); draw = ImageDraw.Draw(art)
 def poly(points, fill): draw.polygon([(x * K, y * K) for x, y in points], fill=fill)
@@ -39,7 +39,14 @@ for x in (M + B / 2 + 1, W - M - B / 2 - 1):
 box(o, o, W - o, H - o, PAPER); box(o + 5, o + 5, W - o - 5, H - o - 5, RED)
 field = Image.new('L', art.size, 0); fd = ImageDraw.Draw(field); fd.rectangle(((o + 5) * K, (o + 5) * K, (W - o - 5) * K - 1, (H - o - 5) * K - 1), fill=255)
 clean = art.copy()
-for r in range(560, 100, -20): diamond(W / 2, H / 2, r, DEEP if r // 20 % 2 else RED, 5)
+# One wide ring dyed darker with a chain of small diamonds in it, then one plain ring with a light thread on each side
+for r in range(600, 100, -40):
+    for q, c in ((r, LIT), (r - 2.5, RED), (r - 15, LIT), (r - 17.5, DEEP)): diamond(W / 2, H / 2, q, c, 2.5)
+    mid = r - 28.5; n = round(mid / 20)
+    for i in range(n):
+        x, y = mid * i / n, mid * (n - i) / n
+        for sx, sy in ((x, -y), (y, x), (-x, y), (-y, -x)):
+            diamond(W / 2 + sx, H / 2 + sy, 5, LIT, 1.25); diamond(W / 2 + sx, H / 2 + sy, 2.5, DARK, 1.25)
 art.paste(Image.composite(art, clean, field)); draw = ImageDraw.Draw(art)
 
 # A woven diamond above and below

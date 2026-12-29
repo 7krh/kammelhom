@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { ClientMatchView, Seat, partnerOf } from '@kammelhom/engine';
 import { isCalm } from '../../animations/useMotion';
 import { StageRegion, pilePoint } from '../../layout/stageAdapter';
-import { CardBack } from '../cards/PlayingCard';
+import { CardBack, lampOn } from '../cards/PlayingCard';
 
 const TURNS = [38, -8, 66, 14, -34, 52, -20, 80];
 
@@ -29,10 +29,12 @@ export const Packet: React.FC<{ cardW: number; cardH: number; rot: number }> = (
   const card = (cardW * THICK) / 4;
   return (
     <CardBack
+      className="card-thin"
       style={{
+        ...lampOn(rot),
         width: cardW,
         height: cardH,
-        borderWidth: cardW * 0.04,
+        padding: cardW * 0.04,
         borderRadius: cardW * 0.075,
         boxShadow: [
           ...[1, 2, 3, 4].flatMap((n) => [edge(card * (n - 0.45), '#e6d3ab'), edge(card * n, n === 4 ? '#17110d' : '#6d5636')]),
