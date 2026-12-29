@@ -4,6 +4,8 @@ import {
   CARD_ID_ATTR,
   dealFrom,
   measureThenMove,
+  SORT_MS,
+  sortFrames,
   stageScaleOf,
 } from '../../animations/cardMotion';
 import { isCalm } from '../../animations/useMotion';
@@ -16,6 +18,8 @@ const DRAG_PLAY_DISTANCE = 120;
 const LIFT = 0.45;
 /** It can be interrupted anywhere. */
 const MOVE = 'transform 220ms var(--ease-out)';
+/** While dragged it hangs from the finger: its foot stays behind, up to this many degrees. */
+const MAX_LEAN = 9;
 
 interface HandCardProps {
   card: Card;
@@ -26,6 +30,8 @@ interface HandCardProps {
   width: number;
   height: number;
   dealDelayMs: number;
+  /** Sorted past other cards: the how manieth of them, or -1. */
+  hop: number;
   canClick: boolean;
   dimmed: boolean;
   /** `raised` after the first tap; `queued` turns yellow and is played by itself. */
@@ -49,6 +55,7 @@ export const HandCard: React.FC<HandCardProps> = ({
   width,
   height,
   dealDelayMs,
+  hop,
   canClick,
   dimmed,
   state,
@@ -71,27 +78,46 @@ export const HandCard: React.FC<HandCardProps> = ({
     /** The press itself raised the card, so letting go is not a second tap. */
     done: boolean;
     /** Where the finger and the card were when the drag began. */
-    drag: { x: number; y: number; cardX: number; cardY: number } | null;
+    drag: { x: number; y: number; cardX: number; cardY: number; last: number } | null;
   } | null>(null);
+  const lean = useRef({ deg: 0, still: 0 });
   const pointerClick = useRef(false);
-  const deal = useRef<Animation | null>(null);
+  const dealShadowRef = useRef<HTMLDivElement | null>(null);
+  /** The flight out of the pack, and its shadow's. */
+  const deal = useRef<Animation[]>([]);
 
   useLayoutEffect(() => {
     const el = dealRef.current;
     if (!el) return;
     const callOff = measureThenMove(() => () => {
-      deal.current = dealFrom(el, rot, dealDelayMs, isCalm());
+      deal.current = dealFrom(el, dealShadowRef.current, rot, dealDelayMs, isCalm());
     });
     return () => {
       callOff();
-      deal.current?.cancel();
+      deal.current.forEach((flight) => flight.cancel());
     };
     // The deal flight runs once, when the card first enters the hand.
   }, []);
 
+  const place = useRef({ x, y, rot, zIndex });
+  useLayoutEffect(() => {
+    const from = place.current;
+    place.current = { x, y, rot, zIndex };
+    if (hop < 0 || from.zIndex === zIndex || !slotRef.current || isCalm()) return;
+    const slot = slotRef.current;
+    slot.dataset.sorting = '';
+    const move = slot.animate(sortFrames(from, place.current, height * LIFT), {
+      duration: SORT_MS, delay: hop * 40, fill: 'backwards',
+    });
+    move.onfinish = move.oncancel = () => delete slot.dataset.sorting;
+  }, [x, y, rot, zIndex]);
+
+  useLayoutEffect(() => () => clearTimeout(lean.current.still), []);
+
   /** Back to its place in the fan, from wherever it is now. */
   const rest = () => {
     if (!bodyRef.current || !tiltRef.current) return;
+    lean.current.deg = 0;
     bodyRef.current.style.transition = MOVE;
     bodyRef.current.style.transform = `translate(0px, ${state === 'none' ? 0 : -height * LIFT}px)`;
     tiltRef.current.style.transform = '';
@@ -104,7 +130,7 @@ export const HandCard: React.FC<HandCardProps> = ({
 
   const onPointerDown = (e: React.PointerEvent) => {
     // Not while it is still being dealt
-    if (!canClick || e.button !== 0 || press.current || deal.current?.playState === 'running') return;
+    if (!canClick || e.button !== 0 || press.current || deal.current[0]?.playState === 'running') return;
     pointerClick.current = true;
     press.current = {
       id: e.pointerId,
@@ -129,7 +155,7 @@ export const HandCard: React.FC<HandCardProps> = ({
     if (!p.drag) {
       if (Math.hypot(e.clientX - p.x, e.clientY - p.y) < DRAG_START_PX) return;
       const now = new DOMMatrix(getComputedStyle(body).transform);
-      p.drag = { x: e.clientX, y: e.clientY, cardX: now.e, cardY: now.f };
+      p.drag = { x: e.clientX, y: e.clientY, cardX: now.e, cardY: now.f, last: 0 };
       slotRef.current?.setPointerCapture(e.pointerId);
       slotRef.current?.classList.add('card-dragging');
       body.style.transition = 'none';
@@ -137,18 +163,28 @@ export const HandCard: React.FC<HandCardProps> = ({
     // The fan slot is turned, the finger is not
     const a = (rot * Math.PI) / 180;
     const dx = (e.clientX - p.drag.x) / p.scale;
+    const moved = dx - p.drag.last;
+    p.drag.last = dx;
     const dy = (e.clientY - p.drag.y) / p.scale;
     const bx = p.drag.cardX + dx * Math.cos(a) + dy * Math.sin(a);
     const by = p.drag.cardY - dx * Math.sin(a) + dy * Math.cos(a);
     body.style.transform = `translate(${bx}px, ${by}px)`;
     const ready = (p.y - e.clientY) / p.scale > DRAG_PLAY_DISTANCE;
-    tiltRef.current.style.transform = `rotate(${-rot}deg) scale(${ready ? 0.94 : 1.04})`;
+    const hold = (deg: number) => {
+      lean.current.deg = deg;
+      if (tiltRef.current) tiltRef.current.style.transform = `rotate(${-rot}deg) scale(${ready ? 0.94 : 1.04}) translateY(${-height * 0.35}px) rotate(${deg}deg) translateY(${height * 0.35}px)`;
+    };
+    const pull = isCalm() ? 0 : Math.max(-MAX_LEAN, Math.min(MAX_LEAN, moved * 0.6));
+    hold(lean.current.deg * 0.75 + pull * 0.25);
+    clearTimeout(lean.current.still);
+    lean.current.still = window.setTimeout(() => hold(0), 60);
   };
 
   const onPointerUp = (e: React.PointerEvent) => {
     const p = press.current;
     if (!p || p.id !== e.pointerId) return;
     press.current = null;
+    clearTimeout(lean.current.still);
     slotRef.current?.classList.remove('card-dragging');
     const released = e.type === 'pointerup' && canClick;
     if (!p.drag) {
@@ -185,6 +221,7 @@ export const HandCard: React.FC<HandCardProps> = ({
     >
       <div ref={bodyRef}>
         <div ref={tiltRef} className={`hand-tilt ${canClick && state === 'none' ? 'hand-tilt-hover' : ''}`}>
+          <div ref={dealShadowRef} className="thrown-shadow absolute inset-0 opacity-0" />
           <div
             ref={dealRef}
             {...{ [CARD_ID_ATTR]: card.id }}

@@ -16,6 +16,7 @@ import {
   Seat,
   Suit,
   teamOf,
+  partnerOf,
 } from '@kammelhom/engine';
 import { hearOwnCard } from '../../audio/gameAudio';
 import { computeTableControlsState } from '../../gameplay/controlsState';
@@ -584,6 +585,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                   <SawaThrow
                     key={sawaShow.key}
                     show={sawaShow}
+                    onPile={lastWonRef.current[partnerOf(sawaShow.caller)]}
                     viewerSeat={viewer}
                     region={region}
                     getRelativePosition={getRelativePosition}

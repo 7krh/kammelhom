@@ -369,6 +369,13 @@ export const BottomDock: React.FC<BottomDockProps> = ({
     const { order } = dealOrderRef.current;
     if (!order.has(c.id)) order.set(c.id, order.size);
   }
+  // Sorted for the new contract: cards that now stand before one they stood behind go over the others
+  const lastHand = useRef(myHand);
+  const hops = myHand.filter((card, i) => {
+    const was = lastHand.current.findIndex((c) => c.id === card.id);
+    return was > 0 && myHand.slice(i + 1).some((c) => lastHand.current.slice(0, was).some((o) => o.id === c.id));
+  });
+  useEffect(() => { lastHand.current = myHand; }, [myHand]);
   // Deal order around the table starts at the dealer's right.
   const mySeatOrder = round ? (viewer - round.dealerSeat + 3) % 4 : 0;
   const dealDelayFor = (cardId: string) => {
@@ -497,6 +504,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                 width={handCardW}
                 height={handCardH}
                 dealDelayMs={dealDelayFor(card.id)}
+                hop={hops.indexOf(card)}
                 canClick={canTouchHand && !guidedBlocked}
                 dimmed={guidedBlocked}
                 state={

@@ -409,8 +409,12 @@
     inset calc(var(--ex) * -4) calc(var(--ey) * -4) calc(var(--thick) * 4) rgba(110, 66, 20, 0.36);
 }
 /* A card held up is further from the ones behind it */
-#root .hand-tilt::before { content: ''; position: absolute; inset: 0; border-radius: 10px; box-shadow: 21px 17px 26px 4px rgba(22, 11, 16, 0.6); opacity: 0; transition: opacity var(--t-move) var(--ease-out); }
-#root :is([data-lifted], .card-dragging) .hand-tilt::before { opacity: 1; }
+#root .hand-tilt::before { content: ''; position: absolute; inset: 0; border-radius: 10px; box-shadow: 21px 17px 26px 4px rgba(22, 11, 16, 0.6); opacity: 0; translate: -17px -14px; transition: opacity var(--t-move) var(--ease-out), translate var(--t-move) var(--ease-out); }
+#root :is([data-lifted], [data-sorting], .card-dragging) .hand-tilt::before { opacity: 1; translate: none; }
+@media (hover: hover) {
+  #root [data-hand-slot]:not([data-lifted], .card-dragging):hover .hand-tilt-hover::before { opacity: 0.6; translate: -9px -7px; }
+}
+[data-calm] .hand-tilt::before { translate: none !important; }
 
 /* The score: one piece of saddlery at its own shape. A stuffed yellow pad for us, a felt one for them, tent cloth with a woven ribbon for the contract.
    Its picture lies inside the black line and has a sister for the other reading direction, so the sun stays upper left */

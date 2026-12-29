@@ -601,10 +601,13 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
 
 /* The pack is put down; one layer of it is gone once its cards have left */
 .pack-put-down { animation: packPutDown var(--t-out) var(--ease-settle) backwards; }
-@keyframes packPutDown { from { opacity: 0; scale: 1.1; } }
+/* There at once: the first cards leave it 20 ms later */
+@keyframes packPutDown { from { opacity: 0; scale: 1.1; } 25% { opacity: 1; } }
 [data-calm] .pack-put-down { animation: packFade 120ms linear backwards; }
 @keyframes packFade { from { opacity: 0; } }
 .pack-layer { animation: packLayer 1ms linear forwards; }
+/* The face with the huge number comes through as the card gets small */
+.hand-face-goes { animation: packLayer 90ms linear forwards; }
 @keyframes packLayer { to { opacity: 0; } }
 /* The bought card turns face down on its way to the buyer */
 .held-face { animation: heldFace 110ms var(--ease-in) forwards; }
@@ -653,19 +656,32 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
 .thrown-shadow { translate: 6px 5px; }
 /* Dark and close where the card touches, wide and thin where the sky still lights it. Each is as soft as its spread, so no edge shows */
 .thrown-shadow::before, .thrown-shadow::after { content: ''; position: absolute; inset: 9px; border-radius: 6px; background: rgba(36, 13, 0, 0.5); box-shadow: 0 0 9px 9px rgba(36, 13, 0, 0.5); }
-.thrown-shadow::after { inset: 14px; translate: 9px 7px; background: rgba(36, 13, 0, 0.36); box-shadow: 0 0 20px 20px rgba(36, 13, 0, 0.36); }
+.thrown-shadow::after { inset: 14px; translate: var(--far, 9px 7px); background: rgba(36, 13, 0, 0.36); box-shadow: 0 0 20px 20px rgba(36, 13, 0, 0.36); }
+/* A won trick as one solid packet: a face, a back, and the cut edges of four cards between them */
+.solid-trick { display: grid; place-items: center; transform-style: preserve-3d; }
+.solid-trick > * { grid-area: 1 / 1; }
+.solid-side { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.solid-edge { background: repeating-linear-gradient(90deg, #e6d3ab 0 calc(25% - 1px), #6d5636 calc(25% - 1px) 25%); }
+.solid-edge[data-axis='X'] { background: repeating-linear-gradient(#e6d3ab 0 calc(25% - 1px), #6d5636 calc(25% - 1px) 25%); }
+/* A card that is turned over where it lies: its shadow gets as thin as the card, at the same time (see .card-flip-inner) */
+.shadow-turns { transform: rotateY(180deg); transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
 /* Those that are only ever in the air touch nothing */
 .thrown-shadow.opacity-0::before { display: none; }
 .thrown-shadow.opacity-0::after { background: rgba(36, 13, 0, 0.5); box-shadow: 0 0 20px 20px rgba(36, 13, 0, 0.5); }
-/* A card that leans back in the air turns away from the sun */
-.thrown-shade { border-radius: 8px; background: linear-gradient(rgba(120, 70, 20, 0), rgba(120, 70, 20, 0.34)); }
+/* A card that leans back in the air turns away from the sun. Multiplied, so its numbers stay black and red */
+.thrown-shade { border-radius: 8px; background: linear-gradient(rgba(217, 184, 142, 0) 10%, #d9b88e); mix-blend-mode: multiply; }
 /* Other players' cards leave with their back up and are open before they hit */
+.card-thrown [data-fly='shade'] { perspective: 900px; }
 .card-thrown :is(.animate-card-reveal-flip, .thrown-shadow, .thrown-shade) { animation: cardThrowFlip 334ms linear; }
+/* Thrown out of a hand that is seen: its back is up until it leaves */
+.card-from-hand .animate-card-reveal-flip { animation-name: cardThrowFlip; animation-timing-function: linear; }
 @keyframes cardThrowFlip {
   0%, 10% { transform: rotateY(180deg); }
   42% { transform: rotateY(80deg); }
   72%, 100% { transform: rotateY(0deg); }
 }
+/* A project is closed first, and turned over as one packet on its way back */
+.project-cards .card-flip-inner { transition: transform 150ms linear 120ms; }
 /* Seat tabs (contract, dealer) drop out from under the nameplate */
 @keyframes tabDrop { from { transform: translateY(-46px); } }
 .animate-tab-drop { animation: tabDrop 0.28s cubic-bezier(0.22, 1, 0.36, 1); }

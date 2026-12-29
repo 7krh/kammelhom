@@ -99,7 +99,7 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
       )}
       {onPress && <button type="button" aria-label={t('شف من مكان {0}', nameOf(player))} onClick={onPress} className="absolute inset-0 z-50 cursor-pointer" />}
       {!openCards && visibleBacks > 0 && (
-        <div className="absolute left-1/2 top-1 pointer-events-none">
+        <div data-fan={position} className="absolute left-1/2 top-1 pointer-events-none">
           {Array.from({ length: visibleBacks }).map((_, i) => {
             const mid = (visibleBacks - 1) / 2;
             const offset = i - mid;

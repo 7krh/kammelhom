@@ -164,6 +164,9 @@ export function pilePoint(region: StageRegion, position: Position): { x: number;
 
 const FAN_FACES: Record<Position, number> = { bottom: 0, right: -90, top: 180, left: 90 };
 
+/** From the middle of that fan to the middle of each card, before `seatScale`. */
+export const FAN_RADIUS = 122;
+
 /** The nth of the cards a player holds out toward the table, fanned from behind their nameplate. */
 export function fanPoint(region: StageRegion, position: Position, n: number, cards: number): { x: number; y: number; rot: number } {
   const k = region.seatScale;
@@ -180,11 +183,21 @@ export function fanPoint(region: StageRegion, position: Position, n: number, car
   const step = Math.min(22, 120 / Math.max(1, cards - 1));
   const rot = FAN_FACES[position] + (n - (cards - 1) / 2) * step;
   const a = (rot * Math.PI) / 180;
-  return { x: from.x + 122 * k * Math.sin(a), y: from.y - 122 * k * Math.cos(a), rot };
+  return { x: from.x + FAN_RADIUS * k * Math.sin(a), y: from.y - FAN_RADIUS * k * Math.cos(a), rot };
 }
 
 export const SEAT_WIDTH = 196;
 export const SEAT_HEIGHT = 338;
+
+/** The nth of the card backs another player holds behind their face, as SeatBadge draws them. */
+export function heldPoint(region: StageRegion, position: Position, n: number, cards: number): { x: number; y: number; rot: number; width: number } {
+  const k = region.seatScale;
+  const rot = (position === 'left' ? -1 : 1) * (n - (cards - 1) / 2) * Math.min(7, 34 / Math.max(1, cards - 1));
+  const a = (rot * Math.PI) / 180;
+  const x = position === 'top' ? region.playgroundCenterX : position === 'left' ? region.leftSeatLeft : region.rightSeatLeft;
+  const top = position === 'top' ? region.topSeatTop : region.sideSeatY - (SEAT_HEIGHT * k) / 2;
+  return { x: x + 133 * k * Math.sin(a), y: top + (239 - 133 * Math.cos(a)) * k, rot, width: 138 * k };
+}
 /** Held sideways the dock splits into two corners of this width, with the hand between them. */
 export const LANDSCAPE_DOCK_SIDE = 364;
 
