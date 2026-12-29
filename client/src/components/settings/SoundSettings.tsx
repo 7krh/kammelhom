@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { DEFAULT_TABLE_PREFERENCES } from '@kammelhom/engine';
-import { Layers, MessageSquareQuote, Pointer, Smile, Volume2, VolumeX, type LucideIcon } from 'lucide-react';
+import { Layers, MessageSquareQuote, Pointer, Smile, Volume2, VolumeX, type IconType } from '../Icons';
 import { soundEngine } from '../../audio/sounds';
 import { BALOOT_VOICE_ACTORS } from '../../audio/voiceActors';
 import type { UserPreferences } from '../../net/useGameSocket';
@@ -30,7 +30,7 @@ const loudBefore: Partial<Record<Channel, number>> = {};
 interface LoudnessProps {
   id: string;
   label: string;
-  Icon: LucideIcon;
+  Icon: IconType;
   /** Zero when it is off. */
   level: number;
   onToggle: () => void;

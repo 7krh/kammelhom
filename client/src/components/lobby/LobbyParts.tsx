@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useRef } from 'react';
 import type { MatchSettings } from '@kammelhom/engine';
-import { TriangleAlert, X } from 'lucide-react';
+import { TriangleAlert, X } from '../Icons';
 import { dir, t } from '../../i18n';
 
 export const Avatar: React.FC<{ name: string; url?: string; className?: string }> = ({

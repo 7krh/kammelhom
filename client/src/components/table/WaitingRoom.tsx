@@ -13,7 +13,7 @@ import {
   Share2,
   Volume2,
   VolumeX,
-} from 'lucide-react';
+} from '../Icons';
 import type { RoomMeta } from '../../net/useGameSocket';
 import { Rug } from './Rug';
 import { dir, levelName, nameOf, t } from '../../i18n';

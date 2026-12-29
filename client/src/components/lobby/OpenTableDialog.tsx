@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import type { MatchSettings } from '@kammelhom/engine';
-import { Lock, Users } from 'lucide-react';
+import { Lock, Users } from '../Icons';
 import type { JoinAnswer } from '../../net/useGameSocket';
 import { t } from '../../i18n';
 import { Choice, DialogError, LobbyDialog, Options, RuleOptions, type TableRules } from './LobbyParts';

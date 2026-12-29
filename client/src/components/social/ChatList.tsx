@@ -1,5 +1,5 @@
 import type { Seat, SeatPlayer } from '@kammelhom/engine';
-import { ArrowDown } from 'lucide-react';
+import { ArrowDown } from '../Icons';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { t, useLang } from '../../i18n';
 import { groupChat } from '../../net/chat';

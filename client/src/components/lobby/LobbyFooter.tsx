@@ -1,5 +1,6 @@
 import React from 'react';
-import { BookOpen, Github, LifeBuoy } from 'lucide-react';
+import { Github } from 'lucide-react';
+import { BookOpen, LifeBuoy } from '../Icons';
 import { dir, t } from '../../i18n';
 import { DiscordMark, NewDot } from './LobbyParts';
 
@@ -55,7 +56,7 @@ export const LobbyFooter: React.FC<LobbyFooterProps> = ({ app, unread, onSupport
           )}
           {app.sourceUrl && (
             <a href={app.sourceUrl} {...out}>
-              <Github className="w-5 h-5 shrink-0" />
+              <Github className="icon w-5 h-5 shrink-0 fill-current" />
               GitHub
             </a>
           )}

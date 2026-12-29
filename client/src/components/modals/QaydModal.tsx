@@ -16,6 +16,7 @@ import {
 } from '../../gameplay/qaydState';
 import { soundEngine } from '../../audio/sounds';
 import { PlayingCard } from '../cards/PlayingCard';
+import { PlayingCardFace } from '../cards/PlayingCardFace';
 import { CircularTimer } from '../table/CircularTimer';
 import { dir, nameOf, t } from '../../i18n';
 import { LayoutMode } from '../../layout/stageAdapter';
@@ -181,35 +182,65 @@ const PickedMark: React.FC<{ proof?: boolean }> = ({ proof = false }) => (
   </span>
 );
 
-/** One of the things to pick, in order. Pressing one already picked goes back to it. */
+/** One of the things to pick, in order. A picked card stands in the pocket. Pressing one already picked goes back to it. */
 const QaydStep: React.FC<{
   n: number;
   label: string;
-  value: React.ReactNode;
+  /** What was picked, in words */
+  value?: string | null;
+  /** This step picks a card */
+  pocket?: boolean;
+  card?: Card;
   current: boolean;
   onClick: () => void;
-}> = ({ n, label, value, current, onClick }) => (
-  <button
-    type="button"
-    disabled={!value}
-    aria-current={current ? 'step' : undefined}
-    onClick={onClick}
-    className={`h-[106px] min-w-0 rounded-2xl border-4 border-[var(--line)] px-2 font-bold ${
-      current ? 'team-us' : value ? 'bg-[#f8ebcf] text-[var(--night-700)] cursor-pointer' : 'bg-[var(--night-700)] text-[#a39379]'
-    }`}
-  >
-    <span className="block truncate text-[25px] leading-[36px]">
-      {n}. {label}
-    </span>
-    <span className="block truncate text-[31px] leading-[44px]">{value || (current ? '...' : '—')}</span>
-  </button>
-);
+}> = ({ n, label, value, pocket = false, card, current, onClick }) => {
+  const done = Boolean(value || card);
+  return (
+    <button
+      type="button"
+      disabled={!done}
+      aria-current={current ? 'step' : undefined}
+      data-done={done || undefined}
+      onClick={onClick}
+      className={`qayd-step ${done ? 'cursor-pointer' : ''}`}
+    >
+      <span className="qayd-step-words">
+        <span className="qayd-step-n">
+          {done ? (
+            <svg viewBox="0 0 24 24" className="h-[70%] w-[70%]" fill="none" stroke="currentColor" strokeWidth={4} aria-hidden="true">
+              <path d="M5 13l5 5 9-11" />
+            </svg>
+          ) : (
+            n
+          )}
+        </span>
+        <span>{label}</span>
+        {value && <span className="qayd-step-value">{value}</span>}
+      </span>
+      {pocket && !value && (
+        <span dir="ltr" className="qayd-pocket">
+          <span key={card?.id} className={card ? 'qayd-pocket-card' : 'qayd-pocket-empty'}>
+            {card && <PlayingCardFace card={card} small />}
+          </span>
+        </span>
+      )}
+    </button>
+  );
+};
 
-const CardName: React.FC<{ card: Card }> = ({ card }) => (
-  <bdi dir="ltr" className={card.suit === 'hearts' || card.suit === 'diamonds' ? 'text-red-600' : ''}>
-    {card.rank}
-    {SUIT_SYMBOLS[card.suit]}
-  </bdi>
+/** What to do now. The sign of a suit in it is drawn large, in its own colour. */
+const Instruction: React.FC<{ text: string }> = ({ text }) => (
+  <span>
+    {text.split(/([♠♥♦♣])/).map((part, i) =>
+      i % 2 ? (
+        <span key={i} className={`mx-1 text-[1.4em] leading-[0] align-[-0.08em] ${part === '♥' || part === '♦' ? 'text-[#b01e17]' : ''}`}>
+          {part}
+        </span>
+      ) : (
+        part
+      ),
+    )}
+  </span>
 );
 
 /** 0 when the window opens, then 1 and 2: one more after every paint. */
@@ -463,7 +494,8 @@ const QaydWindow: React.FC<QaydInspectModalProps> = ({
                 <QaydStep
                   n={1}
                   label={t('الورقة الغلط')}
-                  value={pickedCard && <CardName card={pickedCard} />}
+                  pocket
+                  card={pickedCard}
                   current={step === 'card'}
                   onClick={() => {
                     setCheatCard(null);
@@ -485,7 +517,9 @@ const QaydWindow: React.FC<QaydInspectModalProps> = ({
                 <QaydStep
                   n={isHokm ? 3 : 2}
                   label={t('الدليل')}
-                  value={needsProofCard ? pickedProof && <CardName card={pickedProof} /> : t('بدون')}
+                  pocket
+                  value={needsProofCard ? null : t('بدون')}
+                  card={pickedProof}
                   current={step === 'proof'}
                   onClick={() => setProofCardId(null)}
                 />
@@ -494,9 +528,10 @@ const QaydWindow: React.FC<QaydInspectModalProps> = ({
             <div
               data-testid="qayd-status-pill"
               role="status"
-              className="min-h-[56px] flex items-center justify-center text-center text-[34px] leading-tight font-bold text-[#ffd56b]"
+              data-now={isAccuser && step !== 'ready' ? step : undefined}
+              className="qayd-say min-h-[56px] flex items-center justify-center text-center text-[34px] leading-tight font-bold text-[#ffd56b]"
             >
-              {isAccuser ? instruction() : t('جاري فحص الأوراق...')}
+              {isAccuser ? <Instruction key={step} text={instruction()} /> : t('جاري فحص الأوراق...')}
             </div>
           </div>
         )}
@@ -515,7 +550,7 @@ const QaydWindow: React.FC<QaydInspectModalProps> = ({
                 data-testid={`qayd-trick-${trick.index}`}
                 className="rounded-2xl border-4 border-[var(--line)] bg-[var(--night-800)] overflow-hidden"
               >
-                <div className="bg-[var(--night-500)] px-5 py-1 text-[28px] font-bold">
+                <div className="qayd-row-name bg-[var(--night-500)] px-5 py-1 text-[28px] font-bold">
                   {t('الأكلة')} {trick.index + 1}
                 </div>
 
@@ -539,7 +574,7 @@ const QaydWindow: React.FC<QaydInspectModalProps> = ({
                     return (
                       <div
                         key={`${trick.index}-${play.seat}-${play.card.id}`}
-                        className={`flex flex-col items-center gap-1.5 transition-opacity duration-150 ${isAccuser && pickingProof && !canClick ? 'opacity-40' : ''}`}
+                        className={`flex flex-col items-center gap-1.5 transition-opacity duration-150 ${!isAccuser || canClick ? '' : pickingProof ? 'opacity-40' : 'opacity-80'}`}
                       >
                         <div
                           style={{
@@ -572,7 +607,7 @@ const QaydWindow: React.FC<QaydInspectModalProps> = ({
                         </div>
                         <span
                           dir={dir()}
-                          className={`px-2.5 rounded-full font-bold truncate ${isPhone ? 'max-w-[176px] text-[26px]' : 'max-w-[134px] px-1.5! text-[21px]'} ${
+                          className={`px-2.5 rounded-full font-bold truncate ${isPhone ? 'max-w-[176px] text-[29px]' : 'max-w-[134px] px-1.5! text-[24px]'} ${
                             isOpponentPlay ? 'bg-[#f8ebcf] text-[var(--night-700)]' : 'bg-[var(--night-600)]'
                           }`}
                         >
@@ -604,10 +639,10 @@ const QaydWindow: React.FC<QaydInspectModalProps> = ({
                     data-testid={`qayd-hand-seat-${seat}`}
                     className={[
                       'rounded-2xl border-4 border-[var(--line)] bg-[var(--night-800)] overflow-hidden transition-opacity duration-150',
-                      isAccuser && pickingProof && !isOffenderHand ? 'opacity-40' : '',
+                      !isAccuser || isOffenderHand ? '' : pickingProof ? 'opacity-40' : 'opacity-80',
                     ].join(' ')}
                   >
-                    <div className={`px-4 py-1 flex items-center justify-between ${isOffenderHand ? 'team-us' : 'bg-[var(--night-500)]'}`}>
+                    <div className={`px-4 py-1 flex items-center justify-between ${isOffenderHand ? 'team-us qayd-row-now' : 'qayd-row-name bg-[var(--night-500)]'}`}>
                       <span className="text-[28px] font-bold truncate">
                         {nameOf(p)}
                       </span>
@@ -665,7 +700,7 @@ const QaydWindow: React.FC<QaydInspectModalProps> = ({
         {isAccuser && isHokm && step === 'type' && (
           <div
             data-testid="qayd-type-tabs"
-            className={`animate-sawa-slide shrink-0 border-t-4 border-[var(--line)] bg-[var(--night-600)] px-5 pt-5 pb-7 grid gap-x-4 gap-y-5 ${isPhone ? 'grid-cols-2' : 'grid-cols-4'}`}
+            className={`qayd-foot animate-sawa-slide shrink-0 border-t-4 border-[var(--line)] bg-[var(--night-600)] px-5 pt-5 pb-7 grid gap-x-4 gap-y-5 ${isPhone ? 'grid-cols-2' : 'grid-cols-4'}`}
           >
             {HOKM_QAYD_TYPES.map((item) => (
               <button
@@ -676,13 +711,13 @@ const QaydWindow: React.FC<QaydInspectModalProps> = ({
                 className="btn-sand min-h-[136px] rounded-2xl px-3 py-2 font-bold cursor-pointer"
               >
                 <span className="block text-[34px] leading-tight">{t(item.label)}</span>
-                <span className="mt-1 block text-[26px] leading-tight">{t(item.meaning)}</span>
+                <span className={`mt-1 block leading-tight ${isPhone ? 'text-[29px]' : 'text-[26px]'}`}>{t(item.meaning)}</span>
               </button>
             ))}
           </div>
         )}
 
-        <div className="shrink-0 px-6 pt-4 pb-6 land:pt-2 land:pb-4 bg-[var(--night-800)] border-t-4 border-[var(--line)] flex items-center justify-between gap-4">
+        <div className="qayd-foot shrink-0 px-6 pt-4 pb-6 land:pt-2 land:pb-4 bg-[var(--night-800)] border-t-4 border-[var(--line)] flex items-center justify-between gap-4">
           <div className="flex items-center gap-3.5 min-w-0">
             {isReview && session && (
               <div className="relative w-[72px] h-[72px] rounded-full bg-black/75 flex items-center justify-center shrink-0">
@@ -717,7 +752,7 @@ const QaydWindow: React.FC<QaydInspectModalProps> = ({
                 title={t('إنهاء القيد بدون مخالفة')}
               >
                 {t('لا يوجد غش')}
-                <span className="block text-[25px]">{t('تنحسب عليك')}</span>
+                <span className={`block text-[#8f1d15] ${isPhone ? 'text-[29px]' : 'text-[25px]'}`}>{t('تنحسب عليك')}</span>
               </button>
               <button
                 type="button"
@@ -727,7 +762,7 @@ const QaydWindow: React.FC<QaydInspectModalProps> = ({
                 className={[
                   'px-12 h-[114px] land:h-[96px] rounded-2xl text-[38px] font-bold',
                   canSubmit
-                    ? 'btn-gold cursor-pointer'
+                    ? 'btn-gold qayd-ready cursor-pointer'
                     : 'btn-night',
                 ].join(' ')}
               >

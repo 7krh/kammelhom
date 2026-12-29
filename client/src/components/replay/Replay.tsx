@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Pause, Play } from '../Icons';
 import { SUIT_SYMBOLS, sortHand, unpackCards, type ReplayRound, type RoundOutcome, type Seat } from '@kammelhom/engine';
 import { t } from '../../i18n';
 import { PlayingCard } from '../cards/PlayingCard';

@@ -1,6 +1,6 @@
 import React from 'react';
 import { ClientMatchView, SUIT_SYMBOLS, teamOf } from '@kammelhom/engine';
-import { X } from 'lucide-react';
+import { X } from '../Icons';
 import { dir, t } from '../../i18n';
 import { useDialog } from './useDialog';
 
@@ -44,13 +44,13 @@ export const ScoreboardModal: React.FC<ScoreboardModalProps> = ({
           </button>
         </div>
 
-        <div className="grid grid-cols-3 items-center text-center font-bold py-3 bg-[var(--night-600)] text-[var(--night-ink)]">
-          <div className="text-[36px] text-[#ffd56b]">{t('لنا (')}{myScore})</div>
+        <div className="sheet-head grid grid-cols-3 items-center text-center font-bold py-3 bg-[var(--night-600)] text-[var(--night-ink)]">
+          <div className="text-[36px]">{t('لنا (')}{myScore})</div>
           <div className="text-[30px]">{t('الجولة')}</div>
           <div className="text-[36px]">{t('لهم (')}{oppScore})</div>
         </div>
 
-        <div className="max-h-[740px] land:max-h-[540px] overflow-y-auto divide-y-2 divide-[#d9c193]">
+        <div className="max-h-[740px] land:max-h-[540px] overflow-y-auto">
           {match.history.length === 0 ? (
             <div className="py-16 text-center text-[32px] font-bold">
               {t('لم تنتهِ أي جولة بعد')}
@@ -65,11 +65,12 @@ export const ScoreboardModal: React.FC<ScoreboardModalProps> = ({
               return (
                 <div
                   key={h.roundNumber}
-                  className="grid grid-cols-3 text-center py-3 items-center font-bold"
+                  data-won={pUs === pThem ? undefined : pUs > pThem ? 'us' : 'them'}
+                  className="sheet-round grid grid-cols-3 text-center py-3 items-center font-bold"
                 >
                   <div className="text-[36px] leading-tight">
                     <bdi dir="ltr">+{pUs}</bdi>
-                    <span className="block text-[26px] text-[#7a6244]">{tUs}</span>
+                    <span className="block text-[26px] text-[#654e33]">{tUs}</span>
                   </div>
                   <div className="text-[30px] leading-snug">
                     <div>
@@ -79,11 +80,11 @@ export const ScoreboardModal: React.FC<ScoreboardModalProps> = ({
                         <span className={isRed ? 'text-red-600' : ''}>{SUIT_SYMBOLS[h.trumpSuit]}</span>
                       )}
                     </div>
-                    <div className="text-[26px] text-[#7a6244]">{t(h.outcomeLabelAr)}</div>
+                    <div className="text-[26px] text-[#654e33]">{t(h.outcomeLabelAr)}</div>
                   </div>
                   <div className="text-[36px] leading-tight">
                     <bdi dir="ltr">+{pThem}</bdi>
-                    <span className="block text-[26px] text-[#7a6244]">{tThem}</span>
+                    <span className="block text-[26px] text-[#654e33]">{tThem}</span>
                   </div>
                 </div>
               );

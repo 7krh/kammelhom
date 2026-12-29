@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bot, Clock, Eye, Lock, Plus, User } from 'lucide-react';
+import { Bot, Clock, Eye, Lock, Plus, User } from '../Icons';
 import { useLiveResting } from '../../net/resting';
 import type { PublicRoomSummary } from '../../net/useGameSocket';
 import { t } from '../../i18n';

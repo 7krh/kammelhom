@@ -122,6 +122,7 @@ export const ReferenceStage: React.FC<ReferenceStageProps> = ({
             width: `${stage.designWidth}px`,
             height: `${stage.designHeight}px`,
             transform: `scale(${stage.scale})`,
+            ['--px' as string]: 1 / stage.scale, // one real pixel
             transformOrigin: 'top left',
             overflowX: 'visible', overflowY: 'clip',
           }}

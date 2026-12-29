@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Lock } from 'lucide-react';
+import { Lock } from '../Icons';
 import type { JoinAnswer } from '../../net/useGameSocket';
 import { t } from '../../i18n';
 import { DialogError, LobbyDialog } from './LobbyParts';

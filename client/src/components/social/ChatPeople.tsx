@@ -1,5 +1,5 @@
 import type { Seat, SeatPlayer } from '@kammelhom/engine';
-import { Eye } from 'lucide-react';
+import { Eye } from '../Icons';
 import React from 'react';
 import { t } from '../../i18n';
 import type { SpectatorInfo } from '../../net/useGameSocket';

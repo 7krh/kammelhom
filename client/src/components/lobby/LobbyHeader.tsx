@@ -1,6 +1,6 @@
 import React from 'react';
 import type { Me } from '@kammelhom/engine';
-import { LogIn, Settings, Undo2, Volume2, VolumeX } from 'lucide-react';
+import { LogIn, Settings, Undo2, Volume2, VolumeX } from '../Icons';
 import { setLang, t, useLang } from '../../i18n';
 import { useLiveResting } from '../../net/resting';
 import type { UserAccount } from '../../net/useGameSocket';

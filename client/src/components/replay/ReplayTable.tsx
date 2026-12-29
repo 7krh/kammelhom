@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Eye, EyeOff, List, Pause, Play, SkipBack, SkipForward, X } from 'lucide-react';
+import { Eye, EyeOff, List, Pause, Play, SkipBack, SkipForward, X } from '../Icons';
 import { SUIT_SYMBOLS, createClientView, type MatchState, type RoundSummary, type SavedReplay, type Seat } from '@kammelhom/engine';
 import { createGameAudio } from '../../audio/gameAudio';
 import { soundEngine } from '../../audio/sounds';

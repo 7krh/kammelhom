@@ -1,7 +1,8 @@
 import React, { Suspense, useState } from 'react';
 import { lazy } from '../../lazy';
 import { DEFAULT_TABLE_PREFERENCES, type Me } from '@kammelhom/engine';
-import { CircleUserRound, LifeBuoy, Palette, RotateCcw, Spade, Volume2 } from 'lucide-react';
+import { CircleUserRound, LifeBuoy, Palette, RotateCcw, Spade, Volume2 } from '../Icons';
+import { useCalm } from '../../animations/useMotion';
 import { soundEngine } from '../../audio/sounds';
 import { UserAccount, UserPreferences } from '../../net/useGameSocket';
 import { t } from '../../i18n';
@@ -66,6 +67,7 @@ const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
   onUpdatePrefs,
   onClose,
 }) => {
+  const calm = useCalm();
   const [resetting, setResetting] = useState(false);
   /** Changed here, before the server has answered. */
   const [changed, setChanged] = useState<Partial<UserPreferences>>({});
@@ -132,7 +134,7 @@ const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
         ))}
       </nav>
 
-      <div key={section} className="lobby-in min-w-0 p-4 sm:p-5 flex flex-col gap-5">
+      <div key={section} data-calm={calm || undefined} className="lobby-in min-w-0 p-4 sm:p-5 flex flex-col gap-5">
         {section === 'sound' && <SoundSettings prefs={prefs} onSave={save} />}
         {section === 'play' && <PlaySettings prefs={prefs} onSave={save} />}
         {section === 'look' && <LookSettings onSave={save} />}

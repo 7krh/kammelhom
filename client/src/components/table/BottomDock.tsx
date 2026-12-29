@@ -7,7 +7,7 @@ import {
   SUIT_SYMBOLS,
   Suit,
 } from '@kammelhom/engine';
-import { Smile } from 'lucide-react';
+import { Smile } from '../Icons';
 import { soundEngine } from '../../audio/sounds';
 import {
   BiddingButtonItem,
@@ -48,6 +48,9 @@ import type { Said as SaidNow } from '../social/useSocial';
 import { LANDSCAPE_DOCK_SIDE, LayoutMode } from '../../layout/stageAdapter';
 import { useSettings } from '../../settings';
 import { dir, t } from '../../i18n';
+
+/** The steps from دبل to قهوة have a leather of their own. */
+const DOUBLING: BidActionType[] = ['double', 'hokm_open', 'hokm_close', 'triple', 'four', 'qahwa'];
 
 interface BottomDockProps {
   match: ClientMatchView;
@@ -354,7 +357,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   const late = useMemo(() => lateBy(turnDeadlineAt), [turnDeadlineAt, lastSeconds]);
   const surface = `dock-surface ${isMyTurn ? 'dock-turn' : ''} ${isMyTurn && lastSeconds ? 'dock-hurry' : ''}`;
   const rowHeight = isPhone ? 116 : 98;
-  const bidFontSize = [0, 42, 42, 42, 35, 30][Math.min(5, bidButtons.length)] - (isPhone ? 0 : 4);
+  const bidFontSize = [0, 46, 46, 46, 37, 30][Math.min(5, bidButtons.length)] - (isPhone ? 0 : 4);
   const playFontSize = (isFreeHokm ? 35 : 40) - (isPhone ? 0 : 4);
 
   const dealKey = `${match.roomId}-${round?.dealNumber ?? 0}`;
@@ -750,7 +753,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
               data-live={controls.bidding.isLiveTurn ? 'true' : 'false'}
               data-preselect={controls.bidding.isPreSelectionMode ? 'true' : 'false'}
               className={`w-full h-full ${isLandscape ? 'land-actions' : 'flex items-stretch justify-center'}`}
-              style={{ gap: isLandscape ? 14 : bidButtons.length > 3 ? 12 : 24, fontSize: isLandscape ? 32 : bidFontSize }}
+              style={{ gap: isLandscape ? 14 : bidButtons.length > 3 ? 12 : 24, fontSize: isLandscape ? (bidButtons.length > 4 ? 26 : 32) : bidFontSize }}
             >
               {bidButtons.map((btn, btnIdx) => {
                 const isArmed =
@@ -768,7 +771,11 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                   ? 'btn-night'
                   : isArmed
                     ? 'btn-gold'
-                    : 'btn-sand';
+                    : btn.action === 'pass' || btn.action === 'wala'
+                      ? 'btn-night'
+                      : DOUBLING.includes(btn.action)
+                        ? 'btn-red'
+                        : 'btn-sand';
 
                 return (
                   <button
@@ -784,9 +791,10 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                       'animate-btn-in flex-1 px-2 rounded-2xl font-bold cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap land:whitespace-normal land:leading-tight',
                     ].join(' ')}
                   >
-                    <span>{t(btn.labelAr)}</span>
+                    <span className={bidButtons.length > 3 && t(btn.labelAr).length > 9 ? 'text-[0.8em]' : ''}>{t(btn.labelAr)}</span>
                     {displaySuit && (
                       <span
+                        data-suit={displaySuit}
                         className={
                           `suit-chip leading-none ${isRedSuit ? 'text-red-600' : ''}`
                         }
@@ -802,7 +810,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
             /* Playing row: the same buttons for the whole round, dimmed whenever they cannot be used. */
             <div
               data-testid="playing-buttons"
-              className={`w-full h-full relative ${isLandscape ? 'land-actions gap-3.5' : 'flex items-stretch justify-between gap-4'}`}
+              className={`play-row w-full h-full relative ${isLandscape ? 'land-actions gap-3.5' : 'flex items-stretch justify-between gap-4'}`}
               style={{ fontSize: isLandscape ? 32 : playFontSize }}
             >
               <Leaving>{showEmotes && (
@@ -882,7 +890,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                   onClick={onToggleCatchPanel}
                   className={playButtonClass(
                     controls.playing.catchButton.enabled,
-                    controls.panels.catchPanelOpen ? 'btn-gold' : undefined
+                    controls.panels.catchPanelOpen ? 'btn-gold' : 'btn-sand btn-wine'
                   )}
                 >
                   <span>{t('قيد')}</span>

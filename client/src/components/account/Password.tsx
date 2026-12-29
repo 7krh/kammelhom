@@ -1,5 +1,5 @@
 import React, { useId, useRef, useState } from 'react';
-import { Check, Copy, Eye, EyeOff } from 'lucide-react';
+import { Check, Copy, Eye, EyeOff } from '../Icons';
 import { api } from '../../online/api';
 import { latinDigits, t, useLang } from '../../i18n';
 import { Choice, LobbyDialog } from '../lobby/LobbyParts';

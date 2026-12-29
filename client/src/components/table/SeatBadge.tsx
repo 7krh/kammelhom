@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Bot, User } from 'lucide-react';
+import { Bot, User } from '../Icons';
 import {
   Callout,
   Card,

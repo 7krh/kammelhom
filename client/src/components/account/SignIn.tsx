@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { KeyRound, Mail } from 'lucide-react';
+import { KeyRound, Mail } from '../Icons';
 import type { SignInMethod } from '@kammelhom/engine';
 import { apiUrl, openApiPage } from '../../discord/sdk';
 import { api } from '../../online/api';

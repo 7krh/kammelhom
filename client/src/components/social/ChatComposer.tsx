@@ -1,4 +1,4 @@
-import { ArrowUp, Smile } from 'lucide-react';
+import { ArrowUp, Smile } from '../Icons';
 import React, { useRef, useState } from 'react';
 import { t } from '../../i18n';
 import { EmotePicker, EmoteRest } from './EmotePicker';

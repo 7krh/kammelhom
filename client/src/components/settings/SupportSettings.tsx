@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, ChevronLeft, Inbox, PenLine, type LucideIcon } from 'lucide-react';
+import { BookOpen, ChevronLeft, Inbox, PenLine, type IconType } from '../Icons';
 import { t } from '../../i18n';
 import { NewDot, SiteLinks, SUPPORT_MAIL } from '../lobby/LobbyParts';
 import type { SupportStart } from '../support/SupportWindow';
@@ -13,7 +13,7 @@ interface SupportSettingsProps {
 
 /** Help from everywhere, also where the menu has no room for it. */
 export const SupportSettings: React.FC<SupportSettingsProps> = ({ unread, inDiscord, onSupport, onHowTo }) => {
-  const rows: [string, string, LucideIcon, () => void][] = [
+  const rows: [string, string, IconType, () => void][] = [
     ['settings-support-write', 'اكتب لنا', PenLine, () => onSupport('write')],
     ['settings-support-mine', 'رسايلك', Inbox, () => onSupport('mine')],
     ['settings-howto', 'كيف تلعب', BookOpen, onHowTo],

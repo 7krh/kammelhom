@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowDown, ArrowUp } from 'lucide-react';
+import { ArrowDown, ArrowUp } from '../Icons';
 import { RANK_LINES, type PointPart, type RankedResult } from '@kammelhom/engine';
 import { Burst } from '../../animations/Burst';
 import { CountUp } from '../../animations/CountUp';

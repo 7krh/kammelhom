@@ -1,0 +1,68 @@
+/* How every button gives way under a finger. One rule for the whole game: it goes down into what it lies on, the finger
+   leaves a dent where it touched, and the dent fills up again after the finger is gone. `data-press` and the place of the
+   finger (--finger) come from pressFeedback.ts, so even the quickest tap is seen.
+   Only `transform` and `opacity` move; the shadows change in one step on the way. */
+@layer base {
+  :is(.btn-sand, .btn-night, .btn-gold, .btn-go, .btn-red, .btn-google, .lobby-choice, .lobby-quiet, .lobby-on-sand, .lobby-switch, .rug-choice, .rp-chip, button.online-row, button.room-seat) { position: relative; }
+}
+#root :where(.btn-sand, .btn-night, .btn-gold, .btn-go, .btn-red, .btn-google, .lobby-choice, .lobby-quiet, .lobby-on-sand, .lobby-switch, .rug-choice, .rp-chip, button.online-row, button.room-seat, [data-testid='topbar-score-btn']) {
+  --down: 2px;
+  --rim: 2px;
+  --dent: calc(8 * var(--cm));
+  --mark: url('/assets/look/dent-leather.webp');
+  isolation: isolate;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform var(--t-release) var(--spring-wood), box-shadow 0s 40ms, background-color var(--t-release), color var(--t-release);
+}
+#root :where(.btn-sand, .btn-night, .btn-gold, .btn-go, .btn-red, .btn-google, .lobby-choice, .lobby-quiet, .lobby-on-sand, .lobby-switch, .rug-choice, .rp-chip, button.online-row, button.room-seat)::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: calc(-1 * var(--rim));
+  border-radius: inherit;
+  background: var(--mark) var(--finger, center) / var(--dent) no-repeat;
+  box-shadow: var(--sunk);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--t-move) var(--ease-out);
+}
+#root :is(.btn-sand, .btn-night, .btn-gold, .btn-go, .btn-red, .btn-google, .lobby-choice, .lobby-quiet, .lobby-on-sand, .lobby-switch, .rug-choice, .rp-chip, button.online-row, button.room-seat, [data-testid='topbar-score-btn']):is(:active, [data-press]):not(:disabled) {
+  transform: translateY(var(--down));
+  filter: none;
+  transition-duration: var(--t-press), 0s, var(--t-press), var(--t-press);
+  transition-timing-function: var(--ease-settle);
+}
+#root :is(.btn-sand, .btn-night, .btn-gold, .btn-go, .btn-red, .btn-google, .lobby-choice, .lobby-quiet, .lobby-on-sand, .lobby-switch, .rug-choice, .rp-chip, button.online-row, button.room-seat):is(:active, [data-press]):not(:disabled)::before { opacity: 1; transition-duration: var(--t-press); }
+
+/* Their stuff changes in one step (off, on, chosen), so the word must too: a slow colour left it dark on dark */
+#root :where(.btn-sand, .btn-night, .btn-gold, .btn-go, .btn-red) { transition-property: transform, box-shadow; }
+#root :where(.btn-sand, .btn-night, .btn-gold, .btn-go, .btn-red):disabled { transition: none; }
+
+/* The thick ones go down until their whole side is gone: only the black line and a thin shadow are left around them */
+#root :is(.btn-sand, .btn-night, .btn-gold, .btn-go, .btn-red) { --down: var(--depth); --rim: var(--out); --sunk: inset 0 calc(0.6 * var(--cm)) calc(0.6 * var(--cm)) rgba(50, 24, 4, 0.4); }
+#root :is(.btn-sand, .btn-night, .btn-gold, .btn-go, .btn-red):is(:active, [data-press]):not(:disabled) {
+  box-shadow: 0 calc(var(--depth) - var(--down)) 0 var(--side), 0 0 0 var(--out) var(--line), 0 calc(var(--depth) - var(--down)) 0 var(--out) var(--line), 2px 2px 3px rgba(20, 10, 2, 0.35);
+}
+/* Felt takes a softer, wider dent than leather */
+#root :where(.btn-sand, .btn-google, button.room-seat:not([data-kind='bot']), [aria-pressed='true'], [data-selected='true']) { --dent: calc(9.5 * var(--cm)); --mark: url('/assets/look/dent-felt.webp'); }
+#root :is(.btn-gold, .btn-go, .btn-red, .btn-wine) { --dent: calc(8 * var(--cm)); --mark: url('/assets/look/dent-leather.webp'); }
+
+/* On yellow and red the light rim of the dent is quieter, so the word stays clear */
+#root :is(.btn-gold, .btn-go, .btn-red, .btn-wine):is(:active, [data-press]):not(:disabled)::before { opacity: 0.7; }
+/* قهوة has its dark layer there all the time, so only the dent comes and goes */
+#root .btn-red[data-testid='bid-btn-qahwa']:not(:disabled)::before { opacity: 1; background-color: rgba(22, 6, 3, 0.52); }
+#root [data-testid='bid-btn-qahwa']:not(:active, [data-press])::before { background-image: none; box-shadow: none; }
+
+/* The thin straps lie almost flat already: they are pushed into the leather */
+#root :is(.lobby-choice, .rug-choice, .rp-chip, .btn-google, button.online-row, button.room-seat) { --sunk: inset 1px 4px 6px rgba(20, 10, 2, 0.5); }
+#root button.room-seat { --down: 4px; }
+#root :is(.lobby-choice, .rug-choice, .rp-chip, button.online-row, button.room-seat):is(:active, [data-press]):not(:disabled) { box-shadow: 0 0 0 1px var(--line), 0 1px 0 1px rgba(255, 214, 160, 0.16); }
+
+/* The score is one board with a rolled edge: it only goes down, nothing covers the numbers */
+#root [data-testid='topbar-score-btn'] { --down: 5px; --rim: 0px; }
+#root [data-testid='topbar-score-btn']:is(:active, [data-press]) { box-shadow: 0 0 0 14px var(--line), 4px 4px 6px 10px rgba(20, 10, 2, 0.4); }
+
+/* Reduced motion: it stays where it is, and the dent alone answers */
+#root [data-press='calm'], #root [data-calm] button { --down: 0px !important; }
+@media (prefers-reduced-motion: reduce) { #root button { --down: 0px !important; } }

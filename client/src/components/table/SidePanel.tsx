@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import {
   ClientMatchView,
   Contest,
@@ -18,7 +18,7 @@ import {
   Volume2,
   VolumeX,
   X,
-} from 'lucide-react';
+} from '../Icons';
 import { ChatMessage, SpectatorInfo } from '../../net/useGameSocket';
 import { dir, t } from '../../i18n';
 import { ChatComposer } from '../social/ChatComposer';
@@ -71,6 +71,16 @@ const isReplay = (roomId: string) => roomId.startsWith('REPLAY-');
 
 const contestName = (contest: Contest) => (contest.kind === 'ranked' ? t('تنافسي') : contest.name);
 
+/** A new value is branded into the leather: it glows and cools. What was there when the table opened just stands there. */
+const Branded: React.FC<{ value: string; className: string; children: React.ReactNode }> = ({ value, className, children }) => {
+  const first = useRef(value);
+  return (
+    <span key={value} data-new={(value !== '' && value !== first.current) || undefined} className={`branded ${className}`}>
+      {children}
+    </span>
+  );
+};
+
 /** Table top bar: large labelled buttons either side of the score plate (tap it for النشرة). */
 export const TableTopbar: React.FC<TableTopbarProps> = ({
   match,
@@ -119,6 +129,7 @@ export const TableTopbar: React.FC<TableTopbarProps> = ({
           height: TOPBAR_DESIGN_HEIGHT,
           transform: `scale(${scale})`,
           transformOrigin: 'top left',
+          ['--bar' as string]: scale,
         }}
       >
         <div dir={dir()} className="flex flex-row-reverse gap-4">
@@ -140,22 +151,26 @@ export const TableTopbar: React.FC<TableTopbarProps> = ({
         >
           <div className="flex min-h-0 flex-1 divide-x-4 divide-[var(--line)]">
             {[
-              { label: t('لنا'), score: myScore, face: 'team-us' },
-              { label: t('لهم'), score: oppScore, face: 'bg-[#f8ebcf]' },
-            ].map(({ label, score, face }) => (
+              { label: t('لنا'), score: myScore },
+              { label: t('لهم'), score: oppScore },
+            ].map(({ label, score }) => (
               <div
                 key={label}
-                className={`flex flex-1 flex-col land:flex-row items-center justify-center land:gap-7 font-bold ${face}`}
+                className="flex flex-1 flex-col land:flex-row items-center justify-center pt-[8px] land:pt-0 land:gap-7 font-bold"
               >
-                <span className="text-[29px] land:text-[52px] leading-[28px]">{label}</span>
-                <span className="text-[50px] land:text-[84px] leading-[54px]">{score}</span>
+                <span className="score-word leading-[0.97] land:leading-[28px]">{label}</span>
+                <Branded value={String(score)} className="score-num text-[50px] land:text-[84px] leading-[54px]">{score}</Branded>
               </div>
             ))}
           </div>
-          <div className="flex h-[52px] land:h-full w-full land:w-[490px] shrink-0 items-center justify-center gap-2.5 border-t-4 land:border-t-0 land:border-s-4 border-[var(--line)] bg-[var(--night-800)] text-[29px] land:text-[56px] font-bold text-white">
-            {contest && <Trophy aria-label={contestName(contest)} className="h-[1em] w-[1em] shrink-0 text-[#ffd56b]" />}
+          <div className="flex h-[52px] land:h-full w-full land:w-[490px] shrink-0 items-center justify-center gap-2.5 border-t-4 land:border-t-0 land:border-s-4 border-[var(--line)] bg-[var(--night-800)] score-word land:text-[56px] font-bold text-white">
+            <Branded
+              value={activeMode && round ? [activeMode, activeSuit, round.ashkalUsed, round.hokm2Pending, round.doubleLevel].join() : ''}
+              className="flex h-full w-full items-center justify-center gap-2.5"
+            >
+              {contest && <Trophy aria-label={contestName(contest)} className="h-[1em] w-[1em] shrink-0 text-[#ffd56b]" />}
             {activeMode && round ? (
-              <span data-testid="topbar-contract-pill" className="flex items-center gap-2 text-[#ffd56b]">
+              <span data-testid="topbar-contract-pill" className={`flex items-center text-[#ffd56b] ${round.doubleLevel === 1 ? 'gap-2' : 'gap-1'}`}>
                 <span>
                   {round.ashkalUsed
                     ? t('أشكل')
@@ -198,6 +213,7 @@ export const TableTopbar: React.FC<TableTopbarProps> = ({
                 )}
               </>
             )}
+            </Branded>
           </div>
         </button>
 

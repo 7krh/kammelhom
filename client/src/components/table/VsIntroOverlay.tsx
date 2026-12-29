@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { Bot } from 'lucide-react';
+import { Bot } from '../Icons';
 import { ClientMatchView, Seat, teamOf } from '@kammelhom/engine';
 import { VS_INTRO_MS } from '../../animations/cardMotion';
 import { CardBack } from '../cards/PlayingCard';

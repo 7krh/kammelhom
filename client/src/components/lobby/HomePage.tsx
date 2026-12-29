@@ -1,7 +1,7 @@
 import React, { Suspense, useState } from 'react';
 import { lazy } from '../../lazy';
 import type { QuickStatus } from '@kammelhom/engine';
-import { Bot, LoaderCircle, Plus, Trophy, Users } from 'lucide-react';
+import { Bot, LoaderCircle, Plus, Trophy, Users } from '../Icons';
 import type { PublicRoomSummary } from '../../net/useGameSocket';
 import { useLiveResting } from '../../net/resting';
 import { latinDigits, t } from '../../i18n';

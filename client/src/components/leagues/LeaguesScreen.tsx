@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Clock, Copy, Crown, Play, Plus, Settings, Users } from 'lucide-react';
+import { Clock, Copy, Crown, Play, Plus, Settings, Users } from '../Icons';
 import type { League, LeagueMatch, LeagueRow } from '@kammelhom/engine';
 import { api, useApi } from '../../online/api';
 import { count, day, dayAndTime, playerName, span, useNow } from '../../online/text';

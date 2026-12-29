@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { QUICK_NOBODY_MS, type QuickStatus } from '@kammelhom/engine';
-import { Bot, DoorOpen, Hourglass, Users } from 'lucide-react';
+import { Bot, DoorOpen, Hourglass, Users } from '../Icons';
 import type { PublicRoomSummary } from '../../net/useGameSocket';
 import { soundEngine } from '../../audio/sounds';
 import { clock, useNow } from '../../online/text';

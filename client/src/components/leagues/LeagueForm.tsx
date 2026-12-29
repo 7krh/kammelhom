@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown } from '../Icons';
 import type { League, NewLeague } from '@kammelhom/engine';
 import { api } from '../../online/api';
 import { count, day } from '../../online/text';

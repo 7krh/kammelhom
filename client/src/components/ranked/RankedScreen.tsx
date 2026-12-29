@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Bot, Search } from 'lucide-react';
+import { Bot, Search } from '../Icons';
 import { stepAt } from '@kammelhom/engine';
 import type { BoardRow, OnlineFailure, PlayedMatch, RankedMe, RankedOverview, RankedSkills, Season } from '@kammelhom/engine';
 import { useApi, usePages } from '../../online/api';

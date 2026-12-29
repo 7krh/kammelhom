@@ -68,7 +68,7 @@
 .hand-fan-turn { transform: translateY(-20px); }
 .seat-plate[data-turn='true'] { animation: plateTurn 300ms ease-out; }
 @keyframes plateTurn { 40% { transform: scale(1.08); } }
-.kammelhom-stage [data-live='true'] > button { animation: buttonsLive 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.kammelhom-stage [data-live='true'] > button { animation: buttonsLive var(--t-move) var(--spring-wood) backwards; }
 @keyframes buttonsLive { from { transform: translateY(18px); } }
 .timer-beat { animation: timerBeat 260ms cubic-bezier(0.22, 1, 0.36, 1); }
 @keyframes timerBeat { from { transform: scale(1.5); } }
@@ -442,6 +442,19 @@
 }
 .lose-cup-on { animation: cupShade 300ms ease-in calc(var(--sound) + 640ms) backwards; }
 @keyframes cupShade { from { opacity: 0.5; transform: translate(-14px, 4px) scale(0.7); } }
+
+/* قيد, picking: the card drops into its pocket, and the button wakes up once when all is there */
+.qayd-pocket-card { animation: pocketIn 270ms backwards; }
+@keyframes pocketIn {
+  0% { opacity: 0; transform: translateY(-46px) rotate(-7deg); animation-timing-function: var(--ease-drop); }
+  59% { opacity: 1; transform: translateY(5px); animation-timing-function: var(--ease-settle); }
+}
+.qayd-say[data-now] > span { animation: qaydSay var(--t-move) var(--ease-out); }
+@keyframes qaydSay { from { opacity: 0; } }
+.qayd-ready { animation: qaydReady 300ms var(--spring-wood); }
+@keyframes qaydReady { from { transform: scale(0.92); } }
+[data-calm] .qayd-pocket-card { animation: qaydSay 120ms; }
+[data-calm] .qayd-ready { animation: none; }
 
 /* A new rank: up it lands from above, down it settles quietly */
 .rank-drop { animation: rankDrop 480ms cubic-bezier(0.5, 0, 0.7, 1); }

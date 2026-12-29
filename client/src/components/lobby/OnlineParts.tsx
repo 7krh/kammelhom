@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowRight, LoaderCircle, TriangleAlert } from 'lucide-react';
+import { ArrowRight, LoaderCircle, TriangleAlert } from '../Icons';
 import type { Answer, Failure } from '../../online/api';
 import { explain } from '../../online/text';
 import { t } from '../../i18n';

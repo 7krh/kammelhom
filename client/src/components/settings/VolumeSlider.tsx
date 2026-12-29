@@ -95,13 +95,7 @@ export const VolumeSlider: React.FC<VolumeSliderProps> = ({ label, value, testId
       <div className="volume-groove">
         <div className="volume-fill" />
       </div>
-      <div className="volume-knob" aria-hidden="true">
-        <svg viewBox="0 0 40 40" strokeLinejoin="round">
-          <path d="M20 6 36 22 20 38 4 22z" fill="#140d08" stroke="#140d08" strokeWidth="4" />
-          <path d="M20 4 36 20 20 36 4 20z" fill="#f8ebcf" stroke="#140d08" strokeWidth="2.5" />
-          <path d="M20 13 27 20 20 27 13 20z" fill="#2a211a" />
-        </svg>
-      </div>
+      <div className="volume-knob" />
     </div>
   );
 };

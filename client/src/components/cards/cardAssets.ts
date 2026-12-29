@@ -61,7 +61,7 @@ export function preloadCoreCardAssets(): void {
     'assets/look/vs-plate-us.webp',
     'assets/look/vs-plate-them.webp',
     versusUrl(),
-    ...['clock', 'clock-cord', 'clock-hot'].map((n) => `assets/look/${n}.webp`),
+    ...['clock', 'clock-cord', 'clock-hot', 'f-bid', 'f-bid-dark', 'suits', 'dent-felt', 'dent-leather'].map((n) => `assets/look/${n}.webp`),
     ...['sun', 'hokm', 'dealer'].flatMap((mark) => [`assets/look/mark-${mark}-seat.webp`, `assets/look/mark-${mark}-dock.webp`]),
     ...[...BALOOT_VALID_SUITS].flatMap((suit) =>
       (['J', 'Q', 'K'] as Rank[]).map((rank) => getCourtArtUrl({ rank, suit }))

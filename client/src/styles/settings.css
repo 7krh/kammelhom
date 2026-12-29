@@ -12,17 +12,19 @@
   grid-auto-columns: 1fr;
   gap: 4px;
   padding: 6px;
-  background: var(--night-900);
+  /* Closed, because the settings slide away under it */
+  background: linear-gradient(rgba(15, 8, 4, 0.66) 0 0), var(--leather);
+  box-shadow: inset 2px 4px 7px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(255, 214, 160, 0.14), 0 5px 8px rgba(10, 5, 0, 0.4);
   border-bottom: 2px solid var(--line);
 }
 .settings-nav .lobby-choice { border-color: transparent; }
 .settings-nav .lobby-choice[aria-pressed='false'] { background: transparent; }
 
 @media (min-width: 640px) {
-  .settings-panel > .lobby-scroll { display: grid; grid-template-columns: 172px minmax(0, 1fr); background: linear-gradient(var(--night-900) 0 0) 0 0 / 172px 100% no-repeat; }
-  .settings-panel:dir(ltr) > .lobby-scroll { background-position: left; }
-  .settings-panel:dir(rtl) > .lobby-scroll { background-position: right; }
-  .settings-nav { grid-auto-flow: row; align-self: start; padding: 10px; border: 0; }
+  /* The list lies in a sunk part of the leather: dark, with the shadow of the edge the light comes over */
+  .settings-panel > .lobby-scroll { --edge: left; display: grid; grid-template-columns: 172px minmax(0, 1fr); background: linear-gradient(90deg, rgba(0, 0, 0, 0.5), transparent 14px) var(--edge) / 172px 100% no-repeat, linear-gradient(rgba(15, 8, 4, 0.62) 0 0) var(--edge) / 172px 100% no-repeat; }
+  .settings-panel:dir(rtl) > .lobby-scroll { --edge: right; }
+  .settings-nav { grid-auto-flow: row; align-self: start; padding: 10px; border: 0; background: none; box-shadow: none; }
 }
 
 /* At the table the match stays in sight. Upright, the player's own cards do too. */
@@ -35,31 +37,81 @@ dialog:has(> .settings-at-table) { background: rgba(20, 13, 8, 0.4); }
   dialog:has(> .settings-at-table) { justify-content: flex-end; }
 }
 
-/* Loudness: a groove filled with gold, and a woven diamond to hold */
+/* Between two groups: a crease pressed into the leather */
+.settings-panel .lobby-in .border-t-2 { border-color: rgba(12, 6, 3, 0.85); box-shadow: inset 0 1px 0 rgba(255, 214, 160, 0.17); }
+/* Between two rows: a finer one, that fades out at its ends */
+.settings-panel .lobby-switch { border-color: transparent; }
+.settings-panel .lobby-switch:not(:last-child) {
+  background:
+    linear-gradient(90deg, transparent, rgba(12, 6, 3, 0.7) 12% 88%, transparent) 0 100% / 100% 1px no-repeat,
+    linear-gradient(90deg, transparent, rgba(255, 214, 160, 0.13) 12% 88%, transparent) 0 calc(100% - 1px) / 100% 1px no-repeat;
+}
+
+/* Loudness: a twisted wool cord that a bone toggle pulls out of a groove in the leather */
 .volume {
   --knob: 28px;
+  --way: 1;
   position: relative;
   height: 44px;
+  container-type: inline-size;
   cursor: pointer;
   touch-action: pan-y;
   -webkit-tap-highlight-color: transparent;
 }
+.volume:dir(rtl) { --way: -1; }
 .volume input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
 .volume-groove {
   position: absolute;
   inset: 14px 0;
   border: 2px solid var(--line);
   border-radius: 8px;
-  background: var(--night-900);
+  background: #130b06;
+  box-shadow: 0 1px 0 rgba(255, 214, 160, 0.2);
   overflow: hidden;
 }
-/* The knob stays inside the groove, so its middle runs from half a knob to half a knob before the end */
-.volume-fill, .volume-knob { --at: calc(var(--knob) / 2 + (100% - var(--knob)) * var(--level) / 100); }
-.volume-fill { width: var(--at); height: 100%; background: #e3ac36; }
-.volume[data-level='0'] .volume-fill { width: 0; }
-.volume-knob { position: absolute; top: 50%; inset-inline-start: var(--at); }
-.volume-knob svg { display: block; width: 40px; height: 40px; margin: -20px; overflow: visible; }
-.volume input:focus-visible ~ .volume-knob svg { outline: 3px solid #fbbf24; border-radius: 12px; }
+/* The shadow of the edge falls into the groove and on the cord */
+.volume-groove::after { content: ''; position: absolute; inset: 0; border-radius: 6px; box-shadow: inset 2px 3px 4px rgba(10, 4, 0, 0.7); }
+/* The toggle stays inside the groove, so its middle runs from half a toggle to half a toggle before the end */
+.volume-fill, .volume-knob { --run: calc((100cqw - var(--knob)) * var(--way)); transition: transform var(--t-release) var(--ease-out); }
+.volume-fill {
+  height: 100%;
+  background: url('/assets/look/set-cord.webp') 0 50% / 240px 13px;
+  transform: translateX(calc(var(--run) * (var(--level) / 100 - 1) - var(--knob) / 2 * var(--way)));
+}
+.volume-knob {
+  position: absolute;
+  top: 50%;
+  inset-inline-start: calc(var(--knob) / 2);
+  transform: translateX(calc(var(--run) * var(--level) / 100));
+}
+.volume-knob::before { content: ''; position: absolute; inset: -30px; background: url('/assets/look/set-knob.webp') center / 60px no-repeat; transition: transform var(--t-release) var(--ease-settle); }
+.volume:active .volume-knob::before { transform: scale(1.08); transition-duration: var(--t-press); }
+.volume input:focus-visible ~ .volume-knob::after { content: ''; position: absolute; inset: -20px; outline: 3px solid #fbbf24; border-radius: 12px; }
+
+/* On or off: a bone button on yellow wool, or a horn one in the empty slot */
+.switch-slot {
+  position: relative;
+  flex-shrink: 0;
+  width: 52px;
+  height: 32px;
+  border: 2px solid var(--line);
+  border-radius: 16px;
+  background: #130b06;
+  box-shadow: 0 1px 0 rgba(255, 214, 160, 0.2);
+  overflow: hidden;
+}
+.switch-slot::before, .switch-slot::after { content: ''; position: absolute; inset: 0; border-radius: 14px; }
+.switch-slot::before { background: var(--gold); opacity: 0; transition: opacity var(--t-release) linear; }
+.switch-slot::after { box-shadow: inset 2px 4px 5px rgba(10, 4, 0, 0.62), inset -1px -1px 2px rgba(10, 4, 0, 0.3); }
+.switch-button { position: absolute; z-index: 1; top: 14px; inset-inline-start: 14px; transition: transform var(--t-move) var(--ease-out); }
+.switch-button::before, .switch-button::after { content: ''; position: absolute; inset: -20px; background: url('/assets/look/set-off.webp') center / 40px no-repeat; }
+.switch-button::after { background-image: url('/assets/look/set-on.webp'); opacity: 0; transition: opacity var(--t-release) linear; }
+[aria-checked='true'] .switch-slot::before, [aria-checked='true'] .switch-button::after { opacity: 1; }
+[aria-checked='true'] .switch-button { transform: translateX(20px); }
+[aria-checked='true'] .switch-button:dir(rtl) { transform: translateX(-20px); }
+
+[data-calm] :is(.volume-fill, .volume-knob, .switch-button), [data-calm] .volume-knob::before { transition: none; }
+[data-calm] .volume:active .volume-knob::before { transform: none; }
 .volume-off { opacity: 0.5; }
 
 /* A rug to choose */
@@ -70,8 +122,8 @@ dialog:has(> .settings-at-table) { background: rgba(20, 13, 8, 0.4); }
   color: var(--night-ink);
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .rug-choice[aria-pressed='true'] { background: #f8ebcf; color: var(--night-700); }
-.rug-choice:active { transform: scale(0.97); }
 .rug-choice:focus-visible { outline: 3px solid #fbbf24; outline-offset: 2px; }
+/* Its picture is let into the tile */
+.rug-choice img { outline: 1.5px solid var(--line); outline-offset: -1px; border-radius: 7px; box-shadow: 0 1px 0 rgba(255, 236, 200, 0.35), 2px 3px 5px rgba(20, 10, 2, 0.4); }

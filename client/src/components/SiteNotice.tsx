@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Megaphone, X } from 'lucide-react';
+import { Megaphone, X } from './Icons';
 import { FOREVER, type SiteMessage, type StaffMessage } from '@kammelhom/engine';
 import { t, useLang } from '../i18n';
 import { api } from '../online/api';

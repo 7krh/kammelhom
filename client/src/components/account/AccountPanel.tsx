@@ -1,6 +1,6 @@
 import React, { Suspense, useRef, useState } from 'react';
 import { lazy } from '../../lazy';
-import { Download, FlaskConical, History, LogOut, ShieldCheck, Trash2 } from 'lucide-react';
+import { Download, FlaskConical, History, LogOut, ShieldCheck, Trash2 } from '../Icons';
 import type { Me, SignInMethod } from '@kammelhom/engine';
 import { api } from '../../online/api';
 import { openOutsideDiscord } from '../../discord/sdk';

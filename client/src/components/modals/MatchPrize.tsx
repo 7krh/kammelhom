@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bot } from 'lucide-react';
+import { Bot } from '../Icons';
 import { ClientMatchView, Seat, partnerOf } from '@kammelhom/engine';
 import { nameOf, t } from '../../i18n';
 

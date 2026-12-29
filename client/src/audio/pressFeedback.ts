@@ -1,3 +1,4 @@
+import { isCalm } from '../animations/useMotion';
 import { t } from '../i18n';
 import { settings } from '../settings';
 import { soundEngine, type PressSound } from './sounds';
@@ -16,7 +17,7 @@ const OWN_SOUND = '[data-testid="player-hand"] *, [data-testid="tap-to-take-area
 // A bid is only a choice while it waits for its turn, so it sounds like any button.
 const SWITCH = ':is([role="switch"], [role="tab"], [role="radio"], [aria-pressed], [aria-selected]):not([data-testid="bidding-controls"] *)';
 const testIds = (...ids: string[]) => ids.map((id) => `[data-testid="${id}"]`).join(', ');
-const CLOSE = `:has(.lucide-x), [aria-expanded="true"], ${testIds('page-back', 'btn-leave-room', 'btn-sawa-cancel', 'qayd-close-btn')}`;
+const CLOSE = `:has(.icon-x), [aria-expanded="true"], ${testIds('page-back', 'btn-leave-room', 'btn-sawa-cancel', 'qayd-close-btn')}`;
 const OPEN = `[aria-haspopup], [aria-expanded="false"], ${testIds(
   'lobby-me', 'lobby-signin', 'lobby-settings-btn',
   'lobby-ranked', 'lobby-leagues', 'tab-create', 'change-password-open', 'change-email-open', 'league-new', 'league-manage',
@@ -35,12 +36,29 @@ export function pressSoundOf(btn: Element): PressSound | null {
   return btn.matches('.btn-gold, .btn-go') ? 'main' : 'tap';
 }
 
+/** The quickest tap is held down this long, so it is seen: the way down and a moment on the ground. */
+const HOLD_MS = 90;
+
+/** Pushes a button down where the finger is (styles/press.css). Gives back what lets it go. */
+function pushDown(btn: HTMLElement, e: PointerEvent): () => void {
+  const box = btn.getBoundingClientRect();
+  // In the button's own pixels: the table is drawn smaller or larger than it is.
+  const x = ((e.clientX - box.left) / box.width) * btn.offsetWidth;
+  const y = ((e.clientY - box.top) / box.height) * btn.offsetHeight;
+  btn.style.setProperty('--finger', `calc(${x.toFixed(1)}px - var(--dent) / 2) calc(${y.toFixed(1)}px - var(--dent) / 2)`);
+  btn.dataset.press = isCalm() ? 'calm' : '';
+  const since = performance.now();
+  return () => {
+    window.setTimeout(() => delete btn.dataset.press, HOLD_MS - (performance.now() - since));
+  };
+}
+
 /** After the page was scrolled, this long a touch may be the next push of the same scroll. */
 const SCROLL_REST_MS = 1200;
 
 /**
  * Every button answers on the PRESS (not the release) with a click and, on phones that
- * support it, a short tap of vibration. The visual sink itself is pure CSS (`:active`).
+ * support it, a short tap of vibration, and goes down under the finger at the same moment.
  */
 export function installPressFeedback(): void {
   soundEngine.prefetch();
@@ -51,31 +69,43 @@ export function installPressFeedback(): void {
 
   let scrolledAt = -Infinity;
   let waiting: { id: number; answer: () => void } | null = null;
+  let letGo: (() => void) | null = null;
+  const release = () => {
+    letGo?.();
+    letGo = null;
+  };
 
   window.addEventListener('pointerdown', (e) => {
     waiting = null;
     const btn = (e.target as Element | null)?.closest?.('button');
     if (!btn || e.button !== 0 || btn.matches(':disabled, [aria-disabled="true"]')) return;
-    const sound = pressSoundOf(btn);
-    if (!sound) return;
     const touch = e.pointerType === 'touch';
+    const scrolling = touch && performance.now() - scrolledAt < SCROLL_REST_MS;
+    release();
+    if (!scrolling) letGo = pushDown(btn, e);
+    const sound = pressSoundOf(btn);
+    if (!sound && !scrolling) return;
     const answer = () => {
+      if (scrolling) letGo = pushDown(btn, e);
+      if (!sound) return;
       soundEngine.playPress(sound);
       if (touch && settings().vibration) navigator.vibrate?.(10);
     };
     // Two presses answer on the release instead: the first on an iPhone, where sound is still locked,
     // and one that may only be pushing a list along.
-    if (touch && (!soundEngine.ready || performance.now() - scrolledAt < SCROLL_REST_MS)) {
+    if (scrolling || (touch && !soundEngine.ready)) {
       waiting = { id: e.pointerId, answer };
     } else answer();
   });
   window.addEventListener('pointerup', (e) => {
     if (waiting?.id === e.pointerId) waiting.answer();
     waiting = null;
+    release();
   });
   // The browser took the touch over to scroll.
   window.addEventListener('pointercancel', () => {
     waiting = null;
+    release();
     scrolledAt = performance.now();
   });
   window.addEventListener('scroll', () => {

@@ -26,10 +26,8 @@ export const Switch: React.FC<{
       {label}
       {hint && <Hint>{hint}</Hint>}
     </span>
-    <span
-      className={`w-13 h-8 p-[3px] shrink-0 rounded-full border-2 border-[var(--line)] transition-colors ${on ? 'bg-[#e3ac36]' : 'bg-[var(--night-900)]'}`}
-    >
-      <span className={`block w-[22px] h-[22px] rounded-full transition-[translate,background-color] duration-200 ease-out ${on ? 'bg-[#f8ebcf] translate-x-5 rtl:-translate-x-5' : 'bg-[#a8977d]'}`} />
+    <span className="switch-slot">
+      <span className="switch-button" />
     </span>
   </button>
 );
