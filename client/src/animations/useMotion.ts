@@ -1,4 +1,3 @@
-import { useEffect, useRef } from 'react';
 import { settings, useSettings } from '../settings';
 
 /** The player, or their device, asked for no big effects. */
@@ -8,74 +7,4 @@ export const isCalm = (): boolean =>
 export function useCalm(): boolean {
   useSettings();
   return isCalm();
-}
-
-interface Motion {
-  ms: number;
-  loop?: boolean;
-  easing?: string;
-  frames: Keyframe[];
-}
-
-const SPRING = 'cubic-bezier(0.22, 1, 0.36, 1)';
-
-const MOTIONS = {
-  /** VS badge: stamped onto the screen. */
-  stamp: {
-    ms: 520,
-    easing: SPRING,
-    frames: [
-      { opacity: 0, transform: 'scale(1.9) rotate(-10deg)' },
-      { opacity: 1, transform: 'scale(0.94) rotate(2deg)', offset: 0.6 },
-      { opacity: 1, transform: 'none' },
-    ],
-  },
-  kabootWin: {
-    ms: 1000,
-    easing: SPRING,
-    frames: [
-      { opacity: 0, transform: 'translateY(90px) scale(0.5)' },
-      { opacity: 1, transform: 'translateY(-14px) scale(1.12)', offset: 0.35 },
-      { opacity: 1, transform: 'scale(1)', offset: 0.6 },
-      { opacity: 1, transform: 'scale(1.04)' },
-    ],
-  },
-  kabootLoss: {
-    ms: 1000,
-    easing: 'ease-in',
-    frames: [
-      { opacity: 0, transform: 'translateY(-120px)' },
-      { opacity: 1, transform: 'translateY(0) rotate(0deg)', offset: 0.35 },
-      { opacity: 1, transform: 'translateY(6px) rotate(-4deg)', offset: 0.6 },
-      { opacity: 0.9, transform: 'translateY(10px) rotate(-4deg)' },
-    ],
-  },
-} satisfies Record<string, Motion>;
-
-export type MotionName = keyof typeof MOTIONS;
-
-/** Plays one of the motions above on an element for as long as `active` is true. */
-export function useMotion<T extends HTMLElement = HTMLDivElement>(
-  name: MotionName,
-  active = true,
-  speed = 1
-) {
-  const ref = useRef<T | null>(null);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || !active || typeof el.animate !== 'function') return;
-    const m: Motion = MOTIONS[name];
-    const reduced = isCalm();
-    if (reduced && m.loop) return;
-    const anim = el.animate(m.frames, {
-      duration: reduced ? 1 : m.ms / speed,
-      iterations: m.loop ? Infinity : 1,
-      easing: m.easing ?? 'linear',
-      fill: 'forwards',
-    });
-    return () => anim.cancel();
-  }, [name, active, speed]);
-
-  return ref;
 }

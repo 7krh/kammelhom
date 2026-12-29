@@ -2,8 +2,10 @@ import React, { useLayoutEffect, useRef } from 'react';
 import { soundEngine } from '../audio/sounds';
 import { isCalm } from './useMotion';
 
-const STEP_MS = 45;
+export const STEP_MS = 45;
 const MOST_STEPS = 14;
+/** In how many steps a number counts over this distance. */
+export const countSteps = (distance: number): number => Math.min(MOST_STEPS, Math.abs(distance));
 
 /** A number that counts from its old value to the new one. `done` shows the new one at once. */
 export const CountUp: React.FC<{
@@ -19,7 +21,7 @@ export const CountUp: React.FC<{
 
   useLayoutEffect(() => {
     const el = ref.current!;
-    const steps = Math.min(MOST_STEPS, Math.abs(to - from));
+    const steps = countSteps(to - from);
     if (done || steps === 0 || isCalm()) {
       el.textContent = format(to);
       return;

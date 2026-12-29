@@ -15,7 +15,6 @@ import {
   computeCatchButtonsState,
 } from '../../gameplay/qaydState';
 import { soundEngine } from '../../audio/sounds';
-import { Check, X } from 'lucide-react';
 import { PlayingCard } from '../cards/PlayingCard';
 import { CircularTimer } from '../table/CircularTimer';
 import { dir, nameOf, t } from '../../i18n';
@@ -171,11 +170,11 @@ const PickedMark: React.FC<{ proof?: boolean }> = ({ proof = false }) => (
   <span
     data-picked
     aria-hidden="true"
-    className="pointer-events-none absolute -inset-1 z-50 flex items-end rounded-[12px] border-6 border-[var(--line)]"
+    className="qayd-mark pointer-events-none absolute -inset-1 z-50 flex items-end rounded-[12px] border-6 border-[var(--line)]"
   >
     <span
       dir={dir()}
-      className={`w-full border-t-4 border-[var(--line)] text-center text-[27px] font-bold leading-[44px] ${proof ? 'team-us' : 'bg-[var(--accent)] text-white'}`}
+      className={`qayd-tag w-full border-t-4 border-[var(--line)] text-center text-[27px] font-bold leading-[44px] ${proof ? 'team-us' : 'bg-[var(--accent)] text-white'}`}
     >
       {proof ? t('الدليل') : t('الغلط')}
     </span>
@@ -426,29 +425,33 @@ const QaydWindow: React.FC<QaydInspectModalProps> = ({
   const isPhone = layoutMode === 'phone';
   const cardSize = isPhone ? { width: '176px', height: '261px' } : { width: '128px', height: '190px' };
   const handCardSize = isPhone ? { width: '126px', height: '187px' } : { width: '86px', height: '128px' };
+  const isMarked = (cards: Card[]) => cards.some((c) => c.id === cheatCardId || c.id === shownProofId);
+  /** At the answer, everything but the two cards it is about lies in the shade: a whole row at once where it can. */
+  const inShade = (cards: Card[]) => (isVerdict && cheatCardId && !isMarked(cards) ? 'qayd-shade' : '');
   const isSawaVerdictOnly = isVerdict && verdict?.violationType === 'WRONG_SAWA';
 
   return (
     <div
       data-testid="qayd-inspect-modal"
       data-qayd-mode={isVerdict ? 'verdict' : 'review'}
-      className="absolute inset-y-0 -inset-x-[2000px] z-50 bg-black/70 flex items-center justify-center p-6 land:p-2"
+      data-answer={isVerdict ? (verdict!.valid ? 'right' : 'wrong') : undefined}
+      className="qayd-scene absolute inset-y-0 -inset-x-[2000px] z-50 flex items-center justify-center p-6 land:p-2"
     >
       <div
         {...dialog}
         aria-label={t('قيد')}
         dir={dir()}
-        className={`tray animate-modal-in ${isPhone ? 'w-[940px]' : 'w-[1300px]'} max-h-[92%] land:max-h-full flex flex-col overflow-hidden select-none outline-none`}
+        className={`tray ${isPhone ? 'w-[940px]' : 'w-[1300px]'} max-h-[92%] land:max-h-full flex flex-col overflow-hidden select-none outline-none`}
       >
         {isVerdict && verdict ? (
           <div
             data-testid="qayd-verdict-banner"
-            className={`shrink-0 px-6 py-4 land:py-2 border-b-4 border-[var(--line)] text-center font-bold ${
+            className={`qayd-answer shrink-0 px-6 py-4 land:py-2 border-b-4 border-[var(--line)] text-center font-bold ${
               verdict.valid ? 'team-us' : 'bg-[#e3d0a6] text-[var(--night-700)]'
             }`}
           >
             <div className="flex items-center justify-center gap-3 text-[44px] leading-tight">
-              {verdict.valid ? <Check className="h-12 w-12" strokeWidth={3.5} /> : <X className="h-12 w-12" strokeWidth={3.5} />}
+              <span className="qayd-seal" aria-hidden="true" />
               {verdict.valid ? t('قيد صحيح') : t('قيد خاطئ')}
             </div>
             <div className="mt-1 text-[30px] leading-snug">{t(verdict.summaryAr)}</div>
@@ -518,7 +521,7 @@ const QaydWindow: React.FC<QaydInspectModalProps> = ({
 
                 <div
                   dir="ltr"
-                  className="px-4 py-3.5 flex items-center justify-center gap-3 flex-nowrap"
+                  className={`px-4 py-3.5 flex items-center justify-center gap-3 flex-nowrap ${inShade(trick.plays.map((p) => p.card))}`}
                 >
                   {trick.plays.map((play, idx) => {
                     const isOpponentPlay = teamOf(play.seat) !== accuserTeam;
@@ -545,7 +548,9 @@ const QaydWindow: React.FC<QaydInspectModalProps> = ({
                                 ? 'translateY(-8px) scale(1.05)'
                                 : `rotate(${tilt}deg)`,
                           }}
-                          className="relative transition-transform duration-150 rounded-[10px]"
+                          className={`relative transition-transform duration-150 rounded-[10px] ${
+                            isCheat || isProof ? 'qayd-lit' : isMarked(trick.plays.map((p) => p.card)) ? inShade([play.card]) : ''
+                          }`}
                         >
                           {openingStep >= 1 ? (
                             <PlayingCard
@@ -611,7 +616,7 @@ const QaydWindow: React.FC<QaydInspectModalProps> = ({
 
                     <div
                       dir="ltr"
-                      className="p-3 grid grid-cols-3 gap-2 place-items-center min-h-[120px]"
+                      className={`p-3 grid grid-cols-3 gap-2 place-items-center min-h-[120px] ${inShade(cards)}`}
                     >
                       {cards.length === 0 ? (
                         <div className="col-span-3 text-[26px] font-semibold text-center py-6">
@@ -623,7 +628,9 @@ const QaydWindow: React.FC<QaydInspectModalProps> = ({
                           return (
                             <div
                               key={card.id}
-                              className="relative transition-transform duration-150 rounded-[9px]"
+                              className={`relative transition-transform duration-150 rounded-[9px] ${
+                                isProof ? 'qayd-lit' : isMarked(cards) ? inShade([card]) : ''
+                              }`}
                             >
                               {openingStep >= 2 ? (
                                 <PlayingCard

@@ -2,9 +2,12 @@ import React, { useEffect, useRef } from 'react';
 import { Bot } from 'lucide-react';
 import { ClientMatchView, Seat, teamOf } from '@kammelhom/engine';
 import { VS_INTRO_MS } from '../../animations/cardMotion';
-import { useMotion } from '../../animations/useMotion';
 import { CardBack } from '../cards/PlayingCard';
+import { versusUrl } from '../cards/cardAssets';
 import { dir, levelName, nameOf, t } from '../../i18n';
+
+/** It leaves as long as every window does (modals/Leaving), and is gone when the first card flies */
+const LEAVE_MS = 150;
 
 interface VsIntroOverlayProps {
   match: ClientMatchView;
@@ -24,10 +27,8 @@ export const VsIntroOverlay: React.FC<VsIntroOverlayProps> = ({
   const usSeats: Seat[] = ([0, 1, 2, 3] as Seat[]).filter((s) => teamOf(s) === myTeam);
   const themSeats: Seat[] = ([0, 1, 2, 3] as Seat[]).filter((s) => teamOf(s) !== myTeam);
 
-  const vsTextRef = useMotion('stamp');
-
   useEffect(() => {
-    const id = window.setTimeout(() => onCompleteRef.current(), VS_INTRO_MS);
+    const id = window.setTimeout(() => onCompleteRef.current(), VS_INTRO_MS - LEAVE_MS);
     return () => window.clearTimeout(id);
   }, []);
 
@@ -38,7 +39,7 @@ export const VsIntroOverlay: React.FC<VsIntroOverlayProps> = ({
       <div
         key={seat}
         dir={dir()}
-        className={`vs-plate vs-plate-${side} seat-plate relative flex w-[470px] items-center gap-5 rounded-[28px] border-6 px-6 py-5`}
+        className={`vs-plate vs-plate-${side} relative flex h-[176px] w-[470px] items-center gap-5 px-[30px]`}
         style={{ animationDelay: `${delayMs}ms` }}
       >
         <div className="relative h-[128px] w-[128px] shrink-0">
@@ -51,12 +52,13 @@ export const VsIntroOverlay: React.FC<VsIntroOverlayProps> = ({
             ) : (
               <span className="text-[60px] font-bold">{nameOf(p).slice(0, 1)}</span>
             )}
+            <span className="face-ring" aria-hidden="true" />
           </div>
         </div>
         <div className="min-w-0 flex-1 text-start">
           <div dir="auto" className="truncate text-[42px] leading-[58px] font-bold">{nameOf(p)}</div>
           {p.isBot && (
-            <div className="flex items-center gap-2 text-[29px] leading-[38px] font-bold text-[#7a5a2c]">
+            <div className="flex items-center gap-2 text-[29px] leading-[38px] font-bold text-[#664518]">
               <Bot size={30} strokeWidth={2.6} className="shrink-0" />
               {p.level ? levelName(p.level) : t('كمبيوتر')}
             </div>
@@ -66,11 +68,11 @@ export const VsIntroOverlay: React.FC<VsIntroOverlayProps> = ({
     );
   };
   const team = (side: 'us' | 'them', seats: Seat[]) => (
-    <div className="relative z-10 flex flex-col items-center gap-3">
+    <div className={`vs-team vs-team-${side} relative z-10 flex flex-col items-center gap-3`}>
       <div className={`vs-name rounded-xl border-5 border-[var(--line)] px-7 text-[32px] leading-[50px] font-bold ${side === 'us' ? 'team-us' : 'team-them'}`}>
         {side === 'us' ? t('فريقنا (لنا)') : t('الخصم (لهم)')}
       </div>
-      <div className="flex items-center justify-center gap-6">{seats.map((s, i) => plate(s, side, i * 90))}</div>
+      <div className="flex items-center justify-center gap-6">{seats.map((s, i) => plate(s, side, side === 'us' ? i * 40 : 100 - i * 40))}</div>
     </div>
   );
 
@@ -82,9 +84,9 @@ export const VsIntroOverlay: React.FC<VsIntroOverlayProps> = ({
       title={t('اضغط للتخطي')}
     >
       {team('us', usSeats)}
-      <div ref={vsTextRef} className="relative flex h-[300px] w-[300px] shrink-0 items-center justify-center land:h-[190px]">
-        <span className="vs-rays" />
-        <span className="shout relative text-[150px] land:text-[120px]">{t('ضد')}</span>
+      <div className="vs-word relative flex h-[300px] w-[300px] shrink-0 items-center justify-center land:h-[190px]">
+        <span className="vs-dust" />
+        <img src={versusUrl()} alt={t('ضد')} draggable={false} className="vs-badge" />
       </div>
       {team('them', themSeats)}
     </div>

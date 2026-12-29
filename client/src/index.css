@@ -357,17 +357,6 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
 }
 :disabled > .suit-chip { opacity: 0.6; }
 
-/* Big result words (كبوت, ضد) */
-.shout {
-  font-weight: 700;
-  line-height: 1.25;
-  color: #ffd56b;
-  -webkit-text-stroke: 14px var(--night-800);
-  paint-order: stroke fill;
-  text-shadow: 0 12px 0 rgba(0, 0, 0, 0.35);
-}
-.shout-loss { color: #e6dcc8; }
-
 @keyframes btnIn {
   0% { opacity: 0; transform: translateY(26px) scale(0.9); }
   70% { opacity: 1; transform: translateY(-3px) scale(1.02); }

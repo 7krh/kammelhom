@@ -5,16 +5,13 @@ import {
   RankedResult,
   SUIT_NAMES_AR,
   SUIT_SYMBOLS,
-  partnerOf,
   teamOf,
 } from '@kammelhom/engine';
-import { Bot } from 'lucide-react';
-import { DiamondRain } from '../../animations/Burst';
-import { CountUp } from '../../animations/CountUp';
+import { CountUp, STEP_MS, countSteps } from '../../animations/CountUp';
 import { useCalm } from '../../animations/useMotion';
-import { CardBack } from '../cards/PlayingCard';
-import { dir, nameOf, t } from '../../i18n';
+import { dir, t } from '../../i18n';
 import { RankedOutcome } from '../ranked/RankedOutcome';
+import { LosePrize, WinBits, WinPrize } from './MatchPrize';
 import { useDialog } from './useDialog';
 
 interface RoundSummaryModalProps {
@@ -40,6 +37,35 @@ const projectList = (items: { labelAr: string; abnat: number }[]) =>
     </div>
   );
 
+/** When the round's points start to fall into the total, and the total to count. */
+const COUNT_AT_MS = 380;
+const STUD_FALL_MS = 170;
+
+/** The round's points on their way down into the total: brass studs, each hitting as the number changes. */
+const PointsFalling: React.FC<{ points: number }> = ({ points }) => {
+  const steps = countSteps(points);
+  const studs = Math.min(10, steps);
+  return (
+    <span aria-hidden="true" className="points-falling">
+      {Array.from({ length: studs }, (_, i) => {
+        const side = i % 2 ? 1 : -1;
+        return (
+          <i
+            key={i}
+            style={
+              {
+                '--x': `${side * (92 + ((i * 29) % 46))}px`,
+                '--turn': `${side * (30 + ((i * 47) % 60))}deg`,
+                animationDelay: `${COUNT_AT_MS - STUD_FALL_MS + Math.round((i * steps) / studs) * STEP_MS}ms`,
+              } as React.CSSProperties
+            }
+          />
+        );
+      })}
+    </span>
+  );
+};
+
 /** The scores window after a round (shown 0.3s after the last trick is swept), and the match result. */
 export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
   match,
@@ -56,12 +82,13 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
 
   const isMatchOver = match.phase === 'match_over';
   const summary = match.round?.summary;
+  // After كبوت the table was covered already
+  const openAfter = summary?.outcome === 'kaboot' ? 0 : 300;
 
   useEffect(() => {
     setDelayedVisible(false);
     setSkipped(false);
-    // After كبوت the table was covered already
-    const id = window.setTimeout(() => setDelayedVisible(true), summary?.outcome === 'kaboot' ? 0 : 300);
+    const id = window.setTimeout(() => setDelayedVisible(true), openAfter);
     return () => window.clearTimeout(id);
   }, [match.phase, summary?.roundNumber]);
 
@@ -85,30 +112,19 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
       <div
         data-skip={skipped || undefined}
         onPointerDown={() => setSkipped(true)}
-        className={`animate-fade-in absolute inset-y-0 -inset-x-[2000px] z-50 flex items-center justify-center p-10 ${weWon ? 'bg-black/60' : 'bg-black/75'}`}
+        // The music began this long before the window
+        style={{ '--sound': `${-openAfter}ms` } as React.CSSProperties}
+        className={`animate-fade-in match-over absolute inset-y-0 -inset-x-[2000px] z-50 flex items-center justify-center p-10 ${weWon ? 'bg-black/60' : 'bg-black/75'}`}
       >
-        {weWon && (
-          <div className="pointer-events-none absolute inset-y-0 left-1/2 w-[1400px] -translate-x-1/2 overflow-hidden">
-            {!calm && !skipped && <DiamondRain height={2300} />}
-          </div>
-        )}
+        {weWon && <i className="win-light" aria-hidden="true" />}
+        {weWon && !calm && !skipped && <WinBits />}
         <div
           {...dialog}
           aria-labelledby="match-over-title"
           dir={dir()}
           className={`paper match-end ${weWon ? 'match-won' : 'match-lost'} relative px-10 ${isRanked ? 'py-7' : 'py-10'} w-[860px] text-center`}
         >
-          {!isRanked &&
-            (weWon ? (
-              <div className="prize" aria-hidden="true">
-                <img src="assets/look/prize.webp" alt="" draggable={false} className="match-prize" />
-              </div>
-            ) : (
-              <div className="relative mx-auto mb-6 h-36 w-40" aria-hidden="true">
-                <CardBack className="absolute left-3 top-2 -rotate-12" style={{ width: 84, height: 124 }} />
-                <CardBack className="absolute right-3 top-2 rotate-12" style={{ width: 84, height: 124 }} />
-              </div>
-            ))}
+          {!isRanked && (weWon ? <WinPrize match={match} /> : <LosePrize />)}
           <h2 id="match-over-title" className="text-[48px] font-bold">
             {match.winnerTeam === null
               ? t('الصكة ملغاة')
@@ -116,25 +132,6 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
                 ? t('مبروك! فزنا بالصكة')
                 : t('انتهت الصكة — فاز الخصم')}
           </h2>
-          {weWon && !isRanked && (
-            <div className="winners">
-              {([match.viewerSeat, partnerOf(match.viewerSeat)] as const).map((seat) => {
-                const p = match.players[seat];
-                return (
-                  <div key={seat}>
-                    <span className="winner-face">
-                      {p.avatarUrl ? <img src={p.avatarUrl} alt="" /> : <b>{nameOf(p).slice(0, 1)}</b>}
-                    </span>
-                    <span className="face-ring" aria-hidden="true" />
-                    <bdi className="winner-name">
-                      {p.isBot && <Bot size={28} strokeWidth={2.6} aria-label={t('كمبيوتر')} />}
-                      {nameOf(p)}
-                    </bdi>
-                  </div>
-                );
-              })}
-            </div>
-          )}
           <div className={`grid grid-cols-2 gap-6 ${isRanked ? 'my-5' : 'my-8'}`}>
             {[
               [t('لنا'), myTotal, weWon, myBefore],
@@ -146,7 +143,7 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
               >
                 <div className="text-[32px]">{label}</div>
                 <div className="text-[72px] leading-none mt-2">
-                  <CountUp from={Number(before)} to={Number(total)} delayMs={350} done={skipped} silent={i > 0} />
+                  <CountUp from={Number(before)} to={Number(total)} delayMs={650 - openAfter} done={skipped} silent={i > 0} />
                 </div>
               </div>
             ))}
@@ -223,6 +220,9 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
     summary.outcome !== 'qayd_valid' &&
     summary.outcome !== 'qayd_false';
 
+  /** The leather under a total is lit for as long as it counts. */
+  const lightFor = (points: number) => ({ '--count': `${countSteps(points) * STEP_MS}ms` }) as React.CSSProperties;
+
   const rows: { label: string; us: React.ReactNode; them: React.ReactNode }[] = [
     { label: t('الأكلات'), us: trickUs, them: trickThem },
     { label: t('الأرض'), us: ardForUs ? 10 : '—', them: ardForThem ? 10 : '—' },
@@ -235,7 +235,7 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
       data-testid="round-summary-modal"
       data-skip={skipped || undefined}
       onPointerDown={() => setSkipped(true)}
-      className="animate-fade-in absolute inset-y-0 -inset-x-[2000px] z-50 bg-black/65 flex items-center justify-center p-8 land:p-3"
+      className={`round-end ${weTookRound ? 'round-won' : ''} animate-fade-in absolute inset-y-0 -inset-x-[2000px] z-50 bg-black/65 flex items-center justify-center p-8 land:p-3`}
     >
       <div
         {...dialog}
@@ -279,7 +279,7 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
             )}
           </div>
 
-          <div className="grid grid-cols-[260px_1fr_1fr] items-center bg-[var(--night-600)] py-3 land:py-1 text-center text-[34px] text-[var(--night-ink)]">
+          <div className="score-head grid grid-cols-[260px_1fr_1fr] items-center bg-[var(--night-600)] py-3 land:py-1 text-center text-[34px] text-[var(--night-ink)]">
             <div>{t('النشرة')}</div>
             <div>{t('لنا')}</div>
             <div>{t('لهم')}</div>
@@ -293,21 +293,23 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
               </div>
             ))}
           </div>
-          <div className="grid grid-cols-[260px_1fr_1fr] items-stretch border-t-5 border-[var(--line)] text-center text-[54px] leading-[84px] land:text-[44px] land:leading-[58px]">
+          <div className="score-points grid grid-cols-[260px_1fr_1fr] items-stretch border-t-5 border-[var(--line)] text-center text-[54px] leading-[84px] land:text-[44px] land:leading-[58px]">
             <div className="text-[34px]">{t('النتيجة')}</div>
             <div className={weTookRound ? 'score-won' : ''}>{ptsUs}</div>
-            <div className={ptsThem > ptsUs ? 'score-won' : ''}>{ptsThem}</div>
+            <div className={ptsThem > ptsUs ? 'score-won score-theirs' : ''}>{ptsThem}</div>
           </div>
-          <div className="grid grid-cols-[260px_1fr_1fr] items-center border-t-5 border-[var(--line)] bg-[var(--night-700)] text-center text-[60px] leading-[92px] text-[#f8ebcf] land:text-[46px] land:leading-[62px]">
+          <div className="score-totals grid grid-cols-[260px_1fr_1fr] items-center border-t-5 border-[var(--line)] bg-[var(--night-700)] text-center text-[60px] leading-[92px] text-[#f8ebcf] land:text-[46px] land:leading-[62px]">
             <div className="text-[31px] leading-tight">
               {t('المجموع')}
               <div className="text-[29px] opacity-80 land:hidden">{t('الصكة إلى {0}', match.settings.targetScore)}</div>
             </div>
-            <div>
-              <CountUp from={totalUs - ptsUs} to={totalUs} delayMs={380} done={skipped} silent={!weTookRound} />
+            <div className="score-total" data-won={weTookRound || undefined} data-adds={ptsUs > 0 || undefined} style={lightFor(ptsUs)}>
+              <PointsFalling points={ptsUs} />
+              <CountUp from={totalUs - ptsUs} to={totalUs} delayMs={COUNT_AT_MS} done={skipped} silent={!weTookRound} />
             </div>
-            <div>
-              <CountUp from={totalThem - ptsThem} to={totalThem} delayMs={380} done={skipped} silent={weTookRound} />
+            <div className="score-total" data-adds={ptsThem > 0 || undefined} style={lightFor(ptsThem)}>
+              <PointsFalling points={ptsThem} />
+              <CountUp from={totalThem - ptsThem} to={totalThem} delayMs={COUNT_AT_MS} done={skipped} silent={weTookRound} />
             </div>
           </div>
         </div>

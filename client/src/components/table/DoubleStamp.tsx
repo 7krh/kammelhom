@@ -1,0 +1,140 @@
+import React, { useEffect, useLayoutEffect, useRef } from 'react';
+import { Seat } from '@kammelhom/engine';
+import { Burst } from '../../animations/Burst';
+import { isCalm } from '../../animations/useMotion';
+import { StageRegion } from '../../layout/stageAdapter';
+import { dir, t } from '../../i18n';
+import { TablePosition, seatPoint } from './ThrownCard';
+
+export type DoubleLevel = 2 | 3 | 4 | 'gahwa';
+
+/** Each step is a heavier thing: thicker leather, then nails, then brass corners, then the coffee itself. */
+const STEPS = {
+  2: { ms: 1250, high: 1.85, pieces: 8, dust: 0.35, dim: 0.1, thump: 0 },
+  3: { ms: 1250, high: 1.95, pieces: 10, dust: 0.5, dim: 0.15, thump: 0 },
+  4: { ms: 1250, high: 2.05, pieces: 12, dust: 0.75, dim: 0.2, thump: 6 },
+  gahwa: { ms: 1900, high: 1.5, pieces: 14, dust: 0.75, dim: 0.35, thump: 9 },
+} as const;
+/** When it hits the rug, as a part of the time above. */
+const HIT = 0.2;
+
+const PICTURES = ['x3-nails', 'x4-corners', 'dallah', 'finjan', 'dust'];
+/** Fetched before anybody doubles, so the first plate does not land without its brass. */
+export function usePlatePictures(): void {
+  useEffect(() => {
+    for (const name of PICTURES) new Image().src = `assets/look/${name}.webp`;
+  }, []);
+}
+
+/** The pot pours one cup. */
+const Dallah: React.FC = () => (
+  <div className="dallah" aria-hidden="true">
+    <i className="dallah-stream" />
+    <img src="assets/look/finjan.webp" alt="" className="dallah-cup" />
+    <img src="assets/look/dallah.webp" alt="" className="dallah-pot" />
+  </div>
+);
+
+/** دبل, ثري, فور and قهوة: a plate thrown on the rug by whoever doubled, which then goes to the buyer. */
+export const DoubleStamp: React.FC<{
+  level: DoubleLevel;
+  word: string;
+  from: Seat;
+  to: Seat;
+  region: StageRegion;
+  at: (seat: Seat) => TablePosition;
+  onDone: () => void;
+}> = ({ level, word, from, to, region, at, onDone }) => {
+  const way = useRef<HTMLDivElement | null>(null);
+  const plate = useRef<HTMLDivElement | null>(null);
+  const shadow = useRef<HTMLDivElement | null>(null);
+  const dark = useRef<HTMLDivElement | null>(null);
+  const { ms, high, pieces, dust, dim, thump } = STEPS[level];
+  const coffee = level === 'gahwa';
+  const scale = Math.max(0.68, region.playgroundScale);
+  const x = region.playgroundCenterX;
+  // Low enough to leave the top of the card on offer in sight
+  const y = region.playgroundCenterY + (coffee ? 0 : 130 * region.playgroundScale);
+
+  useLayoutEffect(() => {
+    const calm = isCalm();
+    const move = (el: Element | null | undefined, frames: Keyframe[], timing: KeyframeAnimationOptions = {}) =>
+      el?.animate(frames, { duration: ms, fill: 'both', ...timing });
+    const toward = (seat: Seat, part: number) => {
+      const p = seatPoint(region, at(seat));
+      return `translate(${((p.x - x) * part) / scale}px, ${((p.y - y) * part) / scale}px)`;
+    };
+    const lie = `rotate(${coffee ? 0 : -5}deg)`;
+    const drop = 'cubic-bezier(0.6, 0, 1, 0.6)';
+    const leave = { offset: 0.82, easing: 'cubic-bezier(0.5, 0, 0.8, 0.5)' };
+    const runs = calm
+      ? [move(way.current, [{ opacity: 0 }, { opacity: 1, offset: 120 / ms }, { opacity: 1, offset: 0.85 }, { opacity: 0 }])]
+      : [
+          move(way.current, [
+            { opacity: 0, transform: toward(from, 0.6), easing: 'ease-out' },
+            { opacity: 1, offset: 60 / ms },
+            { opacity: 1, transform: toward(from, 0.2), offset: HIT * 0.6, easing: drop },
+            { opacity: 1, transform: 'translate(0, 0)', offset: HIT },
+            { opacity: 1, transform: 'translate(0, 0)', ...leave },
+            { opacity: 0, transform: toward(to, 0.9) },
+          ]),
+          move(plate.current, [
+            { transform: `scale(0.6) ${lie}`, easing: 'ease-out' },
+            { transform: `scale(${high}) rotate(-11deg)`, offset: HIT * 0.6, easing: drop },
+            { transform: `scale(0.92) ${lie}`, offset: HIT, easing: 'ease-out' },
+            { transform: `scale(1.04) ${lie}`, offset: HIT + 0.06, easing: 'ease-in-out' },
+            { transform: `scale(1) ${lie}`, offset: HIT + 0.128 },
+            { transform: `scale(1) ${lie}`, ...leave },
+            { transform: 'scale(0.3) rotate(0deg)' },
+          ]),
+          // The sun is low: the higher the plate, the further away and the weaker its shadow
+          move(shadow.current, [
+            { opacity: 0.3, transform: `translate(30px, 24px) scale(0.6) ${lie}`, easing: 'ease-out' },
+            { opacity: 0.5, transform: `translate(120px, 96px) scale(${high * 0.9}) rotate(-11deg)`, offset: HIT * 0.6, easing: drop },
+            { opacity: 1, transform: `translate(0, 0) scale(0.95) ${lie}`, offset: HIT, easing: 'ease-out' },
+            { opacity: 1, transform: `translate(0, 0) scale(1) ${lie}`, offset: HIT + 0.128 },
+            { opacity: 1, transform: `translate(0, 0) scale(1) ${lie}`, ...leave },
+            { opacity: 0.4, transform: 'translate(30px, 24px) scale(0.3) rotate(0deg)' },
+          ]),
+          // The ground gives way under the heavy ones
+          thump > 0 &&
+            move(
+              way.current!.closest('.kammelhom-stage')?.querySelector('.rug'),
+              [{ transform: 'none', easing: 'ease-out' }, { transform: `translateY(${thump}px)`, offset: 0.2, easing: 'ease-in-out' }, { transform: 'none' }],
+              { duration: 200, delay: ms * HIT, fill: 'none' }
+            ),
+        ];
+    const most = calm ? Math.min(dim, 0.2) : dim;
+    runs.push(move(dark.current, [{ opacity: 0 }, { opacity: most, offset: HIT * 0.7 }, { opacity: most, offset: 0.78 }, { opacity: 0 }]));
+    return () => runs.forEach((run) => run && run.cancel());
+  }, []);
+
+  useEffect(() => {
+    const id = window.setTimeout(onDone, ms);
+    return () => window.clearTimeout(id);
+  }, []);
+
+  return (
+    <>
+      {/* Over the rug and what lies on it; players and buttons stay bright */}
+      <div ref={dark} className="double-dark pointer-events-none absolute z-[29]" />
+      <div className="pointer-events-none absolute z-[35]" style={{ left: x, top: y, scale }} data-testid="contract-stamp">
+        <div className="double-dust" style={{ '--dust': dust, animationDelay: `${ms * HIT}ms` } as React.CSSProperties} data-level={level} />
+        {coffee ? (
+          <Burst count={pieces} from={120} to={390} size={52} delayMs={ms * HIT} />
+        ) : (
+          <Burst count={pieces} from={90} to={215 + pieces * 4} size={18 + pieces} delayMs={ms * HIT} />
+        )}
+        <div ref={way} className="absolute">
+          <div className="double-place">
+            <div ref={shadow} className="double-shadow" />
+            <div ref={plate} dir={dir()} data-level={level} className="double-plate">
+              {coffee && <Dallah />}
+              <span>{t(word)}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+};

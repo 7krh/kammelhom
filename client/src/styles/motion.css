@@ -26,33 +26,30 @@
 
 /* Diamonds from the rug */
 .burst > span { position: absolute; width: 0; height: 0; }
-.burst > span::before,
-.diamond-rain > span {
+/* Cut from the camp's own stuffs: gold leather, red felt and linen */
+.burst > span::before {
+  --edge: calc(var(--size) * 0.05);
   content: '';
   position: absolute;
-  width: var(--size);
-  height: var(--size);
-  background: var(--color);
-  border: max(2px, calc(var(--size) * 0.1)) solid var(--line);
-  opacity: 0;
-}
-.burst > span::before {
   left: calc(var(--size) / -2);
   top: calc(var(--size) / -2);
+  width: var(--size);
+  height: var(--size);
+  border: max(2px, calc(var(--size) * 0.065)) solid var(--line);
+  border-radius: calc(var(--size) * 0.11);
+  background: var(--gold);
+  box-shadow: inset var(--edge) var(--edge) 2px rgba(255, 244, 214, 0.6), inset calc(var(--edge) * -1.2) calc(var(--edge) * -1.2) 4px rgba(60, 24, 0, 0.45);
+  opacity: 0;
   animation: burstOut 620ms cubic-bezier(0.15, 0.7, 0.35, 1);
   animation-delay: inherit;
 }
+.burst > span:nth-child(3n + 2)::before { background: linear-gradient(rgba(150, 22, 14, 0.86) 0 0), var(--linen); }
+.burst > span:nth-child(3n)::before { background: var(--linen); }
 @keyframes burstOut {
   0% { opacity: 0; transform: translateY(var(--from)) rotate(45deg) scale(0.4); }
   15% { opacity: 1; }
   60% { opacity: 1; }
   100% { opacity: 0; transform: translateY(var(--to)) rotate(45deg) scale(0.9); }
-}
-.diamond-rain > span { top: -60px; animation: diamondFall 1500ms linear; }
-@keyframes diamondFall {
-  0% { opacity: 1; transform: rotate(45deg); }
-  80% { opacity: 1; }
-  100% { opacity: 0; transform: translateY(var(--fall)) rotate(var(--spin)); }
 }
 
 /* My turn: the strip on the dock opens from its middle, the buttons and the hand come up */
@@ -83,36 +80,85 @@
 .timer-beat { animation: timerBeat 260ms cubic-bezier(0.22, 1, 0.36, 1); }
 @keyframes timerBeat { from { transform: scale(1.5); } }
 
-/* A buy or a double on the rug */
-.contract-stamp {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  padding: 14px 46px 20px;
-  border: 9px solid var(--line);
-  border-radius: 26px;
-  outline: 5px solid var(--line);
-  outline-offset: -24px;
-  background: #f8ebcf;
-  color: var(--night-700);
-  font-size: 104px;
+/* A buy on the rug: a carved wooden seal. The pictures are as large as the paper label was; their upper face is 4 above the middle */
+[data-seal] { --w: 279px; position: absolute; width: var(--w); height: 192px; translate: -50% -50%; }
+[data-seal='ashkal'] { --w: 403px; }
+[data-seal='hokm'] { --w: 429px; }
+.seal {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding-bottom: 12px;
+  background: url('/assets/look/seal-sun.webp') center / contain no-repeat;
+  /* burnt into the light wood */
+  color: #34130a;
+  text-shadow: -1px -2px 1px #120300, 2px 4px 0 #fff0c4;
+  font-size: 108px;
   font-weight: 700;
   line-height: 1.35;
   white-space: nowrap;
 }
-.contract-stamp[data-look='double'] { background: var(--night-600); color: #ffd56b; outline-color: #5a4b3c; }
-.contract-stamp[data-look='qahwa'] {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 36px 64px 26px;
-  background: #eab43c;
-  color: #2c1e04;
-  font-size: 150px;
-  line-height: 1.2;
+.seal[data-seal='ashkal'] { background-image: url('/assets/look/seal-ashkal.webp'); }
+.seal[data-seal='hokm'] {
+  background-image: url('/assets/look/seal-hokm.webp');
+  /* bone let into the dark wood */
+  color: #f6e6c2;
+  text-shadow: -2px -2px 0 #0d0603, 2px -2px 0 #0d0603, -2px 2px 0 #0d0603, 2px 2px 0 #0d0603, 0 3px 0 #0d0603, 1px 5px 0 rgba(214, 150, 96, 0.5);
 }
-.dallah-pot { transform-origin: 56px 100px; animation: dallahTilt 1100ms ease-in-out 420ms backwards; transform: rotate(13deg); }
+/* The tail of the م and the hamza of the أ stay inside the thin inner line */
+.seal[data-seal='hokm'][dir='rtl'] { font-size: 96px; }
+.seal[data-seal='hokm'][dir='rtl'] > :first-child { translate: 0 -13px; }
+.seal[data-seal='ashkal'][dir='rtl'] { padding-bottom: 8px; font-size: 92px; }
+.seal[dir='ltr'] { gap: 10px; font-size: 98px; }
+.seal[data-seal='hokm'][dir='ltr'] { font-size: 91px; }
+.seal[dir='ltr'] .seal-suit { width: 116px; height: 116px; }
+.seal-suit {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 124px;
+  height: 124px;
+  margin-block: -20px;
+  background: url('/assets/look/seal-suit.webp') center / contain no-repeat;
+  color: #17110d;
+  text-shadow: 0 2px 0 rgba(255, 255, 255, 0.7);
+  font-size: 122px;
+  line-height: 1;
+}
+.seal-suit[data-red] { color: #c01f1f; }
+.seal-shadow { rotate: 0deg; border-radius: 26px; background: #14060a; filter: blur(7px); }
+/* The wool is pressed down around it, and comes up again when the seal has left */
+.seal-dent {
+  transform: rotate(-5deg);
+  border-radius: 30px;
+  background: rgba(20, 4, 4, 0.55);
+  box-shadow: 0 0 16px 12px rgba(20, 4, 4, 0.5), 5px 7px 5px 16px rgba(255, 196, 140, 0.16);
+  animation: sealDent 1000ms linear both;
+}
+@keyframes sealDent { 0% { opacity: 0; } 3%, 84% { opacity: 1; } 100% { opacity: 0; } }
+/* and the dust in it flies up */
+.seal-dent::after {
+  content: '';
+  position: absolute;
+  inset: -34px;
+  --puff: rgba(226, 190, 138, 0.8), transparent;
+  background:
+    radial-gradient(34px 26px at 12% 14%, var(--puff)), radial-gradient(44px 22px at 38% 8%, var(--puff)), radial-gradient(30px 20px at 74% 11%, var(--puff)),
+    radial-gradient(38px 34px at 95% 30%, var(--puff)), radial-gradient(30px 26px at 94% 74%, var(--puff)), radial-gradient(50px 26px at 70% 93%, var(--puff)),
+    radial-gradient(34px 22px at 36% 95%, var(--puff)), radial-gradient(40px 30px at 9% 86%, var(--puff)), radial-gradient(28px 34px at 5% 50%, var(--puff));
+  opacity: 0;
+  animation: sealDust 460ms cubic-bezier(0.15, 0.7, 0.35, 1);
+  animation-delay: inherit;
+}
+@keyframes sealDust { from { opacity: 1; transform: scale(0.86); } to { opacity: 0; transform: scale(1.3); } }
+
+/* A double on the rug */
+.double-dust { animation: doubleDust 560ms cubic-bezier(0.1, 0.7, 0.3, 1) both; }
+@keyframes doubleDust { 0% { opacity: 0; transform: scale(0.62); } 12% { opacity: var(--dust); } 100% { opacity: 0; transform: scale(1.32); } }
+.dallah-pot { transform-origin: 90px 179px; animation: dallahTilt 1100ms ease-in-out 420ms backwards; transform: rotate(13deg); }
 @keyframes dallahTilt { from { transform: rotate(0deg); } 45%, to { transform: rotate(13deg); } }
-.dallah-stream { transform-origin: 126px 52px; animation: dallahPour 700ms ease-in 850ms both; }
+.dallah-stream { transform-origin: 50% 0; animation: dallahPour 700ms ease-in 850ms both; }
 @keyframes dallahPour { from { transform: scaleY(0); } 30%, 80% { transform: none; opacity: 1; } to { opacity: 0; } }
 
 /* Around a player */
@@ -132,31 +178,149 @@
 @keyframes newFace { from { transform: scale(0); } }
 .kammelhom-stage .seat-away { background: #cdb68a; }
 
-/* Before the match: our cards come in from the right, theirs from the left */
-.vs-intro { animation: vsFade 1350ms ease-in both; }
-@keyframes vsFade { 0% { opacity: 0; } 10%, 88% { opacity: 1; } 100% { opacity: 0; } }
-.vs-plate { animation: vsPlate 460ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
-.vs-plate-us { --from: 700px; }
-.vs-plate-them { --from: -700px; }
-@keyframes vsPlate { 0% { opacity: 0; transform: translateX(var(--from)); } 75% { opacity: 1; transform: translateX(calc(var(--from) * -0.015)); } }
-.vs-name { animation: vsName 260ms cubic-bezier(0.3, 1.4, 0.5, 1) 260ms backwards; }
-@keyframes vsName { from { opacity: 0; transform: scale(0.6); } }
-.vs-rays {
-  position: absolute;
-  left: calc(50% - 230px);
-  top: calc(50% - 230px);
-  width: 460px;
-  height: 460px;
-  background: repeating-conic-gradient(#eab43c 0 11deg, transparent 11deg 30deg);
-  mask-image: radial-gradient(circle, #000 25%, transparent 68%);
-  animation: vsRays 9s linear infinite;
+/* Before the match: our two plates are thrown in from the right, theirs from the left. When all four lie, the badge
+   falls between them, and the hit pushes both sides a little apart. It leaves by itself or with a tap (modals/Leaving) */
+.vs-intro { animation: vsFade 130ms linear backwards; }
+@keyframes vsFade { from { opacity: 0; } }
+.vs-plate { animation: vsPlate 390ms backwards; }
+.vs-plate-us { --from: 700px; --turn: 5deg; }
+.vs-plate-them { --from: -700px; --turn: -5deg; }
+/* Still moving when it touches the rug (72%), then it slides the last bit and lies */
+@keyframes vsPlate {
+  0% { opacity: 0; transform: translateX(var(--from)) rotate(var(--turn)) scale(1.14); animation-timing-function: cubic-bezier(0.3, 0.42, 0.6, 0.86); }
+  20% { opacity: 1; }
+  72% { transform: translateX(calc(var(--from) * 0.03)) rotate(calc(var(--turn) * 0.3)) scale(1); animation-timing-function: var(--ease-settle); }
 }
-@keyframes vsRays { to { transform: rotate(360deg); } }
+/* The shadow lies far away while the plate is in the air, and closes under it */
+.vs-plate::before { animation: vsShadow 390ms backwards; }
+@keyframes vsShadow { 0%, 20% { opacity: 0.45; transform: translate(24px, 38px); animation-timing-function: var(--ease-drop); } 72% { opacity: 1; transform: none; } }
+.vs-name { animation: vsName var(--t-move) var(--spring-wood) 260ms backwards; }
+@keyframes vsName { from { opacity: 0; transform: scale(0.6); } }
+.vs-badge { animation: vsBadge 410ms 170ms backwards; }
+@keyframes vsBadge {
+  0% { opacity: 0; transform: scale(1.9) rotate(-10deg); animation-timing-function: var(--ease-drop); }
+  30% { opacity: 1; }
+  61% { transform: scale(0.94) rotate(1.5deg); animation-timing-function: var(--ease-out); }
+  80% { transform: scale(1.02); animation-timing-function: ease-in-out; }
+}
+.vs-team { animation: vsPush 200ms var(--ease-settle) 420ms; }
+.vs-team-us { --push: -9px; }
+.vs-team-them { --push: 9px; }
+@keyframes vsPush { 20% { transform: translateY(var(--push)); } }
+.vs-dust { animation: vsDust 460ms var(--ease-out) 420ms; }
+@keyframes vsDust { from { opacity: 1; transform: scale(0.62); } to { opacity: 0; transform: scale(1.25); } }
+[data-leaving] > .vs-intro { animation: fadeOut var(--t-out) var(--ease-in) forwards; }
 
-/* كبوت */
-.kaboot-band { position: absolute; left: 0; right: 0; height: 330px; border: solid var(--line); border-width: 9px 0; background: var(--night-600); animation: bandIn 260ms cubic-bezier(0.22, 1, 0.36, 1); }
-.kaboot-band-won { background: var(--accent-mid); }
-@keyframes bandIn { from { transform: scaleY(0); } }
+/* كبوت: the band rolls out from the middle, the word hits it at 400ms, together with the first drum, and shines on the drum at 720ms.
+   Its pictures are made at the table's own size: 1 stage px is 1 pixel of the band */
+.kaboot-band { position: absolute; left: 0; right: 0; height: 416px; }
+.kaboot[data-won='true'] .kaboot-band { animation: kabootDip 200ms 400ms; }
+@keyframes kabootDip { 20% { transform: translateY(7px); animation-timing-function: var(--ease-settle); } }
+.kaboot-half { position: absolute; top: 0; bottom: 0; left: 50%; width: 50%; overflow: hidden; transform-origin: 0 0; scale: var(--side) 1; }
+/* The cloth lies still while the edge that hides it moves out: two equal movements against each other */
+.kaboot-open { position: absolute; inset: 0; overflow: hidden; animation: kabootOpen 620ms cubic-bezier(0.4, 0.1, 0.7, 1) backwards; }
+.kaboot-cloth { position: absolute; inset: 0; background: var(--band) 0 0 repeat-x; animation: kabootStill 620ms cubic-bezier(0.4, 0.1, 0.7, 1) backwards; }
+@keyframes kabootOpen { from { transform: translateX(-100%); } }
+@keyframes kabootStill { from { transform: translateX(100%); } }
+.kaboot-roll {
+  position: absolute;
+  right: -2px;
+  top: 34px;
+  width: 92px;
+  height: 344px;
+  background: linear-gradient(90deg, rgba(12, 5, 2, 0.72), rgba(255, 226, 170, 0.3) 34%, rgba(20, 8, 2, 0.12) 62%, rgba(12, 5, 2, 0.8)), var(--band) 0 -34px;
+  border: solid var(--line);
+  border-width: 0 6px;
+  border-radius: 14px;
+}
+
+.kaboot-word, .kaboot-shadow { height: 383px; max-width: none; }
+.kaboot-word { position: relative; }
+.kaboot-word img { height: 100%; width: auto; max-width: none; }
+.kaboot-shadow { position: absolute; inset: 0; width: 100%; translate: 9px 17px; opacity: 0.72; }
+.kaboot[data-won='true'] .kaboot-word { animation: kabootDrop 520ms 120ms backwards; }
+.kaboot[data-won='true'] .kaboot-shadow { animation: kabootShade 280ms 120ms var(--ease-drop) backwards; }
+@keyframes kabootDrop {
+  0% { opacity: 0; transform: translate(-46px, -120px) scale(2.3) rotate(-7deg); animation-timing-function: var(--ease-drop); }
+  18% { opacity: 1; }
+  53.8% { opacity: 1; transform: scale(0.95) rotate(1deg); animation-timing-function: var(--ease-settle); }
+  76% { transform: scale(1.02); }
+}
+@keyframes kabootShade { 0% { opacity: 0; transform: translate(150px, 170px) scale(1.7); } 40% { opacity: 0.3; } }
+
+/* A breath of dust out of the wool */
+.kaboot-dust { position: absolute; inset: -20px -130px -50px; border-radius: 50%; background: radial-gradient(closest-side, transparent 45%, rgba(236, 208, 158, 0.75) 72%, transparent); opacity: 0; animation: kabootDust 560ms 400ms cubic-bezier(0.1, 0.7, 0.3, 1); }
+/* Large screens show all of the ring */
+[data-layout-mode]:not([data-layout-mode='phone']) .kaboot-dust { background: radial-gradient(closest-side, transparent 45%, rgba(236, 208, 158, 0.38) 72%, transparent); }
+@keyframes kabootDust { 0% { opacity: 0.9; transform: scale(0.62); } 100% { opacity: 0; transform: scale(1.3); } }
+
+/* The sun runs over the brass once. The mask goes by brightness, so the black line stays black */
+.kaboot-glint { position: absolute; inset: 0; overflow: hidden; mask: var(--word) center / contain no-repeat; mask-mode: luminance; }
+.kaboot-glint i { position: absolute; top: -20%; bottom: -20%; left: 0; width: 150px; opacity: 0; background: linear-gradient(90deg, transparent, rgba(255, 244, 214, 0.35) 30%, #fff6dc 48%, #fff6dc 54%, rgba(255, 244, 214, 0.35) 72%, transparent); animation: kabootGlint 330ms 700ms cubic-bezier(0.4, 0, 0.6, 1); }
+@keyframes kabootGlint { from { opacity: 1; transform: translateX(-160px) skewX(-18deg); } to { opacity: 1; transform: translateX(860px) skewX(-18deg); } }
+
+/* The pieces fly further and turn, each its own way */
+.kaboot .burst > span::before { animation-name: kabootFly; animation-duration: calc(620ms * var(--long, 1)); }
+.kaboot .burst > span:nth-child(3n + 2)::before { --long: 0.86; --turn: -60deg; }
+.kaboot .burst > span:nth-child(3n)::before { --long: 0.94; --turn: 170deg; }
+@keyframes kabootFly {
+  0% { opacity: 1; transform: translateY(calc(var(--from) * 0.6)) rotate(20deg) scale(0.5); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(calc(var(--to) * var(--long, 1) * 1.08)) rotate(var(--turn, 240deg)) scale(0.85); }
+}
+
+/* Against us: it sinks onto the band, then one side gives way */
+.kaboot[data-won='false'] :is(.kaboot-word, .kaboot-shadow) { transform: translateY(10px) rotate(-4deg); transform-origin: 78% 40%; animation: kabootSink 1000ms backwards; }
+@keyframes kabootSink {
+  0% { opacity: 0; transform: translateY(-120px); animation-timing-function: ease-in; }
+  40% { opacity: 1; transform: none; animation-timing-function: cubic-bezier(0.5, 0, 0.6, 1); }
+  66% { transform: translateY(12px) rotate(-5deg); animation-timing-function: var(--ease-settle); }
+}
+
+/* قيد. The window is put down on the second knock of its sound (140ms). At the answer the light goes off the other cards, and
+   the seal lands on the last note (200ms): only then can the words be read, and most of the light
+   comes back. A wrong قيد sinks in and gives all of it back. */
+.qayd-scene { --hit: 200ms; }
+.qayd-scene::before { animation: qaydLight 180ms ease-out backwards; }
+.qayd-scene > .tray { animation: qaydDown 250ms backwards; }
+@keyframes qaydLight { from { opacity: 0; } }
+@keyframes qaydDown {
+  0% { opacity: 0; transform: translateY(-18px) scale(1.05); animation-timing-function: var(--ease-drop); }
+  30% { opacity: 1; }
+  56% { transform: scale(0.988); animation-timing-function: var(--ease-settle); }
+}
+.qayd-mark { animation: qaydMark 150ms var(--ease-settle); }
+@keyframes qaydMark { from { transform: scale(1.12); } 45% { transform: scale(0.97); } }
+
+[data-answer='right'] > .tray { animation: qaydDown 250ms backwards, qaydDip 200ms ease-out var(--hit); }
+@keyframes qaydDip { 20% { translate: 0 5px; } }
+.qayd-answer::after { animation: qaydCover 120ms ease-out var(--hit) backwards; }
+@keyframes qaydCover { from { opacity: 1; } }
+.qayd-seal { animation: qaydSeal 360ms backwards; }
+@keyframes qaydSeal {
+  0% { opacity: 0; transform: translateY(10px) scale(1.5) rotate(-16deg); animation-timing-function: ease-out; }
+  25% { opacity: 1; transform: translateY(6px) scale(1.85) rotate(-12deg); animation-timing-function: var(--ease-drop); }
+  55.5% { transform: scale(0.92) rotate(5deg); animation-timing-function: var(--ease-settle); }
+  78% { transform: scale(1.04); }
+}
+[data-answer='wrong'] .qayd-seal { animation-name: qaydSealWrong; }
+@keyframes qaydSealWrong {
+  0%, 30% { opacity: 0; transform: translateY(-14px) scale(1.2); animation-timing-function: var(--ease-in); }
+  55.5% { opacity: 1; transform: scale(1); }
+}
+[data-answer] .qayd-mark { animation: qaydMarkHit 200ms calc(var(--hit) - 90ms) backwards; }
+@keyframes qaydMarkHit {
+  0% { opacity: 0; transform: scale(1.5) rotate(-5deg); animation-timing-function: var(--ease-drop); }
+  45% { opacity: 1; transform: scale(0.95); animation-timing-function: var(--ease-settle); }
+}
+[data-answer='wrong'] .qayd-mark { animation-name: qaydLight; }
+[data-answer='right'] .qayd-lit { animation: qaydPressed 160ms var(--ease-settle) var(--hit); }
+@keyframes qaydPressed { 30% { scale: 0.965; } }
+[data-answer='right'] .qayd-lit::before { animation: qaydLight 200ms ease-out var(--hit) backwards; }
+[data-answer='right'] .qayd-shade::after { animation: qaydShade 360ms ease-out; }
+@keyframes qaydShade { from { opacity: 0; } 50%, 55.5% { opacity: 1; } }
+[data-answer='wrong'] .qayd-shade::after { animation: qaydShadeOff 520ms ease-out; }
+@keyframes qaydShadeOff { 30%, 40% { opacity: 1; } }
 
 /* The scores */
 .score-row { animation: scoreRow 220ms ease-out backwards; }
@@ -170,19 +334,97 @@
   background: var(--accent-mid);
   color: #f8ebcf;
   rotate: -3deg;
-  animation: verdictIn 320ms cubic-bezier(0.5, 0, 0.7, 1) 260ms backwards;
+  animation: verdictIn 420ms 260ms backwards;
 }
 .verdict[data-good='true'] { background: #eab43c; color: #2c1e04; }
 .verdict[data-big] { padding: 0 44px; font-size: 1.5em; }
-@keyframes verdictIn { from { opacity: 0; transform: scale(2.4); } 70% { opacity: 1; transform: scale(0.92); } }
+/* A leather tag thrown on the table: it hits after 224ms, with the sound's own hit */
+@keyframes verdictIn {
+  from { opacity: 0; transform: scale(1.75) rotate(-9deg); animation-timing-function: var(--ease-drop); }
+  30% { opacity: 1; }
+  53% { transform: scale(0.94) rotate(2deg); animation-timing-function: var(--ease-settle); }
+  78% { transform: scale(1.02); }
+}
+/* The points fall from the round into the total, and the leather there lights up until the last one is in */
+.score-total { position: relative; isolation: isolate; }
+.score-total::before { content: ''; position: absolute; z-index: -1; inset: 0; opacity: 0; }
+.score-total[data-adds]::before { animation: totalLit calc(var(--count) + 480ms) 380ms backwards; }
+.score-total[data-won]::before { opacity: 0.75; }
+@keyframes totalLit { from { opacity: 0; } 45%, 70% { opacity: 1; } }
+.points-falling { position: absolute; z-index: 1; left: 50%; top: 50%; pointer-events: none; }
+.points-falling i { position: absolute; left: -34px; top: -34px; width: 68px; height: 68px; background: url('/assets/look/stud.webp') center / contain no-repeat; opacity: 0; animation: pointFalls 260ms; }
+@keyframes pointFalls {
+  from { opacity: 0; transform: translate(var(--x), -92px) rotate(var(--turn)) scale(0.7); animation-timing-function: cubic-bezier(0.4, 0, 0.9, 0.7); }
+  25% { opacity: 1; }
+  65% { opacity: 1; transform: translate(calc(var(--x) * 0.9), 4px) scale(1); animation-timing-function: var(--ease-settle); }
+  to { opacity: 0; transform: translate(calc(var(--x) * 0.9), 8px) scale(0.75); }
+}
 
-/* The end of the match */
-.match-won { animation: matchWon 460ms cubic-bezier(0.3, 1.4, 0.5, 1) backwards; }
-@keyframes matchWon { from { opacity: 0; transform: translateY(140px) scale(0.85); } }
+/* The end of the match. Everything is timed from the music, which began --sound before the window: the four aces land on
+   the drum (0.64, 0.96, 1.12, 1.20 s), and at 1.28 s the pot, the light and the last count come with the big chord */
+.match-over { --hit: calc(1280ms + var(--sound)); }
+.match-won { animation: matchWon 460ms var(--spring-wood) backwards; }
+@keyframes matchWon { from { opacity: 0; transform: translateY(140px) scale(0.94); } }
+.win-light { animation: winLight 420ms var(--ease-out) calc(var(--hit) - 20ms) backwards; }
+@keyframes winLight { from { opacity: 0.25; } }
+
+/* Paper: thrown from above the window, two from each side, never over the words, turned a little too far, flat on the brass with its shade */
+:is(.win-clubs, .win-hearts, .win-spades, .win-diamonds) { --at: calc(var(--sound) + 440ms); animation: aceThrown 310ms linear var(--at) backwards; }
+:is(.win-clubs-on, .win-hearts-on, .win-spades-on, .win-diamonds-on) { --at: calc(var(--sound) + 440ms); animation: aceShade 310ms linear var(--at) backwards; }
+.win-scene { --x: -120px; --turn: -1; }
+:is(.win-hearts, .win-hearts-on) { --x: -190px; --at: calc(var(--sound) + 760ms); }
+:is(.win-spades, .win-spades-on) { --x: 190px; --turn: 1; --at: calc(var(--sound) + 920ms); }
+:is(.win-diamonds, .win-diamonds-on) { --x: 120px; --turn: 1; --at: calc(var(--sound) + 1000ms); }
+@keyframes aceThrown {
+  0% { opacity: 0; transform: translate(var(--x), -290px) rotate(calc(var(--turn) * 50deg)) scale(1.3); animation-timing-function: cubic-bezier(0.25, 0.4, 0.7, 0.9); }
+  12% { opacity: 1; }
+  65% { transform: translate(calc(var(--turn) * 3px), -7px) rotate(calc(var(--turn) * 3deg)) scale(1.03); animation-timing-function: var(--ease-settle); }
+  76% { transform: translate(0, -2px) scale(0.97); }
+}
+@keyframes aceShade { 0%, 30% { opacity: 0; transform: translate(calc(var(--x) * 0.4 + 30px), -30px) scale(1.2); } 65% { opacity: 0.9; transform: translate(3px, 3px); } }
+
+/* Brass: it falls, lands with its weight on the tray, and lies still after 240 ms */
+.win-dallah { transform-origin: 48% 96%; animation: potLands 480ms linear calc(var(--hit) - 240ms) backwards; }
+@keyframes potLands {
+  0% { opacity: 0; transform: translateY(-190px) rotate(-7deg) scale(1.6); animation-timing-function: var(--ease-drop); }
+  16% { opacity: 1; }
+  50% { transform: rotate(-1deg); animation-timing-function: var(--ease-settle); }
+  62% { transform: scale(1.03, 0.95); }
+  80% { transform: scale(0.99, 1.02); }
+}
+.win-dallah-on { animation: potShade 240ms var(--ease-drop) calc(var(--hit) - 240ms) backwards; }
+@keyframes potShade { from { opacity: 0; transform: translate(90px, 70px) scale(1.3); } }
+.win-scene { animation: trayTakes 200ms var(--ease-settle) var(--hit); }
+@keyframes trayTakes { 20% { transform: translateY(9px); } }
+.win-ring { animation: winRing 520ms var(--ease-out) var(--hit); }
+@keyframes winRing { from { opacity: 0.95; transform: scale(0.72); } to { opacity: 0; transform: scale(1.22); } }
+.match-won .winner { animation: winnerNod 320ms var(--ease-out) calc(var(--hit) + 40ms); }
+.match-won .winner + .winner { animation-delay: calc(var(--hit) + 80ms); }
+@keyframes winnerNod { 30% { transform: translateY(-9px) scale(1.07); } }
+.match-won .grid > .team-us::after { animation: scoreLit 620ms ease-out var(--hit); }
+@keyframes scoreLit { from { opacity: 1; } to { opacity: 0; } }
+.win-bits i { animation: bitThrown var(--far) linear var(--hit); }
+@keyframes bitThrown {
+  0% { opacity: 1; transform: scale(0.6); animation-timing-function: cubic-bezier(0.1, 0.6, 0.5, 1); }
+  36% { transform: translate(calc(var(--x) * 0.62), var(--up)) rotate3d(3, 1, 1, calc(var(--spin) * 0.5)); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.7); }
+  88% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--x), var(--fall)) rotate3d(3, 1, 1, var(--spin)); }
+}
+
+/* Lost: nothing falls hard. The last card is put down with the falling notes, and the empty cup tips over on the last one (0.94 s) */
 .match-lost { animation: matchLost 520ms ease-out backwards; }
 @keyframes matchLost { from { opacity: 0; transform: translateY(-40px); } }
-.match-prize { animation: prizeIn 420ms cubic-bezier(0.3, 1.6, 0.5, 1) 260ms backwards; }
-@keyframes prizeIn { from { opacity: 0; transform: translateY(-90px) scale(1.6); } }
+:is(.lose-card3, .lose-card3-on) { animation: cardPutDown 300ms var(--ease-out) calc(var(--sound) + 660ms) backwards; }
+@keyframes cardPutDown { from { opacity: 0; transform: translate(26px, -34px) rotate(9deg) scale(1.08); } }
+.lose-cup { transform-origin: 38% 88%; animation: cupTips 640ms linear calc(var(--sound) + 640ms) backwards; }
+@keyframes cupTips {
+  0% { transform: translate(34px, -10px) rotate(-84deg); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5); }
+  47% { transform: rotate(0); animation-timing-function: var(--ease-out); }
+  64% { transform: rotate(-6deg); animation-timing-function: ease-in; }
+  80% { transform: rotate(2deg); }
+}
+.lose-cup-on { animation: cupShade 300ms ease-in calc(var(--sound) + 640ms) backwards; }
+@keyframes cupShade { from { opacity: 0.5; transform: translate(-14px, 4px) scale(0.7); } }
 
 /* A new rank: up it lands from above, down it settles quietly */
 .rank-drop { animation: rankDrop 480ms cubic-bezier(0.5, 0, 0.7, 1); }
@@ -196,12 +438,22 @@
 .rank-name { animation: scoreRow 300ms ease-out 380ms backwards; }
 
 /* Calm, or skipped with a tap: the same end without the way there */
-[data-calm] .burst,
-[data-calm] .diamond-rain { display: none; }
+[data-calm] :is(.burst, .double-dust, .seal-dent, .vs-dust, .points-falling, .kaboot-dust, .kaboot-glint, .kaboot-roll) { display: none; }
 [data-skip] :not([data-keep], [data-keep] *),
-[data-calm] :is(.animate-pop-in, .animate-shelf, .animate-btn-in, .animate-tab-drop, .seat-nod, .seat-new-plate, .seat-new-face, .seat-plate, .timer-beat, .vs-intro, .vs-plate, .vs-name, .vs-rays, .kaboot-band, .score-row, .verdict, .match-won, .match-lost, .match-prize, .rank-drop, .rank-sink, .rank-name, .dallah-pot, .dallah-stream, .dock-turn, [data-live='true'] > button),
-[data-calm] .dock-turn::before { animation: none; }
+[data-calm] :is(.animate-pop-in, .animate-shelf, .animate-btn-in, .animate-tab-drop, .seat-nod, .seat-new-plate, .seat-new-face, .seat-plate, .timer-beat, .vs-plate, .vs-name, .vs-badge, .vs-team, .score-row, .verdict, .match-over *, .rank-drop, .rank-sink, .rank-name, .dallah-pot, .dallah-stream, .dock-turn, [data-live='true'] > button),
+:is([data-calm], [data-skip]) .score-total[data-adds]::before,
+:is([data-calm], [data-skip]) .match-won .grid > .team-us::after,
+[data-calm] :is(.dock-turn, .vs-plate)::before { animation: none; }
+[data-calm] .kaboot :is(.kaboot-band, .kaboot-band *, .kaboot-word, .kaboot-shadow) { animation: none !important; }
+/* The scores come up while it fades, so the bright table never flashes in between */
+[data-leaving] > .kaboot { animation-duration: 150ms !important; }
 [data-calm] .baloot-card { animation-name: balootCalm; }
 @keyframes balootCalm { 0%, 100% { opacity: 0; } 14%, 82% { opacity: 1; } }
 [data-calm] .dock-hurry::after { animation: none; }
+[data-calm] .qayd-scene > .tray { animation: qaydLight 120ms; }
+[data-leaving] .qayd-scene > .tray { animation: sinkOut 150ms ease-in forwards; }
+[data-calm] :is(.qayd-mark, .qayd-lit),
+[data-calm] [data-answer='wrong'] .qayd-shade::after { animation: none; }
+[data-calm] [data-answer='right'] .qayd-shade::after { animation: qaydLight 180ms ease-out; }
+[data-calm] [data-answer] :is(.qayd-mark, .qayd-seal) { animation: qaydLight 120ms var(--hit) backwards; }
 [data-calm] .hand-fan { transition: none; }

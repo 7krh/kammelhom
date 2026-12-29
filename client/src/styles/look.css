@@ -112,6 +112,91 @@
 #root .shelf { border-radius: 42px 42px 0 0; border-image-width: 70px 70px 0; }
 #root .tray { border-image-outset: 12px; border-radius: 30px; box-shadow: 0 0 0 17px var(--line), 19px 15px 26px 12px rgba(20, 10, 2, 0.45); }
 
+/* A double on the rug: a thick leather plate, heavier with every step. ثري is nailed down, فور has brass corners, قهوة is the padded yellow one */
+.double-dark { inset: 0 -100vw; background: radial-gradient(closest-side, rgba(16, 7, 2, 0.55), #100702); }
+.double-place { position: absolute; transform: translate(-50%, -50%); }
+.double-dust { position: absolute; left: -270px; top: -190px; width: 540px; height: 380px; background: url('/assets/look/dust.webp') center / contain no-repeat; }
+.double-dust[data-level='gahwa'] { left: -430px; top: -325px; width: 860px; height: 650px; }
+.double-shadow { position: absolute; inset: 14px 6px -2px 10px; translate: 16px 14px; border-radius: 30px; background: rgba(22, 11, 16, 0.5); box-shadow: 0 0 18px 8px rgba(22, 11, 16, 0.5); }
+.double-plate {
+  --deep: 7px;
+  position: relative;
+  padding: 18px 50px 24px;
+  border: 5px solid transparent;
+  border-image: url('/assets/look/f-panel.webp') 123 / 62px / 0 round;
+  border-radius: 26px;
+  background: var(--hide) border-box;
+  box-shadow: 0 var(--deep) 0 #1b0e07, 0 0 0 4px var(--line), 0 var(--deep) 0 4px var(--line);
+  color: #ffd56b;
+  font-size: 104px;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+  text-shadow: 0 -2px 0 #fff0bd, 0 3px 0 #a5681c, 0 5px 0 #5e3510, 0 9px 8px rgba(0, 0, 0, 0.7);
+}
+.double-plate[data-level='3'] { --deep: 11px; }
+.double-plate[data-level='4'] { --deep: 16px; }
+.double-plate:is([data-level='3'], [data-level='4'], [data-level='gahwa'])::after { content: ''; position: absolute; inset: -5px; border-image: url('/assets/look/x3-nails.webp') 120 / 60px / 0 stretch; border-style: solid; border-color: transparent; }
+.double-plate:is([data-level='4'], [data-level='gahwa'])::after { border-image-source: url('/assets/look/x4-corners.webp'); border-image-width: 72px; }
+.double-plate[data-level='gahwa'] {
+  --deep: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 40px 68px 30px;
+  border-image: url('/assets/look/f-gold.webp') 70 / 44px / 0 repeat;
+  background: var(--sun) border-box, var(--gold) border-box;
+  box-shadow: 0 var(--deep) 0 #96590f, 0 0 0 4px var(--line), 0 var(--deep) 0 4px var(--line);
+  color: #2c1e04;
+  font-size: 150px;
+  line-height: 1.2;
+  text-shadow: 0 3px 0 rgba(255, 236, 170, 0.75);
+}
+.double-plate[data-level='gahwa']::after { border-image-width: 118px; }
+/* The pot leans over its cup; the stream runs from the beak to the coffee */
+.dallah { position: relative; width: 275px; height: 190px; }
+.dallah > * { position: absolute; max-width: none; }
+.dallah::before { content: ''; position: absolute; left: 34px; top: 160px; width: 150px; height: 34px; border-radius: 50%; background: radial-gradient(closest-side, rgba(60, 28, 0, 0.6), transparent); }
+.dallah-pot { left: 14px; top: 6px; width: 181px; }
+.dallah-cup { left: 196px; top: 134px; width: 59px; }
+.dallah-stream { left: 215px; top: 88px; width: 6px; height: 68px; border-radius: 3px; background: linear-gradient(90deg, #3d1f08, #a8692a 45%, #4a260b); }
+
+/* Who plays who: linen plates in a rolled edge of their team's leather with a woven ribbon, and between them the saddler's badge.
+   One picture each at its true size. The shadow is its own piece, so it can close when the plate lands */
+#root .vs-plate { border-radius: 27px; color: #2a1c10; background: url('/assets/look/vs-plate-them.webp') center / 470px auto no-repeat; box-shadow: 0 7px 0 #20120b, 0 0 0 5px var(--line), 0 7px 0 5px var(--line); }
+#root .vs-plate-us { background-image: url('/assets/look/vs-plate-us.webp'); box-shadow: 0 7px 0 #96590f, 0 0 0 5px var(--line), 0 7px 0 5px var(--line); }
+#root .vs-plate::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 27px; box-shadow: 19px 22px 20px 3px rgba(12, 5, 0, 0.62); }
+#root .vs-badge { position: relative; width: 300px; max-width: none; border-radius: 50%; box-shadow: 0 10px 0 #20120b, 0 0 0 5px var(--line), 0 10px 0 5px var(--line), 26px 30px 26px 4px rgba(12, 5, 0, 0.62); }
+#root [data-layout-mode='landscape'] .vs-badge { width: 226px; }
+#root .vs-dust { position: absolute; opacity: 0; inset: -100px; border-radius: 50%; background: radial-gradient(closest-side, transparent 52%, rgba(226, 190, 138, 0.5) 66%, rgba(226, 190, 138, 0.16) 82%, transparent); }
+#root .vs-name { border-color: transparent; border-image: url('/assets/look/f-night.webp') 45 / 22px / 0 repeat; box-shadow: 0 5px 0 #20120b, 0 0 0 4px var(--line), 0 5px 0 4px var(--line), 12px 14px 12px rgba(12, 5, 0, 0.5); }
+#root .vs-name.team-us { border-image-source: url('/assets/look/f-gold-edge.webp'); box-shadow: 0 5px 0 #96590f, 0 0 0 4px var(--line), 0 5px 0 4px var(--line), 12px 14px 12px rgba(12, 5, 0, 0.5); }
+
+/* قيد: a wax seal gives the answer, and dyed leather tags lie on the cards it is about. A قيد that was wrong breaks the seal and takes the colour out of the tags. */
+#root .qayd-scene::before { content: ''; position: absolute; inset: 0; background: radial-gradient(1000px 1300px at 50% 42%, rgba(30, 16, 8, 0.62), rgba(10, 5, 2, 0.84)); }
+#root .qayd-scene > .tray { position: relative; }
+#root .qayd-answer { position: relative; isolation: isolate; text-shadow: 0 1px 0 rgba(255, 240, 200, 0.55); box-shadow: inset 0 3px 1px rgba(255, 246, 214, 0.5), inset 0 -10px 16px rgba(80, 40, 0, 0.22); }
+/* Dark leather lies over the answer until the seal lands */
+#root .qayd-answer::after { content: ''; position: absolute; inset: 0; z-index: 1; opacity: 0; background: var(--hide); }
+#root .qayd-seal { position: relative; z-index: 2; width: 48px; height: 48px; }
+#root .qayd-seal::before { content: ''; position: absolute; inset: -15px -9px -9px -15px; translate: calc(var(--away, 1) * 5px);  background: url('/assets/look/seal-right.webp') center / contain no-repeat; }
+#root .qayd-seal:dir(ltr) { --away: -1; }
+#root [data-answer='wrong'] .qayd-seal::before { background-image: url('/assets/look/seal-wrong.webp'); }
+#root .qayd-mark { box-shadow: 9px 8px 12px rgba(12, 6, 2, 0.5); }
+#root .kammelhom-stage .qayd-tag { box-shadow: inset 0 3px 1px rgba(255, 226, 190, 0.42), inset 0 -5px 6px rgba(50, 12, 4, 0.34); border-radius: 0 0 5px 5px; }
+#root .kammelhom-stage .qayd-tag:not(.team-us) { background: linear-gradient(rgba(186, 42, 32, 0.8), rgba(150, 24, 18, 0.84)), var(--leather); text-shadow: 0 2px 2px rgba(40, 6, 2, 0.75); }
+#root .kammelhom-stage [data-answer='wrong'] .qayd-tag { background: linear-gradient(rgba(120, 96, 66, 0.28), rgba(120, 96, 66, 0.28)), var(--linen); color: var(--night-700); text-shadow: none; }
+#root .qayd-shade { position: relative; isolation: isolate; }
+#root .qayd-shade > div > .truncate { position: relative; z-index: 61; }
+#root .qayd-shade::after { content: ''; position: absolute; inset: 0; z-index: 60; opacity: 0; pointer-events: none; background: rgba(22, 11, 4, 0.52); }
+#root .qayd-shade[class*='rounded']::after { inset: -3px -7px -6px -3px; border-radius: 12px; }
+#root [data-answer='right'] .qayd-shade::after { opacity: 0.4; }
+#root .qayd-lit { isolation: isolate; }
+/* The light lies behind the cards and names beside it */
+#root [data-answer='right'] .qayd-shade[class*='rounded'] { z-index: 1; }
+#root :is(.qayd-lit, .qayd-shade) ~ .truncate { position: relative; z-index: 1; }
+#root [data-answer='right'] .qayd-lit::before { content: ''; position: absolute; inset: -56px; z-index: -1; background: radial-gradient(closest-side, rgba(255, 190, 92, 0.8) 40%, rgba(255, 160, 60, 0.32) 74%, transparent); }
+
 /* Faces sit in a turned ring */
 #root .face-ring { position: absolute; left: 50%; top: 50%; width: var(--ring, 156px); height: var(--ring, 156px); translate: -50% -50%; border-radius: 50%; pointer-events: none; box-shadow: 0 0 0 4px var(--line), 13px 10px 14px rgba(20, 10, 2, 0.42); }
 #root .face-ring::after { content: ''; position: absolute; inset: -2.4%; background: url('/assets/look/ring.webp') center / contain no-repeat; }
@@ -176,32 +261,77 @@
 #root :is(.kammelhom-stage :is(.tray, .paper), .animate-drawer) [class*='bg-[var(--night-800)]'] { background: var(--goat); }
 #root .animate-drawer { background: var(--hide); }
 
-/* The end of a match */
-#root .match-end.match-won { margin-top: 250px; }
-#root [data-layout-mode='tablet'] .match-end.match-won { margin-top: 160px; }
-#root [data-layout-mode='tablet'] .match-end .grid { margin-block: 22px; }
-/* Held sideways there is no room for the prize: the buttons must be on the screen */
-#root [data-layout-mode='landscape'] .match-end.match-won { margin-top: 0; padding-block: 6px; }
-#root [data-layout-mode='landscape'] .prize { display: none; }
-#root [data-layout-mode='landscape'] .winners { margin-top: 14px; }
-#root [data-layout-mode='landscape'] .winner-name { margin-top: 12px; }
-#root [data-layout-mode='landscape'] .match-end .grid { margin-block: 14px; }
-#root [data-layout-mode='landscape'] .match-end .grid > div { padding-block: 8px; }
-/* Warm light behind the prize */
-#root div:has(> .match-won) { background: radial-gradient(circle 900px at 50% 32%, rgba(255, 200, 110, 0.6), rgba(255, 180, 80, 0.16) 50%, transparent 75%), rgba(8, 4, 0, 0.62); }
-#root .match-end h2 { font-size: 58px; line-height: 1.3; }
+/* The end of a round: the winner's points stand on a padded piece of leather, yellow for us and Sadu red for them */
+#root { --red: linear-gradient(#b0332b, #93251e), var(--gold); --stud: url('/assets/look/stud.webp'); }
+#root .round-end.round-won { background: radial-gradient(circle 1150px at 50% 50%, rgba(255, 186, 92, 0.34), rgba(214, 128, 44, 0.12) 55%, transparent 80%), rgba(8, 4, 0, 0.62); }
+#root .round-end .score-head { position: relative; z-index: 1; box-shadow: inset 0 3px 0 rgba(255, 214, 160, 0.16), 0 7px 10px -2px rgba(40, 20, 4, 0.42); text-shadow: 0 -2px 1px rgba(0, 0, 0, 0.6); }
+#root .round-end .divide-y-2 > * { border-color: rgba(112, 72, 28, 0.3); }
+#root .round-end .divide-y-2 > * + * { box-shadow: inset 0 2px 0 rgba(255, 252, 238, 0.55); }
+#root .round-end .score-points { background: linear-gradient(rgba(60, 32, 8, 0.2), rgba(60, 32, 8, 0.06) 40%); }
+#root .kammelhom-stage .round-end .score-won { position: relative; isolation: isolate; background: none; color: #2c1e04; text-shadow: 0 2px 0 rgba(255, 236, 170, 0.65); }
+/* Not raised like a button: a flat strap, held by a brass stud at each end */
+#root .round-end .score-won::before { content: ''; position: absolute; z-index: -1; inset: 0 2px; border-radius: 12px; background: var(--stud) 16px 50% / 42px no-repeat, var(--stud) calc(100% - 16px) 50% / 42px no-repeat, var(--sun), var(--gold); border-image: url('/assets/look/f-gold-edge.webp') 45 / 22px / 0 repeat; box-shadow: 0 0 0 3px var(--line), 9px 9px 11px 2px rgba(20, 10, 2, 0.42); }
+#root .kammelhom-stage .round-end .score-theirs { color: #fff1d6; text-shadow: 0 -2px 1px rgba(40, 0, 0, 0.7); }
+#root .round-end .score-theirs::before { background: var(--stud) 16px 50% / 42px no-repeat, var(--stud) calc(100% - 16px) 50% / 42px no-repeat, var(--red); background-blend-mode: normal, normal, multiply; border-image-source: url('/assets/look/f-red.webp'); }
+#root .round-end .score-totals { box-shadow: inset 0 14px 16px -8px rgba(0, 0, 0, 0.6); text-shadow: 0 -2px 1px rgba(0, 0, 0, 0.7); }
+#root .round-end .score-total::before { background: radial-gradient(closest-side, rgba(255, 178, 66, 0.62), rgba(255, 150, 40, 0.2) 62%, transparent); }
+#root .round-end .score-total[data-won] { color: #ffd98a; }
+/* The verdict is a tag of the same leather */
+#root .kammelhom-stage .round-end .verdict { margin-inline: 10px; border-color: transparent; border-radius: 16px; background: var(--red); background-blend-mode: multiply; border-image: url('/assets/look/f-red.webp') 45 / 26px / 0 repeat; box-shadow: 0 0 0 4px var(--line), 10px 12px 12px 2px rgba(20, 10, 2, 0.42); text-shadow: 0 -2px 1px rgba(40, 0, 0, 0.7); }
+#root .kammelhom-stage .round-end .verdict[data-good='true'] { background: var(--sun), var(--gold); background-blend-mode: normal; border-image-source: url('/assets/look/f-gold-edge.webp'); text-shadow: 0 2px 0 rgba(255, 236, 170, 0.65); }
+
+/* The end of a match. The window, its words, scores and buttons stand where they always did; the prize stands in the old medal's row and rises over the edge */
+#root .match-over:has(> .match-won) { background: rgba(8, 4, 0, 0.62); }
+#root .win-light { position: absolute; inset: 0; background: radial-gradient(circle 900px at 50% 36%, rgba(255, 206, 120, 0.72), rgba(255, 176, 76, 0.24) 46%, transparent 76%); }
+#root .match-end h2 { position: relative; }
 #root .match-end .grid > div { border-radius: 26px; box-shadow: inset 7px 16px 14px -6px rgba(40, 20, 4, 0.45), 0 2px 0 rgba(255, 252, 240, 0.6); }
-#root .match-end .grid > .team-us > div:last-child { font-size: 92px; }
-#root .prize { position: relative; height: 128px; }
-#root .prize img { position: absolute; left: 50%; bottom: -12px; width: 600px; max-width: none; margin-left: -300px; filter: drop-shadow(20px 16px 16px rgba(20, 10, 2, 0.5)); }
-#root [data-layout-mode='tablet'] .prize { height: 98px; }
-#root [data-layout-mode='tablet'] .prize img { width: 490px; margin-left: -245px; }
-#root .winners { display: flex; justify-content: center; gap: 90px; margin-top: 34px; }
-#root .winners > div { position: relative; width: 250px; display: flex; flex-direction: column; align-items: center; }
-#root .winner-face { width: 126px; height: 126px; border-radius: 50%; overflow: hidden; background: #e0a02e; display: grid; place-items: center; font-size: 54px; }
+#root .match-end .grid > .team-us { position: relative; isolation: isolate; }
+#root .match-end .grid > .team-us::after { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: 22px; background: radial-gradient(closest-side, rgba(255, 250, 220, 0.95), rgba(255, 236, 160, 0.3)); opacity: 0; }
+/* Held sideways the window is as high as the screen: a little less linen above and below, everything in it stays */
+#root [data-layout-mode='landscape'] .match-end { padding-block: 20px; }
+/* A finger gets 44 px, the button looks as it did */
+#root .match-end > button { position: relative; }
+#root .match-end > button::before { content: ''; position: absolute; inset: -18px 0 -6px; }
+#root .match-end > button:last-child::before { inset: -12px 0 -30px; }
+#root .prize { position: relative; height: 160px; margin-bottom: 16px; }
+#root .match-lost .prize { height: 144px; margin-bottom: 24px; }
+#root :is(.win-scene, .lose-scene) { position: absolute; left: 50%; }
+#root .win-scene { bottom: -12px; width: 530px; aspect-ratio: 5 / 4; margin-left: -265px; }
+#root .lose-scene { bottom: -58px; width: 490px; aspect-ratio: 20 / 11; margin-left: -244px; }
+#root [data-layout-mode='landscape'] .win-scene { bottom: -14px; width: 262px; margin-left: -131px; }
+#root .win-scene img { position: absolute; inset: 0; width: 100%; max-width: none; filter: drop-shadow(18px 14px 14px rgba(20, 10, 2, 0.5)); }
+#root :is(.win-scene, .lose-scene) > i { position: absolute; background-image: url('/assets/look/win-parts.webp'); background-repeat: no-repeat; }
+#root .lose-scene > i { background-image: url('/assets/look/lose-parts.webp'); }
+#root .win-dallah-on { left: 23.60%; top: 35.33%; width: 66.78%; aspect-ratio: 601 / 433; background-size: 103.16% auto; background-position: 0.00% 0.00%; }
+#root .win-dallah { left: 34.47%; top: 7.42%; width: 42.78%; aspect-ratio: 385 / 370; background-size: 161.04% auto; background-position: 0.00% 48.56%; }
+#root .win-clubs-on { left: 17.07%; top: 61.83%; width: 20.56%; aspect-ratio: 185 / 172; background-size: 335.14% auto; background-position: 89.66% 73.86%; }
+#root .win-clubs { left: 17.13%; top: 60.50%; width: 19.11%; aspect-ratio: 172 / 135; background-size: 360.47% auto; background-position: 39.96% 87.67%; }
+#root .win-hearts-on { left: 33.20%; top: 68.67%; width: 17.56%; aspect-ratio: 158 / 189; background-size: 392.41% auto; background-position: 84.20% 40.43%; }
+#root .win-hearts { left: 33.00%; top: 67.25%; width: 16.11%; aspect-ratio: 145 / 132; background-size: 427.59% auto; background-position: 0.00% 100.00%; }
+#root .win-spades-on { left: 48.67%; top: 70.08%; width: 17.89%; aspect-ratio: 161 / 180; background-size: 385.09% auto; background-position: 0.00% 74.40%; }
+#root .win-spades { left: 48.80%; top: 68.92%; width: 16.33%; aspect-ratio: 147 / 134; background-size: 421.77% auto; background-position: 75.05% 87.59%; }
+#root .win-diamonds-on { left: 58.47%; top: 65.75%; width: 24.56%; aspect-ratio: 221 / 180; background-size: 280.54% auto; background-position: 41.35% 74.40%; }
+#root .win-diamonds { left: 61.93%; top: 63.58%; width: 19.44%; aspect-ratio: 175 / 139; background-size: 354.29% auto; background-position: 0.00% 87.98%; }
+#root .lose-card1-on { left: 9.92%; top: 33.18%; width: 32.58%; aspect-ratio: 215 / 148; background-size: 288.37% auto; background-position: 42.22% 56.33%; }
+#root .lose-card1 { left: 9.50%; top: 32.27%; width: 32.58%; aspect-ratio: 215 / 148; background-size: 288.37% auto; background-position: 96.30% 56.33%; }
+#root .lose-card2-on { left: 26.92%; top: 24.24%; width: 25.30%; aspect-ratio: 167 / 167; background-size: 371.26% auto; background-position: 89.40% 0.00%; }
+#root .lose-card2 { left: 26.33%; top: 22.73%; width: 25.30%; aspect-ratio: 167 / 166; background-size: 371.26% auto; background-position: 0.00% 59.73%; }
+#root .lose-card3-on { left: 40.00%; top: 28.64%; width: 30.15%; aspect-ratio: 199 / 174; background-size: 311.56% auto; background-position: 0.00% 0.00%; }
+#root .lose-card3 { left: 39.00%; top: 26.21%; width: 30.00%; aspect-ratio: 198 / 174; background-size: 313.13% auto; background-position: 48.10% 0.00%; }
+#root .lose-cup-on { left: 76.17%; top: 44.39%; width: 23.03%; aspect-ratio: 152 / 116; background-size: 407.89% auto; background-position: 0.00% 100.00%; }
+#root .lose-cup { left: 73.00%; top: 32.27%; width: 16.82%; aspect-ratio: 111 / 102; background-size: 558.56% auto; background-position: 30.65% 96.13%; }
+#root .win-scene > .win-ring { left: -14%; top: 14%; width: 128%; aspect-ratio: 128 / 96; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 238, 180, 0.95) 58%, rgba(255, 206, 110, 0.5) 74%, transparent); opacity: 0; }
+/* The two winners sit at its sides, me first */
+#root .winner { position: absolute; top: -12px; inset-inline-start: -34px; width: 236px; display: flex; flex-direction: column; align-items: center; }
+#root .winner + .winner { inset-inline: auto -34px; }
+#root .winner-face { width: 118px; height: 118px; border-radius: 50%; overflow: hidden; background: var(--gold); display: grid; place-items: center; font-size: 54px; }
 #root .winner-face img { width: 100%; height: 100%; object-fit: cover; }
-#root .winners .face-ring { top: 63px; }
-#root .winner-name { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 24px; font-size: 32px; font-weight: 700; white-space: nowrap; }
+#root .winner .face-ring { top: 59px; --ring: 146px; }
+#root .winner-name { display: flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%; margin-top: 20px; font-size: 32px; line-height: 40px; font-weight: 700; white-space: nowrap; }
+#root .winner-name svg { flex: none; }
+#root .winner-name span { overflow: hidden; text-overflow: ellipsis; }
+#root .win-bits { position: absolute; left: 50%; top: 36%; pointer-events: none; }
+#root .win-bits i { position: absolute; width: var(--size); height: var(--size); margin: calc(var(--size) / -2); background: url('/assets/look/win-bits.webp') 0 0 / 300% auto no-repeat; opacity: 0; }
 
 /* The menu */
 /* Inside the tent: the low sun comes through the cloth, upper left */

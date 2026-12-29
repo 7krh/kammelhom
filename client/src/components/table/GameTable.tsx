@@ -38,7 +38,7 @@ import { QaydInspectModal } from '../modals/QaydModal';
 import { RoundSummaryModal } from '../modals/RoundSummaryModal';
 import { ScoreboardModal } from '../modals/ScoreboardModal';
 import { BottomDock } from './BottomDock';
-import { CelebrationOverlay } from './CelebrationOverlay';
+import { CelebrationOverlay, useKabootPictures } from './CelebrationOverlay';
 import { ContractStamp } from './ContractStamp';
 import { ProjectThrows } from './ProjectThrows';
 import { Rug } from './Rug';
@@ -229,6 +229,7 @@ export const GameTable: React.FC<GameTableProps> = ({
   const roundKey = `${match.roomId}-${round?.dealNumber}`;
   const [kabootSeen, setKabootSeen] = useState('');
   const showKaboot = isRoundOver && summary?.outcome === 'kaboot' && kabootSeen !== roundKey;
+  useKabootPictures(round, teamOf(match.viewerSeat));
 
   const isRanked = meta.contest?.kind === 'ranked';
   const inMatch = match.phase !== 'waiting' && match.phase !== 'match_over';
@@ -636,12 +637,14 @@ export const GameTable: React.FC<GameTableProps> = ({
                   )}
                 </Leaving>
 
-                {showKaboot && summary && (
-                  <CelebrationOverlay
-                    won={(teamOf(viewer) === 'us') === (summary.pointsUs > summary.pointsThem)}
-                    onDone={() => setKabootSeen(roundKey)}
-                  />
-                )}
+                <Leaving>
+                  {showKaboot && summary && (
+                    <CelebrationOverlay
+                      won={(teamOf(viewer) === 'us') === (summary.pointsUs > summary.pointsThem)}
+                      onDone={() => setKabootSeen(roundKey)}
+                    />
+                  )}
+                </Leaving>
 
                 <Leaving>
                   {showScoreboard && (

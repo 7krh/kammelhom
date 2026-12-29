@@ -1,6 +1,7 @@
 import type { Card, Rank, Suit } from '@kammelhom/engine';
 import { settings } from '../../settings';
 import { cardFaceUrl } from './cardFace';
+import { dir } from '../../i18n';
 
 export const CARD_ASPECT_RATIO = 78 / 116;
 
@@ -41,6 +42,9 @@ let picturesDone: () => void;
 export const rugReady = new Promise<void>((done) => (rugDone = done));
 export const picturesReady = new Promise<void>((done) => (picturesDone = done));
 
+/** The badge with ضد or VS before a match. */
+export const versusUrl = (): string => `assets/look/versus-${dir() === 'rtl' ? 'ar' : 'en'}.webp`;
+
 /**
  * Called once the rug is there. Preloads the original card back and the pictures of the table once for smooth first-frame playback.
  */
@@ -54,6 +58,10 @@ export function preloadCoreCardAssets(): void {
     rugUrl(),
     'assets/cards/dealer-chip.webp',
     'assets/look/paper.webp',
+    ...['sun', 'ashkal', 'hokm', 'suit'].map((seal) => `assets/look/seal-${seal}.webp`),
+    'assets/look/vs-plate-us.webp',
+    'assets/look/vs-plate-them.webp',
+    versusUrl(),
     ...[...BALOOT_VALID_SUITS].flatMap((suit) =>
       (['J', 'Q', 'K'] as Rank[]).map((rank) => getCourtArtUrl({ rank, suit }))
     ),
