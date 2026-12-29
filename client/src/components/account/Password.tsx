@@ -5,6 +5,7 @@ import { latinDigits, t, useLang } from '../../i18n';
 import { Choice, LobbyDialog } from '../lobby/LobbyParts';
 import { LABEL, Problem, Spinner, useAction } from '../lobby/OnlineParts';
 import { EmailCode } from './EmailCode';
+import { usePanelGlide } from './usePanelGlide';
 import '../../styles/account.css';
 
 const HINT = 'text-sm font-semibold text-[#d9c7a4] leading-relaxed';
@@ -151,6 +152,7 @@ export const PasswordSignIn: React.FC<{ link?: boolean; withEmail: boolean; star
   onDone,
 }) => {
   const lang = useLang();
+  const glide = usePanelGlide();
   const [mode, setMode] = useState<Mode>(start);
   const [email, setEmail] = useState('');
   const [sentAt, setSentAt] = useState(0);
@@ -203,24 +205,26 @@ export const PasswordSignIn: React.FC<{ link?: boolean; withEmail: boolean; star
 
   if (sentAt) {
     return (
-      <EmailCode
-        email={email.trim()}
-        busy={busy}
-        sentAt={sentAt}
-        problem={problem}
-        onCode={submit}
-        onType={clear}
-        onResend={() => void submit()}
-        onBack={() => {
-          setSentAt(0);
-          clear();
-        }}
-      />
+      <div ref={glide}>
+        <EmailCode
+          email={email.trim()}
+          busy={busy}
+          sentAt={sentAt}
+          problem={problem}
+          onCode={submit}
+          onType={clear}
+          onResend={() => void submit()}
+          onBack={() => {
+            setSentAt(0);
+            clear();
+          }}
+        />
+      </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div ref={glide} className="sign-in flex flex-col gap-4">
       {!link && !isForgot && (
         <div role="group" aria-label={t('ادخل أو سوّ حساب')} className="lobby-tabs sign-tabs" data-mode={mode}>
           <Choice selected={mode === 'new'} data-testid="password-new" onClick={() => open('new')}>

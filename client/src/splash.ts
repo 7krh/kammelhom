@@ -38,12 +38,23 @@ export function openSplash(): void {
   if (isCalm() || !logo) return after([fade(tent, 120)]);
 
   const moves = [...tent.querySelectorAll('.splash-sun, .splash-note, .splash-about')].map((el) => fade(el, 150));
-  const flaps = [...tent.querySelectorAll('.splash-flap')];
+  const flaps = [...tent.querySelectorAll<HTMLElement>('.splash-flap')];
   if (document.querySelector('[data-home]')) {
-    // Pushed aside, the cloth gathers at the edge
-    const aside = [{ transform: 'none' }, { transform: 'translateX(-77%) scaleX(0.5)' }];
-    moves.push(...flaps.map((el) => el.animate(aside, { duration: 420, easing: 'cubic-bezier(0.45, 0, 0.25, 1)', fill: 'forwards' })));
+    // Pulled aside at the top, the cloth gathers at the edge and its lower end comes a little later
+    const { offsetWidth, offsetHeight } = flaps[0];
+    const late = Math.min(5, (Math.atan((offsetWidth * 0.2) / offsetHeight) * 180) / Math.PI);
+    flaps.forEach((el, n) => {
+      const side = n ? -1 : 1;
+      const sway = (Math.atan(new DOMMatrix(getComputedStyle(el).transform).c) * 180) / Math.PI;
+      const aside = Array.from({ length: 9 }, (_, i) => {
+        const p = i / 8;
+        return { transform: `translateX(${-104 * side * p}%) scaleX(${1 - p / 2}) skewX(${sway * (1 - p) + side * late * Math.sin(Math.PI * p)}deg)` };
+      });
+      moves.push(el.animate(aside, { duration: 420, easing: 'cubic-bezier(0.45, 0, 0.25, 1)', fill: 'forwards' }));
+    });
   } else moves.push(...flaps.map((el) => fade(el, 150)));
+
+  moves.push(logo.animate({ opacity: 0 }, { duration: 240, fill: 'forwards', pseudoElement: '::before' }));
 
   // The pack may still be opening: that goes on during the flight. A card that looks out goes back
   for (const card of logo.children) {

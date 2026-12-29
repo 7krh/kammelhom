@@ -669,7 +669,7 @@
 /* Inside the tent: the low sun comes through the cloth, upper left */
 #root .kammelhom-lobby-bg:not([data-home], :has([data-home])) { background: radial-gradient(90% 80% at 20% 0, rgba(255, 176, 92, 0.26), rgba(224, 130, 60, 0.1) 45%, transparent 75%), linear-gradient(rgba(20, 12, 7, 0), rgba(20, 12, 7, 0.4)), var(--goat); }
 /* The waiting room lies on the same sand as the game */
-#root [data-testid='waiting-room'].kammelhom-lobby-bg { background: radial-gradient(90% 80% at 20% 6%, rgba(255, 190, 110, 0.3), transparent 60%), linear-gradient(150deg, rgba(60, 30, 14, 0) 40%, rgba(60, 30, 14, 0.36)), #cbab86 url('/assets/look/jalsa-sand.webp') 0 0 / 560px; }
+#root [data-testid='waiting-room'].kammelhom-lobby-bg { background: radial-gradient(90% 80% at 20% 6%, rgba(255, 190, 110, 0.3), transparent 60%), linear-gradient(150deg, rgba(60, 30, 14, 0) 40%, rgba(60, 30, 14, 0.36)), #cbab86 url('/assets/look/wait-sand.webp') 0 0 / 640px; }
 #root .kammelhom-lobby-bg { position: relative; isolation: isolate; background: var(--home-far); }
 #root .home-scene { position: absolute; z-index: -1; inset: 0 0 auto; height: 499px; background: url('/assets/look/home-phone.webp') center top / cover no-repeat; pointer-events: none; mask-image: linear-gradient(#000 82%, transparent); }
 #root [data-home] .topbar-surface { background: linear-gradient(rgba(14, 8, 3, 0.9), rgba(14, 8, 3, 0.8) 72%, transparent); box-shadow: none; }
@@ -684,6 +684,8 @@
 #root :is(.lobby-tabs, .settings-nav) .lobby-choice[aria-pressed='false'] { background: none; box-shadow: none; }
 #root :is(.lobby-choice:is([aria-pressed='true'], [data-selected='true']), .rug-choice[aria-pressed='true'], .online-row[data-me='true']) { background: var(--sun), var(--linen); box-shadow: inset 1px 1px 0 rgba(255, 253, 244, 0.8), inset -1px -2px 2px rgba(94, 62, 24, 0.35), 1px 3px 5px rgba(10, 5, 0, 0.45); }
 #root :is(.lobby-panel [class*='bg-[#e3ac36]']) { background: var(--gold); box-shadow: inset 0 2px 1px rgba(255, 240, 190, 0.55), inset 0 -3px 3px rgba(110, 62, 8, 0.45); }
+/* Everything fits on a tall window, so the shadows of the panels are not cut off at the side */
+@media (min-width: 640px) and (min-height: 700px) { #root [data-testid='waiting-room'] main { overflow: visible; } }
 /* A place in the waiting room: a dark woven mat on the sand, and on it the cushion of whoever sits there, cream for a person and leather for a computer.
    Like the rug, each is one picture shown from its top and from its bottom; they meet in the plain middle, so nothing is stretched at any height */
 #root .room-seat { border-color: transparent; background: none; box-shadow: none; isolation: isolate; }
@@ -714,7 +716,7 @@ button.room-seat:is(:active, [data-press]) > .seat-cushion > .seat-piece { scale
 .seat-cushion[data-leaving]::before, .seat-cushion[data-leaving] > .seat-piece { animation: cushionUp var(--t-out) var(--ease-in) forwards; }
 @keyframes cushionDown {
   0% { opacity: 0; transform: translateY(-20px) scale(1.35) rotate(-5deg); animation-timing-function: var(--ease-drop); }
-  30% { opacity: 1; }
+  12% { opacity: 1; }
   57% { transform: none; animation-timing-function: var(--ease-settle); }
   74% { transform: scale(1.04, 0.95); }
   100% { transform: none; }
@@ -724,6 +726,7 @@ button.room-seat:is(:active, [data-press]) > .seat-cushion > .seat-piece { scale
 .seat-dust { position: absolute; z-index: -1; inset: -16%; border-radius: 50%; background: radial-gradient(closest-side, transparent 55%, rgba(240, 214, 166, 0.7) 74%, transparent); opacity: 0; animation: seatDust 460ms var(--ease-out) 200ms; }
 @keyframes seatDust { 0% { opacity: 0; transform: scale(0.72); } 15% { opacity: 1; } 100% { opacity: 0; transform: scale(1.22); } }
 .room-camp { inset: 0; container-type: size; pointer-events: none; --wait: 1s; }
+.room-camp::before { content: ''; position: absolute; inset: -8px; background: url('/assets/look/wait-ground.webp') center / cover no-repeat; mask: linear-gradient(transparent, #000 14%, #000 86%, transparent), linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); mask-composite: intersect; }
 .room-coffee, .room-fire { position: absolute; top: 15%; left: 16.7%; width: min(33cqw, 34cqh, 210px); aspect-ratio: 1.1; translate: -50% -50%; background: url('/assets/look/room-coffee.webp') center / contain no-repeat; }
 .room-fire { left: 83.3%; background-image: url('/assets/look/room-fire.webp'); }
 .room-fire .fire { left: 46.4%; top: 45%; width: 42%; }
@@ -758,7 +761,7 @@ button.room-seat:is(:active, [data-press]) > .seat-cushion > .seat-piece { scale
   #root .lobby-panel { border-width: 11px; border-image-width: 36px; border-radius: 22px; }
   #root .home-play > div { padding: 11px; }
   #root :is(.home-quick, .quick-wait) { height: 82px; }
-  #root .home-tables > h2 { min-height: 42px; }
+  #root .home-tables { --head: 44px; } #root .home-tables > h2 { min-height: 42px; }
   #root .home-modes { grid-template-columns: repeat(4, 1fr); gap: 9px; }
   #root .home-modes > button { height: 76px; padding: 0 2px; font-size: 13.5px; line-height: 1.25; }
 }
@@ -799,7 +802,11 @@ button.room-seat:is(:active, [data-press]) > .seat-cushion > .seat-piece { scale
 }
 
 /* Open tables: every one is its own small rug on the same sand, seen from above */
-#root .jalsa-ground { background: linear-gradient(140deg, rgba(255, 206, 130, 0.34), transparent 46%, rgba(66, 34, 16, 0.3)), #cbab86 url('/assets/look/jalsa-sand.webp') center top / 360px local; border-radius: 0 0 10px 10px; color: #2a1c10; box-shadow: inset 0 9px 9px -5px rgba(40, 18, 4, 0.5), inset 7px 0 8px -5px rgba(40, 18, 4, 0.35); scrollbar-color: #7a5a38 transparent; }
+#root .jalsa-ground { background: linear-gradient(140deg, rgba(255, 206, 130, 0.34), transparent 46%, rgba(66, 34, 16, 0.3)), #cbab86 url('/assets/look/jalsa-sand.webp') center top / 360px local; border-radius: 0 0 10px 10px; color: #2a1c10; position: relative; scrollbar-color: #7a5a38 transparent; }
+/* The frame's shadow falls on everything that lies in it, also on what slides under its edge */
+#root .home-tables { position: relative; }
+.home-tables::after { content: ''; position: absolute; z-index: 1; inset: var(--head, 50px) 0 0; border-radius: 0 0 10px 10px; pointer-events: none; box-shadow: inset 0 9px 9px -5px rgba(40, 18, 4, 0.5), inset 7px 0 8px -5px rgba(40, 18, 4, 0.35), inset 0 -10px 10px -8px rgba(40, 18, 4, 0.55); }
+@media (min-width: 1024px) { .home-tables { --head: 58px; } }
 .jalsa-count { background: radial-gradient(circle at 34% 24%, rgba(255, 252, 240, 0.7), transparent 60%), var(--linen); box-shadow: 0 0 0 2px var(--line), 0 3px 4px 1px rgba(10, 4, 0, 0.6), inset 0 -2px 2px rgba(120, 84, 40, 0.4); }
 .jalsa-list { position: relative; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; padding: 6px 10px 14px; }
 .jalsa { display: flex; flex-direction: column; min-width: 0; }
@@ -819,7 +826,7 @@ button.room-seat:is(:active, [data-press]) > .seat-cushion > .seat-piece { scale
 .jalsa-place:nth-of-type(6) { top: 83.1%; --cup-x: -17.5cqw; --cup-y: -3cqw; }
 /* The cushion, and a finjan for whoever sits there */
 .jalsa-place::before { content: ''; position: absolute; left: calc(50% + 1.4cqw); top: calc(50% + 1cqw); width: 42.5cqw; aspect-ratio: 1; translate: -50% -50%; rotate: var(--turn); background: url('/assets/look/jalsa-seats.webp') calc(var(--kind) * 50%) calc(var(--row) * 100%) / 300% auto no-repeat; }
-.jalsa-place[data-taken]::after { content: ''; position: absolute; left: calc(50% + var(--cup-x) + 2.7cqw); top: calc(50% + var(--cup-y) + 2cqw); width: 21.9cqw; aspect-ratio: 1; translate: -50% -50%; background: url('/assets/look/jalsa-finjan.webp') center / contain no-repeat; }
+.jalsa-place:is([data-taken], [data-leaves])::after { content: ''; position: absolute; left: calc(50% + var(--cup-x) + 2.7cqw); top: calc(50% + var(--cup-y) + 2cqw); width: 21.9cqw; aspect-ratio: 1; translate: -50% -50%; background: url('/assets/look/jalsa-finjan.webp') center / contain no-repeat; }
 .jalsa-place > * { position: relative; display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; }
 /* Whoever sits there lies in a turned wooden ring, like at the table */
 .jalsa-place > :not(.jalsa-free) { box-shadow: 0 0 0 calc(1.1cqw + 1.5px) var(--line); }
@@ -852,6 +859,14 @@ button.room-seat:is(:active, [data-press]) > .seat-cushion > .seat-piece { scale
 .jalsa-place > :not(.jalsa-free) { animation: jalsaSit 300ms calc(var(--late) + 120ms) backwards; }
 .jalsa-place > .jalsa-free { animation: fadeIn 240ms calc(var(--late) + 120ms) backwards; }
 .jalsa-place[data-taken]::after { animation: jalsaDrop 240ms calc(var(--late) + 300ms) backwards; }
+/* Getting up: the same way back, only quicker */
+.jalsa-place[data-leaves] > .jalsa-guest { position: absolute; inset: 0; z-index: 1; animation: jalsaUp 150ms cubic-bezier(0.5, 0, 0.8, 0.5) forwards; }
+.jalsa-place[data-leaves]::after { animation: jalsaUp 150ms cubic-bezier(0.5, 0, 0.8, 0.5) forwards; }
+.jalsa-gone { position: absolute; display: flex; flex-direction: column; pointer-events: none; animation: jalsaGone 150ms cubic-bezier(0.5, 0, 0.8, 0.5) forwards; }
+.jalsa-gone > :first-child { flex: 1; }
+.jalsa-none[data-arrives] { animation: fadeIn 240ms cubic-bezier(0.22, 1, 0.36, 1) 130ms backwards; }
+@keyframes jalsaUp { to { opacity: 0; transform: translateY(-4cqw) scale(1.25); } }
+@keyframes jalsaGone { to { opacity: 0; transform: scale(0.97); } }
 @keyframes jalsaOpen { from { transform: translateX(-100%); } }
 @keyframes jalsaStill { from { transform: translateX(100%); } }
 @keyframes jalsaRoll { 0% { opacity: 1; } 88% { opacity: 1; } to { opacity: 0; transform: translateX(57cqw); } }
@@ -860,6 +875,8 @@ button.room-seat:is(:active, [data-press]) > .seat-cushion > .seat-piece { scale
 @media (prefers-reduced-motion: reduce) {
   #root .jalsa-rug *, #root .jalsa-place::before, #root .jalsa-place::after { animation: none; }
   .jalsa-free svg { transition: none; }
+  .jalsa-place[data-leaves] > .jalsa-guest, .jalsa-place[data-leaves]::after { display: none; }
+  .jalsa-none[data-arrives] { animation: none; }
 }
 .jalsa-about { flex: 1; min-width: 0; padding: 0 4px 8px; }
 .jalsa-join { width: 100%; }
@@ -881,12 +898,14 @@ button.room-seat:is(:active, [data-press]) > .seat-cushion > .seat-piece { scale
 .quick-bar .quick-rug { height: 60px; margin-block: -8px; }
 .quick-pack { position: absolute; left: 50%; top: 50%; width: 40cqw; translate: -50% -50%; }
 .quick-bar .quick-pack { width: 46cqw; }
-.quick-seat { position: absolute; left: 50%; top: 81%; width: 23.5cqw; aspect-ratio: 1; translate: -50% -50%; font-size: 12cqw; }
-.quick-seat:nth-of-type(2) { left: 80.9%; top: 50%; }
-.quick-seat:nth-of-type(3) { top: 19%; }
-.quick-seat:nth-of-type(4) { left: 19.1%; top: 50%; }
-.quick-seat > * { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; box-shadow: 1.6cqw 2.4cqw 3.4cqw rgba(24, 10, 2, 0.6); }
-.quick-seat svg { width: 58%; height: 58%; }
+.quick-seat { --x: 50cqw; --y: 59.4cqw; position: absolute; left: var(--x); top: var(--y); width: 22cqw; aspect-ratio: 1; translate: -50% -50%; font-size: 13cqw; }
+.quick-seat:nth-of-type(2) { --x: 80.9cqw; --y: 36.6cqw; }
+.quick-seat:nth-of-type(3) { --y: 14.1cqw; }
+.quick-seat:nth-of-type(4) { --x: 19.1cqw; --y: 36.6cqw; }
+/* The same turned wooden ring as in the open جلسات below */
+.quick-seat > * { position: relative; display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; box-shadow: 0 0 0 calc(1.4cqw + 1px) var(--line); }
+.quick-seat > *::after { content: ''; position: absolute; left: calc(50% + 1.1cqw); top: calc(50% + 0.8cqw); width: 142%; aspect-ratio: 1; translate: -50% -50%; background: url('/assets/look/jalsa-ring.webp') center / contain no-repeat; }
+.quick-seat svg { width: 62%; height: 62%; }
 /* Someone sits down: a drop, a small bounce, and the shadow closes under them */
 .quick-seat > * { animation: quick-sit 300ms backwards; }
 @keyframes quick-sit {
@@ -894,25 +913,31 @@ button.room-seat:is(:active, [data-press]) > .seat-cushion > .seat-piece { scale
   47% { opacity: 1; transform: scale(1.05, 0.92); animation-timing-function: var(--ease-settle); }
   75% { transform: scale(1.04); }
 }
-/* The next free place is warm. Where there is no room for faces, the cards are */
-.quick-seat[data-next]::before, .quick-bar .quick-rug::before { content: ''; position: absolute; inset: -12%; border-radius: 34%; background: radial-gradient(circle, rgba(255, 206, 96, 0.95), rgba(255, 176, 50, 0.4) 55%, transparent 72%); animation: quick-next 2.4s ease-in-out infinite alternate; }
-.quick-bar .quick-rug::before { inset: 24% 30%; }
-@keyframes quick-next { from { opacity: 0.25; } }
+/* The fire lights the next free cushion. Where there is no room for faces, it lights all of them */
+.quick-seat[data-next]::before, .quick-bar .quick-rug::before { content: ''; position: absolute; left: calc(11cqw - var(--x, 11cqw)); top: calc(11cqw - var(--y, 11cqw)); width: 100cqw; height: 73.6cqw; background: url('/assets/look/quick-lit.webp') center / contain no-repeat; clip-path: inset(calc(var(--y) - 17cqw) calc(83cqw - var(--x)) calc(56.6cqw - var(--y)) calc(var(--x) - 17cqw)); animation: quick-next 1.8s ease-in-out infinite alternate; }
+.quick-bar .quick-rug::before { clip-path: none; }
+@keyframes quick-next { from { opacity: 0.12; } }
 /* All four are in: a card for each of them */
 .quick-rug[data-full] > .quick-pack:first-child { visibility: hidden; }
-.quick-card { --dy: 7cqw; width: 27cqw; animation: quick-deal 240ms var(--ease-travel) calc(var(--i, 0) * var(--stagger)) both; }
-.quick-card:nth-of-type(3) { --dx: 16cqw; --dy: 0px; --i: 1; }
-.quick-card:nth-of-type(4) { --dy: -7cqw; --i: 2; }
-.quick-card:nth-of-type(5) { --dx: -16cqw; --dy: 0px; --i: 3; }
-@keyframes quick-deal { to { transform: translate(var(--dx, 0px), var(--dy)); } }
+.quick-card { --dy: 5.4cqw; --turn: -14deg; width: 24cqw; transform: translate(var(--dx, 0px), var(--dy)) rotate(var(--turn)); animation: quick-deal 240ms var(--ease-travel) calc(var(--i, 0) * var(--stagger)) backwards; }
+.quick-card:nth-of-type(3) { --dx: 11cqw; --dy: 0px; --turn: 66deg; --i: 1; }
+.quick-card:nth-of-type(4) { --dy: -5.4cqw; --turn: -24deg; --i: 2; }
+.quick-card:nth-of-type(5) { --dx: -11cqw; --dy: 0px; --turn: 84deg; --i: 3; }
+@keyframes quick-deal { from { transform: none; } }
+.quick-title { display: block; animation: quick-fade 240ms var(--ease-out) reverse; }
 /* The yellow button is pulled off like a cloth */
 #root .quick-cover { position: absolute; inset: -2px; z-index: 1; height: auto; pointer-events: none; animation: quick-pull var(--t-move) var(--ease-in) forwards; }
 #root .quick-cover:dir(rtl) { --pull: -106%; }
 @keyframes quick-pull { to { transform: translateX(var(--pull, 106%)); visibility: hidden; } }
+/* and back over it when the search ends. The real button is already under this picture and takes the next tap */
+#root .quick-gone { position: absolute; z-index: 1; margin: 0; pointer-events: none; }
+#root .quick-gone * { animation: none; }
+#root .quick-gone > .quick-cover { animation: quick-back var(--t-move) var(--ease-out) both; }
+@keyframes quick-back { from { transform: translateX(var(--pull, 106%)); } }
 @media (prefers-reduced-motion: reduce) {
-  .quick-seat > *, .quick-seat[data-next]::before, .quick-bar .quick-rug::before, .quick-card { animation: none; }
-  .quick-card { transform: translate(var(--dx, 0px), var(--dy)); }
+  .quick-seat > *, .quick-seat[data-next]::before, .quick-bar .quick-rug::before, .quick-card, .quick-title { animation: none; }
   #root .quick-cover { animation: quick-fade 120ms forwards; }
+  #root .quick-gone > .quick-cover { animation: quick-fade 120ms reverse both; }
 }
 @keyframes quick-fade { to { opacity: 0; visibility: hidden; } }
 /* Nobody plays yet: the place is ready, and the fire is on */
@@ -922,7 +947,8 @@ button.room-seat:is(:active, [data-press]) > .seat-cushion > .seat-piece { scale
 @keyframes jalsaEmbers { from { opacity: 0.12; } 45% { opacity: 0.6; } 60% { opacity: 0.42; } to { opacity: 0.95; } }
 @media (prefers-reduced-motion: reduce) { .jalsa-camp::after { animation: none; opacity: 0.35; } }
 .jalsa-none > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 12px 22px; }
-@media (max-width: 639px) { .jalsa-camp { flex-basis: 156px; } .jalsa-none > div { padding-bottom: 12px; } .jalsa-list { padding-top: 0; } .jalsa-about { padding-bottom: 3px; } .jalsa:only-child .jalsa-rug { width: 204px; } }
+/* On a phone the picture is as wide as the panel and runs on under the words, so all four cushions are whole, and the button under it stays where it was at every width. The bush would grow through the words */
+@media (max-width: 639px) { .jalsa-camp { flex: none; aspect-ratio: 344 / 183; max-height: 199px; margin-bottom: calc(160px - min(53.2%, 199px)); background: url('/assets/look/jalsa-empty.webp') bottom / 100% auto no-repeat; mask: linear-gradient(#000 88%, transparent), radial-gradient(circle at 74.5% 91%, transparent 5%, #000 12%); mask-composite: intersect; } .jalsa-camp::after { background-size: 100% auto; background-position: bottom; } .jalsa-none > div { position: relative; padding: 0 12px 12px; } .jalsa-list { padding-top: 0; } .jalsa-about { padding-bottom: 3px; } .jalsa:only-child .jalsa-rug { width: 204px; } }
 /* Coffee on the sand where a last row has room for one more */
 @media (max-width: 639px), (min-width: 1200px) and (min-height: 600px) {
   .jalsa-list:has(> :nth-child(odd):last-child:not(:only-child))::after { content: ''; align-self: start; aspect-ratio: 146 / 118; background: url('/assets/look/jalsa-coffee.webp') center / 100% 100%; }
@@ -971,7 +997,7 @@ button.room-seat:is(:active, [data-press]) > .seat-cushion > .seat-piece { scale
   #root .home-panels > .lobby-panel { border-width: 10px; border-image-width: 33px; }
   #root .home-play > div { padding: 8px 10px 9px; gap: 9px; }
   #root .home-modes { gap: 9px; }
-  #root .home-tables > h2 { min-height: 42px; }
+  #root .home-tables { --head: 44px; } #root .home-tables > h2 { min-height: 42px; }
 }
 
 /* The far ends of the pictures */

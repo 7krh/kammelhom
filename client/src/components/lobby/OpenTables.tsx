@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Bot, Clock, Eye, Lock, Plus, User } from '../Icons';
 import { useLiveResting } from '../../net/resting';
 import type { PublicRoomSummary } from '../../net/useGameSocket';
@@ -41,6 +41,59 @@ function useOpening(rooms: PublicRoomSummary[], connected: boolean) {
   return (room: PublicRoomSummary) => looking.current && !seen.has(room.roomId);
 }
 
+/** What closes lifts off the sand for a moment instead of being cut away: a picture of it stays behind and fades. */
+function useLeaving<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  useLayoutEffect(() => {
+    const el = ref.current!;
+    return () => {
+      const ground = el.closest<HTMLElement>('.jalsa-ground');
+      if (!ground || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const [was, on] = [el.getBoundingClientRect(), ground.getBoundingClientRect()];
+      const alone = !el.nextElementSibling && !el.previousElementSibling;
+      const picture = el.cloneNode(true) as T;
+      // After React is done: the whole page may be going, and in development everything mounts twice
+      queueMicrotask(() => {
+        if (el.isConnected || !ground.isConnected) return;
+        // The camp that waited for the first answer goes at once, like everything that was already there
+        if (el.matches('.jalsa-none') && !ground.querySelector('.jalsa.animate-fade-in')) return;
+        for (const part of [picture, ...picture.querySelectorAll('[data-testid], [data-rolls]')]) {
+          part.removeAttribute('data-testid');
+          part.removeAttribute('data-rolls');
+        }
+        picture.classList.remove('animate-fade-in');
+        picture.removeAttribute('data-arrives');
+        const gone = document.createElement('div');
+        gone.className = 'jalsa-gone';
+        gone.inert = true;
+        gone.style.cssText = `left:${was.left - on.left - ground.clientLeft}px;top:${was.top - on.top - ground.clientTop + ground.scrollTop}px;width:${was.width}px;height:${was.height}px`;
+        gone.append(picture);
+        if (!alone) gone.append(document.createElement('i')); // one alone is drawn larger
+        gone.addEventListener('animationend', (e) => e.target === gone && gone.remove());
+        ground.prepend(gone);
+      });
+    };
+  }, []);
+  return ref;
+}
+
+/** One place at the rug. Whoever gets up is still seen leaving it. */
+const Place: React.FC<{ who?: 'guest' | 'computer'; host?: React.ReactNode; style: React.CSSProperties }> = ({ who, host, style }) => {
+  const [seen, setSeen] = useState(who);
+  if (who && who !== seen) setSeen(who);
+  const leaves = !who && seen;
+  return (
+    <span className="jalsa-place" data-taken={!!who || undefined} data-leaves={!!leaves || undefined} style={style}>
+      {!who && <span className="jalsa-free"><Plus /></span>}
+      {host ?? (seen && (
+        <span className="jalsa-guest" data-computer={seen === 'computer' || undefined} onAnimationEnd={leaves ? () => setSeen(undefined) : undefined}>
+          {seen === 'computer' ? <Bot /> : <User />}
+        </span>
+      ))}
+    </span>
+  );
+};
+
 /** The table from above: its rug and four places. We know the host's face, and of the others only that they sit there. */
 const Rug: React.FC<{ room: PublicRoomSummary; opening: boolean }> = ({ room, opening }) => {
   const look = lookOf(room.roomId);
@@ -61,19 +114,16 @@ const Rug: React.FC<{ room: PublicRoomSummary; opening: boolean }> = ({ room, op
       <span className="jalsa-roll" />
       <img key={cards} src={`assets/look/jalsa-${cards}.webp`} alt="" draggable={false} className="jalsa-cards" />
       {[0, 1, 2, 3].map((i) => (
-        <span key={i} className="jalsa-place" data-taken={i < 4 - room.openSeats || undefined} style={cushion(look, i)}>
-          {i < room.playerCount ? (
-            i === 0 ? (
+        <Place
+          key={i}
+          who={i < room.playerCount ? 'guest' : i < 4 - room.openSeats ? 'computer' : undefined}
+          host={
+            i === 0 && room.playerCount > 0 ? (
               <span className="jalsa-host"><Avatar name={room.hostName} url={room.hostAvatarUrl} className="w-full h-full" /></span>
-            ) : (
-              <span className="jalsa-guest"><User /></span>
-            )
-          ) : i < 4 - room.openSeats ? (
-            <span className="jalsa-guest" data-computer><Bot /></span>
-          ) : (
-            <span className="jalsa-free"><Plus /></span>
-          )}
-        </span>
+            ) : undefined
+          }
+          style={cushion(look, i)}
+        />
       ))}
     </div>
   );
@@ -89,8 +139,9 @@ interface TableProps {
 const Table: React.FC<TableProps> = ({ room, opens, connected, onJoin }) => {
   const joinable = canSit(room);
   const [opening] = useState(opens);
+  const row = useLeaving<HTMLLIElement>();
   return (
-    <li data-testid={`session-card-${room.roomId}`} className={opening ? 'jalsa animate-fade-in' : 'jalsa'}>
+    <li ref={row} data-testid={`session-card-${room.roomId}`} className={opening ? 'jalsa animate-fade-in' : 'jalsa'}>
       <Rug room={room} opening={opening} />
       <div className="jalsa-about">
         <div className="flex items-center gap-1 text-[15px] leading-snug font-bold">
@@ -126,6 +177,14 @@ const Table: React.FC<TableProps> = ({ room, opens, connected, onJoin }) => {
   );
 };
 
+/** Nobody plays yet: the camp waits. */
+const Camp: React.FC<{ arrives: boolean; children: React.ReactNode }> = ({ arrives, children }) => (
+  <div ref={useLeaving<HTMLDivElement>()} className="jalsa-none" data-arrives={arrives || undefined}>
+    <span className="jalsa-camp" />
+    <div>{children}</div>
+  </div>
+);
+
 interface OpenTablesProps {
   rooms: PublicRoomSummary[];
   connected: boolean;
@@ -138,6 +197,9 @@ export const OpenTables: React.FC<OpenTablesProps> = ({ rooms, connected, onJoin
   const list = useGlide<HTMLUListElement>();
   const resting = useLiveResting();
   const opens = useOpening(rooms, connected);
+  // The camp fades in where the last جلسة closed, and is simply there when the page opens
+  const had = useRef(false);
+  if (rooms.length > 0) had.current = true;
   const free = rooms.filter(canSit).length;
   const sorted = [...rooms].sort((a, b) => Number(canSit(b)) - Number(canSit(a)));
   return (
@@ -148,22 +210,19 @@ export const OpenTables: React.FC<OpenTablesProps> = ({ rooms, connected, onJoin
       </h2>
       <div data-testid="sessions-list" className="jalsa-ground flex-1 min-h-0 lobby-scroll border-t-2 border-[var(--line)] flex flex-col">
         {rooms.length === 0 ? (
-          <div className="jalsa-none">
-            <span className="jalsa-camp" />
-            <div>
-              <span>{connected ? t('ما فيه جلسات مفتوحة الحين') : t(resting ? 'اللعب المباشر متوقف شوي ويرجع قريب' : 'جاري الاتصال...')}</span>
-              {connected && (
-                <button
-                  type="button"
-                  onClick={onOpen}
-                  className="btn-sand h-11 px-4 sm:px-5 shrink-0 whitespace-nowrap rounded-xl text-sm lg:text-base font-bold flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Plus className="w-5 h-5" />
-                  {t('افتح أول جلسة')}
-                </button>
-              )}
-            </div>
-          </div>
+          <Camp arrives={had.current}>
+            <span>{connected ? t('ما فيه جلسات مفتوحة الحين') : t(resting ? 'اللعب المباشر متوقف شوي ويرجع قريب' : 'جاري الاتصال...')}</span>
+            {connected && (
+              <button
+                type="button"
+                onClick={onOpen}
+                className="btn-sand h-11 px-4 sm:px-5 shrink-0 whitespace-nowrap rounded-xl text-sm lg:text-base font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="w-5 h-5" />
+                {t('افتح أول جلسة')}
+              </button>
+            )}
+          </Camp>
         ) : (
           <ul ref={list} className="jalsa-list">
             {sorted.map((room) => (

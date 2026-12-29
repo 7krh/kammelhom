@@ -21,13 +21,20 @@ interface EmailCodeProps {
 /** The second step wherever we send a code to an address. */
 export const EmailCode: React.FC<EmailCodeProps> = ({ email, busy, sentAt, problem, onCode, onType, onResend, onBack }) => {
   const [code, setCode] = useState('');
+  /** The digits of a wrong code, on their way out. */
+  const [gone, setGone] = useState('');
+  const [isRight, setRight] = useState(false);
   const wait = sentAt + RESEND_MS - useNow();
 
   const type = async (text: string) => {
     const digits = latinDigits(text).replace(/\D/g, '').slice(0, 6);
     setCode(digits);
+    setGone('');
     onType();
-    if (digits.length === 6 && !busy && !(await onCode(digits))) setCode('');
+    if (digits.length < 6 || busy) return;
+    if (await onCode(digits)) return setRight(true);
+    setCode('');
+    setGone(digits);
   };
 
   return (
@@ -36,7 +43,7 @@ export const EmailCode: React.FC<EmailCodeProps> = ({ email, busy, sentAt, probl
         {t('أرسلنا رمز من 6 أرقام إلى')} <bdi className="font-bold [overflow-wrap:anywhere]">{email}</bdi>
       </label>
       {/* One field, seen as a place for every digit */}
-      <div dir="ltr" className="code-row" data-busy={busy || undefined}>
+      <div dir="ltr" className="code-row" data-busy={busy || undefined} data-right={isRight || undefined}>
         <input
           id="signin-code"
           data-testid="signin-code"
@@ -51,12 +58,13 @@ export const EmailCode: React.FC<EmailCodeProps> = ({ email, busy, sentAt, probl
             const { selectionStart: from, selectionEnd: to } = e.currentTarget;
             if (from === to && from !== code.length) e.currentTarget.setSelectionRange(code.length, code.length);
           }}
-          disabled={busy}
+          readOnly={busy || isRight} // switched off it would lose the phone's keyboard
           className="code-input select-text"
         />
         {Array.from({ length: 6 }, (_, i) => (
           <span key={i} aria-hidden="true" data-full={i < code.length || undefined} data-next={i === code.length || undefined}>
             {i < code.length && <b key={code[i]}>{code[i]}</b>}
+            {gone && <b className="code-gone">{gone[i]}</b>}
           </span>
         ))}
       </div>

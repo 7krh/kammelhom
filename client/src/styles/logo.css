@@ -23,7 +23,7 @@
 }
 @keyframes logoWord {
   0%, 38% { opacity: 0; transform: translateY(-34%) rotate(-5deg) scale(1.55); animation-timing-function: var(--ease-drop); }
-  43% { opacity: 1; animation-timing-function: var(--ease-drop); }
+  40% { opacity: 1; animation-timing-function: var(--ease-drop); }
   66% { opacity: 1; transform: none; animation-timing-function: var(--ease-settle); }
   72% { transform: scale(1.02, 0.94); }
   84% { transform: scale(0.994, 1.018); }
@@ -46,10 +46,32 @@
 
 /* The closed tent in front of everything, until the game is ready. Then it opens and the logo goes to its place */
 .splash { position: fixed; z-index: 100; inset: 0; overflow: hidden; color: #f8ebcf; background: #1c120b; }
-.splash-flap { position: absolute; inset: 0 calc(50% - 1.6vh) 0 0; background: url('/assets/look/flap.webp') right center / cover no-repeat; }
-.splash-flap + .splash-flap { inset: 0 0 0 calc(50% - 1.6vh); scale: -1 1; }
-.splash-sun { position: absolute; inset: 0; background: radial-gradient(46vmax 40vmax at 50% 40%, rgba(255, 184, 96, 0.34), rgba(240, 140, 60, 0.12) 50%, transparent 75%); }
-.splash-mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 0 24px 6dvh; text-align: center; font-weight: 700; }
+/* One side: woven cloth, its folds, and the Sadu band at the opening. --tall is one piece of the band, which repeats.
+   The right side has the band turned over and the folds upside down, so both are lit from the left. */
+.splash-flap { --tall: max(50vh, 27vw); --side: 1; position: absolute; inset: 0 calc(50% - var(--tall) * 0.036) 0 -8%; transform-origin: 100% 0; animation: splashSway 4.2s ease-in-out infinite alternate; }
+.splash-flap:first-child { z-index: 1; }
+.splash-flap + .splash-flap { --side: -1; inset: 0 -8% 0 calc(50% - var(--tall) * 0.036); transform-origin: 0 0; animation-delay: -2.6s; }
+.splash-flap::before, .splash-flap::after { content: ''; position: absolute; inset: 0 0 0 auto; }
+.splash-flap::before { left: 0; right: calc(var(--tall) * 0.11); background: url('/assets/look/flap-folds.webp') right top / auto calc(var(--tall) * 2), linear-gradient(rgba(130, 72, 34, 0.25) 0 0), #1c120b url('/assets/look/t-goat.webp') right top / calc(var(--tall) * 0.44); box-shadow: 0 0 calc(var(--tall) * 0.09) calc(var(--tall) * 0.08) rgba(16, 7, 2, 0.6); }
+.splash-flap + .splash-flap::before { left: calc(var(--tall) * 0.11); right: 0; scale: 1 -1; }
+.splash-flap::after { width: calc(var(--tall) * 0.2188); background: url('/assets/look/flap-band.webp') right top / 100% auto repeat-y; }
+.splash-flap + .splash-flap::after { inset: 0 auto 0 0; scale: -1 1; background-position-y: calc(var(--tall) * -0.37); }
+/* A little wind at the opening, and the sun outside on the cloth: it flares up when the word lands */
+@keyframes splashSway { from { transform: skewX(calc(var(--side) * -0.12deg)); } to { transform: skewX(calc(var(--side) * 0.34deg)); } }
+.splash-sun { position: absolute; z-index: 1; inset: 0; background: radial-gradient(46vmax 40vmax at 50% 40%, rgba(255, 184, 96, 0.4), rgba(240, 140, 60, 0.14) 50%, transparent 75%); animation: splashSun 860ms both, splashGlow 4.2s 860ms ease-in-out infinite alternate; }
+@keyframes splashSun { 0%, 62% { opacity: 0.5; } 70% { opacity: 1; } 100% { opacity: 0.75; } }
+@keyframes splashGlow { from { opacity: 0.75; } to { opacity: 0.95; } }
+/* The logo's own shadow on the cloth closes under it as it lands */
+.splash .logo::before { content: ''; position: absolute; inset: 4% -14% -12% -6%; background: radial-gradient(closest-side, rgba(10, 4, 1, 0.8) 40%, rgba(10, 4, 1, 0.42) 68%, transparent); animation: logoShade 860ms both; }
+@keyframes logoShade {
+  0% { opacity: 0; transform: translate(12%, 14%) scale(0.5); animation-timing-function: var(--ease-drop); }
+  27% { opacity: 0.6; transform: scale(0.5); animation-timing-function: var(--ease-out); }
+  66%, 100% { opacity: 1; transform: none; }
+}
+.splash[data-calm] :is(.splash-flap, .splash-sun) { animation: none; }
+.splash[data-calm] .logo::before { animation: none; }
+@media (prefers-reduced-motion: reduce) { .splash-flap, .splash-flap + .splash-flap, .splash-sun, .splash .logo::before { animation: none; } }
+.splash-mid { position: absolute; z-index: 2; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 0 24px 6dvh; text-align: center; font-weight: 700; }
 .splash .logo { height: clamp(150px, 30dvh, 270px); }
 /* Words need calm leather behind them, not the band */
 .splash :is(.splash-about, .splash-note) { background: rgba(23, 13, 7, 0.9); border-radius: 18px; }

@@ -273,22 +273,26 @@ button:active .lobby-fan g { transform: rotate(calc(var(--turn) * 1.35)); }
 
 /* From one screen to the next (animations/Screens): the browser holds a picture of both.
    Between the menu and the table it is one camera. It goes down until the small rug lies on the large one, and back up the same way.
-   A page of the menu is one step into the tent; the bar above it stays where it is. */
+   A page of the menu is one step into the tent, whose dark lies between the two; the bar above it stays where it is.
+   The words of two screens must not be readable at once: the change itself is only a few frames, while the camera is fast. */
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; transform-origin: 0 0; }
 [data-going='page-in']::view-transition-old(root), [data-going='rug-in']::view-transition-old(root), [data-going='fade']::view-transition-old(root),
-[data-going='page-out']::view-transition-new(root), [data-going='rug-out']::view-transition-new(root) { z-index: 1; }
-[data-going='rug-in']::view-transition-old(root) { animation: rugNearer 300ms cubic-bezier(0.45, 0, 0.25, 1) both; }
-[data-going='rug-out']::view-transition-new(root) { animation: rugAway 300ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-@keyframes rugNearer { 25% { opacity: 1; } 78% { opacity: 0; } 100% { opacity: 0; transform: translate(var(--zoom-x), var(--zoom-y)) scale(var(--zoom)); } }
-@keyframes rugAway { 0% { opacity: 0; transform: translate(var(--zoom-x), var(--zoom-y)) scale(var(--zoom)); } 45% { opacity: 1; } }
+[data-going='rug-out']::view-transition-new(root) { z-index: 1; }
+[data-going='rug-in']::view-transition-old(root) { animation: rugNearer 300ms var(--ease-travel) both; }
+[data-going='rug-out']::view-transition-new(root) { animation: rugAway 300ms var(--ease-out) both; }
+@keyframes rugNearer { 44% { opacity: 1; } 68% { opacity: 0; } 100% { opacity: 0; transform: translate(var(--zoom-x), var(--zoom-y)) scale(var(--zoom)); } }
+@keyframes rugAway { 0% { opacity: 0; transform: translate(var(--zoom-x), var(--zoom-y)) scale(var(--zoom)); } 25% { opacity: 1; } }
+[data-going^='page']::view-transition { background: var(--night-900); }
 [data-going^='page'] [data-testid='lobby-screen'] > header { view-transition-name: menu-bar; }
 ::view-transition-group(menu-bar) { z-index: 2; }
 [data-going^='page']::view-transition-old(root), [data-going^='page']::view-transition-new(root) { transform-origin: 50% 40%; }
-[data-going='page-in']::view-transition-old(root) { animation: stepIn 150ms cubic-bezier(0.4, 0.2, 0.8, 0.8) both; }
-[data-going='page-out']::view-transition-new(root) { animation: stepBack 240ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-[data-going='page-in'] .lobby-in { animation-delay: 80ms; --rise: 24px; }
+[data-going='page-in']::view-transition-old(root) { animation: stepIn 110ms var(--ease-in) both; }
+[data-going='page-in'] .lobby-in { animation-duration: 200ms; animation-delay: 100ms; --rise: 24px; }
+[data-going='page-out']::view-transition-old(root) { animation: stepOut 80ms linear both; }
+[data-going='page-out']::view-transition-new(root) { animation: stepBack 180ms var(--ease-out) 60ms both; }
 @keyframes stepIn { to { opacity: 0; transform: scale(1.16); } }
-@keyframes stepBack { from { opacity: 0; transform: scale(1.16); } 50% { opacity: 1; } }
+@keyframes stepOut { to { opacity: 0; transform: scale(0.94); } }
+@keyframes stepBack { from { opacity: 0; transform: scale(1.1); } 60% { opacity: 1; } }
 [data-going='fade']::view-transition-old(root) { animation: fadeOut 120ms linear both; }
 
 /* Quiet buttons and links that stand on the sand itself */

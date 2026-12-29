@@ -8,6 +8,7 @@ import { DiscordMark, LobbyDialog, SiteLinks, SUPPORT_MAIL } from '../lobby/Lobb
 import { Problem, Spinner, useAction } from '../lobby/OnlineParts';
 import { EmailCode } from './EmailCode';
 import { PasswordSignIn, SignKey } from './Password';
+import { usePanelGlide } from './usePanelGlide';
 
 export const METHOD_NAMES: Record<SignInMethod, string> = {
   discord: 'ديسكورد',
@@ -33,6 +34,7 @@ export const MethodMark: React.FC<{ method: SignInMethod }> = ({ method }) => {
 /** Two steps: the address, then the code we sent to it. With `change` it replaces the one the account has. */
 export const LinkEmail: React.FC<{ change?: boolean; onDone: () => void }> = ({ change, onDone }) => {
   const lang = useLang();
+  const glide = usePanelGlide();
   const [email, setEmail] = useState('');
   const [sentAt, setSentAt] = useState(0);
   const { busy, error, setError, run } = useAction();
@@ -48,59 +50,63 @@ export const LinkEmail: React.FC<{ change?: boolean; onDone: () => void }> = ({ 
 
   if (sentAt) {
     return (
-      <EmailCode
-        email={email.trim()}
-        busy={busy}
-        sentAt={sentAt}
-        problem={<Problem error={error} />}
-        onCode={verify}
-        onType={() => setError(null)}
-        onResend={() => void send()}
-        onBack={() => setSentAt(0)}
-      />
+      <div ref={glide}>
+        <EmailCode
+          email={email.trim()}
+          busy={busy}
+          sentAt={sentAt}
+          problem={<Problem error={error} />}
+          onCode={verify}
+          onType={() => setError(null)}
+          onResend={() => void send()}
+          onBack={() => setSentAt(0)}
+        />
+      </div>
     );
   }
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        void send();
-      }}
-      className="flex flex-col gap-2.5"
-    >
-      <label htmlFor="signin-email" className="text-base font-bold">
-        {t(change ? 'بريدك الجديد' : 'اربط بريدك')}
-      </label>
-      <p className="-mt-1.5 text-sm font-semibold text-[#d9c7a4] leading-relaxed">
-        {change ? t('نرسل رمز تأكيد للبريد الجديد، ونبلّغ القديم.') : t('نرسل لك رمز تأكيد. وإذا نسيت كلمة المرور، ترجع لحسابك ببريدك.')}
-      </p>
-      <div className="flex gap-2">
-        <input
-          id="signin-email"
-          data-testid="signin-email"
-          data-quiet
-          type="email"
-          dir="ltr"
-          required
-          autoComplete="email"
-          maxLength={254}
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="name@example.com"
-          className="lobby-field write-field select-text flex-1 min-w-0 h-12 rounded-xl px-3.5 text-base font-semibold"
-        />
-        <button
-          type="submit"
-          data-testid="signin-email-send"
-          disabled={busy || !email.trim()}
-          className="btn-sand h-12 px-4 rounded-xl text-sm font-bold flex items-center gap-1.5 cursor-pointer"
-        >
-          {busy && <Spinner />}
-          {t('أرسل الرمز')}
-        </button>
-      </div>
-      <Problem error={error} />
-    </form>
+    <div ref={glide}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void send();
+        }}
+        className="flex flex-col gap-2.5"
+      >
+        <label htmlFor="signin-email" className="text-base font-bold">
+          {t(change ? 'بريدك الجديد' : 'اربط بريدك')}
+        </label>
+        <p className="-mt-1.5 text-sm font-semibold text-[#d9c7a4] leading-relaxed">
+          {change ? t('نرسل رمز تأكيد للبريد الجديد، ونبلّغ القديم.') : t('نرسل لك رمز تأكيد. وإذا نسيت كلمة المرور، ترجع لحسابك ببريدك.')}
+        </p>
+        <div className="flex gap-2">
+          <input
+            id="signin-email"
+            data-testid="signin-email"
+            data-quiet
+            type="email"
+            dir="ltr"
+            required
+            autoComplete="email"
+            maxLength={254}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="name@example.com"
+            className="lobby-field write-field select-text flex-1 min-w-0 h-12 rounded-xl px-3.5 text-base font-semibold"
+          />
+          <button
+            type="submit"
+            data-testid="signin-email-send"
+            disabled={busy || !email.trim()}
+            className="btn-sand h-12 px-4 rounded-xl text-sm font-bold flex items-center gap-1.5 cursor-pointer"
+          >
+            {busy && <Spinner />}
+            {t('أرسل الرمز')}
+          </button>
+        </div>
+        <Problem error={error} />
+      </form>
+    </div>
   );
 };
 

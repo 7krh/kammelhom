@@ -1,7 +1,7 @@
 /* The ranked page: my rank lies on a long rug, spread under the strap with the title */
 .rank-mat { --mat: 480px; position: absolute; z-index: -1; inset: 56px 0 0; overflow: hidden; background: #440e04; }
 /* Each half keeps its own side of the rug, so its bands stand at the edges of every width. Its ends are under the strap and the frame */
-.rank-mat::before, .rank-mat::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(12, 4, 0, 0.75), transparent 14px, transparent 60%, rgba(12, 4, 0, 0.35)), url('/assets/look/rank-mat.webp') left bottom / var(--mat) no-repeat; }
+.rank-mat::before, .rank-mat::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(12, 4, 0, 0.75), transparent 14px, transparent 60%, rgba(12, 4, 0, 0.35)), url('/assets/look/rank-mat.webp') left bottom / var(--mat) repeat-y; }
 .rank-mat::after { left: calc(50% - 20px); background-position: 0 0, right bottom; -webkit-mask: linear-gradient(90deg, transparent, #000 40px); mask: linear-gradient(90deg, transparent, #000 40px); }
 /* The low sun comes over the upper left of the frame, which throws its own shadow on the wool */
 .rank-mat > i { position: absolute; z-index: 1; inset: 0; background: radial-gradient(130% 85% at 12% 0, rgba(255, 176, 96, 0.2), rgba(255, 160, 80, 0.07) 48%, transparent 72%); box-shadow: inset 7px 0 9px -3px rgba(8, 2, 0, 0.7), inset -3px -4px 8px -3px rgba(8, 2, 0, 0.5); }

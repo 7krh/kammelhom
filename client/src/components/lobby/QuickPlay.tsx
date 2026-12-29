@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { QUICK_NOBODY_MS, type QuickStatus } from '@kammelhom/engine';
 import { Bot, DoorOpen, Hourglass, User, Users } from '../Icons';
 import type { PublicRoomSummary } from '../../net/useGameSocket';
@@ -30,7 +30,7 @@ const Seats: React.FC<{ people: number; seats: number; name: string; avatarUrl?:
         {i < seats ? (
           <span key={i < people ? 'person' : 'computer'} className="quick-seat">
             {i === 0 ? (
-              <Avatar name={name} url={avatarUrl} className="w-full h-full" />
+              <span><Avatar name={name} url={avatarUrl} className="w-full h-full" /></span>
             ) : i < people ? (
               <span className="jalsa-guest"><User /></span>
             ) : (
@@ -44,6 +44,31 @@ const Seats: React.FC<{ people: number; seats: number; name: string; avatarUrl?:
     ))}
   </div>
 );
+
+/** The search is over and the button stands there again: it is pulled back over a picture of the small جلسة. */
+function coverAgain(box: HTMLElement) {
+  const picture = box.cloneNode(true) as HTMLElement;
+  // After React is done. Without the button the player went to another page or to the table
+  queueMicrotask(() => {
+    const button = document.querySelector<HTMLElement>('[data-testid="lobby-quick-play"]');
+    if (box.isConnected || !button?.offsetParent) return;
+    const cover = button.cloneNode(true) as HTMLElement;
+    picture.querySelector('.quick-cover')?.remove();
+    for (const el of [picture, cover, ...picture.querySelectorAll('[data-testid]')]) el.removeAttribute('data-testid');
+    picture.inert = true;
+    picture.classList.add('quick-gone');
+    cover.classList.add('quick-cover');
+    picture.append(cover);
+    picture.style.cssText = `left: ${button.offsetLeft}px; top: ${button.offsetTop}px; width: ${button.offsetWidth}px`;
+    button.offsetParent.append(picture);
+    // The real one is not seen before its picture lies still
+    const hidden = button.animate([{ opacity: 0 }, { opacity: 0 }], 2000);
+    cover.addEventListener('animationend', () => {
+      picture.remove();
+      hidden.cancel();
+    });
+  });
+}
 
 interface QuickWaitingProps {
   status: QuickStatus;
@@ -69,15 +94,22 @@ export const QuickWaiting: React.FC<QuickWaitingProps> = ({ status, connected, n
     if (seats > seatsBefore.current) soundEngine.playSeatTaken();
     seatsBefore.current = seats;
   }, [seats]);
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = box.current!;
+    return () => coverAgain(el);
+  }, []);
+  const title = !connected ? t('جاري الاتصال...') : seats === 4 ? t('اكتملت الجلسة') : t('ندوّر لك لاعبين');
   return (
     <div
+      ref={box}
       data-testid="quick-waiting"
       className="quick-wait h-24 short:h-20 pe-2.5 lg:pe-3.5 flex items-center gap-2 lg:gap-3"
     >
       <Seats people={people} seats={seats} name={name} avatarUrl={avatarUrl} />
       <div className="flex-1 min-w-0">
         <div role="status" className="text-sm lg:text-base font-bold leading-snug">
-          {!connected ? t('جاري الاتصال...') : seats === 4 ? t('اكتملت الجلسة') : t('ندوّر لك لاعبين')}
+          <span key={title} className="quick-title">{title}</span>
         </div>
         <div className="text-xl lg:text-2xl leading-tight font-bold tabular-nums text-[#6b140f]">
           <bdi dir="ltr">{clock(now - status.waitingSince)}</bdi>
