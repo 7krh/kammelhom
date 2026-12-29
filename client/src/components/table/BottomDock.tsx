@@ -360,6 +360,8 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   const rowHeight = isPhone ? `clamp(116px, 44px * var(--px), 146px)` : 98;
   const bidFontSize = [0, 46, 46, 46, 37, 30][Math.min(5, bidButtons.length)] - (isPhone ? 0 : 4);
   const playFontSize = (isFreeHokm ? 35 : 40) - (isPhone ? 0 : 4);
+  // The number behind المشاريع. Where the button is narrow, the word gets smaller to make room for it
+  const projectsCount = controls.playing.projectsButton.enabled && totalSelectedProjects > 0 ? ` ${totalSelectedProjects}` : '';
 
   const dealKey = `${match.roomId}-${round?.dealNumber ?? 0}`;
   if (dealOrderRef.current.deal !== dealKey) {
@@ -864,12 +866,11 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                   controls.playing.projectsButton.enabled,
                   totalSelectedProjects > 0 ? 'btn-gold' : undefined
                 )}
+                style={projectsCount && (isLandscape || (isPhone && isFreeHokm)) ? { fontSize: `max(${isLandscape ? 26 : 32}px, 11px * var(--px))` } : undefined}
               >
                 <span>
                   {t('المشاريع')}
-                  {controls.playing.projectsButton.enabled && totalSelectedProjects > 0
-                    ? ` (${totalSelectedProjects})`
-                    : ''}
+                  {projectsCount}
                 </span>
               </button>
 

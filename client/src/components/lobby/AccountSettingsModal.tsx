@@ -1,4 +1,4 @@
-import React, { Suspense, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { lazy } from '../../lazy';
 import { DEFAULT_TABLE_PREFERENCES, type Me } from '@kammelhom/engine';
 import { CircleUserRound, LifeBuoy, Palette, RotateCcw, Spade, Volume2 } from '../Icons';
@@ -52,6 +52,23 @@ interface AccountSettingsModalProps {
   onClose: () => void;
 }
 
+/** A shadow over the lower edge for as long as there is more below it. */
+const MoreBelow: React.FC = () => {
+  const end = useRef<HTMLSpanElement>(null);
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const watch = new IntersectionObserver(([seen]) => setMore(!seen.isIntersecting), { root: end.current!.closest('.lobby-scroll') });
+    watch.observe(end.current!);
+    return () => watch.disconnect();
+  }, []);
+  return (
+    <>
+      <div className="settings-more" data-on={more} aria-hidden="true" />
+      <span ref={end} className="settings-end" aria-hidden="true" />
+    </>
+  );
+};
+
 /** The one settings window, for the menu and for the table. */
 const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
   section,
@@ -89,6 +106,7 @@ const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
     onUpdatePrefs(patch);
   };
 
+  const sections = SECTIONS.filter(([id]) => id !== 'account' || !table);
   const unread = Boolean(me?.unreadTickets);
   const displayName = me && me.name !== 'لاعب' ? me.name : t(account?.displayName || fallbackName || 'لاعب');
   const avatarUrl = me?.avatarUrl || account?.avatarUrl || fallbackAvatarUrl;
@@ -116,8 +134,9 @@ const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
       maxWidth={`settings-panel max-w-2xl ${table ? 'settings-at-table short:max-w-xl' : ''}`}
       onClose={onClose}
     >
-      <nav className="settings-nav" aria-label={t('الإعدادات')}>
-        {SECTIONS.filter(([id]) => id !== 'account' || !table).map(([id, label, Icon]) => (
+      <nav className="settings-nav" style={{ '--sections': sections.length } as React.CSSProperties} data-calm={calm || undefined} aria-label={t('الإعدادات')}>
+        <span className="settings-here" style={{ '--at': sections.findIndex(([id]) => id === section) } as React.CSSProperties} />
+        {sections.map(([id, label, Icon]) => (
           <Choice
             key={id}
             data-testid={id === 'account' ? 'account-tab' : `settings-${id}`}
@@ -136,7 +155,7 @@ const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
         ))}
       </nav>
 
-      <div key={section} data-calm={calm || undefined} className="lobby-in min-w-0 p-4 sm:p-5 flex flex-col gap-5">
+      <div key={section} data-calm={calm || undefined} className="lobby-in relative min-w-0 p-4 sm:p-5 flex flex-col gap-5">
         {section === 'sound' && <SoundSettings prefs={prefs} onSave={save} />}
         {section === 'play' && <PlaySettings prefs={prefs} onSave={save} />}
         {section === 'look' && <LookSettings onSave={save} />}
@@ -222,6 +241,7 @@ const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
             )}
           </div>
         )}
+        <MoreBelow />
       </div>
     </LobbyDialog>
   );

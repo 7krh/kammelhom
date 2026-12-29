@@ -97,7 +97,7 @@ export const LobbyHeader: React.FC<LobbyHeaderProps> = ({
               onClick={onSignIn}
               className="btn-sand h-11 px-3 max-[375px]:px-2 rounded-xl flex items-center gap-1.5 text-sm font-bold whitespace-nowrap cursor-pointer"
             >
-              <LogIn className="w-5 h-5 rtl:rotate-180 max-lg:hidden" />
+              <LogIn className="w-5 h-5 rtl:-scale-x-100 max-lg:hidden" />
               <span className="lg:hidden">{t('سوّ حساب')}</span>
               <span className="max-lg:hidden">{t('ادخل أو سوّ حساب')}</span>
             </button>

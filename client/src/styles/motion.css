@@ -484,11 +484,12 @@
 .lose-cup-on { animation: cupShade 300ms ease-in calc(var(--sound) + 640ms) backwards; }
 @keyframes cupShade { from { opacity: 0.5; transform: translate(-14px, 4px) scale(0.7); } }
 
-/* قيد, picking: the card drops into its pocket, and the button wakes up once when all is there */
-.qayd-pocket-card { animation: pocketIn 270ms backwards; }
+/* قيد, picking: the card flies up (PocketCard) and drops into its pocket, and the button wakes up once when all is there */
+.qayd-pocket-card { animation: pocketIn 125ms 231ms backwards; }
 @keyframes pocketIn {
-  0% { opacity: 0; transform: translateY(-46px) rotate(-7deg); animation-timing-function: var(--ease-drop); }
-  59% { opacity: 1; transform: translateY(5px); animation-timing-function: var(--ease-settle); }
+  0% { opacity: 0; transform: translateY(-50px) rotate(-4deg); }
+  1% { opacity: 1; transform: translateY(-50px) rotate(-4deg); animation-timing-function: var(--ease-drop); }
+  60% { transform: translateY(5px); animation-timing-function: var(--ease-settle); }
 }
 .qayd-say[data-now] > span { animation: qaydSay var(--t-move) var(--ease-out); }
 @keyframes qaydSay { from { opacity: 0; } }

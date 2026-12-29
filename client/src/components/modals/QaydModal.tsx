@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Card,
   ClientMatchView,
@@ -15,9 +15,11 @@ import {
   computeCatchButtonsState,
 } from '../../gameplay/qaydState';
 import { soundEngine } from '../../audio/sounds';
-import { PlayingCard } from '../cards/PlayingCard';
+import { PlayingCard, lampOn } from '../cards/PlayingCard';
 import { PlayingCardFace } from '../cards/PlayingCardFace';
 import { CircularTimer } from '../table/CircularTimer';
+import { isCalm } from '../../animations/useMotion';
+import { measureThenMove } from '../../animations/cardMotion';
 import { dir, nameOf, t } from '../../i18n';
 import { LayoutMode } from '../../layout/stageAdapter';
 import { Leaving } from './Leaving';
@@ -182,6 +184,52 @@ const PickedMark: React.FC<{ proof?: boolean }> = ({ proof = false }) => (
   </span>
 );
 
+/** The picked card in its pocket. A copy flies up from the card that was pressed, and drops in behind the edge of the pocket. */
+const PocketCard: React.FC<{ card: Card }> = ({ card }) => {
+  const ref = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const rest = ref.current!;
+    const tray = rest.closest<HTMLElement>('.tray');
+    const from = tray?.querySelector<HTMLElement>(`[data-card="${card.id}"]`);
+    if (!tray || !from || isCalm()) return;
+    const copy = rest.cloneNode(true) as HTMLElement;
+    copy.className = 'qayd-flight';
+    const callOff = measureThenMove(() => {
+      const all = tray.getBoundingClientRect();
+      const start = from.getBoundingClientRect();
+      const pocket = rest.parentElement!.getBoundingClientRect();
+      const k = all.width / tray.offsetWidth;
+      const left = (pocket.left - all.left) / k - tray.clientLeft + rest.offsetLeft;
+      const top = (pocket.top - all.top) / k - tray.clientTop + rest.offsetTop;
+      const x = (start.left + start.width / 2 - all.left) / k - tray.clientLeft - left - rest.offsetWidth / 2;
+      const y = (start.top + start.height / 2 - all.top) / k - tray.clientTop - top - rest.offsetHeight / 2;
+      return () => {
+        Object.assign(copy.style, { left: `${left}px`, top: `${top}px`, width: `${rest.offsetWidth}px`, height: `${rest.offsetHeight}px` });
+        tray.append(copy);
+        const over = 'translate(0, -50px) rotate(-4deg)';
+        copy.animate(
+          [
+            { transform: `translate(${x}px, ${y}px) scale(${from.offsetWidth / rest.offsetWidth})`, opacity: 0, easing: 'cubic-bezier(0.45, 0, 0.25, 1)' },
+            { opacity: 1, offset: 0.15 },
+            { transform: over, opacity: 1, offset: 0.94 },
+            { transform: over, opacity: 1 },
+          ],
+          { duration: 246, fill: 'both' },
+        ).onfinish = () => copy.remove();
+      };
+    });
+    return () => {
+      callOff();
+      copy.remove();
+    };
+  }, [card.id]);
+  return (
+    <span ref={ref} className="qayd-pocket-card">
+      <PlayingCardFace card={card} small />
+    </span>
+  );
+};
+
 /** One of the things to pick, in order. A picked card stands in the pocket. Pressing one already picked goes back to it. */
 const QaydStep: React.FC<{
   n: number;
@@ -219,9 +267,7 @@ const QaydStep: React.FC<{
       </span>
       {pocket && !value && (
         <span dir="ltr" className="qayd-pocket">
-          <span key={card?.id} className={card ? 'qayd-pocket-card' : 'qayd-pocket-empty'}>
-            {card && <PlayingCardFace card={card} small />}
-          </span>
+          {card && <PocketCard key={card.id} card={card} />}
         </span>
       )}
     </button>
@@ -539,6 +585,7 @@ const QaydWindow: React.FC<QaydInspectModalProps> = ({
         {/* Scrollable body: played tricks, then the cards left in each hand */}
         <div
           data-testid="qayd-tricks-list"
+          data-proof={(isAccuser && pickingProof) || undefined}
           className="flex-1 min-h-0 overflow-y-auto px-6 py-4 land:py-2 flex flex-col gap-4 land:gap-3"
         >
           {/* Played Tricks (`الأكلة 1..N`) — omitted only on pure Sawa 4-hand verdict */}
@@ -548,7 +595,8 @@ const QaydWindow: React.FC<QaydInspectModalProps> = ({
               <div
                 key={trick.index}
                 data-testid={`qayd-trick-${trick.index}`}
-                className="rounded-2xl border-4 border-[var(--line)] bg-[var(--night-800)] overflow-hidden"
+                data-off={(isAccuser && pickingProof && !trick.plays.some((p) => p.card.id === cheatCardId)) || undefined}
+                className="qayd-well rounded-2xl border-4 border-[var(--line)] bg-[var(--night-800)] overflow-hidden"
               >
                 <div className="qayd-row-name bg-[var(--night-500)] px-5 py-1 text-[28px] font-bold">
                   {t('الأكلة')} {trick.index + 1}
@@ -574,10 +622,12 @@ const QaydWindow: React.FC<QaydInspectModalProps> = ({
                     return (
                       <div
                         key={`${trick.index}-${play.seat}-${play.card.id}`}
-                        className={`flex flex-col items-center gap-1.5 transition-opacity duration-150 ${!isAccuser || canClick ? '' : pickingProof ? 'opacity-40' : 'opacity-80'}`}
+                        className="flex flex-col items-center gap-1.5"
                       >
                         <div
+                          data-card={play.card.id}
                           style={{
+                            ...lampOn(isCheat || isProof ? 0 : tilt),
                             transform:
                               isCheat || isProof
                                 ? 'translateY(-8px) scale(1.05)'
@@ -591,6 +641,7 @@ const QaydWindow: React.FC<QaydInspectModalProps> = ({
                             <PlayingCard
                               card={play.card}
                               selectable={canClick}
+                              dimmed={isAccuser ? !canClick : undefined}
                               onClick={
                                 canClick
                                   ? () => handleCardInTrickClick(trick.index, play)
@@ -608,7 +659,7 @@ const QaydWindow: React.FC<QaydInspectModalProps> = ({
                         <span
                           dir={dir()}
                           className={`px-2.5 rounded-full font-bold truncate ${isPhone ? 'max-w-[176px] text-[29px]' : 'max-w-[134px] px-1.5! text-[24px]'} ${
-                            isOpponentPlay ? 'bg-[#f8ebcf] text-[var(--night-700)]' : 'bg-[var(--night-600)]'
+                            isOpponentPlay ? `text-[var(--night-700)] ${isAccuser && !canClick ? 'bg-[#a89878]' : 'bg-[#f8ebcf]'}` : 'bg-[var(--night-600)]'
                           }`}
                         >
                           {playerName}
@@ -637,10 +688,8 @@ const QaydWindow: React.FC<QaydInspectModalProps> = ({
                   <div
                     key={seat}
                     data-testid={`qayd-hand-seat-${seat}`}
-                    className={[
-                      'rounded-2xl border-4 border-[var(--line)] bg-[var(--night-800)] overflow-hidden transition-opacity duration-150',
-                      !isAccuser || isOffenderHand ? '' : pickingProof ? 'opacity-40' : 'opacity-80',
-                    ].join(' ')}
+                    data-off={(isAccuser && !isOffenderHand) || undefined}
+                    className="qayd-well rounded-2xl border-4 border-[var(--line)] bg-[var(--night-800)] overflow-hidden"
                   >
                     <div className={`px-4 py-1 flex items-center justify-between ${isOffenderHand ? 'team-us qayd-row-now' : 'qayd-row-name bg-[var(--night-500)]'}`}>
                       <span className="text-[28px] font-bold truncate">
@@ -663,6 +712,7 @@ const QaydWindow: React.FC<QaydInspectModalProps> = ({
                           return (
                             <div
                               key={card.id}
+                              data-card={card.id}
                               className={`relative transition-transform duration-150 rounded-[9px] ${
                                 isProof ? 'qayd-lit' : isMarked(cards) ? inShade([card]) : ''
                               }`}
@@ -671,6 +721,7 @@ const QaydWindow: React.FC<QaydInspectModalProps> = ({
                                 <PlayingCard
                                   card={card}
                                   selectable={isOffenderHand}
+                                  dimmed={isAccuser ? !isOffenderHand : undefined}
                                   onClick={
                                     isOffenderHand
                                       ? () => handleCardInRevealedHandClick(seat, card)
@@ -711,7 +762,7 @@ const QaydWindow: React.FC<QaydInspectModalProps> = ({
                 className="btn-sand min-h-[136px] rounded-2xl px-3 py-2 font-bold cursor-pointer"
               >
                 <span className="block text-[34px] leading-tight">{t(item.label)}</span>
-                <span className={`mt-1 block leading-tight ${isPhone ? 'text-[29px]' : 'text-[26px]'}`}>{t(item.meaning)}</span>
+                <span className={`mt-1 block leading-tight text-balance ${isPhone ? 'text-[29px]' : 'text-[26px]'}`}>{t(item.meaning)}</span>
               </button>
             ))}
           </div>

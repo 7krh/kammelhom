@@ -8,8 +8,7 @@
   top: 0;
   z-index: 2;
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
+  grid-template-columns: repeat(var(--sections), 1fr);
   gap: 4px;
   padding: 6px;
   /* Closed, because the settings slide away under it */
@@ -19,12 +18,34 @@
 }
 .settings-nav .lobby-choice { border-color: transparent; }
 .settings-nav .lobby-choice[aria-pressed='false'] { background: transparent; }
+/* One piece of linen lies under the open section and slides to the next one. It is placed in the first cell and moves by whole cells */
+.settings-here {
+  --step: calc(var(--at) * (100% + 4px));
+  position: absolute;
+  grid-area: 1 / 1 / 2 / 2;
+  inset: 0;
+  border-radius: 12px;
+  background: var(--sun), var(--linen);
+  box-shadow: inset 1px 1px 0 rgba(255, 253, 244, 0.8), inset -1px -2px 2px rgba(94, 62, 24, 0.35), 0 0 0 1.5px var(--line), 2px 4px 6px rgba(10, 5, 0, 0.55);
+  transform: translateX(var(--step));
+  transition: transform var(--t-move) var(--ease-out);
+}
+.settings-here:dir(rtl) { transform: translateX(calc(var(--step) * -1)); }
+#root .settings-nav .lobby-choice[aria-pressed='true'] { background: none; box-shadow: none; }
+[data-calm] .settings-here { transition: none; }
+
+/* The leather turns down over the lower edge while there is more to see below */
+.settings-more { position: sticky; z-index: 1; bottom: 0; height: 0; margin: -20px -20px 0; pointer-events: none; opacity: 0; transition: opacity var(--t-release) linear; }
+.settings-more[data-on='true'] { opacity: 1; }
+.settings-more::before { content: ''; position: absolute; inset: -52px 0 0; background: linear-gradient(transparent, rgba(15, 8, 4, 0.5) 60%, rgba(15, 8, 4, 0.88)); }
+.settings-end { position: absolute; bottom: 8px; width: 1px; height: 1px; }
 
 @media (min-width: 640px) {
   /* The list lies in a sunk part of the leather: dark, with the shadow of the edge the light comes over */
   .settings-panel > .lobby-scroll { --edge: left; display: grid; grid-template-columns: 172px minmax(0, 1fr); background: linear-gradient(90deg, rgba(0, 0, 0, 0.5), transparent 14px) var(--edge) / 172px 100% no-repeat, linear-gradient(rgba(15, 8, 4, 0.62) 0 0) var(--edge) / 172px 100% no-repeat; }
   .settings-panel:dir(rtl) > .lobby-scroll { --edge: right; }
-  .settings-nav { grid-auto-flow: row; align-self: start; padding: 10px; border: 0; background: none; box-shadow: none; }
+  .settings-here, .settings-here:dir(rtl) { transform: translateY(var(--step)); }
+  .settings-nav { grid-template: repeat(var(--sections), 1fr) / 1fr; align-self: start; padding: 10px; border: 0; background: none; box-shadow: none; }
 }
 
 /* At the table the match stays in sight. Upright, the player's own cards do too. */
@@ -85,6 +106,8 @@ dialog:has(> .settings-at-table) { background: rgba(20, 13, 8, 0.4); }
   transform: translateX(calc(var(--run) * var(--level) / 100));
 }
 .volume-knob::before { content: ''; position: absolute; inset: -30px; background: url('/assets/look/set-knob.webp') center / 60px no-repeat; transition: transform var(--t-release) var(--ease-settle); }
+/* Off: the bone goes dark, like the switches */
+.volume[data-level='0'] .volume-knob::before { filter: brightness(0.6) saturate(0.7); }
 .volume:active .volume-knob::before { transform: scale(1.08); transition-duration: var(--t-press); }
 .volume input:focus-visible ~ .volume-knob::after { content: ''; position: absolute; inset: -20px; outline: 3px solid #fbbf24; border-radius: 12px; }
 

@@ -111,7 +111,6 @@ export const TableTopbar: React.FC<TableTopbarProps> = ({
         ? round.tentativeHokmSuit ?? round.floorCard?.suit ?? null
         : null)
     : null;
-  const isRedSuit = activeSuit === 'hearts' || activeSuit === 'diamonds';
   const scale = height / TOPBAR_DESIGN_HEIGHT;
 
   return (
@@ -156,10 +155,10 @@ export const TableTopbar: React.FC<TableTopbarProps> = ({
             ].map(({ label, score }) => (
               <div
                 key={label}
-                className="flex flex-1 flex-col land:flex-row items-center justify-center pt-[8px] land:pt-0 land:gap-7 font-bold"
+                className="relative flex flex-1 flex-col land:flex-row items-center justify-center pt-[8px] land:pt-0 land:gap-7 font-bold"
               >
                 <span className="score-word leading-[0.97] land:leading-[28px]">{label}</span>
-                <Branded value={String(score)} className="score-num text-[50px] land:text-[84px] leading-[54px]">{score}</Branded>
+                <Branded value={String(score)} className="score-num text-[50px] land:text-[84px] leading-[54px]"><span className="score-ink">{score}</span></Branded>
               </div>
             ))}
           </div>
@@ -181,7 +180,7 @@ export const TableTopbar: React.FC<TableTopbarProps> = ({
                         : t('حكم')}
                 </span>
                 {activeMode === 'hokm' && activeSuit && (
-                  <span className={isRedSuit ? 'text-[#ff6b6b]' : 'text-white'}>
+                  <span data-suit={activeSuit} className="suit-chip score-suit">
                     {SUIT_SYMBOLS[activeSuit]}
                   </span>
                 )}
@@ -207,7 +206,7 @@ export const TableTopbar: React.FC<TableTopbarProps> = ({
                 {contest ? (
                   <bdi className="max-w-[75%] truncate">{contestName(contest)}</bdi>
                 ) : (
-                  <span>
+                  <span data-long={match.roomId.length > 5 || undefined}>
                     {isReplay(match.roomId) ? t('إعادة الصكة') : isQuick(match.roomId) ? t('لعب سريع') : <>{t('جلسة')} <bdi>{match.roomId}</bdi></>}
                   </span>
                 )}

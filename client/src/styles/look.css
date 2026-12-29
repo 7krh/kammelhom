@@ -162,17 +162,24 @@
 #root :is(.btn-gold, .btn-go, .btn-red):not(.kammelhom-stage *) { --depth: 5px; }
 /* Nothing to press: it lies pressed into the leather, and can still be read */
 #root :is(.btn-sand, .btn-night, .btn-gold, .btn-go, .btn-red):disabled { --stuff: linear-gradient(rgba(20, 11, 6, 0.62), rgba(20, 11, 6, 0.5)), var(--leather); --frame: url('/assets/look/f-off.webp'); --ink: #bfad8c; --carve: 0 2px 1px rgba(0, 0, 0, 0.6); background: var(--stuff); box-shadow: 0 0 0 calc(var(--out) / 2) rgba(20, 13, 8, 0.8), 0 calc(var(--out) / 2 + 1px) 0 calc(var(--out) / 2) rgba(255, 214, 160, 0.16); }
-/* The buying buttons are stuffed with wool: a rolled edge, a fold, and a face that rises to the middle.
+/* The buying buttons and the row of the table are stuffed with wool: a rolled edge, a fold, and a face that rises to the middle.
    Felt buys, brown leather passes, red leather doubles, and a choice made early is yellow */
-#root [data-testid='bidding-controls'] > button:not(:disabled) { --depth: 10px; border-image: var(--pad) 70 / calc(2.5 * var(--cm)) / 0 repeat; }
+#root :is(.play-row, [data-testid='bidding-controls']) > button:not(:disabled, [data-emotes]) {
+  --depth: 10px;
+  /* the swell of the face catches the low sun at its upper left; the pad is light and shade only and smooth along its sides, so it may stretch */
+  --sun: radial-gradient(75% 95% at 34% 12%, rgba(255, 240, 206, var(--glow)), transparent), linear-gradient(transparent 50%, rgba(60, 26, 0, 0.13));
+  border-image: var(--pad) 120 / calc(2.5 * var(--cm)) / 0 stretch;
+  /* its side turns away from the light on the way down */
+  box-shadow: 0 4px 0 var(--side), 0 7px 0 var(--mid), 0 var(--depth) 0 var(--under), 0 0 0 var(--out) var(--line), 0 var(--depth) 0 var(--out) var(--line), 9px calc(var(--depth) + 7px) 12px rgba(20, 10, 2, 0.42);
+}
 /* Held sideways they are small, so the edge is finer and the words keep their room */
-#root [data-layout-mode='landscape'] [data-testid='bidding-controls'] > button:not(:disabled) { border-image-width: calc(1.8 * var(--cm)); border-radius: calc(1.1 * var(--cm)); }
-#root [data-testid='bidding-controls'] > .btn-sand { --pad: url('/assets/look/f-bid.webp'); }
-#root [data-testid='bidding-controls'] > .btn-gold { --pad: url('/assets/look/f-gold.webp'); }
-#root [data-testid='bidding-controls'] > .btn-night:not(:disabled) { --stuff: linear-gradient(rgba(222, 146, 84, 0.23), rgba(222, 146, 84, 0.23)), var(--leather); --side: #3a2010; --pad: url('/assets/look/f-bid-dark.webp'); }
-#root .btn-red { --edge: transparent; --stuff: url('/assets/look/t-red.webp') 0 0 / calc(20 * var(--cm)); --pad: url('/assets/look/f-bid-red.webp'); --side: #4a100b; --ink: #fdeccb; --carve: 0 2px 2px rgba(40, 0, 0, 0.75); }
+#root [data-layout-mode='landscape'] :is(.play-row, [data-testid='bidding-controls']) > button:not(:disabled, [data-emotes]) { border-image-width: calc(1.8 * var(--cm)); border-radius: calc(1.1 * var(--cm)); }
+#root :is(.play-row, [data-testid='bidding-controls']) > .btn-sand { --pad: url('/assets/look/f-bid.webp'); --glow: 0.34; --mid: #9b8055; --under: #8d724a; }
+#root :is(.play-row, [data-testid='bidding-controls']) > .btn-gold { --pad: url('/assets/look/f-bid-gold.webp'); --glow: 0.2; --mid: #874f0c; --under: #784509; }
+#root [data-testid='bidding-controls'] > .btn-night:not(:disabled) { --stuff: linear-gradient(rgba(222, 146, 84, 0.23), rgba(222, 146, 84, 0.23)), var(--leather); --side: #3a2010; --pad: url('/assets/look/f-bid-dark.webp'); --glow: 0.17; --mid: #321b0e; --under: #2b170c; }
+#root .btn-red { --edge: transparent; --stuff: url('/assets/look/t-red.webp') 0 0 / calc(20 * var(--cm)); --pad: url('/assets/look/f-bid-red.webp'); --glow: 0.08; --mid: #400e0a; --under: #360b07; --side: #4a100b; --ink: #fdeccb; --carve: 0 2px 2px rgba(40, 0, 0, 0.75); }
 /* قهوة is the end of the ladder: the darkest leather, and the word in the yellow of its stamp */
-#root [data-testid='bid-btn-qahwa']:not(:disabled) { isolation: isolate; --side: #2c0a06; --ink: #ffd56b; }
+#root [data-testid='bid-btn-qahwa']:not(:disabled) { isolation: isolate; --side: #2c0a06; --mid: #250805; --under: #1e0604; --ink: #ffd56b; }
 /* My turn: they come up out of the dark leather, and can be pressed from the first moment */
 #root [data-live='true'] > button { position: relative; }
 #root [data-live='true'] > button::after { content: ''; position: absolute; inset: -4px; border-radius: inherit; background: #1b100a; opacity: 0; pointer-events: none; animation: bidWake var(--t-move) var(--ease-out); }
@@ -187,7 +194,16 @@
    قيد can nearly always be pressed, so it is dark red leather: the brightest button is one that is useful now */
 #root :is(.play-row, [data-testid='bidding-controls']) > :disabled { --stuff: linear-gradient(rgba(20, 11, 6, 0.46), rgba(20, 11, 6, 0.2) 60%), var(--leather); --frame: url('/assets/look/f-rest.webp'); --ink: #cdb88f; box-shadow: 0 0 0 2px rgba(20, 13, 8, 0.8), 0 3px 0 2px rgba(255, 214, 160, 0.2); }
 #root .btn-wine { --stuff: #621e17 url('/assets/look/t-wine.webp') 0 0 / calc(10 * var(--cm)); --frame: url('/assets/look/f-wine.webp'); --side: #3a0d09; --ink: #fbeed2; --carve: 0 2px 2px rgba(30, 2, 0, 0.75); }
-.play-row { background: url('/assets/look/t-wine.webp') -999px 0 no-repeat, url('/assets/look/f-wine.webp') -999px 0 no-repeat; } /* fetched before قيد wakes up */
+.play-row { background: url('/assets/look/t-wine.webp') -999px 0 no-repeat, url('/assets/look/f-bid-red.webp') -999px 0 no-repeat; } /* fetched before قيد wakes up */
+/* They come up out of the dark leather like the buying buttons */
+#root .play-row > .btn-wine { --pad: url('/assets/look/f-bid-red.webp'); --glow: 0.08; --mid: #320b08; --under: #2a0906; }
+#root .play-row > [data-emotes] { --depth: 10px; }
+.play-row > button:not(:disabled, [data-emotes])::after { content: ''; position: absolute; inset: -4px; border-radius: inherit; background: #1b100a; opacity: 0; pointer-events: none; animation: bidWake var(--t-move) var(--ease-out); }
+#root [data-calm] .play-row > button::after { animation-duration: var(--t-release); }
+/* Its tray is open, or إكة is ready: it stays down, as if a finger still held it */
+#root .play-row > [aria-pressed='true']:not(:disabled, :active, [data-press]) { transform: translateY(var(--held, 7px)); box-shadow: 0 min(4px, calc(var(--depth) - var(--held, 7px))) 0 var(--side), 0 calc(var(--depth) - var(--held, 7px)) 0 var(--under), 0 0 0 var(--out) var(--line), 0 calc(var(--depth) - var(--held, 7px)) 0 var(--out) var(--line), 2px 2px 3px rgba(20, 10, 2, 0.35); }
+#root .play-row > [aria-pressed='true']:not(:disabled, :active, [data-press])::before { opacity: 1; background-image: none; }
+#root [data-calm] .play-row > button { --held: 0px; }
 .play-row > button:not(:disabled, [data-emotes]) { animation: padUp var(--t-move, 240ms) var(--spring-wood, ease-out); }
 .play-row > :disabled { animation: padDown var(--t-release, 120ms) ease-in; }
 [data-calm] .play-row > button { animation: none; }
@@ -324,7 +340,7 @@
 #root .face-ring { position: absolute; left: 50%; top: 50%; width: var(--ring, 156px); height: var(--ring, 156px); translate: -50% -50%; border-radius: 50%; pointer-events: none; box-shadow: 0 0 0 4px var(--line), 13px 10px 14px rgba(20, 10, 2, 0.42); }
 #root .face-ring::after { content: ''; position: absolute; inset: -2.4%; background: url('/assets/look/ring.webp') center / contain no-repeat; }
 /* My picture at the top of the menu, in the same turned ring as at the table */
-#root .me-face .face-ring { --ring: 48px; box-shadow: 0 0 0 1px var(--line), 3px 3px 5px rgba(10, 5, 0, 0.55); }
+#root .me-face .face-ring { --ring: 48px; overflow: hidden; box-shadow: 0 0 0 1px var(--line), 3px 3px 5px rgba(10, 5, 0, 0.55); }
 #root .me-face .face-ring::after { inset: 0; background-image: url('/assets/look/seat-ring.webp'); }
 /* No picture: the first letter pressed large into felt, in the middle of the ring. Arabic letters that hang below the line are lifted */
 #root .me-face > :has(> .letter) { background: var(--gold); box-shadow: inset 0 2px 1px rgba(255, 240, 190, 0.55), inset 0 -3px 3px rgba(110, 62, 8, 0.45); }
@@ -474,13 +490,36 @@
 #root .branded[data-new] { animation: brandIn var(--t-move) var(--ease-out); }
 /* The light of the iron lies behind it; what is read stays as it is */
 #root .branded[data-new]::before { content: ''; position: absolute; z-index: -1; left: 50%; top: 50%; width: 240px; height: 50px; margin: -25px -120px; background: radial-gradient(closest-side, rgba(255, 128, 30, 0.75), rgba(214, 70, 12, 0.35) 50%, transparent); opacity: 0; animation: brandCool 900ms ease-in-out backwards; pointer-events: none; }
-#root .score-num[data-new] { animation-name: brandNum; }
-#root .score-num[data-new]::before { width: 160px; height: 84px; margin: -42px -80px; }
+/* A new score drops on to its pad: the stuffing gives way under it and swells back. The dent is as large as the pad */
+#root .score-num { position: static; }
+#root .score-num[data-new] { animation: none; }
+#root .score-ink { display: block; }
+#root .score-num[data-new] .score-ink { animation: scoreDrop 230ms; }
+#root .score-num[data-new]::before { left: 3px; right: 3px; top: -3px; bottom: -4px; width: auto; height: auto; margin: 0; border-radius: 12px; background: radial-gradient(60% 70% at 50% 62%, rgba(255, 246, 214, 0.75), transparent); box-shadow: inset 0 0 26px 3px rgba(84, 40, 4, 0.75); animation: scoreDent 620ms; }
 @keyframes brandIn { from { opacity: 0; transform: scale(1.18); } }
-@keyframes brandNum { from { transform: scale(1.18); } }
+@keyframes scoreDrop { from { transform: scale(1.28); animation-timing-function: var(--ease-drop); } 52% { transform: scale(0.95); animation-timing-function: var(--ease-settle); } }
+@keyframes scoreDent { from { opacity: 0; animation-timing-function: var(--ease-drop); } 20% { opacity: 1; } 34% { opacity: 1; animation-timing-function: var(--ease-out); } to { opacity: 0; } }
+/* The suit as on the cards: cut from leather, on a piece of bone like the buyer's mark. Arabic letters hang low, so the words stand a little higher than it */
+#root .score-suit { position: relative; flex: none; width: min(1.16em, 37px); height: min(1.16em, 37px); border-radius: 50%; background: url('/assets/look/suits.webp') var(--at, 0) 50% / 400% 100% content-box, radial-gradient(circle at 36% 28%, #fffaea, #f1dfb6 62%, #cfae78); padding: 0.13em; box-shadow: 0 0 0 2px #1a0d06, 1px 3px 3px 1px rgba(0, 0, 0, 0.5); color: transparent; font-size: inherit; line-height: 1; text-shadow: none; overflow: hidden; }
+#root [data-layout-mode='landscape'] .score-suit { width: 64px; height: 64px; margin-inline: 6px; }
+/* The longest (حكم، suit, ×4 مقفول) moves closer together where the words had to grow, so it stays between the ribbons */
+#root [data-testid='topbar-contract-pill']:has(.score-suit + span) { gap: 3px; word-spacing: calc((29px - 1em) * 0.42); }
+#root [data-testid='topbar-contract-pill']:has(.score-suit + span):lang(en) { letter-spacing: calc((29px - 1em) * 0.075); }
+#root [data-testid='topbar-contract-pill'] .score-suit:has(+ span) { width: 31px; height: 31px; }
+#root [data-layout-mode='landscape'] [data-testid='topbar-contract-pill']:has(.score-suit + span) { gap: 9px; font-size: 48px; letter-spacing: 0; word-spacing: 0; }
+#root [data-layout-mode='landscape'] [data-testid='topbar-contract-pill'] .score-suit:has(+ span) { width: 54px; height: 54px; margin: 0; }
+#root [data-testid='topbar-contract-pill']:lang(ar) > :not(.score-suit) { position: relative; top: -0.08em; }
+/* The code of a جلسة stays on one line in the same way, or it would cover the score */
+#root .score-word .branded > span[data-long]:has(> bdi) { white-space: nowrap; word-spacing: calc((29px - 1em) * 0.42); }
+#root .score-word .branded > span[data-long]:lang(en):has(> bdi), #root .score-word .branded > span[data-long] > bdi { letter-spacing: calc((29px - 1em) * 0.14); }
+#root .score-word .branded:has(> span[data-long] > bdi) { gap: calc(10px + (29px - max(29px, 11px * var(--px) / var(--bar))) * 0.6); }
+#root .score-word .branded:has(> span[data-long] > bdi) > :first-child { flex: none; }
+#root [data-layout-mode='landscape'] .score-word .branded:has(> span[data-long] > bdi) { gap: 10px; font-size: 48px; }
+#root [data-layout-mode='landscape'] .score-word .branded > span[data-long]:has(> bdi), #root [data-layout-mode='landscape'] .score-word .branded > span[data-long] > bdi { letter-spacing: 0; word-spacing: 0; }
 @keyframes brandCool { from { opacity: 1; } to { opacity: 0; } }
 #root [data-calm] .branded[data-new] { animation: calmIn 120ms; }
 #root [data-calm] .branded[data-new]::before { display: none; }
+#root [data-calm] .score-num[data-new] .score-ink { animation: none; }
 @keyframes calmIn { from { opacity: 0; } }
 /* Its sheet, النشرة: the same two pads over the columns, and the rounds pressed into the linen, the lower one of each a little quieter */
 #root .sheet-head { padding-block: 0; box-shadow: 0 6px 9px -2px rgba(40, 20, 4, 0.45); position: relative; z-index: 1; }
@@ -502,25 +541,28 @@
 #root [data-layout-mode='phone'] .qayd-step { font-size: 29px; }
 #root .qayd-step[data-done] { --stuff: var(--linen); color: var(--night-700); box-shadow: inset 0 3px 1px rgba(255, 252, 240, 0.8), inset 0 -6px 8px rgba(90, 60, 20, 0.24), 5px 6px 8px rgba(12, 6, 2, 0.4); }
 #root .qayd-step[aria-current] { --stuff: var(--gold); color: #2c1e04; box-shadow: inset 0 3px 1px rgba(255, 240, 190, 0.6); }
-.qayd-step-words { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 2px 10px; padding-inline-start: 14px; line-height: 1.12; }
-.qayd-step-n { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; font-size: 26px; line-height: 1; background: rgba(0, 0, 0, 0.4); }
+.qayd-step-words { flex: 1; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; align-content: center; gap: 0 10px; padding-inline-start: 14px; line-height: 1.12; }
+.qayd-step-n { grid-row: span 2; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; font-size: 26px; line-height: 1; background: rgba(0, 0, 0, 0.4); }
+.qayd-step-n:not(:has(~ .qayd-step-value)) { grid-row: auto; }
 .qayd-step:is([data-done], [aria-current]) .qayd-step-n { background: var(--night-700); color: #ffd56b; }
-.qayd-step-value { flex-basis: 100%; font-size: 29px; line-height: 1; }
-.qayd-step-n:has(~ .qayd-step-value) { width: 32px; height: 32px; font-size: 22px; }
+.qayd-step-value { grid-column: 2; font-size: 29px; line-height: 1.12; }
 /* The pocket: a card stands in it, its foot behind the sewn edge */
-.qayd-pocket { position: relative; flex: none; width: 104px; overflow: hidden; border-radius: 12px; }
+.qayd-pocket { position: relative; flex: none; width: 104px; margin-inline: 0 7px; clip-path: inset(-60px -6px 0 round 0 0 12px 12px); }
+/* The place the card will stand in, pressed into the stuff */
+.qayd-pocket::before { content: ''; position: absolute; left: 12px; top: 11px; width: 78px; height: 116px; border-radius: 8px; rotate: 3deg; background: rgba(30, 14, 2, 0.26); box-shadow: inset 5px 6px 7px rgba(20, 9, 1, 0.6), inset 0 0 0 2px rgba(20, 9, 1, 0.34), 1px 2px 0 rgba(255, 236, 190, 0.26); }
 .qayd-pocket::after { content: ''; position: absolute; inset: auto 0 0; height: 21px; border-radius: 7px 7px 0 0; background: linear-gradient(90deg, transparent 50%, rgba(255, 240, 205, 0.75) 0) 4px 6px / 14px 3px repeat-x, var(--stuff); box-shadow: 0 -2px 0 rgba(30, 15, 4, 0.75), 0 -5px 6px rgba(30, 14, 2, 0.4), inset 0 2px 1px rgba(255, 240, 205, 0.4); }
 .qayd-step:is([data-done], [aria-current]) .qayd-pocket::after { background: linear-gradient(90deg, transparent 50%, rgba(90, 50, 10, 0.8) 0) 4px 6px / 14px 3px repeat-x, var(--stuff); }
-.qayd-pocket > span { position: absolute; left: 12px; top: 11px; width: 78px; height: 116px; border-radius: 8px; rotate: 3deg; }
-.qayd-pocket-empty { border: 4px dashed currentColor; opacity: 0.5; }
-[aria-current] .qayd-pocket-empty { opacity: 0.8; background: rgba(70, 34, 0, 0.2); }
-.qayd-pocket-card { overflow: hidden; background: #fff8e7; box-shadow: 0 0 0 3px var(--line), 7px 6px 8px rgba(20, 10, 2, 0.5); }
+.qayd-pocket > span { position: absolute; left: 12px; top: 11px; }
+.qayd-pocket-card, .qayd-flight { width: 78px; height: 116px; border-radius: 8px; rotate: 3deg; overflow: hidden; background: #fff8e7; box-shadow: 0 0 0 3px var(--line), 7px 6px 8px rgba(20, 10, 2, 0.5); }
+.qayd-flight { position: absolute; z-index: 70; pointer-events: none; will-change: transform; }
 [data-layout-mode='phone'] .qayd-pocket { width: 90px; }
-[data-layout-mode='phone'] .qayd-pocket > span { left: 4px; }
+[data-layout-mode='phone'] .qayd-pocket > span, [data-layout-mode='phone'] .qayd-pocket::before { left: 4px; }
 [data-layout-mode='phone'] .qayd-step-words { padding-inline-start: 11px; }
-[data-layout-mode='landscape'] .qayd-pocket { width: 74px; }
-[data-layout-mode='landscape'] .qayd-pocket > span { left: 5px; width: 60px; height: 89px; }
-[data-layout-mode='landscape'] .qayd-step-words { padding-inline-start: 9px; row-gap: 0; }
+[data-layout-mode='landscape'] .qayd-pocket { width: 74px; margin-right: 0; }
+[data-layout-mode='landscape'] .qayd-pocket > span, [data-layout-mode='landscape'] .qayd-pocket::before { left: 5px; width: 60px; height: 89px; }
+/* Sideways a step is narrow: the number stands above its words */
+[data-layout-mode='landscape'] .qayd-step-words { display: flex; flex-wrap: wrap; padding-inline-start: 9px; gap: 0 8px; }
+[data-layout-mode='landscape'] .qayd-step-value { flex-basis: 100%; line-height: 1; }
 [data-layout-mode='landscape'] .qayd-step-n { width: 32px; height: 32px; font-size: 24px; }
 #root .qayd-say[data-now] { border: 4px solid var(--line); border-radius: 18px; color: #2c1e04; background: var(--gold); box-shadow: inset 0 -5px 7px rgba(90, 45, 0, 0.26), 6px 7px 9px rgba(12, 6, 2, 0.4); }
 /* The open piece and the words are one sheet */
@@ -531,6 +573,13 @@
 [data-layout-mode='landscape'] .qayd-step[aria-current]::after { display: none; }
 /* Strips over the rows are straps of leather; more cards slide away under the foot */
 #root .qayd-row-name { box-shadow: inset 0 2px 1px rgba(255, 214, 160, 0.22), 0 4px 8px rgba(8, 4, 1, 0.5); }
+/* The cards lie in a shallow tray. Light falls into the ones that matter now, so the cards there throw a shadow on the cloth */
+.qayd-well { position: relative; isolation: isolate; }
+.qayd-well::before { content: ''; position: absolute; inset: 0; z-index: -1; background: radial-gradient(120% 110% at 42% 46%, rgba(236, 150, 86, 0.38), rgba(200, 112, 58, 0.17) 55%, transparent 88%); transition: opacity 180ms ease-out; }
+.qayd-well[data-off]::before { opacity: 0.35; }
+[data-proof] .qayd-well[data-off]::before { opacity: 0; }
+/* Looking for the proof: only the hand it can be in stays in the light */
+[data-proof] .card-shade[data-on] { --side: #6d625b; background: linear-gradient(170deg, #938981, #695f59 75%); }
 #root .qayd-row-now > [aria-hidden] > span { background: rgba(60, 30, 0, 0.3); }
 #root .qayd-row-now > [aria-hidden] > [class*='eab43c'] { background: var(--night-700); }
 .qayd-foot { position: relative; }
@@ -638,7 +687,7 @@
 /* A place in the waiting room: a dark woven mat on the sand, and on it the cushion of whoever sits there, cream for a person and leather for a computer.
    Like the rug, each is one picture shown from its top and from its bottom; they meet in the plain middle, so nothing is stretched at any height */
 #root .room-seat { border-color: transparent; background: none; box-shadow: none; isolation: isolate; }
-#root .room-seat[data-kind='open'] { color: #f3e6cb; --mark: url('/assets/look/dent-leather.webp'); }
+#root .room-seat[data-kind='open'] { color: #f3e6cb; }
 #root .room-seat .room-seat-icon { background: none; }
 .seat-mat, .seat-cushion { position: absolute; z-index: -2; inset: -8px -4px; pointer-events: none; --piece: url('/assets/look/seat-mat.webp'); }
 .seat-cushion { inset: -7px; --piece: url('/assets/look/seat-cream.webp'); }
@@ -1061,8 +1110,14 @@ button.room-seat:is(:active, [data-press]) > .seat-cushion > .seat-piece { scale
   100% { opacity: 0; transform: translate(var(--dx), 78px); }
 }
 
-/* Small icons (components/Icons.tsx): a thin edge below, light under dark ink and dark under light ink */
-.icon:not(.animate-spin) { filter: drop-shadow(0 0.06em 0 oklch(from currentColor clamp(0, (0.6 - l) * 99, 1) 0 0 / 0.5)); }
+/* Small icons (components/Icons.tsx). Light ink stands on the leather: bright on top, darker below, its shadow under it.
+   Dark ink is pressed into the felt: darkest on top, with a light lip under it. Old browsers show one plain colour */
+.icon-face path { stroke: var(--shade); }
+.icon-face .icon-fill { fill: var(--shade); }
+.icon stop:first-child { stop-color: oklch(from currentColor calc(l + clamp(-0.03, (l - 0.6) * 99, 0.04)) c h); }
+.icon stop:last-child { stop-color: oklch(from currentColor calc(l + clamp(-0.12, (0.6 - l) * 99, 0.09)) calc(c + 0.02) h); }
+.icon-edge { color: transparent; color: oklch(from currentColor clamp(0, (0.6 - l) * 99, 1) 0 0 / 0.6); transform: translateY(1px); }
+.animate-spin > .icon-edge { display: none; }
 
 /* The cup of an ended league (LeagueCup.tsx): four pictures of one size, laid on each other. It stands in the empty place of the first
    column with its winner under it. On phones it stands on the line of the standings' head, and takes no height there */

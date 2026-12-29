@@ -226,7 +226,7 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
       <header className="topbar-surface shrink-0 py-2 short:py-1.5">
         <div className="w-full max-w-6xl mx-auto px-3 sm:px-5 lg:px-8 min-h-12 flex items-center justify-between gap-2">
           <button type="button" data-testid="btn-leave-room" onClick={onLeave} className={`${topButton} px-3`}>
-            <LogOut className="w-5 h-5 rtl:rotate-180" />
+            <LogOut className="w-5 h-5 rtl:-scale-x-100" />
             {t('خروج')}
           </button>
           <h1 className="min-w-0 truncate text-base sm:text-lg font-bold text-[#f8ebcf]">
