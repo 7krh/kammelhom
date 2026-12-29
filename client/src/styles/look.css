@@ -65,17 +65,65 @@
 #root [data-layout-mode='phone'] .dock-surface { border-image-source: url('/assets/look/dock-phone.webp'); }
 #root [data-layout-mode='landscape'] .dock-surface { border-image-source: url('/assets/look/dock-side-left.webp'); }
 #root [data-layout-mode='landscape'] .dock-surface.right-0 { border-image-source: url('/assets/look/dock-side-right.webp'); }
-/* My turn: the sun shines on the rail, behind what lies on it */
-#root .kammelhom-stage .dock-turn::before, #root .kammelhom-stage .dock-hurry::after {
+/* My turn: the low sun reaches my place. It comes from the left along the ground behind my cards and fades to the right, and the rail itself lights up: the same leather, brighter */
+#root .turn-sun { --from: 250px; --high: 46%; --y: calc(190px + var(--rug-y)); --wool: calc(190px + var(--rug-end)); box-sizing: content-box; margin-top: -190px; padding: 190px 170px 20px; translate: -50%; opacity: 0; transition: opacity var(--t-out) var(--ease-in); }
+#root .turn-sun::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  translate: -60px;
+  transition: translate 0s var(--t-out);
+  /* --from: where it is strongest. Left of that it ends within 170, before the fire */
+  background: radial-gradient(82% var(--high) at var(--from) var(--high), rgba(255, 200, 130, 0.92) 25%, rgba(255, 200, 130, 0.74) 45%, rgba(255, 198, 126, 0.42) 66%, rgba(255, 196, 122, 0.14) 86%, transparent);
+  mask-image: linear-gradient(to right, transparent calc(var(--from) - 170px), rgba(0, 0, 0, 0.35) calc(var(--from) - 90px), #000 var(--from));
+}
+#root .turn-sun[data-turn='true'] { opacity: 1; transition: opacity var(--t-move) var(--ease-out); }
+#root .turn-sun[data-turn='true']::before { translate: 0; transition: translate var(--t-move) var(--ease-out); }
+/* The rug gets less of it, and its black wool stays black. The left seat lies in the light, not under it: its corner is left out, at its place in the room's picture */
+#root .kammelhom-stage:not([data-layout-mode='phone']) .turn-sun {
+  mix-blend-mode: overlay;
+  mask-image:
+    linear-gradient(rgba(0, 0, 0, 0.45) calc(var(--wool) + 10px), #000 calc(var(--wool) + 90px)),
+    radial-gradient(circle at calc(50% - 511px * var(--room)) calc(var(--y) + 168px * var(--room)), transparent calc(106px * var(--room)), #000 calc(116px * var(--room)));
+  mask-composite: intersect;
+}
+/* Phone: the same for the coffee tray and the bowl of dates */
+#root [data-layout-mode='phone'] .turn-sun {
+  --from: 170px;
+  --high: 36%;
+  mask-image:
+    linear-gradient(rgba(0, 0, 0, 0.2) var(--wool), #000 calc(var(--wool) + 40px)),
+    radial-gradient(circle at calc(50% - 385px * var(--room)) calc(var(--y) + 500px * var(--room)), transparent calc(80px * var(--room)), #000 calc(86px * var(--room))),
+    radial-gradient(circle at calc(50% - 215px * var(--room)) calc(var(--y) + 546px * var(--room)), transparent calc(46px * var(--room)), #000 calc(52px * var(--room)));
+  mask-composite: intersect;
+}
+#root .kammelhom-stage .dock-surface::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -5px 0 0;
+  border: 0 solid;
+  border-image: inherit;
+  filter: sepia(0.35) brightness(2.1) saturate(1.25) hue-rotate(6deg);
+  mask-image: linear-gradient(#000 40px, transparent 130px);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--t-out) var(--ease-in);
+}
+#root .kammelhom-stage .dock-turn::before { opacity: 1; transition: opacity var(--t-move) var(--ease-out); }
+#root .kammelhom-stage .dock-hurry::after {
   z-index: -1;
   inset: -5px -10px auto;
   height: 35px;
   border-radius: 18px;
-  box-shadow: inset 0 4px 1px #ffe09a;
-  background: linear-gradient(rgba(255, 196, 84, 0.72), rgba(255, 176, 60, 0.4) 45%, rgba(255, 140, 20, 0.08));
 }
-#root [data-layout-mode='landscape'] .dock-turn::before, #root [data-layout-mode='landscape'] .dock-hurry::after { z-index: auto; height: 26px; }
-#root .kammelhom-stage .dock-hurry::after { box-shadow: inset 0 4px 1px #ffa58a; background: linear-gradient(rgba(244, 66, 40, 0.56), rgba(226, 42, 26, 0.42) 45%, rgba(150, 20, 10, 0.14)); }
+#root [data-layout-mode='landscape'] .dock-surface::before { z-index: auto; mask-image: linear-gradient(#000 26px, transparent 34px); }
+#root [data-calm] .turn-sun, #root [data-calm] .turn-sun[data-turn='true'] { transition: opacity 120ms; }
+#root [data-calm] .turn-sun::before { translate: 0; }
+#root .kammelhom-stage[data-calm] .dock-surface::before { transition: opacity 120ms; }
+#root [data-layout-mode='landscape'] .dock-hurry::after { z-index: auto; height: 26px; }
+/* The last five seconds: the rail heats up with the coals of the clock */
+#root .kammelhom-stage .dock-hurry::after { box-shadow: inset 0 4px 1px #ffc08a; background: linear-gradient(rgba(238, 66, 14, 0.66), rgba(206, 38, 8, 0.56) 45%, rgba(150, 20, 10, 0.2)); }
 
 /* Buttons: warm yellow padded leather is the main one, thick felt the normal one, a dark leather strap the quiet one */
 #root :is(.btn-sand, .btn-night, .btn-gold, .btn-go) {
@@ -103,8 +151,13 @@
 #root .btn-round { border-image: none; border-radius: 9999px; background: radial-gradient(circle at 36% 28%, rgba(255, 250, 232, 0.55), transparent 52%), radial-gradient(circle, transparent 60%, rgba(94, 62, 24, 0.42) 71%), var(--linen); }
 
 /* Plates, windows and boards */
-#root .seat-plate { border-color: transparent; background: var(--sun) border-box, var(--linen) border-box; border-image: url('/assets/look/f-sand.webp') 45 / 28px / 0 repeat; border-radius: 27px; box-shadow: 0 5px 0 #a78c60, 0 0 0 4px var(--line), 0 5px 0 4px var(--line), 14px 16px 14px rgba(20, 10, 2, 0.42); }
-#root .seat-plate[data-turn='true'] { background: var(--sun) border-box, var(--gold) border-box; border-image-source: url('/assets/look/f-gold-edge.webp'); }
+#root .seat-plate { border-color: transparent; background: var(--sun) border-box, var(--linen) border-box; border-radius: 27px; }
+#root .seat-plate[data-turn='true'] { background: var(--sun) border-box, var(--gold) border-box; }
+/* At the table it is a leather holder: a collar for the picture above, and a window with the name on cloth */
+#root .seat-tag { box-shadow: 0 5px 0 #24130a, 0 0 0 4px var(--line), 0 5px 0 4px var(--line), 14px 16px 14px rgba(20, 10, 2, 0.42); }
+#root .seat-tag::before { content: ''; position: absolute; inset: -4px; z-index: -1; border-radius: inherit; background: url('/assets/look/seat-plate.webp') center / contain no-repeat; }
+/* Your own name in the dock: the same cloth and leather, small */
+#root span.seat-plate { border: 4px solid #6b4229; border-radius: 14px; box-shadow: inset 0 0 0 2px #4a2b1a, inset 0 0 0 3px #2a160b, inset 3px 4px 4px 2px rgba(40, 18, 4, 0.4), 0 5px 0 #24130a, 0 0 0 4px var(--line), 0 5px 0 4px var(--line), 14px 16px 14px rgba(20, 10, 2, 0.42); }
 #root .kammelhom-stage .seat-away { filter: saturate(0.4) brightness(0.8); }
 /* What lies in a window keeps its place: the rolled edge is drawn around it */
 #root .paper { border: 5px solid transparent; border-image: url('/assets/look/f-paper.webp') 161 / 60px / 17px round; background: var(--sun) padding-box, var(--linen) padding-box, #3a2216; border-radius: 19px; box-shadow: 0 7px 0 17px #2a170d, 0 0 0 21px var(--line), 0 7px 0 21px var(--line), 34px 37px 46px 10px rgba(10, 5, 0, 0.55); }
@@ -202,8 +255,49 @@
 #root .face-ring::after { content: ''; position: absolute; inset: -2.4%; background: url('/assets/look/ring.webp') center / contain no-repeat; }
 /* At the table it lies inside the picture's black line, so a face takes no more room */
 #root :is(.team-us, .team-them) > .face-ring { --ring: 100%; overflow: hidden; box-shadow: none; }
-#root :is(.team-us, .team-them) > .face-ring::after { inset: -9%; }
+#root :is(.team-us, .team-them) > .face-ring::after { inset: 0; background-image: url('/assets/look/seat-ring.webp'); }
 #root :is(.team-us, .team-them):has(> .face-ring) { box-shadow: 13px 10px 14px rgba(20, 10, 2, 0.42); }
+
+/* The turn clock: a small dish of coals, the cord on its rim burns away and leaves its ash */
+#root .turn-clock { overflow: hidden; border-radius: 50%; background: #17110d url('/assets/look/clock.webp') center / 100%; animation: clockIn var(--t-out) var(--ease-out); }
+#root .turn-clock i { position: absolute; inset: 0; border-radius: 50%; }
+#root .turn-clock .clock-hot { background: url('/assets/look/clock-hot.webp') center / 100%; opacity: 0; }
+#root .turn-clock .clock-right { border-radius: 0; clip-path: inset(0 0 0 50%); }
+#root .turn-clock .clock-left { border-radius: 0; clip-path: inset(0 50% 0 0); }
+#root .turn-clock .clock-cord { background: url('/assets/look/clock-cord.webp') center / 100%; }
+#root .clock-spark::before { content: ''; position: absolute; left: 50%; top: 6.2%; width: 30%; height: 30%; translate: -50% -50%; border-radius: 50%; background: radial-gradient(closest-side, #fffbe0 14%, #ffc94a 30%, rgba(255, 106, 20, 0.85) 48%, rgba(226, 40, 8, 0.35) 70%, transparent); }
+#root .turn-clock[data-last] .clock-hot { opacity: 0.85; transition: opacity 120ms; }
+#root .turn-clock[data-last] .clock-spark::before { scale: 1.35; }
+#root .turn-clock span { position: absolute; inset: 0; display: grid; place-items: center; color: #fff6df; font-size: 0.44em; font-weight: 800; line-height: 1; text-shadow: 0 0 0.09em #120a06, 0 0 0.09em #120a06, 0 0.05em 0.12em #120a06, 0 0 0.3em rgba(18, 10, 6, 0.9); }
+#root .turn-clock[data-last] span { font-size: 0.56em; }
+
+/* Marks: the buyer carries a small piece of the seal that was pressed (light wood, or dark wood with the suit on bone), the dealer a brass plate.
+   The picture is longer than any word. Its left end is shown from the left and its right end from the right, and they melt together behind the word. */
+#root .mark { --pic: url('/assets/look/mark-sun-seat.webp'); --shade: linear-gradient(rgba(20, 8, 0, 0.6), transparent) 0 20px / 100% 16px no-repeat; isolation: isolate; display: flex; align-items: center; justify-content: center; gap: 4px; align-self: center; min-width: 100%; height: 56px; padding: 17px 20px 0; border-radius: 16px; box-shadow: 13px 14px 12px rgba(20, 10, 2, 0.42); color: #35190a; font-weight: 700; line-height: 39px; white-space: nowrap; text-shadow: 0 2px 1px rgba(255, 240, 205, 0.6); }
+#root .mark::before, #root .mark::after { content: ''; position: absolute; z-index: -1; inset: -14px calc(50% - 12px) -5px 0; background: var(--shade), var(--pic) left top / 300px auto no-repeat; }
+#root .mark::after { left: calc(50% - 12px); right: 0; background: var(--shade), var(--pic) right top / 300px auto no-repeat; mask-image: linear-gradient(90deg, transparent, #000 24px); }
+#root .mark[data-mark='hokm'] { --pic: url('/assets/look/mark-hokm-seat.webp'); color: #f6e7c4; text-shadow: 0 -2px 1px rgba(0, 0, 0, 0.6); }
+#root .mark[data-mark='dealer'] { --pic: url('/assets/look/mark-dealer-seat.webp'); color: #1c0e04; text-shadow: 0 2px 1px rgba(255, 238, 180, 0.6); }
+#root .mark:not([data-long='true']):has(.mark-suit + .mark-double) { padding-inline: 26px; gap: 6px; }
+#root .mark:has(.mark-double) .mark-suit { width: 28px; height: 28px; font-size: 23px; line-height: 28px; letter-spacing: 0; }
+/* The three together (حكم، suit, قهوة) are as wide as the name plate: plain wood without cuts, so nothing touches */
+#root .mark[data-long='true'] { --pic: url('/assets/look/mark-hokm-seat-long.webp'); width: 196px; margin-inline: -14px; padding-inline: 0; gap: 5px; font-size: 26px; letter-spacing: -0.6px; }
+#root .mark[data-long='true'] .mark-suit { width: 26px; height: 26px; font-size: 22px; line-height: 26px; }
+#root .mark + .mark:not(.mark-mine) { margin-top: -13px; }
+#root .mark-mine { --pic: url('/assets/look/mark-sun-dock.webp'); --shade: linear-gradient(transparent, transparent); min-width: 0; height: 49px; padding: 0 23px; border-radius: 12px; box-shadow: 9px 10px 9px rgba(10, 4, 0, 0.45); }
+#root .mark-mine::before, #root .mark-mine::after { top: -1px; bottom: -6px; }
+#root .mark-mine[data-mark='hokm'] { --pic: url('/assets/look/mark-hokm-dock.webp'); }
+#root .mark-mine[data-long='true'] { --pic: url('/assets/look/mark-hokm-dock-long.webp'); width: auto; margin: 0; padding: 0 12px; font-size: 27px; }
+#root .mark-mine[data-mark='dealer'] { --pic: url('/assets/look/mark-dealer-dock.webp'); padding: 0 16px; }
+#root .mark-suit { flex: none; width: 31px; height: 31px; border-radius: 50%; background: radial-gradient(circle at 36% 28%, #fffaea, #f1dfb6 62%, #cfae78); box-shadow: 0 0 0 2px #1a0d06, 1px 3px 3px 1px rgba(0, 0, 0, 0.5); font-size: 25px; line-height: 31px; text-align: center; text-shadow: none; }
+#root .mark-suit:not(.text-red-600) { color: #17110d; }
+#root .mark-double { color: #8e1f17; }
+#root [data-mark='hokm'] .mark-double { color: #ffcf62; }
+
+/* The two teams: ours is dyed yellow and has light, dry wood around the face, theirs is dark leather and dark wood */
+#root .kammelhom-stage .team-them { background: linear-gradient(rgba(23, 13, 7, 0.2), rgba(23, 13, 7, 0.32)), var(--leather); }
+#root .team-us > .face-ring::after { inset: 0; background-image: url('/assets/look/ring-us.webp'); }
+#root .team-them > .face-ring::after { filter: brightness(0.72) saturate(0.85); }
 
 /* Cards: thick warm paper with a pressed grain. `lampOn` turns the sun's light with the card, so every edge and shadow falls right and down. */
 #root { --lx: 0.79; --ly: 0.62; --lie: 0deg; --thick: 1px; --shade: 1; }

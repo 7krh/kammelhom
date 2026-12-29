@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BidActionType,
   Callout,
@@ -39,7 +39,7 @@ import {
 import { HandCard } from './HandCard';
 import { Leaving } from '../modals/Leaving';
 import { QaydCatchTray } from '../modals/QaydModal';
-import { CircularTimer, useLastSeconds } from './CircularTimer';
+import { CircularTimer, lateBy, useLastSeconds } from './CircularTimer';
 import { ProjectDeclarationPanel } from './ProjectDeclarationPanel';
 import { SayBubble } from './SayBubble';
 import { EmotePicker, EmoteRest, QuickEmote } from '../social/EmotePicker';
@@ -351,6 +351,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
     : { bottom: dockHeight - 34, left: 0, right: 0, paddingBottom: isPhone ? 60 : 48 };
   const tapPlays = useSettings().cardTaps === 1;
   const lastSeconds = useLastSeconds(turnDeadlineAt);
+  const late = useMemo(() => lateBy(turnDeadlineAt), [turnDeadlineAt, lastSeconds]);
   const surface = `dock-surface ${isMyTurn ? 'dock-turn' : ''} ${isMyTurn && lastSeconds ? 'dock-hurry' : ''}`;
   const rowHeight = isPhone ? 116 : 98;
   const bidFontSize = [0, 42, 42, 42, 35, 30][Math.min(5, bidButtons.length)] - (isPhone ? 0 : 4);
@@ -579,7 +580,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
             ? 'pointer-events-none absolute bottom-0 z-20 w-full *:pointer-events-auto'
             : `${surface} relative z-20 w-full rounded-t-[34px] px-5 pt-3`
         }
-        style={{ height: dockHeight }}
+        style={{ height: dockHeight, '--late': late } as React.CSSProperties}
       >
         {/* Top Strip of Userbox */}
         <div
@@ -601,7 +602,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
               </span>
             )}
             {isDealer && (
-              <span className="shrink-0 rounded-xl border-4 border-[var(--line)] bg-[var(--night-400)] text-[var(--night-ink)] px-3 text-[27px] font-bold land:absolute land:left-4 land:top-4">
+              <span data-mark="dealer" className="mark relative mark-mine shrink-0 text-[27px] land:absolute land:left-4 land:top-4">
                 {t('الموزع')}
               </span>
             )}
@@ -611,7 +612,9 @@ export const BottomDock: React.FC<BottomDockProps> = ({
             {(iAmBuyer || iAmTentativeHokm) && round && (
               <span
                 data-testid="my-contract-pill"
-                className="border-4 border-[var(--line)] bg-[#fff4da] text-[var(--night-700)] rounded-xl px-3 text-[27px] font-bold flex items-center gap-1 shrink-0 land:absolute land:right-4 land:top-4"
+                data-mark={myContractSuit && (round.mode === 'hokm' || iAmTentativeHokm) ? 'hokm' : 'sun'}
+                data-long={iAmBuyer && round.mode === 'hokm' && round.doubleLevel === 'gahwa'}
+                className="mark relative mark-mine shrink-0 text-[27px] land:absolute land:right-4 land:top-4"
               >
                 <span>
                   {iAmTentativeHokm
@@ -626,17 +629,13 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                 </span>
                 {myContractSuit && (round.mode === 'hokm' || iAmTentativeHokm) && (
                   <span
-                    className={
-                      myContractIsRed
-                        ? 'text-red-600 leading-none'
-                        : 'leading-none'
-                    }
+                    className={`mark-suit ${myContractIsRed ? 'text-red-600' : ''}`}
                   >
                     {SUIT_SYMBOLS[myContractSuit]}
                   </span>
                 )}
                 {iAmBuyer && round.doubleLevel !== 1 && (
-                  <span className="text-[#8a5a08]">
+                  <span className="mark-double">
                     {round.doubleLevel === 'gahwa' ? t('قهوة') : `×${round.doubleLevel}`}
                   </span>
                 )}
@@ -675,9 +674,10 @@ export const BottomDock: React.FC<BottomDockProps> = ({
           <div className="relative land:static flex items-center gap-3 min-w-0 land:w-full land:flex-1">
             <Said said={mySaid} call={myCallout} place="my-words" />
             {myCallout && (
-              <div key={myCallout.id} className="animate-pop-in min-w-0 land:absolute land:bottom-full land:left-4 land:mb-14">
+              <div key={myCallout.id} className="min-w-0 land:absolute land:bottom-full land:left-4 land:mb-14">
                 <SayBubble
                   callout={myCallout}
+                  from="me"
                   className={`whitespace-nowrap leading-[40px] ${myCallout.text.length > 14 ? 'text-[25px]' : 'text-[32px]'}`}
                 />
               </div>

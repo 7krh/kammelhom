@@ -29,7 +29,7 @@ import {
 import { CatchDispatchPayload } from '../../gameplay/qaydState';
 import { ReferenceStage } from '../../layout/ReferenceStage';
 import { useCalm } from '../../animations/useMotion';
-import { SEAT_HEIGHT, getStageRegion, pilePoint } from '../../layout/stageAdapter';
+import { handTop, SEAT_HEIGHT, getStageRegion, pilePoint } from '../../layout/stageAdapter';
 import { RoomMeta, UserPreferences } from '../../net/useGameSocket';
 import { toggleMuted, useMuted } from '../settings/useMuted';
 import { AfkModal } from '../modals/AfkModal';
@@ -401,6 +401,23 @@ export const GameTable: React.FC<GameTableProps> = ({
                     width: region.rugWidth,
                     height: region.rugHeight,
                   }}
+                />
+
+                {/* My turn: the sun on the ground behind my cards, under everything that lies there */}
+                <div
+                  aria-hidden="true"
+                  data-turn={activeTurnSeat === viewer}
+                  className="turn-sun pointer-events-none absolute z-10"
+                  style={{
+                    left: region.playgroundCenterX,
+                    top: handTop(region),
+                    width: region.handWidth,
+                    height: region.handCardH,
+                    // Where the rug and the room's picture lie: the light goes around the things in it
+                    '--rug-y': `${region.playgroundCenterY - handTop(region)}px`,
+                    '--rug-end': `${region.playgroundCenterY + region.rugHeight / 2 - handTop(region)}px`,
+                    '--room': Math.max(1, stage.containerWidth / (stage.mode === 'phone' ? 1360 : 2550) / stage.scale),
+                  } as React.CSSProperties}
                 />
 
                 {/* What the seats keep from the sun */}

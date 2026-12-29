@@ -157,7 +157,7 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
       <div
         key={who}
         data-turn={isTurn}
-        className={`${isNew ? 'seat-new-plate' : ''} ${isAway ? 'seat-away' : ''} seat-plate absolute bottom-0 left-0 z-10 h-[154px] w-full rounded-[22px] px-2 pb-2 flex flex-col items-center justify-end`}
+        className={`${isNew ? 'seat-new-plate' : ''} ${isAway ? 'seat-away' : ''} seat-plate seat-tag absolute bottom-0 left-0 z-10 h-[154px] w-full rounded-[22px] px-2 pb-2 flex flex-col items-center justify-end`}
       >
         <span className="seat-kind opacity-70 flex items-center gap-1.5 text-[28px] leading-[30px] font-bold">
           <span role="img" aria-label={player.isBot ? t('كمبيوتر') : t('لاعب')}>
@@ -165,7 +165,7 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
           </span>
           {isAway ? t('غير متصل') : player.level && levelName(player.level)}
         </span>
-        <div dir="auto" className={`-mx-1 w-[calc(100%+8px)] ${nameOf(player).length > 10 ? 'text-[28px]' : 'text-[31px]'} leading-[44px] font-bold truncate text-center`}>
+        <div dir="auto" className={`w-full ${nameOf(player).length > 10 ? 'text-[28px]' : 'text-[31px]'} leading-[44px] font-bold truncate text-center`}>
           {nameOf(player)}
         </div>
       </div>
@@ -177,7 +177,10 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
       {showContractPill && (
         <div
           data-testid="seat-contract-pill"
-          className="relative z-[1] animate-tab-drop rounded-b-[16px] border-4 border-[var(--line)] bg-[#fff4da] px-2 text-[29px] font-bold leading-[42px] text-[var(--night-700)] flex items-center justify-center gap-1.5"
+          data-mark={displaySuit ? 'hokm' : 'sun'}
+          data-long={isBuyer && mode === 'hokm' && doubleLevel === 'gahwa'}
+          data-bought={Boolean(mode)}
+          className="mark relative z-[1] animate-tab-drop text-[29px]"
         >
           <span>
             {isTentativeHokm && !mode
@@ -190,24 +193,20 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
           </span>
           {(mode === 'hokm' || (isTentativeHokm && !mode)) && displaySuit && (
             <span
-              className={
-                isRedTrump
-                  ? 'text-red-600 leading-none'
-                  : 'leading-none'
-              }
+              className={`mark-suit ${isRedTrump ? 'text-red-600' : ''}`}
             >
               {SUIT_SYMBOLS[displaySuit]}
             </span>
           )}
           {isBuyer && doubleLevel !== 1 && (
-            <span className="text-[26px] text-[#8a5a08]">
+            <span className="mark-double text-[26px]">
               {doubleLevel === 'gahwa' ? t('قهوة') : `×${doubleLevel}`}
             </span>
           )}
         </div>
       )}
       {isDealer && (
-        <div className="animate-tab-drop rounded-b-[16px] border-4 border-[var(--line)] bg-[var(--night-500)] px-2 text-center text-[29px] font-bold leading-[42px] text-[var(--night-ink)]">
+        <div data-mark="dealer" className="mark relative animate-tab-drop text-[29px]">
           {t('الموزع')}
         </div>
       )}
@@ -224,11 +223,12 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
       {callout && (
         <div
           key={callout.id}
-          className={`animate-pop-in absolute z-40 w-max top-[84px] ${position === 'left' ? 'left-[calc(50%+58px)]' : 'right-[calc(50%+58px)]'}`}
+          className={`absolute z-40 w-max top-[84px] ${position === 'left' ? 'left-[calc(50%+58px)]' : 'right-[calc(50%+58px)]'}`}
         >
           <SayBubble
             callout={callout}
-            className={`text-[40px] leading-[64px] whitespace-nowrap ${position === 'left' ? 'rounded-bl-none' : 'rounded-br-none'}`}
+            from={position === 'left' ? 'left' : 'right'}
+            className="text-[40px] leading-[64px] whitespace-nowrap"
           />
         </div>
       )}

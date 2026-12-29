@@ -52,8 +52,7 @@
   100% { opacity: 0; transform: translateY(var(--to)) rotate(45deg) scale(0.9); }
 }
 
-/* My turn: the strip on the dock opens from its middle, the buttons and the hand come up */
-.dock-turn::before,
+/* My turn: the buttons and the hand come up. The light is in look.css */
 .dock-hurry::after {
   content: '';
   position: absolute;
@@ -61,16 +60,10 @@
   border-radius: inherit;
   pointer-events: none;
 }
-.dock-turn::before {
-  box-shadow: inset 0 12px 0 #eab43c, inset 0 16px 0 var(--line);
-  animation: turnStrip 280ms cubic-bezier(0.22, 1, 0.36, 1);
-}
 .dock-hurry::after {
   box-shadow: inset 0 12px 0 var(--accent-light), inset 0 16px 0 var(--line);
-  animation: hurry 1s ease-in-out 5;
+  animation: clockHeat 5s linear var(--late, 0ms) both;
 }
-@keyframes turnStrip { from { transform: scaleX(0.2); opacity: 0; } }
-@keyframes hurry { 50% { opacity: 0.15; } }
 .hand-fan { transition: transform 240ms cubic-bezier(0.3, 1.4, 0.5, 1); }
 .hand-fan-turn { transform: translateY(-20px); }
 .seat-plate[data-turn='true'] { animation: plateTurn 300ms ease-out; }
@@ -79,6 +72,25 @@
 @keyframes buttonsLive { from { transform: translateY(18px); } }
 .timer-beat { animation: timerBeat 260ms cubic-bezier(0.22, 1, 0.36, 1); }
 @keyframes timerBeat { from { transform: scale(1.5); } }
+/* The last five seconds, one breath each: the coals flare up and stay a little hotter every time, and the clock grows by 4 up to 8% */
+@keyframes clockIn { from { opacity: 0; } }
+.turn-clock[data-last] .clock-hot { animation: clockHeat 5s linear var(--late, 0ms) both; }
+@keyframes clockHeat {
+  0% { opacity: 0; } 2% { opacity: 0.85; } 14%, 20% { opacity: 0.58; }
+  22% { opacity: 0.9; } 34%, 40% { opacity: 0.66; }
+  42% { opacity: 0.94; } 54%, 60% { opacity: 0.74; }
+  62% { opacity: 0.98; } 74%, 80% { opacity: 0.82; }
+  82%, 100% { opacity: 1; }
+}
+.rounded-full:has(> .turn-clock[data-last]) { animation: clockGrow 5s var(--ease-settle) var(--late, 0ms); }
+@keyframes clockGrow {
+  0%, 8%, 20%, 28%, 40%, 48%, 60%, 68%, 80%, 90% { transform: none; }
+  1.6% { transform: scale(1.04); }
+  21.6% { transform: scale(1.05); }
+  41.6% { transform: scale(1.06); }
+  61.6% { transform: scale(1.07); }
+  81.6% { transform: scale(1.08); }
+}
 
 /* A buy on the rug: a carved wooden seal. The pictures are as large as the paper label was; their upper face is 4 above the middle */
 [data-seal] { --w: 279px; position: absolute; width: var(--w); height: 192px; translate: -50% -50%; }
@@ -169,6 +181,11 @@
   22%, 82% { opacity: 1; transform: none; }
   100% { opacity: 0; transform: translateY(30px) scale(0.8); }
 }
+/* A mark falls out from under the name plate and stops hard. The buyer's takes one more knock when the big seal reaches the seat. */
+.mark.animate-tab-drop { animation: markDrop 280ms; }
+.mark.animate-tab-drop:where([data-bought='true']) { animation: markDrop 280ms, markKnock 160ms ease-out 1180ms; }
+@keyframes markDrop { from { transform: translateY(-46px); animation-timing-function: cubic-bezier(0.6, 0, 1, 0.6); } 60% { transform: translateY(4px); animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); } }
+@keyframes markKnock { 35% { transform: translateY(5px) scale(1.05); } }
 /* Waits for the last card to land */
 .seat-nod { animation: seatNod 360ms ease-out 400ms; }
 @keyframes seatNod { 35% { transform: translateY(-20px) scale(1.1); } 70% { transform: translateY(3px); } }
@@ -440,15 +457,16 @@
 /* Calm, or skipped with a tap: the same end without the way there */
 [data-calm] :is(.burst, .double-dust, .seal-dent, .vs-dust, .points-falling, .kaboot-dust, .kaboot-glint, .kaboot-roll) { display: none; }
 [data-skip] :not([data-keep], [data-keep] *),
-[data-calm] :is(.animate-pop-in, .animate-shelf, .animate-btn-in, .animate-tab-drop, .seat-nod, .seat-new-plate, .seat-new-face, .seat-plate, .timer-beat, .vs-plate, .vs-name, .vs-badge, .vs-team, .score-row, .verdict, .match-over *, .rank-drop, .rank-sink, .rank-name, .dallah-pot, .dallah-stream, .dock-turn, [data-live='true'] > button),
+[data-calm] :is(.animate-pop-in, .animate-shelf, .animate-btn-in, .animate-tab-drop, .seat-nod, .seat-new-plate, .seat-new-face, .seat-plate, .timer-beat, .vs-plate, .vs-name, .vs-badge, .vs-team, .score-row, .verdict, .match-over *, .rank-drop, .rank-sink, .rank-name, .dallah-pot, .dallah-stream, [data-live='true'] > button),
 :is([data-calm], [data-skip]) .score-total[data-adds]::before,
 :is([data-calm], [data-skip]) .match-won .grid > .team-us::after,
-[data-calm] :is(.dock-turn, .vs-plate)::before { animation: none; }
+[data-calm] .vs-plate::before { animation: none; }
 [data-calm] .kaboot :is(.kaboot-band, .kaboot-band *, .kaboot-word, .kaboot-shadow) { animation: none !important; }
 /* The scores come up while it fades, so the bright table never flashes in between */
 [data-leaving] > .kaboot { animation-duration: 150ms !important; }
 [data-calm] .baloot-card { animation-name: balootCalm; }
 @keyframes balootCalm { 0%, 100% { opacity: 0; } 14%, 82% { opacity: 1; } }
+[data-calm] :is(.turn-clock, .rounded-full:has(> .turn-clock), .turn-clock .clock-hot),
 [data-calm] .dock-hurry::after { animation: none; }
 [data-calm] .qayd-scene > .tray { animation: qaydLight 120ms; }
 [data-leaving] .qayd-scene > .tray { animation: sinkOut 150ms ease-in forwards; }

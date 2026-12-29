@@ -25,6 +25,8 @@ export const ChatList: React.FC<{
   const [isBehind, setIsBehind] = useState(false);
   const shown = useMemo(() => chat.filter((m) => m.isSystem || !isHidden(m.seat, m.senderName)), [chat, hidden]);
   const newest = shown.at(-1);
+  /** Already there when the list was opened. */
+  const [old] = useState(() => new Set(chat.map((m) => m.id)));
 
   const wrote = (seat: Seat | undefined, name: string) =>
     seat !== undefined && players[seat].name === name ? players[seat] : undefined;
@@ -63,7 +65,7 @@ export const ChatList: React.FC<{
     new Date(at).toLocaleTimeString(lang === 'ar' ? 'ar-u-nu-latn' : 'en', { hour: 'numeric', minute: '2-digit' });
 
   return (
-    <div className="relative flex-1 min-h-0 flex">
+    <div className="chat-ground relative flex-1 min-h-0 flex">
       <div
         ref={boxRef}
         onScroll={onScroll}
@@ -71,11 +73,11 @@ export const ChatList: React.FC<{
         data-testid="phone-chat-list"
         className="lobby-scroll flex-1 min-w-0 overflow-y-auto overscroll-contain p-3 flex flex-col gap-3 text-base"
       >
-        {shown.length === 0 && <div className="text-center my-auto font-semibold">{t('لا توجد رسائل بعد')}</div>}
+        {shown.length === 0 && <div className="chat-none my-auto">{t('لا توجد رسائل بعد')}</div>}
         {groupChat(shown).map((g) => {
           if (g.isSystem) {
             return (
-              <p key={g.id} className="self-center text-xs text-center opacity-75 px-3">
+              <p key={g.id} className="self-center text-xs font-semibold text-center text-[#5b4128] px-3">
                 {t(g.messages[0].text)}
               </p>
             );
@@ -86,13 +88,16 @@ export const ChatList: React.FC<{
             <div key={g.id} data-mine={mine} className="chat-group">
               {!mine && <Avatar name={name} url={avatarOf(g.seat, g.senderName)} className="w-9 h-9 text-base" />}
               <div className="min-w-0 flex flex-col gap-1">
-                {!mine && <bdi className="text-sm font-bold text-[#ffd56b] truncate">{name}</bdi>}
-                {g.messages.map((m) => (
-                  <p key={m.id} dir="auto" className="chat-line">
-                    {m.text}
+                {!mine && <bdi className="text-sm font-bold truncate">{name}</bdi>}
+                {g.messages.map((m, i) => (
+                  <p
+                    key={m.id}
+                    className={`chat-line ${i === (mine ? g.messages.length - 1 : 0) ? 'chat-tail' : ''} ${old.has(m.id) ? '' : 'chat-new'}`}
+                  >
+                    <span dir="auto" className="block">{m.text}</span>
                   </p>
                 ))}
-                <time className="text-xs opacity-60">{time(g.messages.at(-1)!.createdAt)}</time>
+                <time className="text-xs font-semibold text-[#5b4128]">{time(g.messages.at(-1)!.createdAt)}</time>
               </div>
             </div>
           );

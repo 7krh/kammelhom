@@ -20,7 +20,6 @@ menus. The best check is to hold your picture next to [the game](https://kammelh
 | Rug | `look/rug-red.webp`, and `look/wide-red.webp` for wide screens | 1209 × 690, see-through around it |
 | Card back | `cards/kammelhom-back.webp` | 468 × 696 |
 | J, Q and K, 12 pictures | `cards/courts/J-hearts.webp` and so on | 402 × 651 |
-| Dealer chip | `cards/dealer-chip.webp` | 128 × 138 |
 | Glow effects | `fx/` | 512 × 512, see-through background |
 
 - Send WebP or PNG at these sizes or larger with the same shape, and the source file (SVG, PSD, Blender…) if you have it.

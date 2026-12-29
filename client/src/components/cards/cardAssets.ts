@@ -56,12 +56,13 @@ export function preloadCoreCardAssets(): void {
   const coreUrls = [
     DEFAULT_CARD_BACK,
     rugUrl(),
-    'assets/cards/dealer-chip.webp',
     'assets/look/paper.webp',
     ...['sun', 'ashkal', 'hokm', 'suit'].map((seal) => `assets/look/seal-${seal}.webp`),
     'assets/look/vs-plate-us.webp',
     'assets/look/vs-plate-them.webp',
     versusUrl(),
+    ...['clock', 'clock-cord', 'clock-hot'].map((n) => `assets/look/${n}.webp`),
+    ...['sun', 'hokm', 'dealer'].flatMap((mark) => [`assets/look/mark-${mark}-seat.webp`, `assets/look/mark-${mark}-dock.webp`]),
     ...[...BALOOT_VALID_SUITS].flatMap((suit) =>
       (['J', 'Q', 'K'] as Rank[]).map((rank) => getCourtArtUrl({ rank, suit }))
     ),

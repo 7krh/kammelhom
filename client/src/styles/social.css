@@ -1,4 +1,59 @@
-/* Emotes and chat: what shows beside a player, the emote tray and the chat sheet */
+/* What players say: game calls, emotes and chat beside a player, the emote tray and the chat sheet */
+
+/* A piece of cloth or leather with the tail it speaks through. `--u` is one pixel of the table, and the tail points to the speaker:
+   it is drawn once, for the lower left corner. ::before is its black line, ::after its stuff, which runs into the piece without a seam. */
+:is(.say, .said-words, .chat-line) {
+  --u: 1px;
+  --piece: var(--linen, #f8ebcf);
+  --side: #a78c60;
+  --tail: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -8 44 46'%3E%3Cpath id='t' d='M4-8V0C8 12 7 22 1 31 17 28 30 16 34 0V-8Z'/%3E%3C/svg%3E");
+  --tail-line: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -8 44 46'%3E%3Cpath d='M4 5V0C8 12 7 22 1 31 17 28 30 16 34 0V5' stroke='%23000' stroke-width='8' stroke-linejoin='round'/%3E%3C/svg%3E");
+  position: relative;
+  border: calc(4 * var(--u)) solid transparent;
+  background: linear-gradient(var(--sunny, rgba(255, 248, 226, 0.42)), transparent 55%, rgba(80, 40, 4, 0.12)) border-box, var(--piece) border-box;
+  box-shadow:
+    inset calc(2 * var(--u)) calc(3 * var(--u)) calc(1 * var(--u)) var(--shine, rgba(255, 253, 242, 0.85)),
+    inset calc(-2 * var(--u)) calc(-3 * var(--u)) calc(4 * var(--u)) rgba(70, 36, 6, 0.3),
+    0 calc(5 * var(--u)) 0 var(--side),
+    0 0 0 calc(4 * var(--u)) var(--line),
+    0 calc(5 * var(--u)) 0 calc(4 * var(--u)) var(--line),
+    calc(13 * var(--u)) calc(17 * var(--u)) calc(14 * var(--u)) rgba(20, 10, 2, 0.45);
+  color: var(--night-700);
+}
+:is(.say-double, .said-words, .chat-group[data-mine='false'] .chat-line) {
+  --piece: linear-gradient(rgba(23, 13, 7, 0.16), rgba(23, 13, 7, 0.16)), var(--leather, var(--night-500));
+  --side: #1d1009;
+  --shine: rgba(255, 206, 150, 0.34);
+  --sunny: rgba(255, 190, 120, 0.1);
+}
+.say-double { color: #ffd56b; }
+:is(.say-from, .said-words, .chat-tail)::before,
+:is(.say-from, .said-words, .chat-tail)::after {
+  content: '';
+  position: absolute;
+  left: var(--at, calc(16 * var(--u)));
+  top: calc(100% - 4 * var(--u));
+  width: calc(44 * var(--u));
+  height: calc(46 * var(--u));
+  background: var(--line);
+  mask: var(--tail-line) center / contain no-repeat;
+  /* Below the side of the piece */
+  clip-path: inset(calc(13 * var(--u)) 0 0);
+  scale: var(--flip, 1) 1;
+  pointer-events: none;
+}
+:is(.say-from, .said-words, .chat-tail)::after {
+  background: linear-gradient(rgba(80, 40, 4, 0.16) 20%, rgba(40, 18, 2, 0.3)), var(--piece);
+  mask-image: var(--tail);
+  clip-path: none;
+}
+/* It comes out of the mouth and goes back into it. Words never bounce. */
+@keyframes sayIn { from { opacity: 0; transform: scale(0.5) rotate(calc(var(--flip, 1) * 7deg)); } 45% { opacity: 1; } }
+@keyframes sayOut { to { opacity: 0; transform: scale(0.72) rotate(calc(var(--flip, 1) * 4deg)); } }
+
+/* A game call sits beside the face */
+.say-from { animation: sayIn var(--t-move) var(--ease-out) backwards; transform-origin: 6% 135%; }
+.say-from[data-from='right'] { --flip: -1; --at: calc(100% - 60 * var(--u)); transform-origin: 94% 135%; }
 
 .said {
   position: absolute;
@@ -17,7 +72,7 @@
 .said-face { width: 176px; height: 176px; }
 .said img, .said-moving { display: block; width: 100%; height: 100%; }
 
-/* Dark, so it is never taken for a game call */
+/* Dark leather, so it is never taken for a game call */
 .said-words {
   display: flex;
   align-items: center;
@@ -25,13 +80,15 @@
   width: max-content;
   max-width: 380px;
   padding: 0.3em 0.6em;
-  border: 4px solid var(--line);
   border-radius: 24px;
-  background: var(--night-700);
   color: #f8ebcf;
   font-size: 40px;
   font-weight: 700;
   line-height: 1.3;
+  animation-name: sayIn, sayOut;
+  animation-duration: var(--t-move), var(--t-out);
+  animation-timing-function: var(--ease-out), var(--ease-in);
+  animation-delay: 0s, calc(var(--stay) - 0.15s);
 }
 .said-words :is(img, .said-moving) { flex: none; width: 1.5em; height: 1.5em; }
 .said-words p {
@@ -45,31 +102,55 @@
 
 /* The sides are the table's own, in both languages. The cards lie toward the middle, so nothing goes there. */
 .said-left, .said-right { bottom: calc(100% + 10px); }
-.said-left { left: 0; border-bottom-left-radius: 0; transform-origin: 20% 100%; }
-.said-right { right: 0; border-bottom-right-radius: 0; transform-origin: 80% 100%; }
-.said-top { left: calc(50% + 72px); top: 100px; border-bottom-left-radius: 0; transform-origin: 0 80%; }
+.said-left { left: 0; --flip: -1; --at: 48px; transform-origin: 88px calc(100% + 30px); }
+.said-right { right: 0; --at: calc(100% - 92px); transform-origin: calc(100% - 88px) calc(100% + 30px); }
+.said-top { left: calc(50% + 72px); top: 100px; transform-origin: -24px 64px; }
 .said-face:is(.said-left, .said-right) { top: -14px; bottom: auto; left: calc(50% - 88px); right: auto; transform-origin: 50% 80%; }
 .said-face.said-top { left: calc(50% + 60px); top: 84px; }
 [data-layout-mode='landscape'] .said-words { font-size: 44px; }
 [data-layout-mode='landscape'] .said-words:is(.said-left, .said-right) { bottom: 140px; max-width: 460px; }
-[data-layout-mode='landscape'] .said-words.said-left { left: auto; right: calc(50% + 74px); border-radius: 24px 24px 0 24px; transform-origin: 100% 100%; }
-[data-layout-mode='landscape'] .said-words.said-right { right: auto; left: calc(50% + 74px); border-radius: 24px 24px 24px 0; transform-origin: 0 100%; }
+[data-layout-mode='landscape'] .said-words.said-left { left: auto; right: calc(50% + 74px); --at: calc(100% - 60px); transform-origin: calc(100% - 10px) calc(100% + 30px); }
+[data-layout-mode='landscape'] .said-words.said-right { right: auto; left: calc(50% + 74px); --at: 16px; transform-origin: 10px calc(100% + 30px); }
+
+/* A short tail out of the side, where the face is beside the words. `--turn` 90deg is the left side, -90deg the right. */
+:is(.said-words:is(.said-top, .said-my-words, .said-room-2), .say-from[data-from='me'], .chat-tail)::before,
+:is(.said-words:is(.said-top, .said-my-words, .said-room-2), .say-from[data-from='me'], .chat-tail)::after {
+  left: var(--root, calc(-26 * var(--u)));
+  top: var(--level, calc(50% - 8 * var(--u)));
+  transform-origin: 50% calc(8 * var(--u));
+  rotate: var(--turn, 90deg);
+  scale: var(--flip, 1) 0.62;
+}
+:is(.said-words:is(.said-top, .said-my-words, .said-room-2), .say-from[data-from='me'], .chat-tail)::before { clip-path: inset(calc(8 * var(--u)) 0 0); }
+.said-words.said-top { --flip: -1; --level: 28px; }
 
 /* Mine stays inside the dock, off the hand */
 .said-face.said-me { inset: -8px; width: auto; height: auto; }
 .said-my-words { inset-inline-start: 0; top: 50%; translate: 0 -50%; max-width: 100%; padding: 2px 16px; font-size: 36px; }
 .said-my-words .said-long { font-size: 28px; line-height: 1.25; }
 [data-layout-mode='landscape'] .said-my-words { left: 16px; right: auto; top: auto; bottom: calc(100% + 56px); translate: none; max-width: 336px; }
+:is(.said-my-words, .say-from[data-from='me']):dir(rtl) { --turn: -90deg; --root: calc(100% - 18 * var(--u)); --flip: -1; transform-origin: calc(100% + 24px) 30%; }
+:is(.said-my-words, .say-from[data-from='me']):dir(ltr) { transform-origin: -24px 30%; }
+
+/* Held sideways the face is below them */
+[data-layout-mode='landscape'] :is(.said-my-words, .say-from[data-from='me']) { --flip: -1; --at: min(100% - 60px, 90px); transform-origin: min(100% - 10px, 140px) calc(100% + 30px); }
+[data-layout-mode='landscape'] :is(.said-my-words, .say-from[data-from='me'])::before,
+[data-layout-mode='landscape'] :is(.said-my-words, .say-from[data-from='me'])::after { left: var(--at); top: calc(100% - 4px); rotate: none; scale: -1 1; }
+[data-layout-mode='landscape'] :is(.said-my-words, .say-from[data-from='me'])::before { clip-path: inset(13px 0 0); }
 
 /* The room before the match is not scaled */
 .said-room { z-index: 5; }
 .said-face.said-room { width: 72px; height: 72px; top: -10px; left: calc(50% - 36px); }
-.said-words.said-room { max-width: 11rem; border-width: 2px; border-radius: 14px; font-size: 15px; text-align: start; }
+.said-words.said-room { --u: 0.5px; max-width: 11rem; border-radius: 14px; font-size: 15px; text-align: start; }
 .said-words:is(.said-room-0, .said-room-1, .said-room-3) { bottom: calc(100% - 12px); }
 .said-words.said-room-2 { left: calc(100% - 14px); top: 10px; max-width: 8.25rem; }
-.said-words.said-room-0 { left: 50%; translate: -50% 0; }
-.said-words.said-room-1 { right: 0; }
-.said-words.said-room-3 { left: 0; }
+/* Short, so the face under it stays clear */
+.said-words:is(.said-room-0, .said-room-1, .said-room-3)::before,
+.said-words:is(.said-room-0, .said-room-1, .said-room-3)::after { transform-origin: 50% 4px; scale: var(--flip, 1) 0.5; }
+.said-words.said-room-0 { left: 50%; translate: -50% 0; --at: calc(50% - 11px); }
+.said-words.said-room-1 { right: 0; --at: calc(100% - 50px); }
+.said-words.said-room-3 { left: 0; --flip: -1; --at: 28px; }
+.said-words.said-room-2 { --flip: -1; }
 
 /* One move for each picture, about a second. The parts are named in scripts/draw-emotes.mjs, and places are on its 128 grid.
    Heads turn on the neck. The cloth hangs from under the عقال: it follows a little later, opens, and settles; its folds move a little more. */
@@ -182,7 +263,7 @@
 @keyframes partyCone { 14% { transform: rotate(5deg) scale(0.94); } 24% { transform: rotate(-9deg) scale(1.08); } 44% { transform: rotate(3deg); } 60% { transform: none; } }
 @keyframes partyPaper { 0%, 16% { opacity: 0; transform: scale(0.15); } 20% { opacity: 1; } 50% { transform: scale(1.12); } }
 
-.said-calm { animation-name: fadeIn, fadeOut; }
+.said.said-calm { animation-name: fadeIn, fadeOut; }
 
 /* The emote tray, sized by its font size */
 .emote-picker { display: flex; flex-direction: column; gap: 0.6em; padding: 0.7em; }
@@ -222,14 +303,37 @@
 .chat-group[data-mine='true'] > div { align-items: flex-end; }
 .chat-group[data-mine='false'] > div { align-items: flex-start; }
 .chat-line {
+  --u: 0.45px;
   width: fit-content;
   max-width: 100%;
   padding: 0.35rem 0.75rem;
-  border: 2px solid var(--line);
   border-radius: 14px;
-  background: var(--night-500);
+  color: #f8ebcf;
   text-align: start;
   overflow-wrap: anywhere;
   user-select: text;
 }
-.chat-group[data-mine='true'] .chat-line { background: #f8ebcf; color: var(--night-700); }
+.chat-group time { margin-top: 1px; }
+.chat-group[data-mine='true'] .chat-line { color: var(--night-700); }
+.chat-group > div { gap: 9px; }
+.chat-group[data-mine='false'] .chat-tail { --level: 13px; }
+.chat-group[data-mine='true'] .chat-tail { --level: calc(100% - 22px); --flip: -1; }
+.chat-group[data-mine='false'] .chat-tail:dir(rtl), .chat-group[data-mine='true'] .chat-tail:dir(ltr) { --turn: -90deg; --root: calc(100% - 18 * var(--u)); }
+.chat-group[data-mine='false'] .chat-tail:dir(rtl) { --flip: -1; }
+.chat-group[data-mine='true'] .chat-tail:dir(ltr) { --flip: 1; }
+/* One that comes in while I read */
+.chat-new { animation: sayIn var(--t-move) var(--ease-out) backwards; transform-origin: 100% 60%; }
+.chat-group:is([data-mine='false']:dir(ltr), [data-mine='true']:dir(rtl)) .chat-new { transform-origin: 0 60%; }
+
+/* We talk on the sand beside the rug, in the same low sun */
+.chat-ground {
+  background: linear-gradient(150deg, rgba(255, 206, 130, 0.28), transparent 45%, rgba(60, 30, 14, 0.34)), #cbab86 url('/assets/look/jalsa-sand.webp') 0 0 / 360px;
+  box-shadow: inset 0 10px 10px -5px rgba(40, 18, 4, 0.5), inset 0 -10px 10px -7px rgba(40, 18, 4, 0.4);
+  color: #2a1c10;
+}
+.chat-none { display: flex; flex-direction: column; align-items: center; font-weight: 700; }
+.chat-none::before { content: ''; width: 208px; aspect-ratio: 146 / 118; background: url('/assets/look/jalsa-coffee.webp') center / contain no-repeat; mask: radial-gradient(closest-side, #000 60%, transparent); }
+@media (max-height: 500px) { .chat-none::before { width: 116px; } }
+
+:is(.say-from, .chat-new):is([data-calm] *) { animation-name: fadeIn; }
+@media (prefers-reduced-motion: reduce) { .say-from, .chat-new { animation-name: fadeIn; } }
