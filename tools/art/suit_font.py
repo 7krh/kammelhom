@@ -1,6 +1,6 @@
-"""Makes client/public/assets/fonts/suits.woff: the letters ♠ ♥ ♦ ♣ as our own card signs (from cardFace.ts), so no phone shows its own or an emoji.
+"""Makes client/public/assets/fonts/suits.woff2: the letters ♠ ♥ ♦ ♣ as our own card signs (from cardFace.ts), so no phone shows its own or an emoji.
 Run from the project folder: python tools/art/suit_font.py   (needs fontTools)"""
-import re
+import re, subprocess, sys, types
 from fontTools.fontBuilder import FontBuilder
 from fontTools.misc.transform import Transform
 from fontTools.pens.t2CharStringPen import T2CharStringPen
@@ -29,5 +29,11 @@ font.setupHorizontalHeader(ascent=800, descent=-200)
 font.setupNameTable({'familyName': 'Kammelhom Suits', 'styleName': 'Regular'})
 font.setupOS2(sTypoAscender=800, sTypoDescender=-200, usWinAscent=800, usWinDescent=200)
 font.setupPost()
-font.font.flavor = 'woff'
-font.save('client/public/assets/fonts/suits.woff')
+
+# fontTools wants the package brotli for woff2; node has the same thing inside
+brotli = types.ModuleType('brotli')
+brotli.MODE_FONT = 2
+brotli.compress = lambda data, **_: subprocess.run(['node', '-e', "process.stdout.write(require('zlib').brotliCompressSync(require('fs').readFileSync(0)))"], input=bytes(data), capture_output=True, check=True).stdout
+sys.modules['brotli'] = brotli
+font.font.flavor = 'woff2'
+font.save('client/public/assets/fonts/suits.woff2')

@@ -1,0 +1,97 @@
+/* Discord's little window (picture-in-picture). Nothing in it can be tapped, so the buttons are away and what is left
+   is big enough to read from the corner of the eye. Places and sizes: `pipRegion` in stageAdapter.ts */
+[data-pip] :is(dialog, .dock-past, .first-hint), [data-pip] :has(> .animate-drawer) { display: none; }
+
+/* Top bar: only the scores */
+[data-pip] [data-testid='table-topbar'] > div { justify-content: center; padding: 0; }
+[data-pip] [data-testid='table-topbar'] > div > div { display: none; }
+#root [data-pip-stage] [data-testid='table-topbar'] { overflow: visible; }
+/* Standing up: the wide plate of the sideways phone, all in one line */
+#root [data-pip-stage][data-layout-mode='phone'] [data-testid='topbar-score-btn'] { flex: none; flex-direction: row; width: 1140px; }
+#root [data-pip-stage][data-layout-mode='phone'] [data-testid='topbar-score-btn']::before { background-image: url('/assets/look/score-wide-en.webp'); }
+#root [data-pip-stage][data-layout-mode='phone'] [data-testid='topbar-score-btn'][dir='rtl']::before { background-image: url('/assets/look/score-wide-ar.webp'); }
+#root [data-pip-stage][data-layout-mode='phone'] [data-testid='topbar-score-btn'] > div:first-child > div { flex-direction: row; gap: 14px; padding: 0; }
+#root [data-pip-stage][data-layout-mode='phone'] [data-testid='topbar-score-btn'] > div:last-child { width: 490px; height: 100%; border: 0; overflow: hidden; white-space: nowrap; }
+#root [data-pip-stage][data-layout-mode='phone'] .score-word { font-size: 70px; line-height: 1; }
+#root [data-pip-stage][data-layout-mode='phone'] .score-num { font-size: 100px; line-height: 1; }
+#root [data-pip-stage][data-layout-mode='phone'] [dir='ltr'] > div:first-child > div { gap: 8px; }
+#root [data-pip-stage][data-layout-mode='phone'] [dir='ltr'] .score-word { font-size: 60px; }
+#root [data-pip-stage][data-layout-mode='phone'] [dir='ltr'] .score-num { font-size: 82px; }
+#root [data-pip-stage][data-layout-mode='phone'] [dir='ltr'] > div:last-child { font-size: 58px; }
+/* Held sideways: two pads with the partner's face between them */
+#root [data-pip-stage][data-layout-mode='landscape'] [data-testid='topbar-score-btn'] { width: 1420px; overflow: visible; border: 0; background: none; box-shadow: none; }
+#root [data-pip-stage][data-layout-mode='landscape'] [data-testid='topbar-score-btn']::before,
+#root [data-pip-stage][data-layout-mode='landscape'] [data-testid='topbar-score-btn']::after,
+[data-pip-stage][data-layout-mode='landscape'] [data-testid='topbar-score-btn'] > :last-child { display: none; }
+[data-pip-stage][data-layout-mode='landscape'] [data-testid='topbar-score-btn'] > div { gap: 330px; border: 0; }
+#root [data-pip-stage][data-layout-mode='landscape'] [data-testid='topbar-score-btn'] > div:first-child > div { gap: 34px; padding: 0; border: 8px solid var(--line); border-radius: 34px; background: var(--sun), var(--linen); }
+#root [data-pip-stage][data-layout-mode='landscape'] [data-testid='topbar-score-btn'] > div:first-child > :first-child { background: var(--sun), var(--gold); }
+#root [data-pip-stage][data-layout-mode='landscape'] .score-word { font-size: 76px; line-height: 1; }
+#root [data-pip-stage][data-layout-mode='landscape'] .score-num { font-size: 124px; line-height: 1; }
+
+/* The round is over and the hands are empty: only the score, large, on the rug */
+#root [data-pip-stage][data-over] :is(.pip-fit, .dock-me, .seat-marks) { display: none; }
+#root [data-pip-stage][data-over] [data-testid='topbar-score-btn'] { width: 1140px; height: 250px; border: 0; background: none; box-shadow: none; animation: pip-score var(--t-move) var(--ease-out); }
+#root [data-pip-stage][data-over] [data-testid='topbar-score-btn']::before, #root [data-pip-stage][data-over] [data-testid='topbar-score-btn']::after,
+#root [data-pip-stage][data-over] [data-testid='topbar-score-btn'] > :last-child { display: none; }
+#root [data-pip-stage][data-over] [data-testid='topbar-score-btn'] > div { gap: 28px; border: 0; }
+#root [data-pip-stage][data-over] [data-testid='topbar-score-btn'] > div:first-child > div { flex-direction: column; gap: 14px; min-width: 0; padding: 0; border: 12px solid var(--line); border-radius: 48px; background: var(--sun), var(--linen); }
+#root [data-pip-stage][data-over] [data-testid='topbar-score-btn'] > div:first-child > :first-child { background: var(--sun), var(--gold); }
+#root [data-pip-stage][data-over][data-layout-mode] [data-testid='topbar-score-btn'] .score-word { font-size: 72px; line-height: 1; }
+#root [data-pip-stage][data-over][data-layout-mode] [data-testid='topbar-score-btn'] .score-num { font-size: 168px; line-height: 0.8; }
+#root [data-pip-stage][data-over][data-layout-mode='landscape'] [data-testid='table-topbar'] { transform: translateY(352px) scale(1.5); transform-origin: 50% 50%; }
+#root [data-pip-stage][data-over][data-layout-mode='phone'] [data-testid='table-topbar'] { transform: translateY(620px); }
+#root [data-pip-stage][data-over][data-layout-mode='phone'] [data-testid='topbar-score-btn'] { height: 420px; }
+#root [data-pip-stage][data-over][data-layout-mode='phone'] [data-testid='topbar-score-btn'] > div:first-child > div { gap: 34px; }
+#root [data-pip-stage][data-over][data-layout-mode='phone'] [data-testid='topbar-score-btn'] .score-word { font-size: 110px; }
+#root [data-pip-stage][data-over][data-layout-mode='phone'] [data-testid='topbar-score-btn'] .score-num { font-size: 270px; }
+@keyframes pip-score { from { opacity: 0; transform: translateY(-70px); } }
+[data-pip-stage][data-over][data-calm] [data-testid='topbar-score-btn'] { animation-name: pip-in !important; animation-duration: 120ms !important; }
+
+/* Seats: the face, and the sign of a computer player beside it */
+[data-pip-stage] .seat-tag { display: none; }
+#root [data-pip-stage] .seat-tag[data-computer] { display: flex; align-items: center; justify-content: center; left: 138px; top: 118px; bottom: auto; width: 50px; height: 50px; padding: 0; z-index: 30; border: 4px solid var(--line); border-radius: 50%; background: var(--linen); }
+[data-pip-stage] .seat-tag::before, [data-pip-stage] .seat-tag > div { display: none !important; }
+[data-pip-stage] .seat-kind { font-size: 0 !important; line-height: 0 !important; opacity: 1; }
+[data-pip-stage] .seat-marks { top: 232px; z-index: 25; scale: 1.06; transform-origin: 50% 0; }
+/* Never past the edge of the window */
+#root [data-pip-stage] .seat-tag[data-place='right'] { left: 8px; }
+#root [data-pip-stage] .seat-tag[data-place='top'] { top: 180px; }
+[data-pip-stage] .seat-tag[data-place='left'] ~ .seat-marks { translate: 16px; }
+[data-pip-stage] .seat-tag[data-place='right'] ~ .seat-marks { translate: -16px; }
+/* Beside the partner's face, not over the card in front of it */
+[data-pip-stage][data-layout-mode='landscape'] .seat-tag[data-place='top'] ~ .seat-marks { top: 194px; left: -134px; right: auto; width: 168px; }
+[data-pip-stage] .seat-shadow-plate { display: none; }
+
+/* My side: my cards and, in my corner, my face. No dock, for it only holds buttons */
+[data-pip-stage] :is(.shelf, .dock-actions, .dock-me .seat-plate, .dock-me [data-testid='spectator-tag'], .dock-me button) { display: none !important; }
+[data-pip-stage] .dock-me { display: block; }
+#root [data-pip-stage][data-layout-mode='landscape'] .dock-me { width: 140px !important; height: 140px !important; padding: 0; border: 0; background: none; box-shadow: none; filter: none; }
+[data-pip-stage][data-layout-mode='landscape'] .dock-me::before, [data-pip-stage][data-layout-mode='landscape'] .dock-me::after { display: none !important; }
+[data-pip-stage][data-layout-mode='landscape'] .dock-me > :nth-child(2) { position: absolute; left: 14px; bottom: 16px; }
+[data-pip-stage][data-layout-mode='phone'] .dock-me > :nth-child(2) { position: absolute; left: 50%; translate: -50%; top: 40px; }
+[data-pip-stage] .dock-me > :first-child { position: absolute; z-index: 40; }
+[data-pip-stage][data-layout-mode='landscape'] .dock-me > :first-child { left: 14px; bottom: 136px; }
+[data-pip-stage][data-layout-mode='phone'] .dock-me > :first-child { right: 14px; top: 26px; }
+#root [data-pip-stage] .dock-me .mark { position: relative; inset: auto; }
+/* Room for one: what was bought matters more than who dealt */
+#root [data-pip-stage] .mark[data-mark='dealer'] { display: none; }
+
+.pip-fit { position: absolute; left: 0; top: 0; z-index: 50; transform-origin: 0 0; pointer-events: none; }
+
+/* My turn: it comes once and holds still. In the last seconds the red one comes over it */
+.pip-edge, .pip-edge::after { position: absolute; inset: 0; z-index: 60; pointer-events: none; border: 11px solid #f0b93c; box-shadow: inset 0 0 0 4px var(--line), inset 0 0 26px 8px rgba(255, 176, 52, 0.8); }
+[data-pip-stage][data-layout-mode='landscape'] .pip-edge { z-index: 39; } /* the scores stay whole */
+.pip-edge { animation: pip-in var(--t-move) var(--ease-out); }
+.pip-edge::after { content: ''; inset: -11px; border-color: #e2431f; box-shadow: inset 0 0 0 4px var(--line), inset 0 0 28px 10px rgba(226, 60, 24, 0.85); opacity: 0; transition: opacity var(--t-move) var(--ease-out); }
+.pip-edge[data-hurry]::after { opacity: 1; }
+@keyframes pip-in { from { opacity: 0; } }
+[data-calm] .pip-edge { animation-duration: 120ms; }
+
+/* The menu and the room before a match */
+.pip-cover { position: fixed; inset: 0; z-index: 90; overflow: hidden; display: grid; place-items: center; }
+.pip-camp { background: url('/assets/look/home-phone.webp') 50% 22% / cover no-repeat; }
+.pip-camp .logo { height: min(66vh, 74vw); }
+.pip-jalsa { background: linear-gradient(140deg, rgba(255, 206, 130, 0.34), transparent 46%, rgba(66, 34, 16, 0.3)), #cbab86 url('/assets/look/jalsa-sand.webp') center / 300px; }
+.pip-jalsa .jalsa-rug { width: min(118vh, 98vw); }
+.pip-jalsa .jalsa-place > :not(.jalsa-free, .jalsa-guest) { font-size: 11cqw; }

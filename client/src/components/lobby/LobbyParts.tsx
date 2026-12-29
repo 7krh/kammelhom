@@ -234,7 +234,7 @@ export const LobbyDialog: React.FC<LobbyDialogProps> = ({
         onClose?.();
       }}
       onClick={(e) => e.target === e.currentTarget && onClose?.()}
-      className="animate-fade-in fixed inset-0 w-screen h-dvh max-w-none max-h-none bg-black/65 outline-none flex items-center justify-center p-3 sm:p-4"
+      className="animate-fade-in fixed inset-0 w-screen h-dvh max-w-none max-h-none bg-black/65 outline-none flex items-center justify-center safe-window"
     >
       <div
         data-testid={testId}

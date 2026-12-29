@@ -157,6 +157,8 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
       <div
         key={who}
         data-turn={isTurn}
+        data-computer={player.isBot || undefined}
+        data-place={position}
         className={`${isNew ? 'seat-new-plate' : ''} ${isAway ? 'seat-away' : ''} seat-plate seat-tag absolute bottom-0 left-0 z-10 h-[154px] w-full rounded-[22px] px-2 pb-2 flex flex-col items-center justify-end`}
       >
         <span className="seat-kind opacity-70 flex items-center gap-1.5 text-[28px] leading-[30px] font-bold">
@@ -165,14 +167,14 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
           </span>
           {isAway ? t('غير متصل') : player.level && levelName(player.level)}
         </span>
-        <div dir="auto" className={`w-full ${nameOf(player).length > 10 ? 'text-[28px]' : 'text-[31px]'} leading-[44px] font-bold truncate text-center`}>
+        <div dir="auto" className={`w-full ${nameOf(player).length > 10 ? 'text-[28px]' : nameOf(player).length > 9 ? 'text-[31px]' : 'text-[max(31px,11px*var(--px))]'} leading-[44px] font-bold truncate text-center`}>
           {nameOf(player)}
         </div>
       </div>
 
       {/* Tabs dropping out from under the plate: contract, then dealer */}
       <div
-        className="absolute z-0 flex flex-col inset-x-3.5 top-[calc(100%-6px)] *:-mt-1 *:pt-1.5"
+        className="seat-marks absolute z-0 flex flex-col inset-x-3.5 top-[calc(100%-6px)] *:-mt-1 *:pt-1.5"
       >
       {showContractPill && (
         <div

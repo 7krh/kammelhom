@@ -15,6 +15,8 @@ export interface StageDimensions {
   scale: number;
   containerWidth: number;
   containerHeight: number;
+  /** Discord's little window: the same table seen from closer, without its buttons. */
+  pip?: boolean;
 }
 
 export const REFERENCE_STAGES: Record<LayoutMode, { width: number; height: number }> = {
@@ -40,10 +42,26 @@ export function selectLayoutMode(width: number, height: number): LayoutMode {
 const PHONE_MIN_HEIGHT = 1800;
 const PHONE_MAX_HEIGHT = 2320;
 
+/** Held sideways the stage grows down too, so a small Discord window has no empty bars. */
+const LANDSCAPE_MAX_HEIGHT = 1015;
+
 /** Past this width the hand and the actions beside it would drift too far apart. */
 const LANDSCAPE_MAX_WIDTH = 2000;
 
-export function computeStageMetrics(width: number, height: number): StageDimensions {
+/** The little window's stage is this wide, so everything on it is about half as big again. */
+const PIP_WIDTH = { phone: 620, landscape: 900 };
+
+function pipMetrics(width: number, height: number): StageDimensions {
+  const mode = width / height < 1.05 ? 'phone' : 'landscape';
+  const designWidth = PIP_WIDTH[mode];
+  const [least, most] = mode === 'phone' ? [820, 1340] : [500, 660];
+  const designHeight = Math.round(Math.min(most, Math.max(least, (designWidth * height) / width)));
+  const scale = Math.min(width / designWidth, height / designHeight);
+  return { mode, designWidth, designHeight, scale, containerWidth: width, containerHeight: height, pip: true };
+}
+
+export function computeStageMetrics(width: number, height: number, pip = false): StageDimensions {
+  if (pip && width > 0 && height > 0) return pipMetrics(width, height);
   const mode = selectLayoutMode(width, height);
   const reference = REFERENCE_STAGES[mode];
   const designWidth =
@@ -57,6 +75,8 @@ export function computeStageMetrics(width: number, height: number): StageDimensi
       ? Math.round(
           Math.min(PHONE_MAX_HEIGHT, Math.max(PHONE_MIN_HEIGHT, (designWidth * height) / width))
         )
+      : mode === 'landscape'
+      ? Math.round(Math.min(LANDSCAPE_MAX_HEIGHT, Math.max(reference.height, (reference.width * height) / width)))
       : reference.height;
   const scale = Math.min(width / designWidth, height / designHeight);
   return {
@@ -168,7 +188,46 @@ export const SEAT_HEIGHT = 338;
 /** Held sideways the dock splits into two corners of this width, with the hand between them. */
 export const LANDSCAPE_DOCK_SIDE = 364;
 
-export function getStageRegion(stage: Pick<StageDimensions, 'mode' | 'designWidth' | 'designHeight'>): StageRegion {
+/** The same places as on the full table, only closer together. The partner's face hangs between the two scores. */
+function pipRegion({ mode, designWidth: canvasW, designHeight: canvasH }: Pick<StageDimensions, 'mode' | 'designWidth' | 'designHeight'>): StageRegion {
+  const phone = mode === 'phone';
+  const seatScale = phone ? 1.04 : 1;
+  const topbarHeight = phone ? 92 : 84;
+  const dockHeight = phone ? 96 : 0;
+  const handCardW = phone ? 196 : 170;
+  const handCardH = Math.round(handCardW * 1.483);
+  /** How much of my cards shows */
+  const peek = phone ? 190 : 104;
+  // A face is 175 below the top of its seat
+  const topFace = phone ? topbarHeight + 84 : 70;
+  const top = topFace + 63 * seatScale;
+  const room = canvasH - dockHeight - peek - top;
+  const playgroundCenterY = Math.round(top + room / 2 + (phone ? 30 : 10));
+  const playgroundScale = Math.min(phone ? 0.86 : 0.72, (room - (phone ? 60 : 0)) / 560);
+  const sideX = phone ? 86 : 104;
+  return {
+    mode, canvasW, canvasH, topbarHeight, dockHeight, seatScale, handCardW, handCardH, playgroundCenterY, playgroundScale,
+    playgroundCenterX: canvasW / 2,
+    rugWidth: phone ? 540 : 600,
+    rugHeight: phone ? Math.min(700, Math.round(room * 0.92)) : room + 60,
+    topSeatTop: Math.round(topFace - 175 * seatScale),
+    leftSeatLeft: sideX,
+    rightSeatLeft: canvasW - sideX,
+    sideSeatY: playgroundCenterY - (phone ? 200 : 40),
+    bottomPanelLeft: 0,
+    bottomPanelWidth: canvasW,
+    handOverlap: handCardH - peek,
+    handWidth: phone ? canvasW : canvasW - 270,
+    cardW: 205,
+    cardH: 304,
+    pileW: 58,
+    pileH: 86,
+    fanW: Math.round(114 * seatScale),
+  };
+}
+
+export function getStageRegion(stage: Pick<StageDimensions, 'mode' | 'designWidth' | 'designHeight' | 'pip'>): StageRegion {
+  if (stage.pip) return pipRegion(stage);
   const phone = stage.mode === 'phone';
   const landscape = stage.mode === 'landscape';
   const canvasW = stage.designWidth;

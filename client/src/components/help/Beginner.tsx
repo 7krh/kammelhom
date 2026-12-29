@@ -1,6 +1,7 @@
 import React from 'react';
 import { t } from '../../i18n';
 import { LobbyDialog } from '../lobby/LobbyParts';
+import { startHints } from '../../gameplay/firstHints';
 
 const KEY = 'kammelhom_knows';
 export const wasAsked = (): boolean => localStorage.getItem(KEY) !== null;
@@ -9,6 +10,7 @@ export const wasAsked = (): boolean => localStorage.getItem(KEY) !== null;
 export const Beginner: React.FC<{ onAnswer: (knows: boolean) => void; onClose: () => void }> = ({ onAnswer, onClose }) => {
   const answer = (knows: boolean) => {
     localStorage.setItem(KEY, '1');
+    if (!knows) startHints();
     onAnswer(knows);
   };
   return (

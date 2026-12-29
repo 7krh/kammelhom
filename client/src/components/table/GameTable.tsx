@@ -32,6 +32,7 @@ import { useCalm } from '../../animations/useMotion';
 import { handTop, SEAT_HEIGHT, getStageRegion, pilePoint } from '../../layout/stageAdapter';
 import { RoomMeta, UserPreferences } from '../../net/useGameSocket';
 import { toggleMuted, useMuted } from '../settings/useMuted';
+import { PipEdge, PipFit } from './Pip';
 import { AfkModal } from '../modals/AfkModal';
 import { Leaving } from '../modals/Leaving';
 import { QaydInspectModal } from '../modals/QaydModal';
@@ -40,6 +41,7 @@ import { ScoreboardModal } from '../modals/ScoreboardModal';
 import { BottomDock } from './BottomDock';
 import { CelebrationOverlay, useKabootPictures } from './CelebrationOverlay';
 import { ContractStamp } from './ContractStamp';
+import { FirstHint } from './FirstHint';
 import { ProjectThrows } from './ProjectThrows';
 import { Rug } from './Rug';
 import { SawaThrow, useSawaShow } from './SawaThrow';
@@ -371,6 +373,8 @@ export const GameTable: React.FC<GameTableProps> = ({
                 data-testid="game-reference-stage"
                 data-layout-mode={stage.mode}
                 data-calm={calm || undefined}
+                data-pip-stage={stage.pip || undefined}
+                data-over={(isRoundOver && !showKaboot) || undefined}
                 className="kammelhom-stage relative w-full h-full overflow-x-visible overflow-y-clip"
               >
                 {/* Unified compact topbar (both Desktop & Phone — no permanent sidebar) */}
@@ -556,6 +560,10 @@ export const GameTable: React.FC<GameTableProps> = ({
                   />
                 </div>
 
+                {!openHands && !meta.isSpectator && (
+                  <FirstHint match={match} controls={tableControls} region={region} scale={stage.scale} busy={sentCard !== null} />
+                )}
+
                 {/* The viewer's card flies here, over the hand it leaves */}
                 <div
                   data-air
@@ -644,6 +652,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                   />
                 ))}
 
+                <PipFit stage={stage}>
                 <Leaving>
                   {showVsIntro && (
                     <VsIntroOverlay
@@ -696,6 +705,8 @@ export const GameTable: React.FC<GameTableProps> = ({
                     />
                   )}
                 </Leaving>
+                </PipFit>
+                {stage.pip && activeTurnSeat === viewer && !meta.isSpectator && <PipEdge deadlineAt={meta.turnDeadlineAt} />}
               </div>
             );
           }}

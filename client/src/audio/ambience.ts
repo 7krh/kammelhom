@@ -1,6 +1,6 @@
-/** The loop is cut inside the file, because mp3 adds a little silence at both ends (tools/audio/ambience.py). */
-const BED = { url: 'assets/audio/fire-bed.mp3', from: 0.25, to: 24.25 };
-const CRACKLES = [1, 2, 3, 4, 5, 6].map((i) => `assets/audio/fire${i}.mp3`);
+/** The loop is cut inside the file, because the encoder adds a little silence at both ends (tools/audio/ambience.py). */
+const BED = { url: 'assets/audio/fire-bed.m4a', from: 0.25, to: 24.25 };
+const CRACKLES = [1, 2, 3, 4, 5, 6].map((i) => `assets/audio/fire${i}.m4a`);
 const BED_VOLUME = 0.4;
 const CRACKLE_VOLUME = 0.35;
 /** The fire comes up slowly and goes out quickly (time constants, in seconds). */

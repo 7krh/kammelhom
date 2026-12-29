@@ -222,7 +222,7 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
   const topButton = 'btn-sand relative h-11 min-w-11 rounded-xl flex items-center justify-center gap-1.5 text-sm font-bold whitespace-nowrap cursor-pointer';
 
   return (
-    <div dir={dir()} data-testid="waiting-room" data-calm={calm || undefined} className="kammelhom-lobby-bg fixed inset-0 h-dvh flex flex-col">
+    <div dir={dir()} data-testid="waiting-room" data-calm={calm || undefined} className="kammelhom-lobby-bg safe-page fixed inset-0 h-dvh flex flex-col">
       <header className="topbar-surface shrink-0 py-2 short:py-1.5">
         <div className="w-full max-w-6xl mx-auto px-3 sm:px-5 lg:px-8 min-h-12 flex items-center justify-between gap-2">
           <button type="button" data-testid="btn-leave-room" onClick={onLeave} className={`${topButton} px-3`}>
@@ -259,13 +259,13 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
         </div>
       </header>
 
-      <main className="flex-1 min-h-0 w-full max-w-6xl mx-auto p-3 sm:px-5 lg:p-8 grid grid-rows-[minmax(0,1fr)_auto] gap-3 sm:grid-cols-[3fr_minmax(300px,2fr)] sm:grid-rows-[auto_auto] sm:content-center sm:gap-x-5 lg:gap-x-10 sm:overflow-y-auto">
+      <main className="flex-1 min-h-0 w-full max-w-6xl mx-auto p-3 sm:px-5 lg:p-8 grid grid-rows-[minmax(0,1fr)_auto] gap-3 sm:grid-cols-[3fr_minmax(300px,2fr)] sm:grid-rows-[auto_auto] sm:[align-content:safe_center] sm:gap-x-5 lg:gap-x-10 sm:overflow-y-auto">
         {/* Beside each other on a wide screen. On a phone these two scroll above the start button. */}
         <div className="min-h-0 overflow-y-auto -m-3 p-3 -mb-9 pb-9 flex flex-col gap-4 sm:contents">
           <section
             dir="ltr" // the same sides as in the match
             aria-label={t('المقاعد')}
-            className="sm:row-span-2 relative flex-1 min-h-80 sm:min-h-0 sm:h-[min(600px,calc(100dvh-9rem))] short:sm:h-[calc(100dvh-5.25rem)] grid grid-cols-3 grid-rows-3 gap-2 place-items-center"
+            className="sm:row-span-2 relative flex-1 min-h-80 sm:min-h-0 sm:h-[min(600px,calc(100dvh-9rem-var(--safe-t)-var(--safe-b)))] short:sm:h-[calc(100dvh-5.25rem-var(--safe-t))] grid grid-cols-3 grid-rows-3 gap-2 place-items-center"
           >
             <RoomCamp calm={calm} />
             <Rug className="absolute left-1/2 top-1/2 -translate-1/2 h-[38%] aspect-7/6 max-w-[28%]" />
@@ -374,7 +374,7 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
                   aria-describedby="room-start-note"
                   disabled={!connected || openSeats.length > 0 || away !== undefined}
                   onClick={onStart}
-                  className="room-go btn-go flex-1 lg:flex-none h-13 short:h-12 lg:h-16 px-2 rounded-xl text-base short:text-sm lg:text-2xl font-bold flex items-center justify-center gap-2 cursor-pointer"
+                  className="room-go btn-go flex-1 lg:flex-none whitespace-nowrap h-13 short:h-12 lg:h-16 px-2 rounded-xl text-base short:text-sm lg:text-2xl font-bold flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Play className="w-5 h-5 lg:w-7 lg:h-7 fill-current shrink-0" />
                   {t('ابدأ الصكة')}

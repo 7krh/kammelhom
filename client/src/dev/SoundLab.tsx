@@ -13,6 +13,7 @@ import { renderRecipe, toWav } from './renderSound';
 import '../index.css';
 import '../styles/look.css';
 import '../styles/press.css';
+import '../styles/pip.css';
 import './soundLab.css';
 
 /**

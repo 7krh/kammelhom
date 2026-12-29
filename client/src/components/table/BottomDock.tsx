@@ -356,7 +356,8 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   const lastSeconds = useLastSeconds(turnDeadlineAt);
   const late = useMemo(() => lateBy(turnDeadlineAt), [turnDeadlineAt, lastSeconds]);
   const surface = `dock-surface ${isMyTurn ? 'dock-turn' : ''} ${isMyTurn && lastSeconds ? 'dock-hurry' : ''}`;
-  const rowHeight = isPhone ? 116 : 98;
+  /** Never under 44 real pixels: on a small phone the row grows into the bare leather below it. */
+  const rowHeight = isPhone ? `clamp(116px, 44px * var(--px), 146px)` : 98;
   const bidFontSize = [0, 46, 46, 46, 37, 30][Math.min(5, bidButtons.length)] - (isPhone ? 0 : 4);
   const playFontSize = (isFreeHokm ? 35 : 40) - (isPhone ? 0 : 4);
 
@@ -589,8 +590,8 @@ export const BottomDock: React.FC<BottomDockProps> = ({
         <div
           className={
             isLandscape
-              ? `${surface} absolute bottom-0 left-0 flex flex-col items-center gap-2 border-r-5 border-[var(--line)] rounded-tr-[34px] px-4 pb-5`
-              : 'grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-2'
+              ? `dock-me ${surface} absolute bottom-0 left-0 flex flex-col items-center gap-2 border-r-5 border-[var(--line)] rounded-tr-[34px] px-4 pb-5`
+              : 'dock-me grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-2'
           }
           style={
             isLandscape
@@ -609,7 +610,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                 {t('الموزع')}
               </span>
             )}
-            <span dir="auto" data-turn={isMyTurn} className="seat-plate rounded-xl px-4 text-[31px] leading-[48px] font-bold truncate">
+            <span dir="auto" data-turn={isMyTurn} className="seat-plate rounded-xl px-4 text-[max(31px,11px*var(--px))] leading-[48px] font-bold truncate">
               {me.name}
             </span>
             {(iAmBuyer || iAmTentativeHokm) && round && (
@@ -698,8 +699,8 @@ export const BottomDock: React.FC<BottomDockProps> = ({
         <div
           className={
             isLandscape
-              ? `${surface} absolute bottom-0 right-0 flex items-center justify-center border-l-5 border-[var(--line)] rounded-tl-[34px] px-3.5 pt-5 pb-5`
-              : 'w-full flex items-center justify-center'
+              ? `dock-actions ${surface} absolute bottom-0 right-0 flex items-center justify-center border-l-5 border-[var(--line)] rounded-tl-[34px] px-3.5 pt-5 pb-5`
+              : 'dock-actions w-full flex items-center justify-center'
           }
           style={
             isLandscape
@@ -908,7 +909,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                 title={t('تعابير')}
               >
                 <Smile className="w-10 h-10" />
-                <span className="text-[24px] rtl:text-[29px] font-bold leading-[24px] mt-1">
+                <span className={`${isPhone ? 'text-[max(24px,10.5px*var(--px))] rtl:text-[max(29px,11px*var(--px))]' : 'text-[24px] rtl:text-[29px]'} font-bold leading-[24px] mt-1`}>
                   {t('تعابير')}
                 </span>
                 <EmoteRest />

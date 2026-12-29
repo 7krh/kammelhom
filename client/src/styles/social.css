@@ -337,3 +337,21 @@
 
 :is(.say-from, .chat-new):is([data-calm] *) { animation-name: fadeIn; }
 @media (prefers-reduced-motion: reduce) { .say-from, .chat-new { animation-name: fadeIn; } }
+
+/* First match of a new player: a line on the rug, in the cloth of the game's other words there. The names of buttons are dyed red. */
+.first-hint {
+  padding: 0.24em 0.95em 0.3em;
+  border-radius: 0.75em;
+  font-weight: 700;
+  text-align: center;
+  text-wrap: balance;
+  transition: opacity var(--t-release);
+  animation: hintIn var(--t-move) var(--ease-out);
+}
+.first-hint b { font-weight: 800; color: #9c1c12; }
+@keyframes hintIn { from { opacity: 0; transform: translateY(14px); } }
+[data-leaving] .first-hint { opacity: 0; transition-duration: var(--t-out); }
+/* Where the hand is close, a lifted card stands where the line is */
+.kammelhom-stage:has([data-lifted]) .first-hint[data-low] { opacity: 0; }
+.first-hint:is([data-calm] *) { animation-name: fadeIn; }
+@media (prefers-reduced-motion: reduce) { .first-hint { animation-name: fadeIn; } }

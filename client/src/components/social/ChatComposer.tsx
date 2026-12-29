@@ -40,7 +40,7 @@ export const ChatComposer: React.FC<{
               type="button"
               onMouseDown={keepFocus}
               onClick={() => onSendChat(t(text))}
-              className="lobby-choice flex-auto h-11 px-2 rounded-xl text-sm font-bold whitespace-nowrap cursor-pointer"
+              className="lobby-choice flex-auto h-11 px-2 max-[339px]:px-1.5 rounded-xl text-sm max-[339px]:text-xs font-bold whitespace-nowrap cursor-pointer"
             >
               {t(text)}
             </button>

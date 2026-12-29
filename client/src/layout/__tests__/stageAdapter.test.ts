@@ -88,3 +88,30 @@ describe.each(SIDEWAYS)('a phone held sideways, %ix%i', (w, h) => {
     expect(region.sideSeatY + (SEAT_HEIGHT * region.seatScale) / 2).toBeLessThan(region.canvasH - region.dockHeight);
   });
 });
+
+/** Discord on a computer with its chat open beside the game. */
+it.each([[480, 300], [640, 400], [720, 480]])('a small Discord window, %ix%i, is filled to its edges', (w, h) => {
+  const stage = computeStageMetrics(w, h);
+  expect(stage.mode).toBe('landscape');
+  expect(stage.designWidth * stage.scale).toBeCloseTo(w, 0);
+  expect(Math.abs(stage.designHeight * stage.scale - h)).toBeLessThan(1);
+});
+
+describe.each([[320, 180], [400, 225], [160, 284]])("Discord's little window, %ix%i", (w, h) => {
+  const stage = computeStageMetrics(w, h, true);
+  const region = getStageRegion(stage);
+
+  it('is filled, and shows the played cards bigger than the full table would', () => {
+    expect(stage.designWidth * stage.scale).toBeCloseTo(w, 0);
+    expect(Math.abs(stage.designHeight * stage.scale - h)).toBeLessThan(1);
+    const full = computeStageMetrics(w, h);
+    expect(region.playgroundScale * stage.scale).toBeGreaterThan(getStageRegion(full).playgroundScale * full.scale);
+  });
+
+  it('keeps every face inside the window', () => {
+    const face = 63 * 1.08 * region.seatScale;
+    expect(region.leftSeatLeft - face).toBeGreaterThan(0);
+    expect(region.rightSeatLeft + face).toBeLessThan(region.canvasW);
+    expect(region.topSeatTop + 175 * region.seatScale - face).toBeGreaterThan(0);
+  });
+});

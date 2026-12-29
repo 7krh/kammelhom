@@ -1,5 +1,5 @@
 """The quiet fire behind the game, cut from the CC0 recordings in tools/audio/packs.
-   python tools/audio/ambience.py [ffmpeg]   ->  client/public/assets/audio/fire-bed.mp3, fire1..6.mp3
+   python tools/audio/ambience.py [ffmpeg]   ->  client/public/assets/audio/fire-bed.m4a, fire1..6.m4a
 The bed has no crackle of its own: the game plays those (fire1..6) only while no card is landing."""
 import os, subprocess, sys, tempfile
 import numpy as np
@@ -8,7 +8,7 @@ from scipy.signal import butter, sosfilt, fftconvolve
 FF = sys.argv[1] if len(sys.argv) > 1 else 'ffmpeg'
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, '../../client/public/assets/audio')
-RATE, LOOP, EDGE = 44100, 24, 0.25  # EDGE is played by nobody: it hides what mp3 adds at both ends
+RATE, LOOP, EDGE = 44100, 24, 0.25  # EDGE is played by nobody: it hides what the encoder adds at both ends
 rng = np.random.default_rng(64)
 
 def load(name):
@@ -96,7 +96,7 @@ def save(name, d, bitrate):
     with tempfile.TemporaryDirectory() as tmp:
         raw = os.path.join(tmp, 'a.raw'); d.astype('<f4').tofile(raw)
         ch = '2' if d.ndim == 2 else '1'
-        subprocess.run([FF, '-y', '-v', 'error', '-f', 'f32le', '-ar', str(RATE), '-ac', ch, '-i', raw, '-c:a', 'libmp3lame', '-b:a', bitrate, '-map_metadata', '-1', os.path.join(OUT, name)], check=True)
+        subprocess.run([FF, '-y', '-v', 'error', '-f', 'f32le', '-ar', str(RATE), '-ac', ch, '-i', raw, '-c:a', 'aac', '-b:a', bitrate, '-map_metadata', '-1', os.path.join(OUT, name)], check=True)
     print(name, f'{len(d) / RATE:.2f}s', f'{os.path.getsize(os.path.join(OUT, name)) / 1024:.0f} KB')
 
 if __name__ == '__main__':
@@ -104,6 +104,6 @@ if __name__ == '__main__':
     both = np.stack([shared + 0.6 * left, shared + 0.6 * right], 1)
     both *= db(-26) / rms(both)
     e = int(EDGE * RATE)
-    save('fire-bed.mp3', np.concatenate([both[-e:], both, both[:e]]), '80k')
+    save('fire-bed.m4a', np.concatenate([both[-e:], both, both[:e]]), '48k')
     for i, (count, spread, bright, log) in enumerate([(3, 0.10, 1.0, 0), (6, 0.12, 1.1, 0), (2, 0.16, 0.8, 0), (9, 0.14, 1.2, 0), (4, 0.2, 0.9, 0.35), (5, 0.07, 1.0, 0)], 1):
-        save(f'fire{i}.mp3', crackle(count, spread, bright, log), '64k')
+        save(f'fire{i}.m4a', crackle(count, spread, bright, log), '64k')

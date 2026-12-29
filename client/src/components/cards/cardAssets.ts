@@ -13,7 +13,7 @@ export const rugUrl = (): string => {
   const { rug } = settings();
   const { rugWidth, rugHeight } = getStageRegion(computeStageMetrics(window.innerWidth, window.innerHeight));
   const long = rugWidth / rugHeight;
-  const shape = long < 1.1 ? 'rug' : rug !== 'red' ? 'wide' : long >= 1.9 ? 'low' : long >= 1.35 ? 'wide' : 'short';
+  const shape = long < 1.1 ? 'rug' : 'wide';
   return `assets/look/${shape}-${rug}.webp`;
 };
 

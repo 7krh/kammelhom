@@ -61,7 +61,7 @@ const TopbarButton: React.FC<{
     className="btn-sand relative after:absolute after:-inset-x-2 after:-inset-y-5 -mt-1.5 h-[136px] w-[138px] land:h-[146px] land:w-[190px] rounded-2xl flex flex-col items-center justify-center cursor-pointer"
   >
     {children}
-    <span className="mt-1 land:mt-0 text-[31px] land:text-[46px] font-bold leading-tight">{label}</span>
+    <span className="mt-1 land:mt-0 text-[max(31px,11px*var(--px))] land:text-[46px] font-bold leading-tight">{label}</span>
   </button>
 );
 
@@ -290,11 +290,7 @@ export const PhoneChatSheet: React.FC<PhoneChatSheetProps> = ({
         {...dialog}
         aria-label={t('الدردشة')}
         onClick={(e) => e.stopPropagation()}
-        className="animate-drawer w-[88vw] max-w-sm short:max-w-xl h-full bg-[var(--night-700)] border-e-3 border-[var(--line)] flex flex-col text-[var(--night-ink)] outline-none"
-        style={{
-          paddingTop: 'env(safe-area-inset-top, 0px)',
-          paddingBottom: 'env(safe-area-inset-bottom, 0px)',
-        }}
+        className="safe-drawer animate-drawer w-[88vw] max-w-sm short:max-w-xl h-full bg-[var(--night-700)] border-e-3 border-[var(--line)] flex flex-col text-[var(--night-ink)] outline-none"
       >
         {/* Header */}
         <div className="shrink-0 ps-4 pe-3 py-3 short:py-1.5 bg-[var(--night-800)] flex items-center justify-between gap-2">

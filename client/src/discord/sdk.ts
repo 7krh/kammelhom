@@ -2,6 +2,7 @@ import type { DiscordSDK as Sdk } from '@discord/embedded-app-sdk';
 import type { SiteConfig } from '@kammelhom/engine';
 import { isHarmless, throughDoors, type Door } from '../online/doors';
 import { guestName } from './guestName';
+import { tellDiscordLayout } from './pip';
 
 export interface DiscordIdentity {
   inDiscord: boolean;
@@ -134,6 +135,8 @@ let entering: Promise<DoorAnswer> | undefined;
 /** Who the player is in the real game, kept while its page is open inside Discord. */
 const PLAYER_KEY = 'kammelhom_activity_player';
 const DISCORD_WAIT_MS = 15_000;
+/** Discord's numbers for how it shows the game. */
+const LAYOUTS = ['focused', 'pip', 'grid'] as const;
 
 /**
  * Coming back from dev, the page was opened by our own page and not by Discord. Discord's SDK then writes to
@@ -244,13 +247,16 @@ export async function initDiscordIdentity(): Promise<DiscordIdentity> {
   }
 
   // Loaded only inside Discord: it is a quarter of the app's code
-  const { DiscordSDK } = await import('@discord/embedded-app-sdk');
+  const { DiscordSDK, Events } = await import('@discord/embedded-app-sdk');
   const discordSdk = new DiscordSDK(clientId);
   await Promise.race([
     discordSdk.ready(),
     new Promise((_, fail) => setTimeout(() => fail(new Error('Discord did not answer')), DISCORD_WAIT_MS)),
   ]);
   discord = discordSdk;
+  void discordSdk
+    .subscribe(Events.ACTIVITY_LAYOUT_MODE_UPDATE, ({ layout_mode }) => tellDiscordLayout(layout_mode < 0 ? null : LAYOUTS[layout_mode as 0 | 1 | 2]))
+    .catch(() => {}); // then the size of the window tells
 
   const { code } = await discordSdk.commands.authorize({
     client_id: clientId,

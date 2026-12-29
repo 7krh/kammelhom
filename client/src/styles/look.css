@@ -20,9 +20,9 @@
 #root .room[data-room='phone'] { background-image: url('/assets/look/room-phone.webp'); }
 #root .room[data-room='wide'] { background-image: url('/assets/look/room-wide.webp'); }
 /* The rug lies on the sand; its picture brings its own shadow and has 20 cm of room at the sides and 17 above and below, for the fringe and the sand.
-   Red has one whole picture for each shape of the table (rugUrl in cardAssets.ts chooses the same), stretched at most a ninth. `--h` is the length of the rug in cm.
-   The other colours make the low and the short rug out of the wide one: two of its four repeats left out or woven in twice. Both parts meet between two diamonds of the border */
-#root .rug[data-rug='red'] { --tall: url('/assets/look/rug-red.webp'); --short: url('/assets/look/short-red.webp'); --wide: url('/assets/look/wide-red.webp'); --low: url('/assets/look/low-red.webp'); }
+   Two pictures for each colour (rugUrl in cardAssets.ts chooses the same), stretched at most a tenth. `--h` is the length of the rug in cm.
+   The low and the short rug are made out of the wide one: two of its four repeats left out or woven in twice. Both parts meet between two diamonds of the border */
+#root .rug[data-rug='red'] { --tall: url('/assets/look/rug-red.webp'); --wide: url('/assets/look/wide-red.webp'); }
 #root .rug[data-rug='blue'] { --tall: url('/assets/look/rug-blue.webp'); --wide: url('/assets/look/wide-blue.webp'); }
 #root .rug[data-rug='green'] { --tall: url('/assets/look/rug-green.webp'); --wide: url('/assets/look/wide-green.webp'); }
 #root .rug[data-rug='black'] { --tall: url('/assets/look/rug-black.webp'); --wide: url('/assets/look/wide-black.webp'); }
@@ -30,18 +30,16 @@
 #root .rug i { position: absolute; --h: 147; --picture: var(--h); --rug: var(--tall); --cm: calc(100cqh / var(--h)); inset: calc(-17 * var(--cm)) -13.61cqw; background: var(--rug) top / 100% calc((var(--picture) + 34) * var(--cm)) no-repeat; }
 #root .rug i + i { display: none; }
 @container whole-rug (min-aspect-ratio: 11 / 10) {
-  #root .rug i { --h: 119; --rug: var(--short); }
-  #root .rug:not([data-rug='red']) i { --h: 130.3; --picture: 95.8; --rug: var(--wide); --seam: calc(76.5 * var(--cm)); mask-image: linear-gradient(#000 calc(var(--seam) + var(--cm)), transparent 0); }
-  #root .rug:not([data-rug='red']) i + i { display: block; background-position: bottom; mask-image: linear-gradient(transparent var(--seam), #000 calc(var(--seam) + var(--cm))); }
+  #root .rug i { --h: 130.3; --picture: 95.8; --rug: var(--wide); --seam: calc(76.5 * var(--cm)); mask-image: linear-gradient(#000 calc(var(--seam) + var(--cm)), transparent 0); }
+  #root .rug i + i { display: block; background-position: bottom; mask-image: linear-gradient(transparent var(--seam), #000 calc(var(--seam) + var(--cm))); }
 }
 @container whole-rug (min-aspect-ratio: 27 / 20) {
-  #root .rug i, #root .rug:not([data-rug='red']) i { --h: 95.8; --rug: var(--wide); mask-image: none; }
-  #root .rug:not([data-rug='red']) i + i { display: none; }
+  #root .rug i { --h: 95.8; mask-image: none; }
+  #root .rug i + i { display: none; }
 }
 @container whole-rug (min-aspect-ratio: 19 / 10) {
-  #root .rug i { --h: 62.5; --rug: var(--low); }
-  #root .rug:not([data-rug='red']) i { --h: 61.3; --seam: calc(52 * var(--cm)); mask-image: linear-gradient(#000 calc(var(--seam) + var(--cm)), transparent 0); }
-  #root .rug:not([data-rug='red']) i + i { display: block; mask-image: linear-gradient(transparent var(--seam), #000 calc(var(--seam) + var(--cm))); }
+  #root .rug i { --h: 61.3; --seam: calc(52 * var(--cm)); mask-image: linear-gradient(#000 calc(var(--seam) + var(--cm)), transparent 0); }
+  #root .rug i + i { display: block; mask-image: linear-gradient(transparent var(--seam), #000 calc(var(--seam) + var(--cm))); }
 }
 
 /* The low sun comes in under the tent: warm where it enters, and the cool soft shade of the cloth towards the corners. The rug lies in the clearest light.
@@ -63,7 +61,7 @@
 #root :is([data-testid^='played-card'], [data-testid='floor-card'], [data-thrown-card]) { --shade: 0; }
 
 /* Bars */
-#root .topbar-surface { background: url('/assets/look/bar.webp') center / auto 100% repeat-x; border-bottom: 0; box-shadow: 0 2px 0 var(--line), 0 10px 18px rgba(20, 10, 2, 0.42); }
+#root .topbar-surface { background: url('/assets/look/bar.webp') center bottom / auto calc(100% - var(--above, 0px)) repeat-x, linear-gradient(rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.2) var(--above, 0px)), var(--goat); border-bottom: 0; box-shadow: 0 2px 0 var(--line), 0 10px 18px rgba(20, 10, 2, 0.42); }
 /* The dock is one picture of a saddle-leather card rest: its rolled rail ends where the box does,
    and the picture goes 30 above and 30 past the sides for the black line and the shadow on the cards. Made at the box's own shape. */
 #root .kammelhom-stage .dock-surface {
@@ -74,6 +72,20 @@
 #root [data-layout-mode='phone'] .dock-surface { border-image-source: url('/assets/look/dock-phone.webp'); }
 #root [data-layout-mode='landscape'] .dock-surface { border-image-source: url('/assets/look/dock-side-left.webp'); }
 #root [data-layout-mode='landscape'] .dock-surface.right-0 { border-image-source: url('/assets/look/dock-side-right.webp'); }
+/* Past the lower edge, or held sideways past the sides, the same picture mirrored: the leather meets itself, so there is no seam */
+.dock-past > i { position: absolute; left: var(--dock-x); top: 0; width: var(--dock-w); height: var(--dock); border: 0 solid; border-image: url('/assets/look/dock-wide.webp') 0 fill / 0 / 30px 30px 20px stretch; scale: 1 -1; }
+.dock-past[data-room='phone'] > i { border-image-source: url('/assets/look/dock-phone.webp'); }
+.dock-past:not([data-room='landscape']) > i + i { display: none; }
+.dock-past[data-room='landscape'] > i { left: calc(-1 * var(--dock-w)); top: calc(-1 * var(--dock)); scale: -1 1; border-image-source: url('/assets/look/dock-side-left.webp'); }
+.dock-past[data-room='landscape'] > i + i { left: var(--stage-w); border-image-source: url('/assets/look/dock-side-right.webp'); }
+/* Held sideways the rail goes on past the sides, and lights up and heats up with the rest of it */
+.dock-past > i::before, .dock-past > i::after { content: ''; position: absolute; inset: 0; opacity: 0; }
+.dock-past > i::before { border: 0 solid; border-image: inherit; filter: sepia(0.35) brightness(2.1) saturate(1.25) hue-rotate(6deg); mask-image: linear-gradient(#000 26px, transparent 34px); transition: opacity var(--t-out) var(--ease-in); }
+.dock-past > i::after { inset: 0 0 auto; height: 26px; box-shadow: inset 0 4px 1px #ffc08a; background: linear-gradient(rgba(238, 66, 14, 0.66), rgba(206, 38, 8, 0.56) 45%, rgba(150, 20, 10, 0.2)); }
+.dock-past[data-room='landscape']:has(~ * .dock-turn) > i::before { opacity: 1; transition: opacity var(--t-move) var(--ease-out); }
+.dock-past[data-room='landscape'] > i::after { inset-inline: 0 30px; }
+.dock-past[data-room='landscape'] > i + i::after { inset-inline: 30px 0; }
+.dock-past[data-room='landscape']:has(~ * .dock-hurry) > i::after { animation: clockHeat 5s linear both; }
 /* My turn: the low sun reaches my place. It comes from the left along the ground behind my cards and fades to the right, and the rail itself lights up: the same leather, brighter */
 #root .turn-sun { --from: 250px; --high: 46%; --y: calc(190px + var(--rug-y)); --wool: calc(190px + var(--rug-end)); box-sizing: content-box; margin-top: -190px; padding: 190px 170px 20px; translate: -50%; opacity: 0; transition: opacity var(--t-out) var(--ease-in); }
 #root .turn-sun::before {
@@ -126,11 +138,14 @@
   height: 35px;
   border-radius: 18px;
 }
-#root [data-layout-mode='landscape'] .dock-surface::before { z-index: auto; mask-image: linear-gradient(#000 26px, transparent 34px); }
+#root [data-layout-mode='landscape'] .dock-surface::before { z-index: auto; mask-image: linear-gradient(#000 26px, transparent 34px); mask-clip: no-clip; }
 #root [data-calm] .turn-sun, #root [data-calm] .turn-sun[data-turn='true'] { transition: opacity 120ms; }
 #root [data-calm] .turn-sun::before { translate: 0; }
 #root .kammelhom-stage[data-calm] .dock-surface::before { transition: opacity 120ms; }
 #root [data-layout-mode='landscape'] .dock-hurry::after { z-index: auto; height: 26px; }
+/* The picture goes 30 past the side; there the heat meets the rail beyond it (.dock-past) */
+#root [data-layout-mode='landscape'] .dock-hurry::after { left: -30px; border-radius: 0 18px 18px 0; }
+#root [data-layout-mode='landscape'] .dock-hurry.right-0::after { left: -10px; right: -30px; border-radius: 18px 0 0 18px; }
 /* The last five seconds: the rail heats up with the coals of the clock */
 #root .kammelhom-stage .dock-hurry::after { box-shadow: inset 0 4px 1px #ffc08a; background: linear-gradient(rgba(238, 66, 14, 0.66), rgba(206, 38, 8, 0.56) 45%, rgba(150, 20, 10, 0.2)); }
 
@@ -408,6 +423,17 @@
 #root [data-testid='topbar-score-btn'] > div:first-child > div { border-color: transparent; }
 /* Never under 11 real pixels: --px is one of them in table units, --bar the size of the bar */
 #root .score-word { font-size: max(29px, calc(11px * var(--px) / var(--bar))); }
+/* The same for the rest of the table on a phone. A long name keeps the size it fits in */
+#root [data-layout-mode='phone'] { --least: calc(11px * var(--px)); }
+#root [data-layout-mode='phone'] .text-\[27px\]:not(.truncate) { font-size: max(27px, var(--least)); }
+#root [data-layout-mode='phone'] .text-\[28px\]:not(.truncate) { font-size: max(28px, var(--least)); }
+#root [data-layout-mode='phone'] .text-\[29px\]:not(.truncate) { font-size: max(29px, var(--least)); }
+#root [data-layout-mode='phone'] .text-\[30px\]:not(.truncate) { font-size: max(30px, var(--least)); }
+#root [data-layout-mode='phone'] .text-\[32px\]:not(.truncate) { font-size: max(32px, var(--least)); }
+#root [data-layout-mode='phone'] .text-\[34px\]:not(.truncate) { font-size: max(34px, var(--least)); }
+#root [data-layout-mode='phone'] .winner-name { font-size: max(32px, var(--least)); }
+#root [data-layout-mode='phone'] .mark-suit { font-size: max(25px, var(--least)); }
+@media (max-width: 350px) { #root [data-layout-mode='phone'] :is(.mark-mine, span.seat-plate) { padding-inline: 10px; } }
 #root [data-layout-mode='landscape'] .score-word { font-size: 52px; }
 #root [data-layout-mode='landscape'] div.score-word { font-size: 56px; }
 /* Words and numbers are pressed in: the low sun catches the lower edge */
@@ -627,8 +653,15 @@ button.room-seat:is(:active, [data-press]) > .seat-cushion > .seat-piece { scale
 [data-calm] .room-go:not(:disabled) { animation: none; }
 #root .home-fan { height: 118px; margin: -26px 0 -10px; filter: drop-shadow(5px 4px 4px rgba(20, 10, 2, 0.45)); transition: transform 240ms cubic-bezier(0.34, 1.6, 0.6, 1); }
 #root button:active .home-fan { transform: rotate(-3deg) scale(1.05); }
+/* On a narrow phone they get smaller instead of leaving the button */
+#root .home-fan { min-width: 0; object-fit: contain; object-position: right; }
+#root .home-fan:dir(rtl) { object-position: left; }
 #root .home-quick span span:first-child { font-size: 34px; }
+/* Side by side on a small screen the button is narrow, and the cards stay inside it */
+@media (min-width: 640px) and (max-width: 799px) { #root .home-fan { height: 98px; margin-inline: -4px; } }
+@media (min-width: 640px) and (max-width: 719px) { #root .home-fan { height: 84px; margin-block: -12px; } #root .home-quick { padding-inline: 14px 10px; } #root .home-quick span span:first-child { font-size: 29px; } }
 @media (max-width: 639px) {
+  #root .home-scene { top: var(--safe-t); }
   #root .home-main { padding-top: 0; justify-content: flex-end; }
   #root .home-logo { height: 212px; align-items: flex-start; padding-top: 0; }
   #root .home-logo .logo { height: 128px; }
@@ -641,6 +674,11 @@ button.room-seat:is(:active, [data-press]) > .seat-cushion > .seat-piece { scale
   #root .home-modes { grid-template-columns: repeat(4, 1fr); gap: 9px; }
   #root .home-modes > button { height: 76px; padding: 0 2px; font-size: 13.5px; line-height: 1.25; }
 }
+/* A small Discord window: the logo beside nothing would push the ways to play out of sight */
+@media (min-width: 400px) and (max-width: 639px) and (max-height: 500px) {
+  #root .home-logo { height: 92px; }
+  #root .home-logo .logo { height: 84px; }
+}
 /* Short windows show only a strip above the panels, so they get their own picture */
 @media (min-width: 640px) {
   #root .home-scene { height: 100%; mask-image: none; background-image: linear-gradient(rgba(14, 8, 3, 0.66), transparent 90px), url('/assets/look/home-strip.webp'); }
@@ -651,6 +689,14 @@ button.room-seat:is(:active, [data-press]) > .seat-cushion > .seat-piece { scale
 #root [data-home] [data-testid='lobby-footer'] { background: var(--foot); border-top-color: var(--line); }
 @media (min-width: 1024px) and (min-height: 600px) {
   #root .home-scene { height: 100%; mask-image: none; background-image: url('/assets/look/home-wide.webp'); background-position: center; }
+}
+/* A tablet has a camp of its own, so the panels cover nothing: standing up the fire is over them and the cards lie under them, lying down both are over them */
+@media (min-width: 640px) and (max-width: 1199px) and (min-height: 900px) and (orientation: portrait) {
+  #root .home-scene { background-image: url('/assets/look/home-tall.webp'); background-position: 50% 0; }
+  #root .home-fan { height: 94px; margin: -13px 0 -3px; }
+}
+@media (min-width: 1024px) and (max-width: 1199px) and (min-height: 600px) and (orientation: landscape) {
+  #root .home-scene { background-image: linear-gradient(rgba(14, 8, 3, 0.66), transparent 90px), url('/assets/look/home-tablet.webp'); background-position: 50% 0; }
 }
 /* The way to play on the right, the open tables on the left, and between them the logo over the scene */
 @media (min-width: 1200px) and (min-height: 600px) {
@@ -800,9 +846,44 @@ button.room-seat:is(:active, [data-press]) > .seat-cushion > .seat-piece { scale
   .jalsa:only-child .jalsa-rug { grid-column: 1; justify-self: stretch; width: auto; }
   .jalsa-about, .jalsa:only-child .jalsa-about { grid-column: 2; padding: 0; }
   .jalsa-join, .jalsa:only-child .jalsa-join { width: auto; min-width: 92px; }
-  .jalsa-none { flex-direction: row; }
-  .jalsa-camp { flex: 0 0 50%; mask-image: linear-gradient(90deg, transparent, #000 3% 97%, transparent); }
-  .jalsa-none > div { flex: 1; flex-direction: column; justify-content: center; padding: 8px 12px 14px 8px; text-align: center; }
+  /* One picture of the camp lies under everything: the rug at the start, and the words on the open sand beside it.
+     It is 380 cm wide with the rug in its middle, so --s / 380 is one cm */
+  .jalsa-none { position: relative; container-type: size; min-height: 190px; }
+  .jalsa-camp { --s: 145cqw; --x: 28cqw; --y: 50cqh; position: absolute; inset: 0; mask-image: none; background: url('/assets/look/jalsa-wide.webp') left calc(var(--x) - var(--s) / 2) top calc(var(--y) - var(--s) * 0.2632) / var(--s) auto no-repeat; }
+  .jalsa-camp:dir(rtl) { --x: 72cqw; }
+  .jalsa-camp::after { inset: calc(var(--y) - var(--s) * 0.17) auto auto calc(var(--x) - var(--s) * 0.194); width: calc(var(--s) * 0.12); aspect-ratio: 1; background: radial-gradient(closest-side, rgba(255, 150, 50, 0.5), rgba(255, 110, 20, 0.2) 55%, transparent); mix-blend-mode: screen; }
+  .jalsa-none > div { position: absolute; inset-block: 0; inset-inline-end: 0; width: 44.5cqw; flex-direction: column; justify-content: center; padding: 0 0 6px; text-align: center; }
+  .jalsa-none .btn-sand { padding-inline: 12px; }
+  @container (max-aspect-ratio: 3/2) or (max-width: 369px) {
+    .jalsa-camp, .jalsa-camp:dir(rtl) { --s: min(228cqw, (100cqh - 62px) * 2.95); --x: 50cqw; --y: calc(50cqh - 28px); mask-image: linear-gradient(#000 calc(100% - 62px), transparent calc(100% - 16px)); }
+    .jalsa-none > div { inset-block-start: auto; width: 100%; flex-direction: row; justify-content: space-between; gap: 8px; padding: 0 10px 10px; font-size: 14px; text-align: start; }
+  }
+}
+/* A phone held sideways: the whole menu fits without scrolling, also on the lowest ones */
+@media (min-width: 640px) and (max-height: 500px) {
+  #root [data-testid='waiting-room'] .lobby-panel { border-width: 10px; border-image-width: 33px; border-radius: 22px; }
+  #root [data-testid='waiting-room'] main { padding-block: 8px 10px; row-gap: 9px; }
+  #root [data-testid='waiting-room'] .lobby-panel:has(.room-code) > div { padding: 6px 12px 0; gap: 7px; }
+  #root [data-testid='waiting-room'] .lobby-panel:has(.room-code) > div > :last-child { padding-top: 0; }
+  #root [data-testid='waiting-room'] main > .lobby-panel { padding: 6px 12px 10px; gap: 6px; }
+  .jalsa-ground { container-type: inline-size; }
+  @container (max-width: 369px) {
+    .jalsa, .jalsa:only-child { grid-template-columns: 150px minmax(0, 1fr); row-gap: 4px; }
+    .jalsa .jalsa-rug, .jalsa:only-child .jalsa-rug { grid-row: 1 / 3; }
+    .jalsa .jalsa-about { align-self: end; }
+    .jalsa .jalsa-join, .jalsa:only-child .jalsa-join { grid-column: 2; align-self: start; width: 100%; min-width: 0; }
+  }
+}
+@media (min-width: 640px) and (max-width: 799px) and (max-height: 500px) { #root .home-modes > button { padding-inline: 4px; gap: 6px; font-size: 14.5px; white-space: nowrap; } }
+/* Two buttons beside each other, each as wide as its words need */
+@media (min-width: 640px) and (max-width: 1023px) { #root [data-testid='waiting-room'] :is([data-testid='room-fill-bots'], .room-go) { flex: 1 1 auto; padding-inline: 6px; gap: 5px; font-size: 14px; } #root .room-go svg { width: 17px; height: 17px; } }
+@media (min-width: 640px) and (max-width: 799px) { #root [data-testid='waiting-room'] :is([data-testid='room-fill-bots'], .room-go) { padding-inline: 4px; font-size: 13px; } }
+@media (min-width: 640px) and (max-height: 385px) {
+  #root .home-main { padding-block: 6px 9px; }
+  #root .home-panels > .lobby-panel { border-width: 10px; border-image-width: 33px; }
+  #root .home-play > div { padding: 8px 10px 9px; gap: 9px; }
+  #root .home-modes { gap: 9px; }
+  #root .home-tables > h2 { min-height: 42px; }
 }
 
 /* The far ends of the pictures */
@@ -874,9 +955,11 @@ button.room-seat:is(:active, [data-press]) > .seat-cushion > .seat-piece { scale
 .home-scene .dust { opacity: 0.5; }
 /* Each view is as large as its picture, which covers the scene; only one is shown, and only its files are loaded */
 .home-life { position: absolute; left: 50%; top: 0; translate: -50% 0; width: max(100cqw, 100cqh * var(--ratio)); aspect-ratio: var(--ratio); }
-.home-life[data-view='phone'] { --ratio: calc(860 / 1100); --live: url('/assets/look/home-phone-live.webp'); --flames: url('/assets/look/home-phone-fire.webp'); }
-.home-life[data-view='strip'] { --ratio: calc(1800 / 1120); --live: url('/assets/look/home-strip-live.webp'); --flames: url('/assets/look/home-strip-fire.webp'); display: none; }
-.home-life[data-view='wide'] { --ratio: 1.6; --live: url('/assets/look/home-wide-live.webp'); --flames: url('/assets/look/home-wide-fire.webp'); display: none; }
+.home-life[data-view='phone'] { --ratio: calc(860 / 1100); --live: url('/assets/look/home-phone-live.webp'); }
+.home-life[data-view='strip'] { --ratio: calc(1800 / 1120); --live: url('/assets/look/home-strip-live.webp'); display: none; }
+.home-life[data-view='wide'] { --ratio: 1.6; --live: url('/assets/look/home-wide-live.webp'); display: none; }
+.home-life[data-view='tall'] { --ratio: 0.75; --live: url('/assets/look/home-tall-live.webp'); display: none; }
+.home-life[data-view='tablet'] { --ratio: calc(4 / 3); --live: url('/assets/look/home-tablet-live.webp'); display: none; }
 @media (min-width: 640px) {
   .home-life[data-view='phone'] { display: none; }
   .home-life[data-view='strip'] { display: block; }
@@ -888,12 +971,20 @@ button.room-seat:is(:active, [data-press]) > .seat-cushion > .seat-piece { scale
 @media (min-width: 1024px) and (min-height: 600px) {
   .home-life[data-view='wide'] { top: 50%; translate: -50% -50%; }
 }
+@media (min-width: 640px) and (max-width: 1199px) and (min-height: 900px) and (orientation: portrait) {
+  .home-life[data-view='wide'] { display: none; }
+  .home-life[data-view='tall'] { display: block; }
+}
+@media (min-width: 1024px) and (max-width: 1199px) and (min-height: 600px) and (orientation: landscape) {
+  .home-life[data-view='wide'] { display: none; }
+  .home-life[data-view='tablet'] { display: block; }
+}
 .home-life > .steam { --size: 8%; --breaths: 40; --wait: 0.6s; animation-duration: 330s; }
 .home-life > .steam i { opacity: 0.8; }
 .home-life[data-view='wide'] > .steam { --size: 6%; }
 :is(.home-glow, .home-card > i) { position: absolute; background-image: var(--live); background-repeat: no-repeat; }
 /* The flames: two seconds. After five minutes the fire stands still */
-.home-fire { position: absolute; --film: var(--flames); --loop: 2s; --loops: 165; }
+.home-fire { position: absolute; --film: url('/assets/look/home-fire.webp'); --loop: 2s; --loops: 165; }
 .home-glow { opacity: 0.4; animation: home-flicker 3.1s ease-in-out 106; }
 @keyframes home-flicker { 0%, 100% { opacity: 0.4; } 11% { opacity: 0.75; } 19% { opacity: 0.5; } 34% { opacity: 0.95; } 47% { opacity: 0.55; } 58% { opacity: 0.8; } 71% { opacity: 0.3; } 86% { opacity: 0.65; } }
 /* A card on the rug: it hits at 334 ms, skids the last bit and lies still at 444. Its shadow comes from the right, where the sun throws it, and meets it at the hit */
@@ -957,3 +1048,35 @@ button.room-seat:is(:active, [data-press]) > .seat-cushion > .seat-piece { scale
 [data-head] .cup-names > .rounded-full { width: 28px; height: 28px; font-size: 13px; }
 /* Three champions: their names need the room, their faces are in the rows below */
 [data-head] .cup-names:has(> .rounded-full:nth-child(3)) > .rounded-full { display: none; }
+
+/* No connection: the fires go down and evening comes over the camp. The rug, the cards and the buttons keep their light.
+   When it is back, the fire catches and the day returns */
+.home-fire { transform-origin: 50% 100%; transition: transform var(--t-scene) var(--spring-wood), opacity var(--t-move) var(--ease-out); }
+[data-offline] .home-fire { opacity: 0; transform: scaleY(0.25); }
+[data-offline] .home-glow { animation: none; opacity: 0.15; }
+[data-offline] .jalsa-camp::after { animation: none; opacity: 0; }
+#root .room::before { content: ''; position: absolute; z-index: 1; inset: 0; background: linear-gradient(160deg, #6d6f9c, #4b4f80); mix-blend-mode: multiply; opacity: 0; transition: opacity var(--t-scene) var(--ease-out); }
+[data-offline] #root .room::before { opacity: 1; transition: opacity 1200ms ease-out; }
+.lost-note { display: flex; align-items: center; gap: 8px; padding-inline-start: 10px; }
+.lost-note[data-back] { animation: lostLeaves var(--t-out) var(--ease-in) 270ms forwards; }
+@keyframes lostLeaves { to { opacity: 0; transform: translateY(-12px); } }
+.lost-fire { position: relative; flex: none; width: 44px; height: 44px; margin: -14px 0 -8px; }
+.lost-fire > i { position: absolute; inset: 0; background: url('/assets/look/fire-note.webp') 0 0 / 300% 100% no-repeat; }
+/* The coals breathe, and at the end flames stand on them */
+.lost-fire::before { content: ''; position: absolute; inset: 0; background: url('/assets/look/fire-note.webp') 50% 0 / 300% 100% no-repeat; z-index: 1; animation: coalsLow 2.6s ease-in-out infinite alternate; }
+@keyframes coalsLow { from { opacity: 0.25; } to { opacity: 0.9; } }
+.lost-fire > i + i { z-index: 2; background-position-x: 100%; opacity: 0; transform-origin: 50% 78%; transform: scale(0.5, 0.1); }
+.lost-note[data-back] .lost-fire::before { animation: none; }
+.lost-note[data-back] .lost-fire > i + i { opacity: 1; transform: none; transition: transform var(--t-move) var(--spring-wood), opacity 60ms; }
+@media (prefers-reduced-motion: reduce) {
+  .home-fire, #root .room::before, .lost-note[data-back] .lost-fire > i + i { transition: opacity 120ms; }
+  .lost-fire::before { animation: none; opacity: 0.7; }
+  .lost-note[data-back] { animation: fadeOut 120ms 270ms forwards; }
+}
+
+/* The game broke, or nobody is signed in: the same camp after sunset, its fire almost out */
+#root .kammelhom-lobby-bg.camp-night { background: #14172a url('/assets/look/night-tall.webp') center bottom / cover no-repeat; }
+@media (min-aspect-ratio: 9 / 10) { #root .kammelhom-lobby-bg.camp-night { background-image: url('/assets/look/night-wide.webp'); background-position: center 70%; } }
+.camp-night > p { text-shadow: 0 1px 3px #0b0d1a, 0 0 12px #0b0d1a; }
+/* On short phones this line lies over the fire */
+.camp-night > p:last-child { max-width: calc(100vw - 48px); padding-block: 6px; border-radius: 14px; background: rgba(13, 12, 22, 0.66); }

@@ -7,6 +7,8 @@ import { useGameSocket } from './net/useGameSocket';
 import type { SettingsSection } from './components/lobby/AccountSettingsModal';
 import { BusyLine } from './components/BusyLine';
 import { Logo } from './components/Logo';
+import { usePip } from './discord/pip';
+import { PipCover } from './components/lobby/PipCover';
 import { DiscordOnlyGate } from './components/lobby/DiscordOnlyGate';
 import { LobbyDialog, SUPPORT_MAIL } from './components/lobby/LobbyParts';
 import { LobbyScreen, type LobbyPage } from './components/lobby/LobbyScreen';
@@ -59,6 +61,7 @@ const INVITE = 'kammelhom_invite';
 const Game: React.FC = () => {
   const [identity, setIdentity] = useState<DiscordIdentity | null>(null);
   const lang = useLang();
+  const pip = usePip();
   const [signInFailed, setSignInFailed] = useState(false);
   const game = useGameSocket(identity?.session ?? null, identity?.instanceId);
   const { me, reload: reloadMe } = useMe(Boolean(identity && !identity.discordOnlyBlocked));
@@ -103,6 +106,10 @@ const Game: React.FC = () => {
   const [GameTable, setGameTable] = useState<typeof GameTableType | null>(null);
   const playing = Boolean(game.match);
   useEffect(() => setSettingsAt(null), [playing]);
+  // The fire of the lost connection has to be here before the connection is gone
+  useEffect(() => {
+    if (playing) new Image().src = '/assets/look/fire-note.webp';
+  }, [playing]);
   useEffect(() => {
     if (GameTable) return;
     let failures = 0;
@@ -140,6 +147,11 @@ const Game: React.FC = () => {
     rug.fetchPriority = 'high';
     rug.onload = rug.onerror = preloadCoreCardAssets;
     rug.src = rugUrl();
+  }, [game.connected]);
+
+  // Without a connection the fires of the camp go down and evening comes over the table (look.css)
+  useEffect(() => {
+    document.documentElement.toggleAttribute('data-offline', !game.connected);
   }, [game.connected]);
 
   // Automatically sync Discord account & saved voice/audio preferences upon connection
@@ -183,7 +195,7 @@ const Game: React.FC = () => {
     return (
       <div
         dir={dir()}
-        className="kammelhom-lobby-bg min-h-screen w-screen flex flex-col gap-4 items-center justify-center text-[#f8ebcf] font-bold text-base"
+        className={`kammelhom-lobby-bg ${ready ? 'camp-night' : ''} min-h-screen w-screen flex flex-col gap-4 items-center justify-center text-[#f8ebcf] font-bold text-base`}
       >
         {ready && <Logo className="lobby-logo mb-2" />}
         {(signInFailed || game.sessionExpired) && isDevInDiscord() ? (
@@ -226,15 +238,12 @@ const Game: React.FC = () => {
 
   return (
     <>
-      {game.match && (!game.connected || !GameTable) && (
-        <div
-          dir={dir()}
-          role="status"
-          className={`${NOTE} top-20 animate-modal-in text-sm whitespace-nowrap`}
-        >
-          {t(game.connected ? 'جاري التحميل...' : 'انقطع الاتصال، جاري الرجوع...')}
+      {game.match && game.connected && !GameTable && (
+        <div dir={dir()} role="status" className={`${NOTE} top-20 animate-modal-in text-sm whitespace-nowrap`}>
+          {t('جاري التحميل...')}
         </div>
       )}
+      {game.match && <LostNote lost={!game.connected} />}
 
       <Toast text={game.toast} />
 
@@ -323,6 +332,9 @@ const Game: React.FC = () => {
           />
         )}
       </Screens>
+      {pip && (!game.match || !GameTable || game.match.phase === 'waiting') && (
+        <PipCover room={game.match?.phase === 'waiting' ? game.match : null} quick={game.quick} name={identity.username} avatarUrl={identity.avatarUrl} />
+      )}
 
       <Suspense>
         {settingsAt && (
@@ -386,6 +398,23 @@ const Game: React.FC = () => {
 
 const NOTE =
   'fixed left-1/2 -translate-x-1/2 z-[60] bg-[#f8ebcf] border-2 border-[var(--line)] text-[var(--night-700)] px-5 py-2 rounded-2xl font-bold shadow-[0_3px_0_var(--line),0_12px_24px_rgba(0,0,0,0.35)]';
+
+/** Its fire is nearly out while the connection is gone. When it is back the fire catches, and the note leaves. */
+const LostNote: React.FC<{ lost: boolean }> = ({ lost }) => {
+  const [shown, setShown] = useState(lost);
+  useEffect(() => {
+    if (lost) return setShown(true);
+    const timer = window.setTimeout(() => setShown(false), 420);
+    return () => window.clearTimeout(timer);
+  }, [lost]);
+  if (!lost && !shown) return null;
+  return (
+    <div dir={dir()} role="status" data-back={!lost || undefined} className={`${NOTE} lost-note top-20 animate-modal-in text-sm whitespace-nowrap`}>
+      <span className="lost-fire" aria-hidden="true"><i /><i /></span>
+      {t('انقطع الاتصال، جاري الرجوع...')}
+    </div>
+  );
+};
 
 /** Keeps its last text while it fades out. */
 const Toast: React.FC<{ text: string | null }> = ({ text }) => {

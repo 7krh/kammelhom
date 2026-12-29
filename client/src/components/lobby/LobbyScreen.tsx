@@ -192,7 +192,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       dir={dir()}
       data-testid="lobby-screen"
       data-home={page === 'home' || undefined}
-      className="kammelhom-lobby-bg h-dvh w-screen overflow-y-auto flex flex-col"
+      className="kammelhom-lobby-bg safe-page h-dvh w-screen overflow-y-auto flex flex-col"
     >
       {page === 'home' && <HomeScene />}
       <LobbyHeader

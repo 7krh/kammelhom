@@ -45,17 +45,14 @@ export const Loading: React.FC = () => (
 
 export const Empty: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div className="flex-1 min-h-40 flex flex-col items-center justify-center gap-3 p-4 text-center text-sm lg:text-base font-semibold text-[#d9c7a4]">
-    <svg viewBox="0 0 96 40" className="h-10" fill="none" aria-hidden="true" stroke="#7d684c" strokeWidth="2">
-      <path strokeDasharray="4 4" d="M18 10 28 20 18 30 8 20zM78 10 88 20 78 30 68 20z" />
-      <path d="M48 4 64 20 48 36 32 20z" fill="#f8ebcf" stroke="none" />
-      <path d="M48 13 55 20 48 27 41 20z" fill="#e3ac36" stroke="none" />
-    </svg>
+    <img src="/assets/look/fire-on.webp" alt="" draggable={false} className="h-20 -my-1" />
     {children}
   </div>
 );
 
 export const Failed: React.FC<{ error: Failure; onRetry: () => void }> = ({ error, onRetry }) => (
   <div role="alert" className="flex-1 min-h-40 flex flex-col items-center justify-center gap-4 p-4 text-center text-sm lg:text-base font-semibold">
+    <img src="/assets/look/fire-out.webp" alt="" draggable={false} className="h-20 -my-2" />
     {explain(error)}
     <button type="button" onClick={onRetry} className="btn-sand h-11 px-5 rounded-xl text-sm font-bold cursor-pointer">
       {t('حاول مرة ثانية')}

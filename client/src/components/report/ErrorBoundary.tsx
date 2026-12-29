@@ -33,7 +33,7 @@ export class ErrorBoundary extends React.Component<
       <div
         dir={dir()}
         data-testid="crash-screen"
-        className="kammelhom-lobby-bg h-dvh w-screen overflow-y-auto flex p-4"
+        className="kammelhom-lobby-bg camp-night h-dvh w-screen overflow-y-auto flex p-4"
       >
         <div className="lobby-panel w-full max-w-sm m-auto">
           <div className="p-5 pb-6 flex flex-col gap-3.5 text-center">

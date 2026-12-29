@@ -106,9 +106,37 @@
 /* The letters for the four suits are our own card signs on every device. Made by tools/art/suit_font.py. */
 @font-face {
   font-family: 'Suits';
-  src: url('/assets/fonts/suits.woff') format('woff');
+  src: url('/assets/fonts/suits.woff2') format('woff2');
   unicode-range: U+2660, U+2663, U+2665-2666;
 }
+
+/* What the notch and the phone's own bars take from the window. Surfaces go under them, words and buttons do not */
+:root {
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  /* The dock has 12px of bare leather at its lower end already */
+  --safe-dock: max(0px, var(--safe-b) - 12px);
+}
+/* Held sideways the hand runs off the lower edge, so it has to be the edge of the glass */
+@media (orientation: landscape) and (max-height: 500px) {
+  :root { --safe-dock: 0px; }
+}
+/* A whole page of the menu: its bar and its foot go on to the edges */
+.safe-page { padding: 0 var(--safe-r) var(--safe-b) var(--safe-l); }
+.safe-page > .topbar-surface { --above: var(--safe-t); margin: 0 calc(-1 * var(--safe-r)) 0 calc(-1 * var(--safe-l)); padding-left: var(--safe-l); padding-right: var(--safe-r); border-top: var(--safe-t) solid transparent; background-origin: border-box !important; }
+.safe-page > [data-testid='lobby-footer'] { margin: 0 calc(-1 * var(--safe-r)) calc(-1 * var(--safe-b)) calc(-1 * var(--safe-l)); padding-bottom: var(--safe-b); }
+/* Held sideways every page ends with 12px of its own, and the notch leaves room enough beside it: no second margin */
+@media (max-height: 500px) and (min-width: 640px) {
+  .safe-page { padding-bottom: 0; }
+  .safe-page > .home-main { padding-inline: max(4px, 20px - var(--safe-l)) max(4px, 20px - var(--safe-r)); }
+}
+/* Windows and the chat */
+.safe-window { --gap: 12px; padding: max(var(--gap), var(--safe-t)) max(var(--gap), var(--safe-r)) max(var(--gap), var(--safe-b)) max(var(--gap), var(--safe-l)); }
+@media (min-width: 640px) { .safe-window { --gap: 16px; } }
+.safe-drawer { box-sizing: content-box; padding: var(--safe-t) 0 var(--safe-b) var(--safe-l); height: calc(100% - var(--safe-t) - var(--safe-b)); }
+.safe-drawer:dir(rtl) { padding-left: 0; padding-right: var(--safe-r); }
 
 /* Discord on a phone held upright lays its own bar (name and Leave) over the top of the page */
 @media (orientation: portrait) {
@@ -116,6 +144,8 @@
     --discord-bar: max(var(--discord-safe-area-inset-top, 0px), 48px);
     background: var(--night-800);
   }
+  /* Its bar covers the notch */
+  [data-discord-phone] { --safe-t: 0px; }
   /* Everything inside is placed against this box instead of the window, also what is `fixed` */
   [data-discord-phone] #root {
     position: fixed;

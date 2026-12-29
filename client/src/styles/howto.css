@@ -1,0 +1,65 @@
+/* كيف تلعب: a small rug stays at the top of the window and acts out the row being read (help/LessonRug) */
+#root .lesson { position: sticky; top: 0; z-index: 50; min-width: calc(100% + 24px); margin-inline: -12px; aspect-ratio: 1200 / 820; max-height: 36dvh; overflow: hidden; border-radius: 0 0 14px 14px; background: #cbab86; box-shadow: 0 0 0 2px var(--line), 0 9px 12px 2px rgba(14, 7, 0, 0.55); isolation: isolate; contain: strict; }
+.lesson::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 7px 9px -4px rgba(40, 18, 4, 0.55), inset 6px 0 8px -5px rgba(40, 18, 4, 0.4); pointer-events: none; }
+.lobby-scroll:has(.lesson) { padding-top: 0; }
+/* 1200 by 820, made as large as the box */
+.lesson-world { position: absolute; left: 50%; top: 50%; width: 1200px; height: 820px; margin: -410px 0 0 -600px; }
+.lesson-camera { position: absolute; inset: 0; transform-origin: 600px 385px; transition: transform var(--t-scene) var(--ease-travel); }
+.lesson-camera[data-far] { transform: translateY(24px) scale(0.72); }
+[data-calm] .lesson-camera { transition: none; }
+.lesson-camera > * { position: absolute; }
+.lesson-sand { inset: -500px -900px; background: linear-gradient(140deg, rgba(255, 206, 130, 0.34), transparent 46%, rgba(66, 34, 16, 0.3)), #cbab86 url('/assets/look/jalsa-sand.webp') center / 1100px; }
+#root .lesson-rug { left: 165px; top: 78px; width: 870px; height: 614px; }
+
+/* Ours are light, theirs are dark, like the two teams at the table */
+.lesson-seat { width: 250px; height: 257px; margin: -128px 0 0 -125px; background: url('/assets/look/seat-cream.webp') center / 100% auto no-repeat; border-radius: 46px; box-shadow: 26px 24px 22px rgba(40, 18, 6, 0.5); }
+.lesson-seat:is([data-seat='left'], [data-seat='right']) { background-image: url('/assets/look/seat-hide.webp'); }
+[data-seat='bottom'] { left: 600px; top: 842px; }
+[data-seat='right'] { left: 1186px; top: 385px; }
+[data-seat='top'] { left: 600px; top: -70px; }
+[data-seat='left'] { left: 14px; top: 385px; }
+.lesson-light { position: absolute; width: 520px; height: 520px; margin: -260px 0 0 -260px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 214, 110, 0.95), rgba(255, 176, 60, 0.4) 55%, transparent); mix-blend-mode: hard-light; opacity: 0; animation: lessonLight 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+[data-calm] .lesson-light { animation-name: lessonLightCalm; }
+@keyframes lessonLightCalm { to { opacity: 1; } }
+@keyframes lessonLight  { from { transform: scale(0.7); } to { opacity: 1; transform: none; } }
+
+.lesson-scene { inset: 0; animation: fadeIn 120ms; }
+.lesson-scene[data-leaving-scene] { opacity: 0; transition: opacity 120ms var(--ease-in); }
+.lesson-piece { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+#root .lesson-piece { --shade: 0.35; }
+.lesson-shadow { position: absolute; translate: calc(var(--lx) * 14px) calc(var(--ly) * 14px); border-radius: 12px; background: rgba(22, 11, 16, 0.45); box-shadow: 0 0 14px 5px rgba(22, 11, 16, 0.45); }
+/* Backs are up until just before the hit */
+.lesson-turns .animate-card-reveal-flip { animation: cardThrowFlip 334ms linear var(--late) backwards; }
+[data-shut] .card-shade { animation: lessonShut 180ms ease-out var(--shut) forwards; }
+@keyframes lessonShut { to { opacity: 1; } }
+
+.lesson-piece .seal { position: absolute; translate: -50% -50%; }
+.lesson-piece .seal[data-only] { font-size: 118px; }
+.lesson-piece .seal-shadow { position: absolute; translate: calc(-50% + 9px) calc(-50% + 11px); opacity: 0.65; }
+.lesson-piece .seal-suit[data-num] { width: 132px; height: 132px; font-size: 76px; font-weight: 700; }
+.lesson-bone { position: absolute; width: 150px; height: 150px; margin: -75px 0 0 -75px; font-size: 88px; font-weight: 700; filter: drop-shadow(8px 9px 5px rgba(20, 8, 0, 0.6)); }
+.lesson-bone[data-long] { font-size: 68px; }
+.lesson-wax { position: absolute; width: 300px; height: 300px; margin: -150px 0 0 -150px; background: url('/assets/look/seal-right.webp') center / contain no-repeat; }
+.lesson-wax[data-answer='wrong'] { background-image: url('/assets/look/seal-wrong.webp'); }
+.lesson-dealer { position: absolute; display: grid; place-items: center; width: 248px; height: 62px; margin: -31px 0 0 -124px; background: url('/assets/look/mark-dealer-seat.webp') center / 100% auto no-repeat; color: #1c0e04; font-size: 42px; font-weight: 700; line-height: 1; text-shadow: 0 2px 1px rgba(255, 238, 180, 0.6); filter: drop-shadow(7px 8px 5px rgba(20, 8, 0, 0.55)); }
+
+/* The whole rug plays it again; the sign for it comes when the example is over */
+.lesson-again { position: absolute; inset: 0; z-index: 2; border-radius: inherit; color: #f8ebcf; }
+.lesson-again > span { position: absolute; inset-inline-end: 6px; bottom: 6px; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: rgba(33, 22, 16, 0.86); box-shadow: 0 0 0 2px var(--line); animation: fadeIn 240ms backwards; }
+.lesson-again:focus-visible { outline: 3px solid #f0c662; outline-offset: -5px; }
+
+/* The row that is acted out lies in the light */
+.howto-row { position: relative; margin: -4px -8px; padding: 4px 8px; border-radius: 9px; cursor: pointer; }
+.howto-row::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(90deg, rgba(255, 214, 140, 0.17), rgba(255, 214, 140, 0.1)); box-shadow: inset 0 1px 0 rgba(255, 232, 180, 0.22), 0 0 0 1px rgba(15, 8, 4, 0.6); opacity: 0; transition: opacity var(--t-release) ease-out; pointer-events: none; }
+.howto-row[data-now]::before { opacity: 1; }
+/* A row of the table cannot hold one more box */
+tr.howto-row::before { content: none; }
+tr.howto-row { transition: background-color var(--t-release) ease-out; }
+tr.howto-row[data-now] { background-color: rgba(255, 214, 140, 0.13); }
+
+/* A low window: the rug beside the text. The window is wider there, so both have room */
+@media (min-width: 640px) and (max-height: 600px) {
+  #root .lobby-panel:has(.lesson) { max-width: 940px; }
+  .howto { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 18px; }
+  #root .lesson { top: 14px; min-width: 0; margin: 14px 0 0; border-radius: 14px; max-height: calc(100dvh - 130px); }
+}

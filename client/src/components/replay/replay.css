@@ -113,8 +113,8 @@
 .rp-full[open] { display: flex; flex-direction: column; }
 .rp-full::backdrop { background: #1c1510; }
 /* What is fixed to the window inside the table stays inside this box */
-.rp-stage { position: relative; flex: 1; min-height: 0; transform: translateZ(0); }
-.rp-stage > .fixed.h-screen { width: 100%; height: 100%; }
+.rp-stage { position: relative; flex: 1; min-height: 0; transform: translateZ(0); --safe-dock: 0px; }
+.rp-stage > .fixed.h-dvh { width: 100%; height: 100%; }
 /* Nothing here can be pressed in a match that is over */
 .rp-stage :is([data-testid='tap-to-take-area'], [data-testid='match-over-rematch'], [data-testid='spectator-note'], [data-testid='spectator-tag']) { display: none; }
 .rp-stage :is([data-testid='topbar-settings'], [data-testid='phone-chat-btn']) { visibility: hidden; }
@@ -124,7 +124,7 @@
   z-index: 5;
   display: grid;
   gap: 6px;
-  padding: 8px max(10px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  padding: 8px max(10px, var(--safe-r)) calc(8px + var(--safe-b)) max(10px, var(--safe-l));
   border-top: 3px solid var(--line);
   background: linear-gradient(rgba(10, 5, 2, 0.5), rgba(10, 5, 2, 0) 26px), var(--goat, var(--night-700));
 }

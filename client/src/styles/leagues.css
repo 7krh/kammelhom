@@ -47,4 +47,6 @@
 /* Without a button the words stand lower, so there is more to see */
 .league-none:not(:has(button))::before { bottom: calc(50% - 6px); mask-image: linear-gradient(#000 80%, transparent); }
 @media (min-width: 1024px) { .league-none::before { inset: -16px -16px calc(50% + 10px); } }
+/* A tablet held upright: the five banners whole, not three and two halves */
+@media (min-width: 640px) and (max-width: 1023px) and (min-height: 600px) { .league-none::before { bottom: auto; aspect-ratio: 1.88; background-size: 125% auto; } }
 @media (prefers-reduced-motion: reduce) { .league-flag, .league-banner > i { animation: none; } }
