@@ -33,21 +33,33 @@ export const EmailCode: React.FC<EmailCodeProps> = ({ email, busy, sentAt, probl
   return (
     <div className="flex flex-col gap-3">
       <label htmlFor="signin-code" className="text-base font-semibold leading-relaxed">
-        {t('أرسلنا رمز من 6 أرقام إلى')} <bdi className="font-bold break-all">{email}</bdi>
+        {t('أرسلنا رمز من 6 أرقام إلى')} <bdi className="font-bold [overflow-wrap:anywhere]">{email}</bdi>
       </label>
-      <input
-        id="signin-code"
-        data-testid="signin-code"
-        dir="ltr"
-        autoFocus
-        inputMode="numeric"
-        autoComplete="one-time-code"
-        value={code}
-        onChange={(e) => void type(e.target.value)}
-        disabled={busy}
-        placeholder="------"
-        className="lobby-field select-text h-16 rounded-xl ps-[0.4em] text-3xl font-bold text-center tracking-[0.4em] tabular-nums"
-      />
+      {/* One field, seen as a place for every digit */}
+      <div dir="ltr" className="code-row" data-busy={busy || undefined}>
+        <input
+          id="signin-code"
+          data-testid="signin-code"
+          dir="ltr"
+          autoFocus
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          value={code}
+          onChange={(e) => void type(e.target.value)}
+          // A tap on an earlier place still writes in the next free one
+          onSelect={(e) => {
+            const { selectionStart: from, selectionEnd: to } = e.currentTarget;
+            if (from === to && from !== code.length) e.currentTarget.setSelectionRange(code.length, code.length);
+          }}
+          disabled={busy}
+          className="code-input select-text"
+        />
+        {Array.from({ length: 6 }, (_, i) => (
+          <span key={i} aria-hidden="true" data-full={i < code.length || undefined} data-next={i === code.length || undefined}>
+            {i < code.length && <b key={code[i]}>{code[i]}</b>}
+          </span>
+        ))}
+      </div>
       <p className="text-sm font-semibold text-[#d9c7a4]">{t('ما وصلك؟ شف مجلد الرسائل غير المرغوبة.')}</p>
       {problem}
       <div className="flex flex-wrap items-center justify-between gap-x-3">

@@ -6,11 +6,14 @@ import type { PublicRoomSummary } from '../../net/useGameSocket';
 import { useLiveResting } from '../../net/resting';
 import { latinDigits, t } from '../../i18n';
 import type { LobbyPage } from './LobbyScreen';
+import { Logo } from '../Logo';
 import { OpenTables } from './OpenTables';
 
 const QuickWaiting = lazy(() => import('./QuickPlay').then((m) => ({ default: m.QuickWaiting })));
 
 interface HomePageProps {
+  name: string;
+  avatarUrl?: string;
   connected: boolean;
   rooms: PublicRoomSummary[];
   /** A match this player is still in. */
@@ -40,6 +43,8 @@ const mode =
 const modeIcon = 'w-7 h-7 short:w-5 short:h-5 lg:w-6 lg:h-6 shrink-0';
 
 export const HomePage: React.FC<HomePageProps> = ({
+  name,
+  avatarUrl,
   connected,
   rooms,
   activeRoomId,
@@ -55,6 +60,16 @@ export const HomePage: React.FC<HomePageProps> = ({
 }) => {
   const [code, setCode] = useState('');
   const resting = useLiveResting();
+  const quickLook = `${activeRoomId ? 'btn-sand' : 'btn-go'} home-quick h-24 short:h-20 ps-5 pe-3 rounded-2xl flex items-center justify-between`;
+  const quickFace = (
+    <>
+      <span className={`text-start ${resting ? '' : 'whitespace-nowrap shrink-0'}`}>
+        <span className="block text-3xl lg:text-4xl leading-tight font-bold">{t('لعب سريع')}</span>
+        <span className="block text-base leading-snug font-semibold">{t(resting ? 'اللعب المباشر متوقف شوي ويرجع قريب' : 'أونلاين')}</span>
+      </span>
+      {resting ? null : connected ? <img src="assets/look/fan.webp" alt="" draggable={false} className="home-fan" /> : <LoaderCircle className="w-8 h-8 mx-8 animate-spin motion-reduce:animate-none" />}
+    </>
+  );
 
   return (
     <main className="home-main lobby-in flex-1 w-full max-w-6xl mx-auto p-3 sm:px-5 lg:px-8 lg:py-5 flex flex-col gap-3 sm:gap-4 sm:justify-center">
@@ -102,15 +117,22 @@ export const HomePage: React.FC<HomePageProps> = ({
       )}
 
       <div className="home-logo flex items-center justify-center sm:short:hidden">
-        <img src="assets/kammelhom-logo.svg" alt={t('كمّلهم')} draggable={false} className="lobby-logo w-auto" />
+        <Logo className="lobby-logo" />
       </div>
 
       <div className="home-panels flex flex-col gap-3 sm:grid sm:grid-cols-[minmax(320px,5fr)_6fr] sm:gap-5 lg:gap-8">
         <section className="home-play lobby-panel" aria-label={t('العب')}>
           <div className="p-3 pb-3.5 lg:p-5 flex flex-col gap-3 lg:gap-4">
             {quick ? (
-              <Suspense fallback={<div className="h-24 short:h-20" />}>
-                <QuickWaiting status={quick} connected={connected} onLeave={onLeaveQuick} />
+              <Suspense fallback={<div className={quickLook}>{quickFace}</div>}>
+                <QuickWaiting
+                  status={quick}
+                  connected={connected}
+                  name={name}
+                  avatarUrl={avatarUrl}
+                  cover={<div aria-hidden="true" className={`quick-cover ${quickLook}`}>{quickFace}</div>}
+                  onLeave={onLeaveQuick}
+                />
               </Suspense>
             ) : (
               <button
@@ -118,13 +140,9 @@ export const HomePage: React.FC<HomePageProps> = ({
                 data-testid="lobby-quick-play"
                 disabled={!connected}
                 onClick={onQuick}
-                className={`${activeRoomId ? 'btn-sand' : 'btn-go'} home-quick h-24 short:h-20 ps-5 pe-3 rounded-2xl flex items-center justify-between cursor-pointer`}
+                className={`${quickLook} cursor-pointer`}
               >
-                <span className={`text-start ${resting ? '' : 'whitespace-nowrap shrink-0'}`}>
-                  <span className="block text-3xl lg:text-4xl leading-tight font-bold">{t('لعب سريع')}</span>
-                  <span className="block text-base leading-snug font-semibold">{t(resting ? 'اللعب المباشر متوقف شوي ويرجع قريب' : 'أونلاين')}</span>
-                </span>
-                {resting ? null : connected ? <img src="assets/look/fan.webp" alt="" draggable={false} className="home-fan" /> : <LoaderCircle className="w-8 h-8 mx-8 animate-spin motion-reduce:animate-none" />}
+                {quickFace}
               </button>
             )}
 

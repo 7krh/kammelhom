@@ -147,7 +147,7 @@ const AccountPanel: React.FC<AccountPanelProps> = ({ me, inDiscord, onChanged })
             onChange={(e) => setName(e.target.value)}
             maxLength={24}
             autoComplete="nickname"
-            className="lobby-field select-text flex-1 min-w-0 h-12 rounded-xl px-3.5 text-base font-bold"
+            className="lobby-field write-field select-text flex-1 min-w-0 h-12 rounded-xl px-3.5 text-base font-bold"
           />
           <button
             type="submit"
@@ -177,7 +177,7 @@ const AccountPanel: React.FC<AccountPanelProps> = ({ me, inDiscord, onChanged })
         <section>
           <h3 className={`${LABEL} mb-1`}>{t('طرق الدخول')}</h3>
           {me.methods.map(({ method, label }) => (
-            <div key={method} className="min-h-14 flex items-center gap-3 border-b border-[var(--night-400)] last:border-0">
+            <div key={method} data-way={method} className="sign-way min-h-14 flex items-center gap-3">
               <MethodMark method={method} />
               <div className="flex-1 min-w-0 leading-tight">
                 <div className="text-base font-bold">{t(METHOD_NAMES[method])}</div>
@@ -273,7 +273,7 @@ const AccountPanel: React.FC<AccountPanelProps> = ({ me, inDiscord, onChanged })
             </button>
           </>
         )}
-        <button type="button" data-testid="account-delete" onClick={() => setQuestion('delete')} className={row}>
+        <button type="button" data-testid="account-delete" onClick={() => setQuestion('delete')} className={`${row} account-delete`}>
           <Trash2 className="w-5 h-5" />
           {t('حذف الحساب')}
         </button>
@@ -301,6 +301,7 @@ const AccountPanel: React.FC<AccountPanelProps> = ({ me, inDiscord, onChanged })
       {question && (
         <ConfirmDialog
           title={questions[question].title}
+          danger={question === 'delete'}
           confirm={questions[question].confirm}
           request={questions[question].request}
           onClose={() => setQuestion(null)}

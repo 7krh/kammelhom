@@ -1,0 +1,63 @@
+/* The logo in its real materials: four cards and the word, cut out of one picture. It is also in index.html, before the game itself.
+   A cell of the picture is 310 x 350 for a card and 930 x 460 for the word, on the logo's own 748 x 762. */
+.logo { position: relative; aspect-ratio: 748 / 762; flex: none; }
+.logo > i { position: absolute; left: 29.278%; top: 9.449%; width: 41.444%; height: 45.932%; transform-origin: 50% 156.5%; rotate: var(--turn); background: url('/assets/look/logo.webp') var(--card) 0 / 400% auto no-repeat; }
+.logo > :nth-child(4n + 1) { --turn: -31deg; --card: 0%; }
+.logo > :nth-child(4n + 2) { --turn: -11deg; --card: 33.333%; }
+.logo > :nth-child(4n + 3) { --turn: 9deg; --card: 66.667%; }
+.logo > :nth-child(4n) { --turn: 29deg; --card: 100%; }
+/* The linen edge under every card */
+.logo > :nth-child(-n + 4) { background-position: 100% 88.043%; }
+.logo > .logo-word { left: -3.209%; top: 42.913%; width: 124.332%; height: 60.367%; transform-origin: 40% 62%; rotate: none; background-size: 133.333% auto; background-position: 0 100%; }
+
+/* The pack drops, opens like a hand of cards, and the word lands on it */
+.logo-in > i { animation: logoCards 860ms both; }
+.logo-in > .logo-word { animation: logoWord 860ms both; }
+@keyframes logoCards {
+  0% { opacity: 0; rotate: 4deg; transform: translateY(-30%) scale(1.3); animation-timing-function: var(--ease-drop); }
+  6% { opacity: 1; animation-timing-function: var(--ease-drop); }
+  27% { rotate: 4deg; transform: none; animation-timing-function: var(--ease-out); }
+  66% { rotate: var(--turn); transform: none; }
+  71% { transform: translateY(2.5%); }
+  100% { rotate: var(--turn); transform: none; }
+}
+@keyframes logoWord {
+  0%, 38% { opacity: 0; transform: translateY(-34%) rotate(-5deg) scale(1.55); animation-timing-function: var(--ease-drop); }
+  43% { opacity: 1; animation-timing-function: var(--ease-drop); }
+  66% { opacity: 1; transform: none; animation-timing-function: var(--ease-settle); }
+  72% { transform: scale(1.02, 0.94); }
+  84% { transform: scale(0.994, 1.018); }
+  100% { opacity: 1; transform: none; }
+}
+
+/* Still waiting: one card after the other looks out of the hand */
+.logo-wait > i:not(.logo-word) { animation: logoLook 2.8s var(--late, 0ms) infinite; }
+.logo-in.logo-wait > i:not(.logo-word) { --late: 1.3s; animation: logoCards 860ms both, logoLook 2.8s calc(var(--late) + var(--at, 0ms)) infinite; }
+.logo-wait > :nth-child(4n + 2) { --at: 140ms; }
+.logo-wait > :nth-child(4n + 3) { --at: 280ms; }
+.logo-wait > :nth-child(4n) { --at: 420ms; }
+.logo-wait:not(.logo-in) > i { --late: var(--at); }
+@keyframes logoLook {
+  0%, 24%, 100% { transform: none; animation-timing-function: var(--ease-out); }
+  8% { transform: translateY(-9%); animation-timing-function: var(--ease-travel); }
+}
+.logo:is([data-calm], [data-calm] *) > i { animation: none; }
+@media (prefers-reduced-motion: reduce) { .logo > i { animation: none !important; } }
+
+/* The closed tent in front of everything, until the game is ready. Then it opens and the logo goes to its place */
+.splash { position: fixed; z-index: 100; inset: 0; overflow: hidden; color: #f8ebcf; background: #1c120b; }
+.splash-flap { position: absolute; inset: 0 calc(50% - 1.6vh) 0 0; background: url('/assets/look/flap.webp') right center / cover no-repeat; }
+.splash-flap + .splash-flap { inset: 0 0 0 calc(50% - 1.6vh); scale: -1 1; }
+.splash-sun { position: absolute; inset: 0; background: radial-gradient(46vmax 40vmax at 50% 40%, rgba(255, 184, 96, 0.34), rgba(240, 140, 60, 0.12) 50%, transparent 75%); }
+.splash-mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 0 24px 6dvh; text-align: center; font-weight: 700; }
+.splash .logo { height: clamp(150px, 30dvh, 270px); }
+/* Words need calm leather behind them, not the band */
+.splash :is(.splash-about, .splash-note) { background: rgba(23, 13, 7, 0.9); border-radius: 18px; }
+.splash-about { display: grid; gap: 10px; padding: 14px 20px; max-width: 34rem; font-size: 16px; line-height: 1.6; }
+.splash-about h1 { font-size: 24px; }
+.splash-about a { display: inline-block; padding: 10px 4px; text-decoration: underline; }
+/* Only seen when loading takes long enough to notice */
+.splash :is(.splash-about, .splash-note) { animation: splashLate 240ms 1.2s backwards; }
+.splash-note { padding: 7px 20px; font-size: 16px; }
+@keyframes splashLate { from { opacity: 0; } }
+@media (max-height: 500px) { .splash .logo { height: 120px; } .splash-mid { gap: 10px; } .splash-about { gap: 0; font-size: 14px; } }

@@ -1,6 +1,7 @@
 import React from 'react';
 import type { Me } from '@kammelhom/engine';
 import { LogIn, Settings, Undo2, Volume2, VolumeX } from '../Icons';
+import { Logo } from '../Logo';
 import { setLang, t, useLang } from '../../i18n';
 import { useLiveResting } from '../../net/resting';
 import type { UserAccount } from '../../net/useGameSocket';
@@ -67,12 +68,7 @@ export const LobbyHeader: React.FC<LobbyHeaderProps> = ({
         </button>
 
         {/* Held sideways there is no room for it above the buttons */}
-        <img
-          src="assets/kammelhom-logo.svg"
-          alt=""
-          draggable={false}
-          className="hidden sm:short:block h-12 w-auto shrink-0"
-        />
+        <Logo hidden className="hidden sm:short:block h-12" />
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           {dev && (

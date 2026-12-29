@@ -1,11 +1,7 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useCalm } from '../animations/useMotion';
+import { HOME_VIEWS, type Piece } from './homeScene';
 
-/** Where the coffee stands in each picture of the menu, in % of the picture: the middle of every cup. */
-const CUPS = {
-  phone: [[89.2, 44.1], [95.8, 44.2], [90.5, 42.7]],
-  wide: [[35.3, 66.9], [40, 67.1], [38.9, 64.2]],
-};
 /** What lives in the pictures of the table, in stage px from the middle of the rug: the middle of the coals, how wide the ring of stones is, and the full cups. */
 const CAMPS = {
   phone: { fire: [-296, -618], ring: 300, cups: [[-414, 481], [-353, 488]] },
@@ -43,14 +39,74 @@ export const CampLife: React.FC<{ room: keyof typeof CAMPS }> = ({ room }) => {
   );
 };
 
-/** The menu's camp: steam over the cups, and dust passing through the low sun. */
-export const HomeLife: React.FC = () => {
-  if (useCalm()) return null;
+type View = keyof typeof HOME_VIEWS;
+const VIEWS = Object.keys(HOME_VIEWS) as View[];
+
+const piece = ([left, top, width, height, size, x, y]: Piece): React.CSSProperties => ({
+  left: `${left}%`,
+  top: `${top}%`,
+  width: `${width}%`,
+  height: `${height}%`,
+  backgroundSize: `${size}% auto`,
+  backgroundPosition: `${x}% ${y}%`,
+});
+
+/** The camp is there before anything moves in it. A picture that does not come must not hide the rest. */
+const loaded = (name: string) => {
+  const image = new Image();
+  image.src = `assets/look/${name}.webp`;
+  return image.decode().catch(() => undefined);
+};
+
+/** The cards are thrown once per visit; whoever comes back finds them lying there. */
+let thrown = false;
+
+/**
+ * The camp behind the menu: the fire burns and lights what stands around it, the coffee steams, dust passes through the
+ * low sun, and at the first look six cards are thrown on the rug. CSS shows the view that belongs to the window.
+ */
+export const HomeScene: React.FC = () => {
+  const calm = useCalm();
+  const scene = useRef<HTMLDivElement>(null);
+  const [cards, setCards] = useState<'wait' | 'throw' | 'still'>(thrown ? 'still' : 'wait');
+
+  useEffect(() => {
+    if (thrown) return;
+    let gone = false;
+    let timer = 0;
+    const view = [...scene.current!.querySelectorAll<HTMLElement>('[data-view]')].find((v) => v.offsetWidth)?.dataset.view ?? 'wide';
+    void Promise.all([loaded(`home-${view}`), loaded(`home-${view}-live`)]).then(() => {
+      if (gone) return;
+      thrown = true;
+      setCards('throw');
+      timer = window.setTimeout(() => setCards('still'), 2000);
+    });
+    return () => {
+      gone = true;
+      window.clearTimeout(timer);
+    };
+  }, []);
+
   return (
-    <>
-      <div className="home-life home-life-phone"><Steam cups={CUPS.phone} unit="%" /></div>
-      <div className="home-life home-life-wide"><Steam cups={CUPS.wide} unit="%" /></div>
-      <div className="dust">{Array.from({ length: 9 }, (_, i) => <i key={i} />)}</div>
-    </>
+    <div ref={scene} className="home-scene" aria-hidden="true" data-cards={cards} data-calm={calm || undefined}>
+      {VIEWS.map((name) => {
+        const { cards: lying, glow, fire, cups } = HOME_VIEWS[name];
+        const [left, top, width, height] = fire;
+        return (
+          <div key={name} className="home-life" data-view={name}>
+            <i className="home-glow" style={piece(glow)} />
+            <div className="home-fire" style={{ left: `${left}%`, top: `${top}%`, width: `${width}%`, height: `${height}%` }}><i /></div>
+            {lying.map(({ shadow, card, from: [x, y] }, i) => (
+              <div key={i} className="home-card" style={{ '--x': `${x}%`, '--y': `${y}%`, '--turn': `${i % 2 ? 70 : -55}deg`, '--at': `${240 + i * 120}ms` } as React.CSSProperties}>
+                <i style={piece(shadow)} />
+                <i style={piece(card)} />
+              </div>
+            ))}
+            {!calm && <Steam cups={cups} unit="%" />}
+          </div>
+        );
+      })}
+      {!calm && <div className="dust">{Array.from({ length: 9 }, (_, i) => <i key={i} />)}</div>}
+    </div>
   );
 };

@@ -130,32 +130,6 @@ export const SiteLinks: React.FC<{ className: string }> = ({ className }) => (
   </nav>
 );
 
-/** The rug with its four places: one lights up for everyone who is in. */
-export const Places: React.FC<{ accepted: number; className: string }> = ({ accepted, className }) => (
-  <svg viewBox="0 0 120 120" className={`shrink-0 ${className}`} aria-hidden="true" fill="none" strokeWidth="2.5">
-    {[
-      [60, 108],
-      [108, 60],
-      [60, 12],
-      [12, 60],
-    ].map(([cx, cy], i) => (
-      <circle
-        key={i}
-        cx={cx}
-        cy={cy}
-        r="10"
-        fill={i < accepted ? '#e3ac36' : 'none'}
-        stroke={i < accepted ? '#f8ebcf' : '#a08a66'}
-        strokeDasharray={i < accepted ? undefined : '4 4'}
-        className={i < accepted ? 'place-in' : undefined}
-      />
-    ))}
-    <rect x="30" y="30" width="60" height="60" rx="8" fill="#f8ebcf" stroke="#140d08" />
-    <path d="M60 38 82 60 60 82 38 60z" fill="#2a211a" />
-    <path d="M60 48 72 60 60 72 48 60z" fill="#e3ac36" />
-  </svg>
-);
-
 interface LobbyDialogProps {
   title: React.ReactNode;
   testId: string;

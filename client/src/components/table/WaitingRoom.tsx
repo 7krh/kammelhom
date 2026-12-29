@@ -15,6 +15,7 @@ import {
   VolumeX,
 } from '../Icons';
 import type { RoomMeta } from '../../net/useGameSocket';
+import { useCalm } from '../../animations/useMotion';
 import { Rug } from './Rug';
 import { dir, levelName, nameOf, t } from '../../i18n';
 import { Avatar, LobbyDialog, RuleOptions } from '../lobby/LobbyParts';
@@ -62,9 +63,21 @@ const SeatCard: React.FC<{
 }> = ({ player, place, note, isHost, action, said, onPress }) => {
   const kind = player.open ? 'open' : player.isBot ? 'bot' : 'person';
   const name = player.open ? t('فاضي') : nameOf(player);
+  const who = kind + name;
+  // Whose cushion lies here, and the one that was just taken away
+  const [seat, setSeat] = useState<{ who: string; kind: string; moved?: boolean; left?: string }>({ who, kind });
+  if (seat.who !== who) setSeat({ who, kind, moved: true, left: seat.kind === 'open' ? undefined : seat.kind });
   const content = (
     <>
-      <span key={kind + name} className="animate-pop-in">
+      <i className="seat-mat" aria-hidden="true"><b className="seat-piece" /></i>
+      {seat.left && <i key={`left-${who}`} className="seat-cushion" data-kind={seat.left} data-leaving aria-hidden="true"><b className="seat-piece" /></i>}
+      {kind !== 'open' && (
+        <i key={who} className="seat-cushion" data-kind={kind} data-new={seat.moved} aria-hidden="true">
+          {seat.moved && <b className="seat-dust" />}
+          <b className="seat-piece" />
+        </i>
+      )}
+      <span key={`face-${who}`} data-new={seat.moved} className="room-face animate-pop-in">
         {kind !== 'open' && (kind === 'person' || player.avatarUrl) ? (
           <Avatar name={name} url={player.avatarUrl} className="w-10 h-10 lg:w-14 lg:h-14 text-lg lg:text-2xl" />
         ) : (
@@ -73,19 +86,19 @@ const SeatCard: React.FC<{
           </span>
         )}
       </span>
-      <span className="max-w-full flex items-center gap-1 text-sm lg:text-base font-bold leading-tight">
+      <span key={`name-${who}`} data-new={seat.moved} className="seat-text max-w-full flex items-center gap-1 text-sm lg:text-base font-bold leading-tight">
         {isHost && <Crown role="img" aria-label={t('صاحب الجلسة')} className="w-4 h-4 shrink-0 text-[#8a5a08]" />}
         <bdi className="truncate">{name}</bdi>
       </span>
       {kind === 'bot' && player.level && (
-        <span className="flex items-center gap-1 text-xs lg:text-sm leading-tight font-semibold">
+        <span key={`level-${who}`} data-new={seat.moved} className="seat-text flex items-center gap-1 text-xs lg:text-sm leading-tight font-semibold">
           <Bot role="img" aria-label={t('كمبيوتر')} className="w-4 h-4" />
           {levelName(player.level)}
         </span>
       )}
       {kind === 'person' && !player.connected && <span className="text-xs lg:text-sm leading-tight font-semibold">{t('غايب شوي')}</span>}
       {(action ?? note) && (
-        <span className={`text-xs lg:text-sm leading-tight font-semibold ${action ? 'underline underline-offset-3' : ''}`}>
+        <span key={`note-${who}`} data-new={seat.moved} className={`seat-text text-xs lg:text-sm leading-tight font-semibold ${action ? 'underline underline-offset-3' : ''}`}>
           {action ?? note}
         </span>
       )}
@@ -107,6 +120,24 @@ const SeatCard: React.FC<{
     <div {...props}>{content}</div>
   );
 };
+
+/** The fire and the coffee in the two far corners, where nobody sits. */
+const RoomCamp: React.FC<{ calm: boolean }> = ({ calm }) => (
+  <div className="room-camp camp" data-calm={calm || undefined} aria-hidden="true">
+    <div className="room-coffee">
+      <div className="steam">
+        <div style={{ left: '46.7%', top: '52%' }}><i /><i /></div>
+        <div style={{ left: '72%', top: '53%' }}><i /><i /></div>
+      </div>
+    </div>
+    <div className="room-fire">
+      <div className="fire">
+        <div className="fire-light" />
+        <div className="fire-coals" />
+      </div>
+    </div>
+  </div>
+);
 
 /** A phone's own share sheet. On a computer copying is quicker. */
 const canShare = () => typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches;
@@ -133,6 +164,7 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
   onStart,
 }) => {
   const [open, setOpen] = useState<Seat | 'rules' | null>(null);
+  const calm = useCalm();
   const { players, viewerSeat, settings, roomId } = match;
   const mine = meta.isSpectator ? null : viewerSeat;
   const isHost = mine !== null && meta.hostSeat === mine;
@@ -186,7 +218,7 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
   const topButton = 'btn-sand relative h-11 min-w-11 rounded-xl flex items-center justify-center gap-1.5 text-sm font-bold whitespace-nowrap cursor-pointer';
 
   return (
-    <div dir={dir()} data-testid="waiting-room" className="kammelhom-lobby-bg fixed inset-0 h-dvh flex flex-col">
+    <div dir={dir()} data-testid="waiting-room" data-calm={calm || undefined} className="kammelhom-lobby-bg fixed inset-0 h-dvh flex flex-col">
       <header className="topbar-surface shrink-0 py-2 short:py-1.5">
         <div className="w-full max-w-6xl mx-auto px-3 sm:px-5 lg:px-8 min-h-12 flex items-center justify-between gap-2">
           <button type="button" data-testid="btn-leave-room" onClick={onLeave} className={`${topButton} px-3`}>
@@ -225,13 +257,15 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
 
       <main className="flex-1 min-h-0 w-full max-w-6xl mx-auto p-3 sm:px-5 lg:p-8 grid grid-rows-[minmax(0,1fr)_auto] gap-3 sm:grid-cols-[3fr_minmax(300px,2fr)] sm:grid-rows-[auto_auto] sm:content-center sm:gap-x-5 lg:gap-x-10 sm:overflow-y-auto">
         {/* Beside each other on a wide screen. On a phone these two scroll above the start button. */}
-        <div className="min-h-0 overflow-y-auto -m-3 p-3 flex flex-col gap-4 sm:contents">
+        <div className="min-h-0 overflow-y-auto -m-3 p-3 -mb-9 pb-9 flex flex-col gap-4 sm:contents">
           <section
             dir="ltr" // the same sides as in the match
             aria-label={t('المقاعد')}
             className="sm:row-span-2 relative flex-1 min-h-80 sm:min-h-0 sm:h-[min(600px,calc(100dvh-9rem))] short:sm:h-[calc(100dvh-5.25rem)] grid grid-cols-3 grid-rows-3 gap-2 place-items-center"
           >
+            <RoomCamp calm={calm} />
             <Rug className="absolute left-1/2 top-1/2 -translate-1/2 h-[38%] aspect-7/6 max-w-[28%]" />
+            <img src="assets/look/jalsa-pack.webp" alt="" draggable={false} className="pointer-events-none absolute left-1/2 top-1/2 -translate-1/2 w-[27%] max-w-40" />
             {seats.map((seat, place) => (
               <SeatCard
                 key={seat}
@@ -258,7 +292,7 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
                   <output
                     dir="ltr"
                     data-testid="room-code"
-                    className={`${roomId.length > 6 ? 'text-2xl lg:text-3xl tracking-[0.08em]' : 'text-4xl short:text-3xl lg:text-5xl tracking-[0.12em]'} select-all leading-none font-bold tabular-nums text-[#f8ebcf]`}
+                    className={`room-code ${roomId.length > 6 ? 'text-2xl lg:text-3xl tracking-[0.08em]' : 'text-4xl short:text-3xl lg:text-5xl tracking-[0.12em]'} select-all leading-none font-bold tabular-nums text-[#f8ebcf]`}
                   >
                     {roomId}
                   </output>
@@ -310,7 +344,7 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
         </div>
 
         <section
-          className={`lobby-panel sm:col-start-2 ${meta.quick ? 'sm:row-span-2 sm:self-center' : 'sm:self-start'} p-3 pb-4 lg:p-5 flex flex-col gap-2.5 lg:gap-4`}
+          className={`lobby-panel sm:col-start-2 ${meta.quick ? 'sm:row-span-2 sm:self-center' : 'sm:self-start'} relative p-3 pb-4 lg:p-5 flex flex-col gap-2.5 lg:gap-4`}
         >
           {isHost && !meta.quick ? (
             <>
@@ -336,7 +370,7 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
                   aria-describedby="room-start-note"
                   disabled={!connected || openSeats.length > 0 || away !== undefined}
                   onClick={onStart}
-                  className="btn-go flex-1 lg:flex-none h-13 short:h-12 lg:h-16 px-2 rounded-xl text-base short:text-sm lg:text-2xl font-bold flex items-center justify-center gap-2 cursor-pointer"
+                  className="room-go btn-go flex-1 lg:flex-none h-13 short:h-12 lg:h-16 px-2 rounded-xl text-base short:text-sm lg:text-2xl font-bold flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Play className="w-5 h-5 lg:w-7 lg:h-7 fill-current shrink-0" />
                   {t('ابدأ الصكة')}

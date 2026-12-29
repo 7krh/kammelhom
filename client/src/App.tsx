@@ -1,10 +1,12 @@
-import React, { Suspense, useEffect, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { lazy } from './lazy';
+import { Screens } from './animations/Screens';
 import { preloadCoreCardAssets, rugUrl } from './components/cards/cardAssets';
 import { DiscordIdentity, initDiscordIdentity, isDevInDiscord, realGameInDiscord } from './discord/sdk';
 import { useGameSocket } from './net/useGameSocket';
 import type { SettingsSection } from './components/lobby/AccountSettingsModal';
 import { BusyLine } from './components/BusyLine';
+import { Logo } from './components/Logo';
 import { DiscordOnlyGate } from './components/lobby/DiscordOnlyGate';
 import { LobbyDialog, SUPPORT_MAIL } from './components/lobby/LobbyParts';
 import { LobbyScreen, type LobbyPage } from './components/lobby/LobbyScreen';
@@ -14,6 +16,7 @@ import type { GameTable as GameTableType } from './components/table/GameTable';
 import { turnSeatOf } from './gameplay/turn';
 import { dir, t, useLang } from './i18n';
 import { setApiToken, useMe } from './online/api';
+import { openSplash } from './splash';
 
 const AccountSettingsModal = lazy(() => import('./components/lobby/AccountSettingsModal'));
 const SupportWindow = lazy(() => import('./components/support/SupportWindow'));
@@ -170,12 +173,19 @@ const Game: React.FC = () => {
     wasAtTable.current = isAtTable;
   }, [game.match === null]);
 
+  // Something can be seen under the closed tent
+  const ready = Boolean(identity) || signInFailed || game.sessionExpired;
+  useLayoutEffect(() => {
+    if (ready) openSplash();
+  }, [ready]);
+
   if (!identity || game.sessionExpired) {
     return (
       <div
         dir={dir()}
-        className="kammelhom-lobby-bg min-h-screen w-screen flex flex-col gap-4 items-center justify-center text-[#4a3a2c] font-bold text-base"
+        className="kammelhom-lobby-bg min-h-screen w-screen flex flex-col gap-4 items-center justify-center text-[#f8ebcf] font-bold text-base"
       >
+        {ready && <Logo className="lobby-logo mb-2" />}
         {(signInFailed || game.sessionExpired) && isDevInDiscord() ? (
           <>
             <p className="px-6 text-center">{t('ما قدرنا ندخلك نسخة التطوير. ارجع للعبة وافتحها من حسابك مرة ثانية.')}</p>
@@ -205,9 +215,7 @@ const Game: React.FC = () => {
               {t('ما تقدر تدخل حسابك؟ اكتب لنا على')} <bdi className="select-all">{SUPPORT_MAIL}</bdi>
             </p>
           </>
-        ) : (
-          t('جاري التحميل...')
-        )}
+        ) : null}
       </div>
     );
   }
@@ -230,89 +238,91 @@ const Game: React.FC = () => {
 
       <Toast text={game.toast} />
 
-      {!game.match || !GameTable ? (
-        <LobbyScreen
-          key={lang}
-          connected={game.connected}
-          me={me}
-          onReloadMe={reloadMe}
-          inDiscord={identity.inDiscord}
-          dev={identity.dev}
-          siteApp={identity.siteApp}
-          devSignIn={devSignIn}
-          onDevSignInClosed={() => setDevSignIn(false)}
-          page={page}
-          onPage={setPage}
-          notice={game.notice}
-          queue={game.queue}
-          quick={game.quick}
-          onJoinQuick={game.joinQuick}
-          onLeaveQuick={game.leaveQuick}
-          onJoinQueue={game.joinQueue}
-          onLeaveQueue={game.leaveQueue}
-          onNotify={game.showToast}
-          account={game.account}
-          discordName={identity.username}
-          discordAvatarUrl={identity.avatarUrl}
-          discordInstanceId={identity.instanceId}
-          onWatchLeague={game.watchLeague}
-          activeRoomId={game.activeRoomId}
-          rooms={game.rooms}
-          invite={invite}
-          onInviteUsed={() => {
-            sessionStorage.removeItem(INVITE);
-            setInvite(null);
-          }}
-          settingsOpen={settingsAt !== null || support !== null}
-          learning={learning}
-          onLearning={setLearning}
-          onSupport={() => setSupport(me?.unreadTickets ? 'mine' : 'write')}
-          onSettings={setSettingsAt}
-          onJoinRoom={game.joinRoom}
-          onBeginner={() => game.updatePreferences({ defaultRuleMode: 'guided', defaultTurnTimeoutSec: 30 })}
-        />
-      ) : (
-        // No key for the language: a new table would deal its cards again
-        <GameTable
-          match={game.match}
-          meta={game.meta}
-          connected={game.connected}
-          inDiscord={identity.inDiscord}
-          preferences={game.account?.preferences}
-          onUpdatePrefs={game.updatePreferences}
-          onSettings={() => setSettingsAt('sound')}
-          onUpdateSettings={game.updateSettings}
-          onSetSeat={game.setSeat}
-          onSwitchSeat={game.switchSeat}
-          onStartGame={game.startGame}
-          onCut={game.cutDeckAction}
-          onBid={game.bid}
-          onDouble={game.doubleAction}
-          onDeclareProjects={game.declareProjectsAction}
-          onPlayCard={game.playCardAction}
-          onClaimSawa={game.claimSawaAction}
-          onAcceptSawa={game.acceptSawaAction}
-          onTakeTrick={game.takeTrickAction}
-          onOpenQayd={game.openQaydAction}
-          onCancelQayd={game.cancelQaydAction}
-          onSubmitQayd={game.submitQaydAction}
-          onQuickQayd={game.quickQaydAction}
-          onDismissQaydVerdict={game.dismissQaydVerdictAction}
-          onNextRound={game.nextRound}
-          onToggleAutoPlay={game.toggleAutoPlay}
-          onReturnFromAfk={game.returnFromAfk}
-          onSendChat={game.sendChat}
-          onSendEmote={game.sendEmote}
-          onLeave={() => {
-            game.clearRankedResult(); // seen at the table already
-            game.leaveRoom();
-          }}
-          onNotify={game.showToast}
-          rankedResult={game.rankedResult}
-          onReportPlayer={game.reportPlayer}
-          onSupport={() => setSupport(me?.unreadTickets ? 'mine' : 'write')}
-        />
-      )}
+      <Screens at={!game.match || !GameTable ? page : game.match.phase === 'waiting' ? 'room' : 'table'} table={game.match?.roomId}>
+        {!game.match || !GameTable ? (
+          <LobbyScreen
+            key={lang}
+            connected={game.connected}
+            me={me}
+            onReloadMe={reloadMe}
+            inDiscord={identity.inDiscord}
+            dev={identity.dev}
+            siteApp={identity.siteApp}
+            devSignIn={devSignIn}
+            onDevSignInClosed={() => setDevSignIn(false)}
+            page={page}
+            onPage={setPage}
+            notice={game.notice}
+            queue={game.queue}
+            quick={game.quick}
+            onJoinQuick={game.joinQuick}
+            onLeaveQuick={game.leaveQuick}
+            onJoinQueue={game.joinQueue}
+            onLeaveQueue={game.leaveQueue}
+            onNotify={game.showToast}
+            account={game.account}
+            discordName={identity.username}
+            discordAvatarUrl={identity.avatarUrl}
+            discordInstanceId={identity.instanceId}
+            onWatchLeague={game.watchLeague}
+            activeRoomId={game.activeRoomId}
+            rooms={game.rooms}
+            invite={invite}
+            onInviteUsed={() => {
+              sessionStorage.removeItem(INVITE);
+              setInvite(null);
+            }}
+            settingsOpen={settingsAt !== null || support !== null}
+            learning={learning}
+            onLearning={setLearning}
+            onSupport={() => setSupport(me?.unreadTickets ? 'mine' : 'write')}
+            onSettings={setSettingsAt}
+            onJoinRoom={game.joinRoom}
+            onBeginner={() => game.updatePreferences({ defaultRuleMode: 'guided', defaultTurnTimeoutSec: 30 })}
+          />
+        ) : (
+          // No key for the language: a new table would deal its cards again
+          <GameTable
+            match={game.match}
+            meta={game.meta}
+            connected={game.connected}
+            inDiscord={identity.inDiscord}
+            preferences={game.account?.preferences}
+            onUpdatePrefs={game.updatePreferences}
+            onSettings={() => setSettingsAt('sound')}
+            onUpdateSettings={game.updateSettings}
+            onSetSeat={game.setSeat}
+            onSwitchSeat={game.switchSeat}
+            onStartGame={game.startGame}
+            onCut={game.cutDeckAction}
+            onBid={game.bid}
+            onDouble={game.doubleAction}
+            onDeclareProjects={game.declareProjectsAction}
+            onPlayCard={game.playCardAction}
+            onClaimSawa={game.claimSawaAction}
+            onAcceptSawa={game.acceptSawaAction}
+            onTakeTrick={game.takeTrickAction}
+            onOpenQayd={game.openQaydAction}
+            onCancelQayd={game.cancelQaydAction}
+            onSubmitQayd={game.submitQaydAction}
+            onQuickQayd={game.quickQaydAction}
+            onDismissQaydVerdict={game.dismissQaydVerdictAction}
+            onNextRound={game.nextRound}
+            onToggleAutoPlay={game.toggleAutoPlay}
+            onReturnFromAfk={game.returnFromAfk}
+            onSendChat={game.sendChat}
+            onSendEmote={game.sendEmote}
+            onLeave={() => {
+              game.clearRankedResult(); // seen at the table already
+              game.leaveRoom();
+            }}
+            onNotify={game.showToast}
+            rankedResult={game.rankedResult}
+            onReportPlayer={game.reportPlayer}
+            onSupport={() => setSupport(me?.unreadTickets ? 'mine' : 'write')}
+          />
+        )}
+      </Screens>
 
       <Suspense>
         {settingsAt && (

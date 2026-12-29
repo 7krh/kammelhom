@@ -43,16 +43,24 @@
         }
       ]
     </script>
+    <link rel="preload" as="image" href="/assets/look/logo.webp" type="image/webp" />
+    <link rel="preload" as="image" href="/assets/look/flap.webp" type="image/webp" />
   </head>
   <body class="bg-[var(--night-800)] text-white antialiased selection:bg-amber-500/30">
-    <!-- For slow phones and search engines. The game takes its place -->
-    <div id="root">
-      <main class="kammelhom-lobby-bg min-h-screen flex flex-col items-center justify-center gap-3 px-6 text-center text-base font-semibold text-[#4a3a2c]">
-        <h1 class="text-2xl font-bold">كمّلهم: لعبة بلوت أونلاين</h1>
-        <p>العب بلوت مع أصحابك أو ضد الكمبيوتر، من المتصفح بدون تحميل. مجاني وبدون إعلانات.</p>
-        <p><a class="underline" href="baloot.html">طريقة لعب البلوت</a> · <a class="underline" href="baloot-en.html" lang="en">How to play Baloot</a></p>
+    <!-- The closed tent while the game loads (styles/logo.css, splash.ts). The words are for slow phones and search engines -->
+    <div id="splash" class="splash" dir="rtl">
+      <i class="splash-flap"></i><i class="splash-flap"></i>
+      <div class="splash-sun"></div>
+      <main class="splash-mid">
+        <div class="logo logo-in logo-wait" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="logo-word"></i></div>
+        <div class="splash-about">
+          <h1>كمّلهم: لعبة بلوت أونلاين</h1>
+          <p>العب بلوت مع أصحابك أو ضد الكمبيوتر، من المتصفح بدون تحميل. مجاني وبدون إعلانات.</p>
+          <p><a href="baloot.html">طريقة لعب البلوت</a> · <a href="baloot-en.html" lang="en">How to play Baloot</a></p>
+        </div>
       </main>
     </div>
+    <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

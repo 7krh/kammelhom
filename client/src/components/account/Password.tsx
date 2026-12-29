@@ -1,14 +1,20 @@
 import React, { useId, useRef, useState } from 'react';
-import { Check, Copy, Eye, EyeOff } from '../Icons';
+import { Check, Copy, Eye, EyeOff, KeyRound, Mail, User } from '../Icons';
 import { api } from '../../online/api';
 import { latinDigits, t, useLang } from '../../i18n';
 import { Choice, LobbyDialog } from '../lobby/LobbyParts';
 import { LABEL, Problem, Spinner, useAction } from '../lobby/OnlineParts';
 import { EmailCode } from './EmailCode';
+import '../../styles/account.css';
 
 const HINT = 'text-sm font-semibold text-[#d9c7a4] leading-relaxed';
 const SUBMIT = 'btn-go h-12 px-4 rounded-xl text-base font-bold flex items-center justify-center gap-2 cursor-pointer';
 const TEXT_BUTTON = 'lobby-quiet self-start h-11 px-2 -mx-2 rounded-xl text-sm font-bold underline underline-offset-4 cursor-pointer';
+
+/** Lies on the head of the windows that are about getting in. */
+export const SignKey: React.FC = () => <i className="sign-key" aria-hidden="true" />;
+
+const FIELD_ICONS: Record<string, typeof Mail> = { username: User, email: Mail, 'recovery-code': KeyRound };
 
 interface FieldProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'onChange'> {
   label: string;
@@ -20,6 +26,7 @@ const Field: React.FC<FieldProps> = ({ label, hint, onChange, type = 'text', ...
   const id = useId();
   const [shown, setShown] = useState(false);
   const isPassword = type === 'password';
+  const Icon = FIELD_ICONS[rest.name ?? ''];
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className={LABEL}>{label}</label>
@@ -35,16 +42,17 @@ const Field: React.FC<FieldProps> = ({ label, hint, onChange, type = 'text', ...
           type={shown ? 'text' : type}
           aria-describedby={hint && `${id}-hint`}
           onChange={(e) => onChange(e.target.value)}
-          className={`lobby-field select-text w-full h-12 rounded-xl ps-3.5 ${isPassword ? 'pe-13' : 'pe-3.5'} text-base font-semibold [&::-ms-reveal]:hidden`}
+          className="lobby-field write-field select-text w-full h-12 rounded-xl ps-3.5 pe-13 text-base font-semibold [&::-ms-reveal]:hidden"
           {...rest}
         />
+        {Icon && <Icon className="write-icon w-5 h-5" />}
         {isPassword && (
           <button
             type="button"
             aria-label={t('أظهر كلمة المرور')}
             aria-pressed={shown}
             onClick={() => setShown(!shown)}
-            className="lobby-quiet absolute right-0.5 top-0.5 w-11 h-11 rounded-xl flex items-center justify-center cursor-pointer"
+            className="lobby-quiet write-eye absolute right-0.5 top-0.5 w-11 h-11 rounded-xl flex items-center justify-center cursor-pointer"
           >
             {shown ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
           </button>
@@ -97,14 +105,14 @@ const RecoveryCode: React.FC<{ code: string; onDone: () => void }> = ({ code, on
     }
   };
   return (
-    <LobbyDialog title={t('احفظ رمز الاسترجاع')} testId="recovery-code" maxWidth="max-w-sm">
+    <LobbyDialog title={<>{t('احفظ رمز الاسترجاع')}<SignKey /></>} testId="recovery-code" maxWidth="max-w-sm">
       <div className="flex flex-col gap-4 text-base font-semibold leading-relaxed">
         <p>{t('هذا الرمز يرجّع لك حسابك إذا نسيت كلمة المرور، وما راح نعرضه مرة ثانية.')}</p>
         <code
           ref={text}
           dir="ltr"
           data-testid="recovery-code-text"
-          className="lobby-field select-all rounded-xl py-3.5 text-center text-lg sm:text-xl font-bold tracking-wide whitespace-nowrap"
+          className="lobby-field write-field code-tag select-all rounded-xl py-3.5 text-center text-lg sm:text-xl font-bold tracking-wide whitespace-nowrap"
         >
           {code}
         </code>
@@ -214,7 +222,7 @@ export const PasswordSignIn: React.FC<{ link?: boolean; withEmail: boolean; star
   return (
     <div className="flex flex-col gap-4">
       {!link && !isForgot && (
-        <div role="group" aria-label={t('ادخل أو سوّ حساب')} className="lobby-tabs">
+        <div role="group" aria-label={t('ادخل أو سوّ حساب')} className="lobby-tabs sign-tabs" data-mode={mode}>
           <Choice selected={mode === 'new'} data-testid="password-new" onClick={() => open('new')}>
             {t('حساب جديد')}
           </Choice>
@@ -236,11 +244,12 @@ export const PasswordSignIn: React.FC<{ link?: boolean; withEmail: boolean; star
       <form
         noValidate
         data-testid="password-form"
+        data-mode={mode}
         onSubmit={(e) => {
           e.preventDefault();
           if (!busy) void submit();
         }}
-        className="flex flex-col gap-3"
+        className="sign-form flex flex-col gap-3"
       >
         {needsUsername && (
           <Field
@@ -339,7 +348,7 @@ export const ChangePassword: React.FC<{ username: string; onClose: () => void }>
   };
 
   return (
-    <LobbyDialog title={t('تغيير كلمة المرور')} testId="change-password" maxWidth="max-w-sm" onClose={onClose}>
+    <LobbyDialog title={<>{t('تغيير كلمة المرور')}<SignKey /></>} testId="change-password" maxWidth="max-w-sm" onClose={onClose}>
       {done ? (
         <div className="flex flex-col gap-4 text-base font-semibold leading-relaxed">
           <p role="status">{t('تغيّرت كلمة المرور، وطلع حسابك من كل الأجهزة الثانية.')}</p>
@@ -354,7 +363,7 @@ export const ChangePassword: React.FC<{ username: string; onClose: () => void }>
             e.preventDefault();
             if (!busy) void submit();
           }}
-          className="flex flex-col gap-3"
+          className="sign-form flex flex-col gap-3"
         >
           {/* Tells password managers which account this is */}
           <input type="text" name="username" autoComplete="username" value={username} readOnly hidden data-quiet />

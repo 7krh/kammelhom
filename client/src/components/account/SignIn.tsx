@@ -7,7 +7,7 @@ import { useLang, t } from '../../i18n';
 import { DiscordMark, LobbyDialog, SiteLinks, SUPPORT_MAIL } from '../lobby/LobbyParts';
 import { Problem, Spinner, useAction } from '../lobby/OnlineParts';
 import { EmailCode } from './EmailCode';
-import { PasswordSignIn } from './Password';
+import { PasswordSignIn, SignKey } from './Password';
 
 export const METHOD_NAMES: Record<SignInMethod, string> = {
   discord: 'ديسكورد',
@@ -87,7 +87,7 @@ export const LinkEmail: React.FC<{ change?: boolean; onDone: () => void }> = ({ 
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="name@example.com"
-          className="lobby-field select-text flex-1 min-w-0 h-12 rounded-xl px-3.5 text-base font-semibold"
+          className="lobby-field write-field select-text flex-1 min-w-0 h-12 rounded-xl px-3.5 text-base font-semibold"
         />
         <button
           type="submit"
@@ -105,7 +105,7 @@ export const LinkEmail: React.FC<{ change?: boolean; onDone: () => void }> = ({ 
 };
 
 const Or: React.FC = () => (
-  <div className="flex items-center gap-3 text-sm font-bold text-[#d9c7a4] before:flex-1 before:h-px before:bg-[var(--night-400)] after:flex-1 after:h-px after:bg-[var(--night-400)]">
+  <div className="sign-or flex items-center gap-3 text-sm font-bold text-[#d9c7a4]">
     {t('أو')}
   </div>
 );
@@ -198,7 +198,7 @@ const SignInDialog: React.FC<{
   onClose: () => void;
 }> = ({ available, forDev = false, onClose }) => {
   return (
-    <LobbyDialog title={t('ادخل أو سوّ حساب')} testId="signin-dialog" maxWidth="max-w-md" onClose={onClose}>
+    <LobbyDialog title={<>{t('ادخل أو سوّ حساب')}<SignKey /></>} testId="signin-dialog" maxWidth="max-w-md" onClose={onClose}>
       <div className="flex flex-col gap-4">
         <p className="text-base font-semibold leading-relaxed">
           {forDev

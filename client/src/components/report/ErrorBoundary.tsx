@@ -1,6 +1,7 @@
 import React, { Suspense } from 'react';
 import { lazy } from '../../lazy';
 import { dir, t } from '../../i18n';
+import { openSplash } from '../../splash';
 
 const ReportDialog = lazy(() => import('./ReportDialog'));
 
@@ -19,6 +20,10 @@ export class ErrorBoundary extends React.Component<
 
   static getDerivedStateFromError(error: unknown) {
     return { error: describe(error) };
+  }
+
+  componentDidCatch() {
+    openSplash();
   }
 
   render() {

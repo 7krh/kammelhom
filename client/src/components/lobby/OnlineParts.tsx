@@ -96,8 +96,10 @@ export const ConfirmDialog: React.FC<{
   onClose: () => void;
   /** What to say when the server wants a fresh sign-in first. */
   signInFirst?: string;
+  /** What is asked here is lost for good: a red button. */
+  danger?: boolean;
   children: React.ReactNode;
-}> = ({ title, confirm, request, onDone, onClose, signInFirst, children }) => {
+}> = ({ title, confirm, request, onDone, onClose, signInFirst, danger, children }) => {
   const { busy, error, run } = useAction();
   return (
     <LobbyDialog title={title} testId="confirm-dialog" maxWidth="max-w-sm" onClose={onClose}>
@@ -117,7 +119,7 @@ export const ConfirmDialog: React.FC<{
             data-testid="confirm-yes"
             disabled={busy}
             onClick={async () => (await run(request())) && onDone()}
-            className="btn-night min-h-12 px-2 rounded-xl font-bold cursor-pointer"
+            className={`${danger ? 'btn-sand btn-wine' : 'btn-night'} min-h-12 px-2 rounded-xl font-bold cursor-pointer`}
           >
             {confirm}
           </button>

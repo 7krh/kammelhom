@@ -3,7 +3,8 @@ import { lazy } from '../../lazy';
 import type { Me, OnlineFailure, QueueStatus, QuickStatus, SiteNotice as Notice } from '@kammelhom/engine';
 import type { JoinAnswer, JoinParams, PublicRoomSummary, UserAccount } from '../../net/useGameSocket';
 import { dir, t } from '../../i18n';
-import { HomeLife } from '../../layout/RoomLife';
+import { Logo } from '../Logo';
+import { HomeScene } from '../../layout/RoomLife';
 import { HomePage } from './HomePage';
 import { LobbyHeader } from './LobbyHeader';
 import { LobbyFooter, type SiteApp } from './LobbyFooter';
@@ -165,6 +166,13 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
 
   // The account is known once the server is ready for this player
   const ready = connected && account !== null;
+  // Their pages open without a wait
+  useEffect(() => {
+    if (!ready) return;
+    RankedScreen.ready();
+    LeaguesScreen.ready();
+  }, [ready]);
+
   const inviteTaken = useRef(false);
   useEffect(() => {
     if (!ready || !invite || inviteTaken.current) return;
@@ -186,7 +194,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       data-home={page === 'home' || undefined}
       className="kammelhom-lobby-bg h-dvh w-screen overflow-y-auto flex flex-col"
     >
-      {page === 'home' && <div className="home-scene" aria-hidden="true"><HomeLife /></div>}
+      {page === 'home' && <HomeScene />}
       <LobbyHeader
         name={displayName}
         avatarUrl={avatarUrl}
@@ -210,6 +218,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       {page === 'home' ? (
         <>
           <HomePage
+            name={displayName}
+            avatarUrl={avatarUrl}
             connected={connected}
             rooms={rooms}
             activeRoomId={activeRoomId}
@@ -228,7 +238,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       ) : (
         <Suspense
           fallback={
-            <div role="status" className="lobby-wait m-auto text-base font-bold text-[#3b2d21]">
+            <div role="status" className="lobby-wait m-auto flex flex-col items-center gap-3 text-base font-bold text-[#f8ebcf]">
+              <Logo hidden wait className="h-28" />
               {t('جاري التحميل...')}
             </div>
           }

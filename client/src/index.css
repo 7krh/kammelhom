@@ -5,6 +5,31 @@
 /* The same phone outside the table */
 @custom-variant short (@media (max-height: 500px));
 
+/* The times and curves of everything that moves */
+:root {
+  --t-press: 60ms;
+  --t-release: 120ms;
+  --t-out: 150ms;
+  --t-move: 240ms;
+  --t-scene: 420ms;
+  --t-settle: 110ms;
+  --stagger: 40ms;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.5, 0, 0.8, 0.5);
+  --ease-travel: cubic-bezier(0.45, 0, 0.25, 1);
+  --ease-drop: cubic-bezier(0.6, 0, 1, 0.6);
+  --ease-settle: cubic-bezier(0.2, 0.7, 0.3, 1);
+  --spring-wood: cubic-bezier(0.3, 1.25, 0.5, 1);
+  --spring-light: cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+@supports (animation-timing-function: linear(0, 1)) {
+  :root {
+    --spring-wood: linear(0, 0.056, 0.187, 0.348, 0.51, 0.656, 0.778, 0.873, 0.942, 0.989, 1.017, 1.032, 1.038, 1.037, 1.033, 1.027, 1.021, 1.015, 1.01, 1.006, 1);
+    --spring-light: linear(0, 0.093, 0.301, 0.537, 0.749, 0.911, 1.018, 1.075, 1.094, 1.089, 1.071, 1.049, 1.028, 1.011, 1, 0.994, 0.991, 0.991, 0.993, 0.995, 1);
+  }
+}
+
 /* The Cairo files are variable: one file holds every weight, so each weight points to the same one. Self-hosted Arabic Font (zero external CDN, crisp mobile shaping) */
 @font-face {
   font-family: 'Cairo';
@@ -210,11 +235,31 @@ button:active .lobby-fan g { transform: rotate(calc(var(--turn) * 1.35)); }
 
 /* A page of the menu, or something new on it */
 @keyframes lobbyIn {
-  from { opacity: 0; transform: translateY(10px); }
+  from { opacity: 0; transform: translateY(var(--rise, 10px)); }
 }
 .lobby-in { animation: lobbyIn 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
 /* Only seen when loading takes long enough to notice */
 .lobby-wait { animation: fadeIn 200ms ease-out 250ms backwards; }
+
+/* From one screen to the next (animations/Screens): the browser holds a picture of both.
+   Between the menu and the table it is one camera. It goes down until the small rug lies on the large one, and back up the same way.
+   A page of the menu is one step into the tent; the bar above it stays where it is. */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; transform-origin: 0 0; }
+[data-going='page-in']::view-transition-old(root), [data-going='rug-in']::view-transition-old(root), [data-going='fade']::view-transition-old(root),
+[data-going='page-out']::view-transition-new(root), [data-going='rug-out']::view-transition-new(root) { z-index: 1; }
+[data-going='rug-in']::view-transition-old(root) { animation: rugNearer 300ms cubic-bezier(0.45, 0, 0.25, 1) both; }
+[data-going='rug-out']::view-transition-new(root) { animation: rugAway 300ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes rugNearer { 25% { opacity: 1; } 78% { opacity: 0; } 100% { opacity: 0; transform: translate(var(--zoom-x), var(--zoom-y)) scale(var(--zoom)); } }
+@keyframes rugAway { 0% { opacity: 0; transform: translate(var(--zoom-x), var(--zoom-y)) scale(var(--zoom)); } 45% { opacity: 1; } }
+[data-going^='page'] [data-testid='lobby-screen'] > header { view-transition-name: menu-bar; }
+::view-transition-group(menu-bar) { z-index: 2; }
+[data-going^='page']::view-transition-old(root), [data-going^='page']::view-transition-new(root) { transform-origin: 50% 40%; }
+[data-going='page-in']::view-transition-old(root) { animation: stepIn 150ms cubic-bezier(0.4, 0.2, 0.8, 0.8) both; }
+[data-going='page-out']::view-transition-new(root) { animation: stepBack 240ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+[data-going='page-in'] .lobby-in { animation-delay: 80ms; --rise: 24px; }
+@keyframes stepIn { to { opacity: 0; transform: scale(1.16); } }
+@keyframes stepBack { from { opacity: 0; transform: scale(1.16); } 50% { opacity: 1; } }
+[data-going='fade']::view-transition-old(root) { animation: fadeOut 120ms linear both; }
 
 /* Quiet buttons and links that stand on the sand itself */
 .lobby-on-sand { color: #3b2d21; }
@@ -260,7 +305,7 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
 .btn-google:active { background: #e2e2e2; }
 .btn-google:focus-visible { outline: 3px solid #fbbf24; outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) {
-  .lobby-in, .lobby-wait, .place-in { animation: none; }
+  .lobby-in, .lobby-wait { animation: none; }
   .lobby-fan g, :is(.lobby-choice, .lobby-quiet, .lobby-on-sand, button.online-row, button.room-seat) { transition-duration: 0.01ms; }
 }
 
@@ -618,17 +663,3 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
   }
 }
 
-/* A seat of the waiting table that was just taken */
-.place-in {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: place-in 0.35s ease-out;
-}
-@keyframes place-in {
-  from {
-    transform: scale(0);
-  }
-  60% {
-    transform: scale(1.3);
-  }
-}
