@@ -166,8 +166,8 @@
 #root [data-testid='topbar-score-btn']::after { content: ''; position: absolute; inset: -14px; border: 0 solid transparent; border-image: url('/assets/look/f-rim.webp') 56 / 34px / 0 repeat; pointer-events: none; }
 #root [data-testid='topbar-score-btn'] .team-us { background: var(--gold); }
 #root [data-testid='topbar-score-btn'] .team-us + div { background: var(--linen); }
-#root [data-testid='topbar-score-btn'] > div { box-shadow: inset 0 14px 12px -6px rgba(20, 10, 2, 0.5); }
-#root [data-testid='topbar-score-btn'] > div:first-child > div { box-shadow: inset 6px 16px 14px -6px rgba(40, 20, 4, 0.5); }
+#root [data-testid='topbar-score-btn'] > div { box-shadow: inset 0 8px 10px -6px rgba(20, 10, 2, 0.4); }
+#root [data-testid='topbar-score-btn'] > div:first-child > div { box-shadow: inset 6px 10px 12px -8px rgba(40, 20, 4, 0.4); }
 #root [data-testid='topbar-score-btn'] > div + div { background: var(--goat); }
 #root .kammelhom-stage :is(.team-us, .score-won, .verdict[data-good='true'], [class*='bg-[#eab43c]']) { background: var(--gold); }
 /* Little labels, boards and strips are cut from the same stuffs */
@@ -210,7 +210,7 @@
 #root [data-testid='waiting-room'].kammelhom-lobby-bg { background: radial-gradient(90% 80% at 20% 6%, rgba(255, 190, 110, 0.3), transparent 60%), linear-gradient(150deg, rgba(60, 30, 14, 0) 40%, rgba(60, 30, 14, 0.36)), #cbab86 url('/assets/look/jalsa-sand.webp') 0 0 / 560px; }
 #root .kammelhom-lobby-bg { position: relative; isolation: isolate; background: var(--home-far); }
 #root .home-scene { position: absolute; z-index: -1; inset: 0 0 auto; height: 499px; background: url('/assets/look/home-phone.webp') center top / cover no-repeat; pointer-events: none; mask-image: linear-gradient(#000 82%, transparent); }
-#root [data-home] .topbar-surface { background: linear-gradient(rgba(14, 8, 3, 0.74) 60%, transparent); box-shadow: none; }
+#root [data-home] .topbar-surface { background: linear-gradient(rgba(14, 8, 3, 0.9), rgba(14, 8, 3, 0.8) 72%, transparent); box-shadow: none; }
 #root .lobby-panel { border: 13px solid transparent; border-image: url('/assets/look/f-panel.webp') 123 / 42px / 0 round; background: var(--hide) border-box; border-radius: 26px; box-shadow: 0 5px 0 #1f110a, 0 0 0 2px var(--line), 0 5px 0 2px var(--line), 18px 19px 26px rgba(14, 7, 0, 0.5); }
 /* Its head is a strap of the same leather; what is cut into it is darker, what lies on it lighter */
 #root .lobby-panel > [class*='border-b-2'] { background: linear-gradient(rgba(255, 220, 170, 0.07), rgba(0, 0, 0, 0.16)); border-bottom-color: rgba(15, 8, 4, 0.75); box-shadow: 0 1px 0 rgba(255, 214, 160, 0.13); }
@@ -245,7 +245,7 @@
 }
 /* Short windows show only a strip above the panels, so they get their own picture */
 @media (min-width: 640px) {
-  #root .home-scene { height: 100%; mask-image: none; background-image: linear-gradient(rgba(14, 8, 3, 0.8), transparent 100px), url('/assets/look/home-strip.webp'); }
+  #root .home-scene { height: 100%; mask-image: none; background-image: linear-gradient(rgba(14, 8, 3, 0.66), transparent 90px), url('/assets/look/home-strip.webp'); }
 }
 @media (min-width: 640px) and (max-width: 1023px) and (min-height: 900px) {
   #root .home-scene { background-image: url('/assets/look/home-wide.webp'); background-position: 50% 0; }

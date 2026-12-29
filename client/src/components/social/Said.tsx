@@ -2,7 +2,7 @@ import type { Callout } from '@kammelhom/engine';
 import React from 'react';
 import { useCalm } from '../../animations/useMotion';
 import { t } from '../../i18n';
-import { pictureOf } from './emotes';
+import { drawingOf, pictureOf } from './emotes';
 import type { Said as SaidNow } from './useSocial';
 import '../../styles/social.css';
 
@@ -23,6 +23,7 @@ export const Said: React.FC<{
 
   const isFace = emote !== undefined && emote.id === emote.picture;
   if ((place === 'me' && !isFace) || (place === 'my-words' && isFace)) return null;
+  const drawing = emote && !isCalm ? drawingOf(emote) : undefined;
   const words = text ?? (emote ? t(emote.text) : '');
 
   return (
@@ -33,7 +34,11 @@ export const Said: React.FC<{
       className={`said said-${place.startsWith('room') ? `room said-${place}` : place} ${isFace ? 'said-face' : 'said-words'} ${isCalm ? 'said-calm' : ''}`}
       style={{ '--stay': `${said.stayMs}ms` } as React.CSSProperties}
     >
-      {emote && <img src={pictureOf(emote)} alt={isFace ? words : ''} draggable={false} className={`emote-${emote.picture}`} />}
+      {emote && (drawing ? (
+        <span role="img" aria-label={isFace ? words : undefined} aria-hidden={!isFace} className="said-moving" dangerouslySetInnerHTML={{ __html: drawing }} />
+      ) : (
+        <img src={pictureOf(emote)} alt={isFace ? words : ''} draggable={false} />
+      ))}
       {!isFace && (
         <p dir="auto" className={words.length > 16 ? 'said-long' : ''}>
           {words}

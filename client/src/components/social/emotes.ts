@@ -65,10 +65,18 @@ export const lastEmote = (recent: readonly string[]): Emote => EMOTES.find((e) =
 
 export const pictureOf = (emote: Emote): string => `/assets/emotes/${emote.picture}.svg`;
 
+/** The drawings themselves by their address: only a drawing inside the page can move its parts. */
+const drawings = new Map<string, string>();
+export const drawingOf = (emote: Emote): string | undefined => drawings.get(pictureOf(emote));
+
 let loaded = false;
 /** So that the first one appears at once. */
 export function loadEmotePictures(): void {
   if (loaded) return;
   loaded = true;
-  for (const url of new Set(EMOTES.map(pictureOf))) new Image().src = url;
+  for (const url of new Set(EMOTES.map(pictureOf))) {
+    fetch(url)
+      .then(async (answer) => answer.ok && drawings.set(url, await answer.text()))
+      .catch(() => {}); // The still picture shows then
+  }
 }

@@ -165,7 +165,7 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
           </span>
           {isAway ? t('غير متصل') : player.level && levelName(player.level)}
         </span>
-        <div dir="auto" className="-mx-1 w-[calc(100%+8px)] text-[28px] leading-[44px] font-bold truncate text-center">
+        <div dir="auto" className={`-mx-1 w-[calc(100%+8px)] ${nameOf(player).length > 10 ? 'text-[28px]' : 'text-[31px]'} leading-[44px] font-bold truncate text-center`}>
           {nameOf(player)}
         </div>
       </div>

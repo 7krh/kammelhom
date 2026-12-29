@@ -900,7 +900,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                 title={t('تعابير')}
               >
                 <Smile className="w-10 h-10" />
-                <span className="text-[24px] font-bold leading-none mt-1">
+                <span className="text-[24px] rtl:text-[29px] font-bold leading-[24px] mt-1">
                   {t('تعابير')}
                 </span>
                 <EmoteRest />

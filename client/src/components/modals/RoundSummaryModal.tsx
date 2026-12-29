@@ -301,7 +301,7 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
           <div className="grid grid-cols-[260px_1fr_1fr] items-center border-t-5 border-[var(--line)] bg-[var(--night-700)] text-center text-[60px] leading-[92px] text-[#f8ebcf] land:text-[46px] land:leading-[62px]">
             <div className="text-[31px] leading-tight">
               {t('المجموع')}
-              <div className="text-[24px] opacity-75 land:hidden">{t('الصكة إلى {0}', match.settings.targetScore)}</div>
+              <div className="text-[29px] opacity-80 land:hidden">{t('الصكة إلى {0}', match.settings.targetScore)}</div>
             </div>
             <div>
               <CountUp from={totalUs - ptsUs} to={totalUs} delayMs={380} done={skipped} silent={!weTookRound} />

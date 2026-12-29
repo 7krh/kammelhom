@@ -61,7 +61,7 @@ const TopbarButton: React.FC<{
     className="btn-sand relative after:absolute after:-inset-x-2 after:-inset-y-5 -mt-1.5 h-[136px] w-[138px] land:h-[146px] land:w-[190px] rounded-2xl flex flex-col items-center justify-center cursor-pointer"
   >
     {children}
-    <span className="mt-1 land:mt-0 text-[28px] land:text-[46px] font-bold leading-tight">{label}</span>
+    <span className="mt-1 land:mt-0 text-[31px] land:text-[46px] font-bold leading-tight">{label}</span>
   </button>
 );
 
@@ -147,7 +147,7 @@ export const TableTopbar: React.FC<TableTopbarProps> = ({
                 key={label}
                 className={`flex flex-1 flex-col land:flex-row items-center justify-center land:gap-7 font-bold ${face}`}
               >
-                <span className="text-[25px] land:text-[52px] leading-[28px]">{label}</span>
+                <span className="text-[29px] land:text-[52px] leading-[28px]">{label}</span>
                 <span className="text-[50px] land:text-[84px] leading-[54px]">{score}</span>
               </div>
             ))}
