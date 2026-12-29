@@ -1,14 +1,21 @@
 import type { Seat, SeatPlayer } from '@kammelhom/engine';
 import { ArrowDown } from '../Icons';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { t, useLang } from '../../i18n';
 import { groupChat } from '../../net/chat';
 import type { ChatMessage, SpectatorInfo } from '../../net/useGameSocket';
 import { Avatar } from '../lobby/LobbyParts';
+import { fitWords } from './fitWords';
 import { isHidden, useHidden } from './hidden';
 
 /** Closer to the end than this counts as reading the newest. */
 const NEAR_END = 60;
+
+const ChatWords: React.FC<{ text: string }> = ({ text }) => {
+  const ref = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => fitWords(ref.current!, text, ref.current!.parentElement!), [text]);
+  return <span ref={ref} dir="auto" className="chat-words">{text}</span>;
+};
 
 /** The messages of this table: mine on one side, everyone else's on the other. */
 export const ChatList: React.FC<{
@@ -94,7 +101,7 @@ export const ChatList: React.FC<{
                     key={m.id}
                     className={`chat-line ${i === (mine ? g.messages.length - 1 : 0) ? 'chat-tail' : ''} ${old.has(m.id) ? '' : 'chat-new'}`}
                   >
-                    <span dir="auto" className="block">{m.text}</span>
+                    <ChatWords text={m.text} />
                   </p>
                 ))}
                 <time className="text-xs font-semibold text-[#5b4128]">{time(g.messages.at(-1)!.createdAt)}</time>

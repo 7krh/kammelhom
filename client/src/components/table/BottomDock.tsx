@@ -594,6 +594,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
         }
         style={{ height: dockHeight, '--late': late } as React.CSSProperties}
       >
+        {!isLandscape && <i aria-hidden="true" className="rail-light"><i /></i>}
         {/* Top Strip of Userbox */}
         <div
           className={
@@ -685,7 +686,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
 
           <div className="relative land:static flex items-center gap-3 min-w-0 land:w-full land:flex-1">
             <Said said={mySaid} call={myCallout} place="my-words" />
-            {myCallout && (
+            <Leaving>{myCallout && (
               <div key={myCallout.id} className="min-w-0 land:absolute land:bottom-full land:left-4 land:mb-14">
                 <SayBubble
                   callout={myCallout}
@@ -693,7 +694,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                   className={`whitespace-nowrap leading-[40px] ${myCallout.text.length > 14 ? 'text-[25px]' : 'text-[32px]'}`}
                 />
               </div>
-            )}
+            )}</Leaving>
             {!isSpectator && (
               <QuickEmote
                 onSend={onSendEmote}

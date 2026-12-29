@@ -12,6 +12,7 @@ import {
 import { CardBack } from '../cards/PlayingCard';
 import { SEAT_HEIGHT, SEAT_WIDTH } from '../../layout/stageAdapter';
 import { CircularTimer } from './CircularTimer';
+import { Leaving } from '../modals/Leaving';
 import { SayBubble } from './SayBubble';
 import { Said } from '../social/Said';
 import type { Said as SaidNow } from '../social/useSocial';
@@ -161,7 +162,7 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
         data-place={position}
         className={`${isNew ? 'seat-new-plate' : ''} ${isAway ? 'seat-away' : ''} seat-plate seat-tag absolute bottom-0 left-0 z-10 h-[154px] w-full rounded-[22px] px-2 pb-2 flex flex-col items-center justify-end`}
       >
-        <span className="seat-kind opacity-70 flex items-center gap-1.5 text-[28px] leading-[30px] font-bold">
+        <span className="seat-kind opacity-85 flex items-center gap-1.5 text-[28px] leading-[30px] font-bold">
           <span role="img" aria-label={player.isBot ? t('كمبيوتر') : t('لاعب')}>
             {player.isBot ? <Bot size={28} strokeWidth={2.6} /> : <User size={28} strokeWidth={2.6} />}
           </span>
@@ -222,7 +223,7 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
       <Said said={said} call={callout} place={position} />
 
       {/* What the player says, beside the avatar and toward the table */}
-      {callout && (
+      <Leaving>{callout && (
         <div
           key={callout.id}
           className={`absolute z-40 w-max top-[84px] ${position === 'left' ? 'left-[calc(50%+58px)]' : 'right-[calc(50%+58px)]'}`}
@@ -233,7 +234,7 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
             className="text-[40px] leading-[64px] whitespace-nowrap"
           />
         </div>
-      )}
+      )}</Leaving>
     </div>
   );
 };

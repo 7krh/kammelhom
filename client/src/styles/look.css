@@ -84,68 +84,56 @@
 .dock-past[data-room='landscape'] > i + i { left: var(--stage-w); border-image-source: url('/assets/look/dock-side-right.webp'); }
 /* Held sideways the rail goes on past the sides, and lights up and heats up with the rest of it */
 .dock-past > i::before, .dock-past > i::after { content: ''; position: absolute; inset: 0; opacity: 0; }
-.dock-past > i::before { border: 0 solid; border-image: inherit; filter: sepia(0.35) brightness(2.1) saturate(1.25) hue-rotate(6deg); mask-image: linear-gradient(#000 26px, transparent 34px); transition: opacity var(--t-out) var(--ease-in); }
+.dock-past > i::before { border: 0 solid; border-image: inherit; filter: sepia(0.45) saturate(1.5) brightness(2.1) hue-rotate(3deg); mask-image: linear-gradient(#000 26px, transparent 34px); transition: opacity var(--t-out) var(--ease-in); }
 .dock-past > i::after { inset: 0 0 auto; height: 26px; box-shadow: inset 0 4px 1px #ffc08a; background: linear-gradient(rgba(238, 66, 14, 0.66), rgba(206, 38, 8, 0.56) 45%, rgba(150, 20, 10, 0.2)); }
 .dock-past[data-room='landscape']:has(~ * .dock-turn) > i::before { opacity: 1; transition: opacity var(--t-move) var(--ease-out); }
 .dock-past[data-room='landscape'] > i::after { inset-inline: 0 30px; }
 .dock-past[data-room='landscape'] > i + i::after { inset-inline: 30px 0; }
 .dock-past[data-room='landscape']:has(~ * .dock-hurry) > i::after { animation: clockHeat 5s linear both; }
-/* My turn: the low sun reaches my place. It comes from the left along the ground behind my cards and fades to the right, and the rail itself lights up: the same leather, brighter */
-#root .turn-sun { --from: 250px; --high: 46%; --y: calc(190px + var(--rug-y)); --wool: calc(190px + var(--rug-end)); box-sizing: content-box; margin-top: -190px; padding: 190px 170px 20px; translate: -50%; opacity: 0; transition: opacity var(--t-out) var(--ease-in); }
-#root .turn-sun::before {
+/* My turn: the low sun reaches my place. It comes from the left along the sand behind my cards. It dodges, so shadows, pebbles and black wool stay dark and the ripples show more */
+#root .turn-sun {
+  --from: 300px;
+  height: 640px;
+  translate: -50% -270px;
+  transform-origin: 50% 270px;
+  background: #4a3a18;
+  mask-image: radial-gradient(76% 54% at var(--from) 50%, #000 20%, rgba(0, 0, 0, 0.8) 42%, rgba(0, 0, 0, 0.42) 66%, rgba(0, 0, 0, 0.12) 86%, transparent), linear-gradient(to right, transparent 80px, #000 var(--from));
+  mask-composite: intersect;
+  mix-blend-mode: color-dodge;
+  opacity: 0;
+  transition: opacity var(--t-out) var(--ease-in);
+}
+#root .room:has(~ * .dock-turn) .turn-sun { opacity: 1; transition: opacity var(--t-move) var(--ease-out); }
+/* And the light runs along the rail from the same side: the same picture, lit. The outer box slides in with a soft front and the inner one slides back, so the leather itself stays still */
+.rail-light, .rail-light > i { position: absolute; inset: 0; pointer-events: none; }
+.rail-light { z-index: -1; inset: -35px -230px 0 -30px; overflow: hidden; translate: -100%; opacity: 0; mask-image: linear-gradient(to left, transparent, #000 200px); transition: opacity var(--t-out) var(--ease-in), translate 0s var(--t-out); }
+.rail-light > i { translate: 100%; transition: translate 0s var(--t-out); }
+.rail-light > i::before { content: ''; position: absolute; inset: 30px 230px 0 30px; border: 0 solid; border-image: url('/assets/look/dock-wide.webp') 0 fill / 0 / 30px 30px 20px stretch; }
+[data-layout-mode='phone'] .rail-light > i::before { border-image-source: url('/assets/look/dock-phone.webp'); }
+.dock-turn > .rail-light { opacity: 1; }
+.dock-turn > .rail-light, .dock-turn > .rail-light > i { translate: 0; transition: translate var(--t-move) var(--ease-out); }
+.rail-light > i::before, #root [data-layout-mode='landscape'] .dock-surface::before { filter: sepia(0.45) saturate(1.5) brightness(2.1) hue-rotate(3deg); mask-image: linear-gradient(#000 38px, transparent 70px); }
+#root [data-layout-mode='landscape'] .dock-surface::before {
   content: '';
   position: absolute;
-  inset: 0;
-  translate: -60px;
-  transition: translate 0s var(--t-out);
-  /* --from: where it is strongest. Left of that it ends within 170, before the fire */
-  background: radial-gradient(82% var(--high) at var(--from) var(--high), rgba(255, 200, 130, 0.92) 25%, rgba(255, 200, 130, 0.74) 45%, rgba(255, 198, 126, 0.42) 66%, rgba(255, 196, 122, 0.14) 86%, transparent);
-  mask-image: linear-gradient(to right, transparent calc(var(--from) - 170px), rgba(0, 0, 0, 0.35) calc(var(--from) - 90px), #000 var(--from));
-}
-#root .turn-sun[data-turn='true'] { opacity: 1; transition: opacity var(--t-move) var(--ease-out); }
-#root .turn-sun[data-turn='true']::before { translate: 0; transition: translate var(--t-move) var(--ease-out); }
-/* The rug gets less of it, and its black wool stays black. The left seat lies in the light, not under it: its corner is left out, at its place in the room's picture */
-#root .kammelhom-stage:not([data-layout-mode='phone']) .turn-sun {
-  mix-blend-mode: overlay;
-  mask-image:
-    linear-gradient(rgba(0, 0, 0, 0.45) calc(var(--wool) + 10px), #000 calc(var(--wool) + 90px)),
-    radial-gradient(circle at calc(50% - 511px * var(--room)) calc(var(--y) + 168px * var(--room)), transparent calc(106px * var(--room)), #000 calc(116px * var(--room)));
-  mask-composite: intersect;
-}
-/* Phone: the same for the coffee tray and the bowl of dates */
-#root [data-layout-mode='phone'] .turn-sun {
-  --from: 170px;
-  --high: 36%;
-  mask-image:
-    linear-gradient(rgba(0, 0, 0, 0.2) var(--wool), #000 calc(var(--wool) + 40px)),
-    radial-gradient(circle at calc(50% - 385px * var(--room)) calc(var(--y) + 500px * var(--room)), transparent calc(80px * var(--room)), #000 calc(86px * var(--room))),
-    radial-gradient(circle at calc(50% - 215px * var(--room)) calc(var(--y) + 546px * var(--room)), transparent calc(46px * var(--room)), #000 calc(52px * var(--room)));
-  mask-composite: intersect;
-}
-#root .kammelhom-stage .dock-surface::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
   inset: -5px 0 0;
   border: 0 solid;
   border-image: inherit;
-  filter: sepia(0.3) brightness(1.75) saturate(1.05) hue-rotate(4deg);
-  mask-image: linear-gradient(#000 38px, transparent 76px);
+  mask-image: linear-gradient(#000 26px, transparent 34px);
+  mask-clip: no-clip;
   pointer-events: none;
   opacity: 0;
   transition: opacity var(--t-out) var(--ease-in);
 }
-#root .kammelhom-stage .dock-turn::before { opacity: 1; transition: opacity var(--t-move) var(--ease-out); }
+#root [data-layout-mode='landscape'] .dock-turn::before { opacity: 1; transition: opacity var(--t-move) var(--ease-out); }
 #root .kammelhom-stage .dock-hurry::after {
   z-index: -1;
   inset: -5px -10px auto;
   height: 35px;
   border-radius: 18px;
 }
-#root [data-layout-mode='landscape'] .dock-surface::before { z-index: auto; mask-image: linear-gradient(#000 26px, transparent 34px); mask-clip: no-clip; }
-#root [data-calm] .turn-sun, #root [data-calm] .turn-sun[data-turn='true'] { transition: opacity 120ms; }
-#root [data-calm] .turn-sun::before { translate: 0; }
-#root .kammelhom-stage[data-calm] .dock-surface::before { transition: opacity 120ms; }
+#root .room:has(~ * [data-calm]) .turn-sun, #root .kammelhom-stage[data-calm] .dock-surface::before { transition: opacity 120ms; }
+[data-calm] .dock-surface > .rail-light, [data-calm] .rail-light > i { translate: 0; transition: opacity 120ms; }
 #root [data-layout-mode='landscape'] .dock-hurry::after { z-index: auto; height: 26px; }
 /* The picture goes 30 past the side; there the heat meets the rail beyond it (.dock-past) */
 #root [data-layout-mode='landscape'] .dock-hurry::after { left: -30px; border-radius: 0 18px 18px 0; }
@@ -210,7 +198,13 @@
 
 /* Plates, windows and boards */
 #root .seat-plate { border-color: transparent; background: var(--sun) border-box, var(--linen) border-box; border-radius: 27px; }
-#root .seat-plate[data-turn='true'] { background: var(--sun) border-box, var(--gold) border-box; }
+/* On a turn the yellow cloth fades in over the light one, and out again. The leather stays on top */
+#root .seat-plate { isolation: isolate; }
+#root .seat-plate::after { content: ''; position: absolute; inset: -4px; z-index: -2; border-radius: inherit; background: var(--sun), var(--gold); opacity: 0; transition: opacity var(--t-out) var(--ease-out); }
+#root .seat-plate[data-turn='true']::after { opacity: 1; transition-duration: var(--t-move); }
+#root [data-calm] .seat-plate::after { transition-duration: var(--t-release); }
+#root span.seat-plate { position: relative; }
+#root span.seat-plate::after { inset: 0; border-radius: 10px; box-shadow: inset 0 0 0 2px #4a2b1a, inset 0 0 0 3px #2a160b, inset 3px 4px 4px 2px rgba(40, 18, 4, 0.4); }
 /* At the table it is a leather holder: a collar for the picture above, and a window with the name on cloth */
 #root .seat-tag { box-shadow: 0 5px 0 #24130a, 0 0 0 4px var(--line), 0 5px 0 4px var(--line), 14px 16px 14px rgba(20, 10, 2, 0.42); }
 #root .seat-tag::before { content: ''; position: absolute; inset: -4px; z-index: -1; border-radius: inherit; background: url('/assets/look/seat-plate.webp') center / contain no-repeat; }
@@ -344,7 +338,10 @@
 #root .turn-clock .clock-right { border-radius: 0; clip-path: inset(0 0 0 50%); }
 #root .turn-clock .clock-left { border-radius: 0; clip-path: inset(0 50% 0 0); }
 #root .turn-clock .clock-cord { background: url('/assets/look/clock-cord.webp') center / 100%; }
-#root .clock-spark::before { content: ''; position: absolute; left: 50%; top: 6.2%; width: 30%; height: 30%; translate: -50% -50%; border-radius: 50%; background: radial-gradient(closest-side, #fffbe0 14%, #ffc94a 30%, rgba(255, 106, 20, 0.85) 48%, rgba(226, 40, 8, 0.35) 70%, transparent); }
+#root .turn-clock .clock-ember { background: url('/assets/look/clock-ember.webp') center / 100%; }
+#root .clock-spark::before { content: ''; position: absolute; left: 50%; top: 6.5%; width: 27%; height: 27%; translate: -50% -50%; border-radius: 50%; background: radial-gradient(20% 27% at 50% 50%, #fffbe6 34%, #ffd45e 62%, rgba(255, 136, 28, 0.9) 84%, transparent), radial-gradient(closest-side, rgba(255, 112, 20, 0.8) 26%, rgba(226, 50, 8, 0.3) 60%, transparent); }
+#root .turn-clock :is(.clock-spark, .clock-ember) { transition: opacity var(--t-out) var(--ease-in); }
+#root .turn-clock[data-out] :is(.clock-spark, .clock-ember) { opacity: 0; }
 #root .turn-clock[data-last] .clock-hot { opacity: 0.85; transition: opacity 120ms; }
 #root .turn-clock[data-last] .clock-spark::before { scale: 1.35; }
 #root .turn-clock span { position: absolute; inset: 0; display: grid; place-items: center; color: #fff6df; font-size: 0.44em; font-weight: 800; line-height: 1; text-shadow: 0 0 0.09em #120a06, 0 0 0.09em #120a06, 0 0.05em 0.12em #120a06, 0 0 0.3em rgba(18, 10, 6, 0.9); }
@@ -355,25 +352,29 @@
 #root .mark { --pic: url('/assets/look/mark-sun-seat.webp'); --shade: linear-gradient(rgba(20, 8, 0, 0.6), transparent) 0 20px / 100% 16px no-repeat; isolation: isolate; display: flex; align-items: center; justify-content: center; gap: 4px; align-self: center; min-width: 100%; height: 56px; padding: 17px 20px 0; border-radius: 16px; box-shadow: 13px 14px 12px rgba(20, 10, 2, 0.42); color: #35190a; font-weight: 700; line-height: 39px; white-space: nowrap; text-shadow: 0 2px 1px rgba(255, 240, 205, 0.6); }
 #root .mark::before, #root .mark::after { content: ''; position: absolute; z-index: -1; inset: -14px calc(50% - 12px) -5px 0; background: var(--shade), var(--pic) left top / 300px auto no-repeat; }
 #root .mark::after { left: calc(50% - 12px); right: 0; background: var(--shade), var(--pic) right top / 300px auto no-repeat; mask-image: linear-gradient(90deg, transparent, #000 24px); }
-#root .mark[data-mark='hokm'] { --pic: url('/assets/look/mark-hokm-seat.webp'); color: #f6e7c4; text-shadow: 0 -2px 1px rgba(0, 0, 0, 0.6); }
-#root .mark[data-mark='dealer'] { --pic: url('/assets/look/mark-dealer-seat.webp'); color: #1c0e04; text-shadow: 0 2px 1px rgba(255, 238, 180, 0.6); }
+#root .mark[data-mark='hokm'] { --pic: url('/assets/look/mark-hokm-seat.webp'); color: #fbeecb; text-shadow: 0 -2px 1px rgba(0, 0, 0, 0.7), 0 2px 1px rgba(214, 132, 74, 0.5); }
+#root .mark[data-mark='dealer'] { --pic: url('/assets/look/mark-dealer-seat.webp'); color: #1c0e04; text-shadow: 0 2px 1px rgba(255, 240, 180, 0.8); }
 #root .mark:not([data-long='true']):has(.mark-suit + .mark-double) { padding-inline: 26px; gap: 6px; }
-#root .mark:has(.mark-double) .mark-suit { width: 28px; height: 28px; font-size: 23px; line-height: 28px; letter-spacing: 0; }
+#root .mark:has(.mark-double) .mark-suit { width: 28px; height: 28px; font-size: 31px; line-height: 28px; letter-spacing: 0; }
 /* The three together (حكم، suit, قهوة) are as wide as the name plate: plain wood without cuts, so nothing touches */
 #root .mark[data-long='true'] { --pic: url('/assets/look/mark-hokm-seat-long.webp'); width: 196px; margin-inline: -14px; padding-inline: 0; gap: 5px; font-size: 26px; letter-spacing: -0.6px; }
-#root .mark[data-long='true'] .mark-suit { width: 26px; height: 26px; font-size: 22px; line-height: 26px; }
+#root .mark[data-long='true'] .mark-suit { width: 26px; height: 26px; font-size: 29px; line-height: 26px; }
 #root .mark + .mark:not(.mark-mine) { margin-top: -13px; }
 #root .mark-mine { --pic: url('/assets/look/mark-sun-dock.webp'); --shade: linear-gradient(transparent, transparent); min-width: 0; height: 49px; padding: 0 23px; border-radius: 12px; box-shadow: 9px 10px 9px rgba(10, 4, 0, 0.45); }
 #root .mark-mine::before, #root .mark-mine::after { top: -1px; bottom: -6px; }
 #root .mark-mine[data-mark='hokm'] { --pic: url('/assets/look/mark-hokm-dock.webp'); }
 #root .mark-mine[data-long='true'] { --pic: url('/assets/look/mark-hokm-dock-long.webp'); width: auto; margin: 0; padding: 0 12px; font-size: 27px; }
 #root .mark-mine[data-mark='dealer'] { --pic: url('/assets/look/mark-dealer-dock.webp'); padding: 0 16px; }
-#root .mark-suit { flex: none; width: 31px; height: 31px; border-radius: 50%; background: radial-gradient(circle at 36% 28%, #fffaea, #f1dfb6 62%, #cfae78); box-shadow: 0 0 0 2px #1a0d06, 1px 3px 3px 1px rgba(0, 0, 0, 0.5); font-size: 25px; line-height: 31px; text-align: center; text-shadow: none; }
+#root .mark-suit { flex: none; width: 31px; height: 31px; border-radius: 50%; background: radial-gradient(circle at 36% 28%, #fffaea, #f1dfb6 62%, #cfae78); box-shadow: 0 0 0 2px #1a0d06, 1px 3px 3px 1px rgba(0, 0, 0, 0.5); font-size: 34px; line-height: 31px; text-align: center; text-shadow: none; }
 #root .mark-suit:not(.text-red-600) { color: #17110d; }
+/* Arabic letters hang lower than Latin ones: these two words are lifted, so their tails do not touch the edge */
+#root .mark:is([data-mark='hokm'], [data-mark='dealer']):lang(ar) { padding-top: 9px; }
+#root .mark-mine:is([data-mark='hokm'], [data-mark='dealer']):lang(ar) { padding-block: 0 4px; }
+#root .mark:lang(ar) .mark-suit { margin-top: 5px; }
 #root .mark-double { color: #8e1f17; }
 #root [data-mark='hokm'] .mark-double { color: #ffcf62; }
 
-/* The two teams: ours is dyed yellow and has light, dry wood around the face, theirs is dark leather and dark wood */
+/* The two teams: ours is dyed yellow like our score, also the wood around the face, theirs is dark leather and dark wood */
 #root .kammelhom-stage .team-them { background: linear-gradient(rgba(23, 13, 7, 0.2), rgba(23, 13, 7, 0.32)), var(--leather); }
 #root .team-us > .face-ring::after { inset: 0; background-image: url('/assets/look/ring-us.webp'); }
 #root .team-them > .face-ring::after { filter: brightness(0.72) saturate(0.85); }
@@ -458,7 +459,7 @@
 #root [data-layout-mode='phone'] .text-\[32px\]:not(.truncate) { font-size: max(32px, var(--least)); }
 #root [data-layout-mode='phone'] .text-\[34px\]:not(.truncate) { font-size: max(34px, var(--least)); }
 #root [data-layout-mode='phone'] .winner-name { font-size: max(32px, var(--least)); }
-#root [data-layout-mode='phone'] .mark-suit { font-size: max(25px, var(--least)); }
+#root [data-layout-mode='phone'] .mark-suit { font-size: max(34px, var(--least)); }
 @media (max-width: 350px) { #root [data-layout-mode='phone'] :is(.mark-mine, span.seat-plate) { padding-inline: 10px; } }
 #root [data-layout-mode='landscape'] .score-word { font-size: 52px; }
 #root [data-layout-mode='landscape'] div.score-word { font-size: 56px; }

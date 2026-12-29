@@ -3,6 +3,7 @@ import React, { useLayoutEffect, useRef } from 'react';
 import { useCalm } from '../../animations/useMotion';
 import { t } from '../../i18n';
 import { drawingOf, pictureOf } from './emotes';
+import { fitWords } from './fitWords';
 import type { Said as SaidNow } from './useSocial';
 import '../../styles/social.css';
 
@@ -17,27 +18,20 @@ export const Said: React.FC<{
 }> = ({ said, call, place }) => {
   const isCalm = useCalm();
   const wordsRef = useRef<HTMLParagraphElement>(null);
-  // Words on two lines leave room at their end: the piece is cut to the longer line
+  const words = said?.text ?? (said?.emote ? t(said.emote.text) : '');
+  // A game call may hide it for a while: then it comes back as a new one
   useLayoutEffect(() => {
     const p = wordsRef.current;
-    if (!p || p.scrollHeight > p.clientHeight + 1) return;
-    const piece = p.parentElement!;
-    piece.style.animation = 'none'; // measured lying straight
-    const text = document.createRange();
-    text.selectNodeContents(p);
-    const share = text.getBoundingClientRect().width / p.getBoundingClientRect().width;
-    p.style.width = `${Math.ceil(share * p.offsetWidth) + 1}px`;
-    piece.style.animation = '';
-  }, [said?.id]);
+    if (p) fitWords(p, words, p.parentElement!);
+  }, [said?.id, call?.id, words]);
   if (!said) return null;
-  const { emote, text } = said;
+  const { emote } = said;
   if (emote && call && call.createdAt >= said.createdAt) return null;
   if (place === 'my-words' && call) return null;
 
   const isFace = emote !== undefined && emote.id === emote.picture;
   if ((place === 'me' && !isFace) || (place === 'my-words' && isFace)) return null;
   const drawing = emote && !isCalm ? drawingOf(emote) : undefined;
-  const words = text ?? (emote ? t(emote.text) : '');
 
   return (
     <div
@@ -45,7 +39,7 @@ export const Said: React.FC<{
       data-testid="said"
       data-place={place}
       className={`said said-${place.startsWith('room') ? `room said-${place}` : place} ${isFace ? 'said-face' : 'said-words'} ${isCalm ? 'said-calm' : ''}`}
-      style={{ '--stay': `${said.stayMs}ms` } as React.CSSProperties}
+      style={{ '--stay': `${said.stayMs}ms`, '--picture': isFace ? `url(${pictureOf(emote)}#solid)` : undefined } as React.CSSProperties}
     >
       {emote && (drawing ? (
         <span role="img" aria-label={isFace ? words : undefined} aria-hidden={!isFace} className="said-moving" dangerouslySetInnerHTML={{ __html: drawing }} />

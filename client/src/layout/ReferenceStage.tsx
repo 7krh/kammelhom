@@ -1,7 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { CampLife } from './RoomLife';
 import { usePip } from '../discord/pip';
-import { LANDSCAPE_DOCK_SIDE, StageDimensions, computeStageMetrics, getStageRegion } from './stageAdapter';
+import { LANDSCAPE_DOCK_SIDE, StageDimensions, computeStageMetrics, getStageRegion, handTop } from './stageAdapter';
 
 /** The rendered sand with the seats, the fire and the coffee on it: 34 stage px are 7 real cm. Its rug mark (0, 0) lies under the middle of the rug. */
 const ROOMS = { phone: { w: 1360, h: 2312, down: 136 }, wide: { w: 2550, h: 1428, down: 102 } };
@@ -103,6 +103,8 @@ export const ReferenceStage: React.FC<ReferenceStageProps> = ({
         } as React.CSSProperties}
       >
         <div className="sun-light absolute inset-0" />
+        {/* My turn: the sun on the sand behind my cards */}
+        <div className="turn-sun absolute" style={{ left: middle, top: stageTop + handTop(region) * stage.scale, width: region.handWidth + 340, scale: stage.scale }} />
       </div>
       {/* Over the light, so the light itself stays one still picture */}
       <div className="pointer-events-none absolute" style={{ left: middle, top: rugMiddle, scale: roomScale, transformOrigin: '0 0' }}>

@@ -26,7 +26,7 @@ interface CircularTimerProps {
 /** Turned by this much, a half of the cord shows only what is left of it. The two halves burn one after the other. */
 const turned = (deg: number, offset: number) => ({ transform: `rotate(${deg}deg)`, offset });
 
-/** A small dish of coals with a cord around its rim. The cord burns away with the time; in the last seconds the coals glow. */
+/** A small dish of coals with a cord around its rim. The cord burns away with the time and cools behind the spark; in the last seconds the coals glow. */
 export const CircularTimer: React.FC<CircularTimerProps> = ({
   deadlineAt,
   totalSec,
@@ -59,7 +59,7 @@ export const CircularTimer: React.FC<CircularTimerProps> = ({
       left: [Math.max(from, 180) - 360, -180, -180],
       spark: [from, Math.min(from, 180), 0],
     };
-    const timing = { duration: left, easing: `steps(${Math.max(1, Math.ceil(left / 100))})`, fill: 'forwards' as const };
+    const timing = { duration: left, easing: `steps(${Math.max(1, Math.ceil(left / 33))})`, fill: 'forwards' as const };
     const running = Array.from(clockRef.current.querySelectorAll<HTMLElement>('[data-burn]')).map((el) => {
       const [part, back] = el.dataset.burn!.split(' ');
       const way = wayOf[part].map((deg) => (back ? -deg : deg));
@@ -78,10 +78,12 @@ export const CircularTimer: React.FC<CircularTimerProps> = ({
     <div
       ref={clockRef}
       data-last={almostOut || undefined}
+      data-out={secondsLeft === 0 || undefined}
       className="turn-clock absolute inset-0 z-30 pointer-events-none"
       style={{ width: size, height: size, fontSize: size }}
     >
       <i className="clock-hot" />
+      <i className="clock-ember" data-burn="spark" />
       {['right', 'left'].map((part) => (
         <i key={part} className={`clock-${part}`}>
           <i className={`clock-${part}`} data-burn={part}>
