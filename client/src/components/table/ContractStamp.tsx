@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ClientMatchView, SUIT_SYMBOLS, Seat, Suit } from '@kammelhom/engine';
 import { Burst } from '../../animations/Burst';
 import { isCalm } from '../../animations/useMotion';
+import { soundEngine } from '../../audio/sounds';
 import { StageRegion } from '../../layout/stageAdapter';
 import { dir, t } from '../../i18n';
 import { DoubleLevel, DoubleStamp, usePlatePictures } from './DoubleStamp';
@@ -22,6 +23,7 @@ interface Stamp {
 }
 
 const DOUBLES = { 2: 'دبل', 3: 'ثري', 4: 'فور', gahwa: 'قهوة' } as const;
+const DOUBLE_SOUNDS = { 2: 'double', 3: 'triple', 4: 'four', gahwa: 'qahwa' } as const;
 
 /** What was just bought or doubled. Null until the suit of a second-round Hokm is named. */
 function stampOf({ round }: ClientMatchView): Stamp | null {
@@ -140,7 +142,10 @@ export const ContractStamp: React.FC<{
   useEffect(() => {
     if (seen.current === now?.key) return;
     seen.current = now?.key;
-    if (now && (match.phase === 'playing' || match.phase === 'doubling' || match.phase.startsWith('bidding'))) setShown(now);
+    if (now && (match.phase === 'playing' || match.phase === 'doubling' || match.phase.startsWith('bidding'))) {
+      setShown(now);
+      soundEngine.playStamp(now.double ? DOUBLE_SOUNDS[now.double] : now.suit ? 'hokm' : 'sun');
+    }
   }, [now?.key]);
 
   if (!shown) return null;

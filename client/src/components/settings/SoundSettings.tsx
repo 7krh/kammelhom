@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useSyncExternalStore } from 'react';
 import { DEFAULT_TABLE_PREFERENCES } from '@kammelhom/engine';
-import { Layers, MessageSquareQuote, Pointer, Smile, Volume2, VolumeX, type IconType } from '../Icons';
+import { Flame, Layers, MessageSquareQuote, Pointer, Smile, Volume2, VolumeX, type IconType } from '../Icons';
 import { soundEngine } from '../../audio/sounds';
 import { BALOOT_VOICE_ACTORS } from '../../audio/voiceActors';
 import type { UserPreferences } from '../../net/useGameSocket';
@@ -127,6 +127,36 @@ const MasterVolume: React.FC<Pick<SectionProps, 'onSave'>> = ({ onSave }) => {
   );
 };
 
+/** What the fire goes to when it is switched on: its last loudness, or this. */
+let fireBefore = 70;
+
+/** The fire is there to be heard while it is set, so it needs no sample. */
+const AmbienceVolume: React.FC = () => {
+  const { ambience } = soundEngine;
+  const level = useSyncExternalStore(ambience.onLevel, () => ambience.level);
+  const slide = (next: number) => {
+    soundEngine.unlock();
+    ambience.setLevel(next);
+  };
+  return (
+    <Loudness
+      id="volume-ambience"
+      label={t('نار الجلسة')}
+      Icon={Flame}
+      level={level}
+      onToggle={() => {
+        if (level > 0) fireBefore = level;
+        slide(level > 0 ? 0 : fireBefore);
+      }}
+      onSlide={slide}
+      onDone={(next, before) => {
+        if (next === 0 && before > 0) fireBefore = before;
+        slide(next);
+      }}
+    />
+  );
+};
+
 /** Computers have the function too, but nothing that shakes. */
 const canVibrate = () => 'vibrate' in navigator && window.matchMedia('(pointer: coarse)').matches;
 
@@ -143,13 +173,24 @@ export const SoundSettings: React.FC<SectionProps> = ({ prefs, onSave }) => {
           {(Object.keys(CHANNELS) as Channel[]).map((channel) => (
             <ChannelVolume key={channel} channel={channel} prefs={prefs} onSave={onSave} />
           ))}
+          <div className="short:sm:col-span-2">
+            <AmbienceVolume />
+          </div>
         </div>
       </div>
 
       <div className="border-t-2 border-[var(--line)] pt-1">
         <Switch testId="pref-turn-alert" label={t('تنبيه دورك')} on={turnAlert} onChange={(on) => onSave({ turnAlert: on })} />
         {canVibrate() && (
-          <Switch testId="pref-vibration" label={t('الاهتزاز')} on={vibration} onChange={(on) => onSave({ vibration: on })} />
+          <Switch
+            testId="pref-vibration"
+            label={t('الاهتزاز')}
+            on={vibration}
+            onChange={(on) => {
+              onSave({ vibration: on });
+              soundEngine.vibrate('land'); // felt only if it is on now
+            }}
+          />
         )}
       </div>
 

@@ -10,6 +10,8 @@ class FakeContext {
   destination = {};
   starts: number[] = [];
   stops = 0;
+  /** When each sound that was stopped is silent. */
+  ends: number[] = [];
   constructor() { FakeContext.last = this; }
   resume = () => new Promise<void>(() => {}); // like a browser that waits for a touch
   decodeAudioData = async () => ({ duration: 1, sampleRate: 44100, getChannelData: () => new Float32Array(1) });
@@ -23,7 +25,7 @@ class FakeContext {
     this.gains.push(gain);
     return { gain, connect() {}, disconnect() {} };
   };
-  createBufferSource = () => ({ playbackRate: { value: 1 }, connect() {}, disconnect() {}, stop: () => { this.stops++; }, start: (at: number) => { this.starts.push(at); } });
+  createBufferSource = () => ({ playbackRate: { value: 1 }, connect() {}, disconnect() {}, stop: (at: number) => { this.stops++; this.ends.push(at); }, start: (at: number) => { this.starts.push(at); } });
 }
 
 const setup = async (loadMs: number) => {
@@ -113,6 +115,50 @@ describe('sound playback', () => {
     expect(ctx.starts).toEqual([0, 0.2, 1.2]);
   });
 
+  it('never plays two melodies together: the heavier one wins', async () => {
+    const { soundEngine, ctx } = await setup(10);
+    await vi.advanceTimersByTimeAsync(1000);
+    soundEngine.playProject();
+    soundEngine.playEmote('clap');
+    expect(ctx.starts).toEqual([0]);
+    soundEngine.playKaboot(true, 0.4);
+    expect(ctx.starts).toEqual([0, 0.4]);
+    expect(ctx.stops).toBe(1);
+  });
+
+  it('plays سوا like a card, and fades the music when the next round starts', async () => {
+    const { soundEngine, ctx } = await setup(10);
+    await vi.advanceTimersByTimeAsync(1000);
+    soundEngine.playRoundResult(true);
+    soundEngine.playSawa(); // never dropped, and stops nothing
+    expect(ctx.starts).toEqual([0, 0]);
+    expect(ctx.stops).toBe(0);
+    ctx.currentTime = 0.5;
+    soundEngine.endMusic();
+    expect(ctx.ends).toEqual([0.8]); // the music only
+  });
+
+  it('makes the fire step back for cards, results, قيد and calls, not for buttons and chat', async () => {
+    const { soundEngine, ctx } = await setup(10);
+    await vi.advanceTimersByTimeAsync(100);
+    const room = vi.spyOn(soundEngine.ambience, 'makeRoom');
+    soundEngine.playPress('main');
+    soundEngine.playEmote('clap');
+    expect(room).not.toHaveBeenCalled();
+
+    soundEngine.playRoundResult(true, 0.4);
+    expect(room).toHaveBeenLastCalledWith(0.4, 1.4, 0);
+    ctx.currentTime = 2;
+    for (const play of [() => soundEngine.playCollect(), () => soundEngine.playKaboot(true), () => soundEngine.playMatchResult(false),
+      () => soundEngine.playCatchBoardOpen(), () => soundEngine.playQaydVerdict(true), () => soundEngine.playStamp('qahwa'), () => soundEngine.playVoice(0, 'double')]) {
+      ctx.currentTime += 5; // the one before is over
+      room.mockClear();
+      play();
+      await vi.advanceTimersByTimeAsync(100);
+      expect(room).toHaveBeenCalledOnce();
+    }
+  });
+
   it('reminds me of my turn only if I wait, and warns before the time is up', async () => {
     const { soundEngine, ctx } = await setup(10);
     await vi.advanceTimersByTimeAsync(100);
@@ -133,6 +179,29 @@ describe('sound playback', () => {
     expect(ctx.stops - before).toBeGreaterThanOrEqual(3);
   });
 
+  it('is felt when a card is lifted, when it lands and when my turn waits, unless vibration is off', async () => {
+    const felt: number[][] = [];
+    vi.stubGlobal('navigator', { vibrate: (shakes: number[]) => felt.push(shakes) });
+    const { soundEngine } = await setup(10);
+    const { hearOwnCard } = await import('../gameAudio');
+    const { applySettings } = await import('../../settings');
+    soundEngine.playMyTurn();
+    await vi.advanceTimersByTimeAsync(1000);
+    soundEngine.playCardSelect();
+    hearOwnCard('A-spades');
+    await vi.advanceTimersByTimeAsync(240);
+    expect(felt).toEqual([[12, 98, 25], [12]]); // still in the air
+    await vi.advanceTimersByTimeAsync(10);
+    expect(felt.slice(2)).toEqual([[22]]);
+
+    hearOwnCard('K-spades');
+    applySettings({ vibration: false }); // even while the card is in the air
+    soundEngine.playCardSelect();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(felt).toHaveLength(3);
+    applySettings({ vibration: true });
+  });
+
   it('says a double project twice, one after the other', async () => {
     const { ctx } = await setup(10);
     const { triggerAcceptedVoiceForCallout } = await import('../gameAudio');
@@ -140,6 +209,24 @@ describe('sound playback', () => {
     triggerAcceptedVoiceForCallout(callout, {} as Parameters<typeof triggerAcceptedVoiceForCallout>[1]);
     await vi.advanceTimersByTimeAsync(100);
     expect(ctx.starts).toEqual([0.05, 1.1]); // each clip is 1 second here, with a 0.05 s gap
+  });
+
+  it('plays one reaction at a time, and ends every count on its own knock', async () => {
+    const { soundEngine, ctx } = await setup(10);
+    await vi.advanceTimersByTimeAsync(100);
+    soundEngine.playEmote('clap');
+    await vi.advanceTimersByTimeAsync(400);
+    soundEngine.playEmote('heart');
+    expect(ctx.starts).toHaveLength(2);
+    expect(ctx.stops).toBe(1);
+
+    const heard: string[] = [];
+    soundEngine.onPlay = (url) => heard.push(url.replace(/^.*\/|\.wav$/g, ''));
+    for (const step of [1, 2, 3]) {
+      soundEngine.playCount(step, 3);
+      await vi.advanceTimersByTimeAsync(45);
+    }
+    expect(heard).toEqual(['count-tick', 'count-tick', 'count-end']);
   });
 
   it('announces a result once, and not again to someone who joins after it', async () => {

@@ -48,7 +48,6 @@ export function triggerAcceptedVoiceForCallout(c: Callout, view: ClientMatchView
   } else if (c.kind === 'double') {
     if (t.includes('قهوة')) {
       soundEngine.playVoice(c.seat, 'qahwa');
-      soundEngine.playQahwa();
     } else if (t.includes('مقفول') || t.includes('مقفل')) {
       soundEngine.playVoice(c.seat, 'hokomclose');
     } else if (t.includes('مفتوح')) {
@@ -84,10 +83,11 @@ export function triggerAcceptedVoiceForCallout(c: Callout, view: ClientMatchView
 
 let heardEarly: string | null = null;
 
-/** The viewer's own card lies on the table before the server answers, so it is heard then too. */
+/** The viewer's own card lies on the table before the server answers, so it is heard and felt then too. */
 export function hearOwnCard(cardId: string): void {
   heardEarly = cardId;
   soundEngine.playCardLanding(true);
+  soundEngine.feelCardLanding();
 }
 
 interface AudioMeta {
@@ -193,6 +193,7 @@ export function createGameAudio() {
       biddingPhase = nextBidding;
 
       if (phase !== v.phase) {
+        if ((phase === 'round_over' || phase === 'match_over') && v.phase !== 'match_over') soundEngine.endMusic();
         const myTeam = teamOf(v.viewerSeat);
         const summary = v.round?.summary;
         if (joining) {

@@ -31,7 +31,7 @@ export const CountUp: React.FC<{
     let id = window.setTimeout(function next() {
       step += 1;
       el.textContent = format(Math.round(from + ((to - from) * step) / steps));
-      if (!silent) soundEngine.playCount(step);
+      if (!silent) soundEngine.playCount(step, steps, to < from);
       if (step < steps) id = window.setTimeout(next, STEP_MS);
     }, delayMs);
     return () => window.clearTimeout(id);

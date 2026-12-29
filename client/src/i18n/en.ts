@@ -183,6 +183,7 @@ export const EN: Record<string, string> = {
   'دورك الحين': 'Your turn',
   'كل الأصوات': 'All sound',
   'الأزرار': 'Buttons',
+  'نار الجلسة': 'Campfire',
   'التعابير والدردشة': 'Emotes and chat',
   'مقفل': 'Off',
   'تنبيه دورك': 'Turn alert',

@@ -1,6 +1,6 @@
 import { picturesReady, rugReady } from '../components/cards/cardAssets';
 import { emoteOf, type Emote, type Seat, type SeatPlayer } from '@kammelhom/engine';
-import { FLIGHT_MS, LANDING_AT } from '../animations/cardMotion';
+import { FLIGHT_MS, LANDING_AT, hitMs } from '../animations/cardMotion';
 import {
   BALOOT_VOICE_ACTORS,
   VoiceActorId,
@@ -9,6 +9,7 @@ import {
   getVoiceClipUrl,
 } from './voiceActors';
 import { onSettings, settings } from '../settings';
+import { Ambience } from './ambience';
 
 /** Effects are chosen and rendered with `npm run sounds` (client/src/dev/SoundLab.tsx). */
 const sfx = (name: string) => `assets/audio/${name}.wav`;
@@ -27,6 +28,11 @@ export const SFX = {
   matchLose: sfx('match-lose'),
   kabootWin: sfx('kaboot'),
   kabootLose: sfx('kaboot-lose'),
+  sun: sfx('bid-sun'),
+  hokm: sfx('bid-hokm'),
+  double: sfx('bid-double'),
+  triple: sfx('bid-triple'),
+  four: sfx('bid-four'),
   qahwa: sfx('bid-qahwa'),
   sawa: sfx('sawa'),
   floorFlip: sfx('floor-flip'),
@@ -43,6 +49,7 @@ export const SFX = {
   playerLeave: sfx('player-leave'),
   messagePop: sfx('message-pop'),
   countTick: sfx('count-tick'),
+  countEnd: sfx('count-end'),
   rankReveal: sfx('rank-reveal'),
   project: sfx('project'),
   baloot: sfx('baloot'),
@@ -61,6 +68,27 @@ const EMOTE_SOUND_URLS: Record<Emote['sound'], string> = {
   love: sfx('emote-love'),
   win: sfx('emote-win'),
   friendly: sfx('emote-friendly'),
+};
+
+/**
+ * How loud each sound is heard (its strongest 40 ms, in dB) and how much it weighs. The engine measures the file and
+ * turns it up or down to this, so a new recording needs no new number. A played card is heard at -24.5, a voice at -12.
+ * Two melodies never play together: the heavier one wins, and of two equals the newer. 0 is a knock, which fits anywhere.
+ * The card sounds and سوا are not here: they play as they were recorded.
+ */
+const MIX: Record<string, readonly [heardDb: number, weight: number]> = {
+  [SFX.uiClick]: [-31, 0], [SFX.uiMain]: [-31, 0], [SFX.uiSwitch]: [-31, 0], [SFX.uiOpen]: [-31, 0], [SFX.uiClose]: [-31, 0],
+  [SFX.countTick]: [-31, 0], [SFX.countEnd]: [-31, 0], [SFX.timeLow]: [-28, 0], [SFX.seatTaken]: [-27.5, 0],
+  [SFX.myTurn]: [-31, 1], [SFX.chatPing]: [-27.5, 1], [SFX.messagePop]: [-27.5, 0],
+  [SFX.playerJoin]: [-27.5, 1], [SFX.playerLeave]: [-27.5, 1],
+  ...Object.fromEntries(Object.values(EMOTE_SOUND_URLS).map((url) => [url, [-25, 1]])),
+  [SFX.project]: [-24, 2], [SFX.baloot]: [-24, 3],
+  [SFX.sun]: [-23, 3], [SFX.hokm]: [-23, 3], [SFX.double]: [-22.5, 4], [SFX.triple]: [-22, 5], [SFX.four]: [-21.5, 6],
+  [SFX.qaydOpen]: [-23, 4], [SFX.qaydFail]: [-21.5, 4], [SFX.qaydWin]: [-20.5, 4],
+  [SFX.roundLose]: [-21.5, 5], [SFX.roundWin]: [-20.5, 5], [SFX.matchFound]: [-20.5, 5],
+  [SFX.rankDown]: [-21.5, 9], [SFX.rankUp]: [-20.5, 9], [SFX.rankReveal]: [-19, 9],
+  [SFX.qahwa]: [-19.5, 7], [SFX.kabootLose]: [-20, 8], [SFX.kabootWin]: [-19, 8],
+  [SFX.matchLose]: [-20, 9], [SFX.matchWin]: [-19, 9],
 };
 
 const takes = (name: string, count: number): readonly string[] =>
@@ -104,6 +132,23 @@ const MAX_CARD_WAIT_SEC = 0.9;
 const TURN_WAIT_SEC = 0.7;
 /** Reactions and results step back to this while somebody speaks. */
 const DUCKED = 0.55;
+/** Everything but voices and buttons sinks to this from just before a card touches the rug until it is quiet. */
+const BEHIND_CARDS = 0.25;
+const BEFORE_SNAP_SEC = 0.06;
+/** A melody that has to make room dies away this fast. */
+const DIE_AWAY_SEC = 0.12;
+/** The music of a result ends like this when the next round starts. Results weigh `RESULT` or more. */
+const MUSIC_END_SEC = 0.3;
+const RESULT = 5;
+
+/** What the phone does in the hand, in ms: shake, rest, shake... A longer shake feels stronger. */
+const SHAKES = {
+  lift: [12],
+  land: [22],
+  turn: [12, 98, 25], // on the two strings of `my-turn`
+  win: [40, 60, 40, 60, 90],
+  warning: [50, 80, 50],
+};
 
 const MUTED_KEY = 'kammelhom.muted';
 function storedMuted(): boolean {
@@ -114,14 +159,14 @@ function storedMuted(): boolean {
   }
 }
 
-/** `result` follows the effects slider. */
-type Channel = 'sfx' | 'result' | 'voice' | 'social' | 'button';
+/** `card` and `result` follow the effects slider. */
+type Channel = 'card' | 'sfx' | 'result' | 'voice' | 'social' | 'button';
 
 /** The ear hears loudness in steps, so half way on a slider is a quarter of the signal. 100 changes nothing. */
 export const sliderGain = (percent: number): number => (percent / 100) ** 2;
 
-/** Sounds that never play over a card. The other two also stop once the player has acted. */
-type Soft = 'soft' | 'turn' | 'time';
+/** Sounds that never play over a card. Turn and time also stop once the player has acted, an emote when the next one comes. */
+type Soft = 'soft' | 'turn' | 'time' | 'emote';
 
 interface PlayOptions {
   delaySec?: number;
@@ -142,6 +187,42 @@ interface Mixer {
   /** In front of `effects` and `social`. */
   duckResult: GainNode;
   duckSocial: GainNode;
+  /** Behind those two, for the landing cards. */
+  dipEffects: GainNode;
+  dipSocial: GainNode;
+}
+
+interface Playing {
+  gain: GainNode;
+  startAt: number;
+  endAt: number;
+  /** After this only its last ring is left. */
+  heardUntil: number;
+  weight: number;
+  soft?: Soft;
+}
+
+const BLOCK_SEC = 0.04;
+const measured = new WeakMap<AudioBuffer, { rms: number; heardSec: number }>();
+/** The strongest 40 ms of a recording, and when it has fallen 20 dB below that. */
+function measure(buf: AudioBuffer): { rms: number; heardSec: number } {
+  let m = measured.get(buf);
+  if (m) return m;
+  const d = buf.getChannelData(0);
+  const block = Math.round(buf.sampleRate * BLOCK_SEC);
+  const power = new Float32Array(d.length);
+  let sum = 0;
+  let top = 0;
+  for (let i = 0; i < d.length; i++) {
+    sum += d[i] ** 2 - (i < block ? 0 : d[i - block] ** 2);
+    power[i] = sum / block;
+    top = Math.max(top, power[i]);
+  }
+  let last = d.length - 1;
+  while (last > 0 && power[last] <= top / 100) last--;
+  m = { rms: Math.sqrt(top), heardSec: top ? last / buf.sampleRate : buf.duration };
+  measured.set(buf, m);
+  return m;
 }
 
 /** The recording as it is, only a touch louder or softer each time. */
@@ -157,12 +238,15 @@ class SoundEngine {
   private ctx: AudioContext | null = null;
   private bufferCache = new Map<string, AudioBuffer>();
   private loadingPromises = new Map<string, Promise<AudioBuffer | null>>();
-  private activeNodes = new Map<AudioBufferSourceNode, { gain: GainNode; startAt: number; soft?: Soft }>();
+  private activeNodes = new Map<AudioBufferSourceNode, Playing>();
   private mixer: Mixer | null = null;
   /** When the last card sound is over, on the context's clock. */
   private cardsUntil = 0;
+  /** When cards are heard, now and next. */
+  private cardTimes: { from: number; until: number }[] = [];
   private turnTimer = 0;
   private timeLowTimer = 0;
+  private landTimer = 0;
   private lastPlayed = new Map<string, number>();
   private sequenceGeneration = 0;
   private seatActors: Record<Seat, VoiceActorId> = assignMatchVoiceActors('init');
@@ -181,6 +265,12 @@ class SoundEngine {
   private voiceBusyUntil = 0;
   /** Sound lab: told about every sound as it is scheduled (seconds from now, and its length). */
   public onPlay: ((url: string, inSec: number, durationSec: number) => void) | null = null;
+
+  /** The quiet fire. Not one of the effects: a new state or a new round does not stop it. */
+  public readonly ambience = new Ambience({
+    isMuted: () => this.isMuted,
+    output: () => this.mixer?.master ?? null,
+  });
 
   constructor() {
     onSettings(() => this.applyVolumes());
@@ -204,6 +294,7 @@ class SoundEngine {
       // Private windows may refuse
     }
     if (muted) this.cancelAll();
+    this.ambience.update();
     for (const tell of this.muteWatchers) tell();
   }
 
@@ -221,7 +312,12 @@ class SoundEngine {
     const master = to(ctx.destination);
     const effects = to(master);
     const social = to(master);
-    return { master, effects, social, voice: to(master), button: to(master), duckResult: to(effects), duckSocial: to(social) };
+    const dipEffects = to(effects);
+    const dipSocial = to(social);
+    return {
+      master, effects, social, dipEffects, dipSocial,
+      voice: to(master), button: to(master), duckResult: to(dipEffects), duckSocial: to(dipSocial),
+    };
   }
 
   /** At once for a new context, and without a click while something plays. */
@@ -243,7 +339,7 @@ class SoundEngine {
 
   private inputOf(channel: Channel): GainNode {
     const m = this.mixer!;
-    return { sfx: m.effects, result: m.duckResult, voice: m.voice, social: m.duckSocial, button: m.button }[channel];
+    return { card: m.effects, sfx: m.dipEffects, result: m.duckResult, voice: m.voice, social: m.duckSocial, button: m.button }[channel];
   }
 
   /** Locks one consistent voice per seat for the entire match. */
@@ -315,6 +411,7 @@ class SoundEngine {
       }
     }
     void this.running();
+    this.ambience.update();
     if (!this.unlocked) {
       this.unlocked = true;
       const coreSfx = [
@@ -399,11 +496,13 @@ class SoundEngine {
     buffer: AudioBuffer,
     targetTime: number,
     volume: number,
-    { channel = 'sfx', maxDurationSec, rate = 1, soft }: PlayOptions = {}
+    { channel = 'sfx', maxDurationSec, rate = 1, soft }: PlayOptions = {},
+    weight = 0
   ): number {
     if (this.muted || !this.ctx) return 0;
     const now = this.ctx.currentTime;
     const startAt = Math.max(now, targetTime);
+    const heardUntil = startAt + measure(buffer).heardSec / rate;
     const src = this.ctx.createBufferSource();
     src.buffer = buffer;
     src.playbackRate.value = rate;
@@ -421,7 +520,7 @@ class SoundEngine {
 
     src.connect(gain);
     gain.connect(this.inputOf(channel));
-    this.activeNodes.set(src, { gain, startAt, soft });
+    this.activeNodes.set(src, { gain, startAt, endAt: startAt + effectiveDuration / rate, heardUntil, weight, soft });
     src.onended = () => {
       this.activeNodes.delete(src);
       try {
@@ -437,6 +536,10 @@ class SoundEngine {
         src.start(startAt, 0, maxDurationSec);
       } else {
         src.start(startAt);
+      }
+      // Cards, results, قيد and calls. Not buttons, chat or reminders.
+      if (channel !== 'button' && channel !== 'social' && soft !== 'turn' && soft !== 'time') {
+        this.ambience.makeRoom(startAt, startAt + effectiveDuration / rate, now);
       }
       return startAt + effectiveDuration;
     } catch {
@@ -459,12 +562,15 @@ class SoundEngine {
 
     const gen = this.sequenceGeneration;
     const delaySec = Math.max(0, options?.delaySec ?? 0);
-    const volume = Math.max(0, Math.min(1, options?.volume ?? 0.85));
+    const [heardDb, weight] = MIX[url] ?? [null, 0];
     const targetTime = ctx.currentTime + delaySec;
 
     const cached = this.bufferCache.get(url);
     const start = (buf: AudioBuffer, at: number) => {
-      this.startDecodedBuffer(buf, at, volume, options);
+      if (!this.makeRoom(at, at + measure(buf).heardSec, weight)) return;
+      // For a sound in the mix `volume` only varies it; for the others it is the volume itself.
+      const level = heardDb === null ? 1 : 10 ** (heardDb / 20) / (measure(buf).rms || 1);
+      this.startDecodedBuffer(buf, at, Math.min(1, (options?.volume ?? 1) * level), options, weight);
       this.onPlay?.(url, Math.max(0, at - ctx.currentTime), buf.duration);
     };
     if (cached && ctx.state === 'running') {
@@ -482,38 +588,57 @@ class SoundEngine {
     });
   }
 
+  /** Two melodies never play together. False if a heavier one is heard then. */
+  private makeRoom(at: number, until: number, weight: number): boolean {
+    if (!weight) return true;
+    const others = [...this.activeNodes].filter(([, p]) => p.weight && p.startAt < until && Math.min(p.heardUntil, p.endAt) > at);
+    if (others.some(([, p]) => p.weight > weight)) return false;
+    for (const [node] of others) this.fadeOut(node, Math.max(at, this.ctx!.currentTime + DIE_AWAY_SEC));
+    return true;
+  }
+
+  /** The next round starts: the music of the last result fades away. */
+  public endMusic(): void {
+    const end = (this.ctx?.currentTime ?? 0) + MUSIC_END_SEC;
+    for (const [node, { weight }] of this.activeNodes) if (weight >= RESULT) this.fadeOut(node, end, MUSIC_END_SEC);
+  }
+
   /** Cancels all active/scheduled audio nodes, timers, and pending async voice chains. */
   public cancelAll(): void {
     this.sequenceGeneration += 1;
     this.voiceBusyUntil = 0;
     this.cardsUntil = 0;
+    this.cardTimes = [];
     clearTimeout(this.turnTimer);
     clearTimeout(this.timeLowTimer);
+    clearTimeout(this.landTimer);
 
     const now = this.ctx?.currentTime ?? 0;
     for (const node of this.activeNodes.keys()) this.fadeOut(node, now + FADE_SEC);
     this.activeNodes.clear();
+    this.ambience.clearRoom();
     if (!this.mixer) return;
-    for (const { gain } of [this.mixer.duckResult, this.mixer.duckSocial]) {
+    const { duckResult, duckSocial, dipEffects, dipSocial } = this.mixer;
+    for (const { gain } of [duckResult, duckSocial, dipEffects, dipSocial]) {
       gain.cancelScheduledValues(now);
       gain.setTargetAtTime(1, now, 0.03);
     }
   }
 
   /** Silent by `end`, after a very short fade: cutting a sound dead is heard as a click. */
-  private fadeOut(node: AudioBufferSourceNode, end: number): void {
+  private fadeOut(node: AudioBufferSourceNode, end: number, fadeSec = DIE_AWAY_SEC): void {
     const playing = this.activeNodes.get(node);
-    if (!this.ctx || !playing) return;
+    if (!this.ctx || !playing || end >= playing.endAt) return; // a second call must not make it last longer
+    playing.endAt = end;
     const now = this.ctx.currentTime;
     const { gain } = playing.gain;
-    playing.soft = undefined; // a second call must not make it last longer
     try {
       if (playing.startAt > now) node.stop(now);
       else {
         const volume = gain.value;
         gain.cancelScheduledValues(now);
         gain.setValueAtTime(volume, now);
-        gain.setValueAtTime(volume, Math.max(now, end - FADE_SEC));
+        gain.setValueAtTime(volume, Math.max(now, end - fadeSec));
         gain.linearRampToValueAtTime(0, end);
         node.stop(end);
       }
@@ -530,8 +655,28 @@ class SoundEngine {
       for (const [node, { soft }] of this.activeNodes) {
         if (soft) this.fadeOut(node, Math.max(startAt, this.ctx.currentTime + FADE_SEC));
       }
+      this.sinkBehind(url, startAt);
     }
-    this.scheduleFile(url, options);
+    this.scheduleFile(url, { ...options, channel: 'card' });
+  }
+
+  /** The bigger sounds are not stopped by a card. They sink under it and come back. */
+  private sinkBehind(url: string, startAt: number): void {
+    const now = this.ctx!.currentTime;
+    const buf = this.bufferCache.get(url);
+    const from = Math.max(startAt, startAt + this.snapTime(url) - BEFORE_SNAP_SEC);
+    this.cardTimes = [...this.cardTimes.filter((c) => c.until > now), { from, until: startAt + (buf ? measure(buf).heardSec : 0.4) }];
+    const { dipEffects, dipSocial } = this.mixer!;
+    for (const { gain } of [dipEffects, dipSocial]) {
+      gain.cancelScheduledValues(now);
+      let until = -Infinity;
+      for (const card of [...this.cardTimes].sort((a, b) => a.from - b.from)) {
+        if (card.from > until && until > now) gain.setTargetAtTime(1, until, 0.12);
+        if (card.from > until) gain.setTargetAtTime(BEHIND_CARDS, Math.max(now, card.from), 0.025);
+        until = Math.max(until, card.until);
+      }
+      gain.setTargetAtTime(1, until, 0.12);
+    }
   }
 
   private playSoft(url: string, options: PlayOptions): void {
@@ -577,6 +722,12 @@ class SoundEngine {
     return url;
   }
 
+  /** The card I threw is felt at the moment it touches the table, together with its snap. */
+  public feelCardLanding(): void {
+    clearTimeout(this.landTimer);
+    this.landTimer = setTimeout(() => this.vibrate('land'), hitMs(true)) as unknown as number;
+  }
+
   /** One slide per packet leaving the deck, in step with the animation. */
   public playDeal(packetsMs: readonly number[]): void {
     for (const ms of packetsMs) {
@@ -596,12 +747,12 @@ class SoundEngine {
 
   /** Picking an evidence card in the Qayd inspection. */
   public playCatchCardClick(): void {
-    this.scheduleFile(SFX.cardPick, { volume: 0.35 });
+    this.scheduleFile(SFX.cardPick, { channel: 'card', volume: 0.35 });
   }
 
   /** A pressed button, never exactly the same twice. */
   public playPress(sound: PressSound): void {
-    this.scheduleFile(PRESS_SOUND_URLS[sound], { channel: 'button', ...humanise(0.32), rate: 0.97 + Math.random() * 0.06, maxLateSec: 0.15 });
+    this.scheduleFile(PRESS_SOUND_URLS[sound], { channel: 'button', ...humanise(1), rate: 0.97 + Math.random() * 0.06, maxLateSec: 0.15 });
   }
 
   /** Plays the seat's locked voice clip (after server acceptance). */
@@ -624,27 +775,27 @@ class SoundEngine {
     });
   }
 
-  /** Qahwa bid. */
-  public playQahwa(): void {
-    this.scheduleFile(SFX.qahwa, { volume: 0.85 });
+  /** A buy or a double. Its last beat is the seal or plate hitting the rug, so it starts with that picture (drawn 0.03 s later) or not at all. */
+  public playStamp(stamp: 'sun' | 'hokm' | 'double' | 'triple' | 'four' | 'qahwa'): void {
+    this.scheduleFile(SFX[stamp], { delaySec: 0.03, maxLateSec: 0.1 });
   }
 
   /** Sawa reveal. */
   public playSawa(): void {
-    this.scheduleFile(SFX.sawa, { volume: 0.5 });
+    this.scheduleFile(SFX.sawa, { channel: 'card', volume: 0.5 });
   }
 
   /** A card is lifted in the hand: quieter than one played on the table. */
   public playCardSelect(): void {
     this.callOffMyTurn();
-    this.scheduleFile(this.pickSelect(), { ...humanise(0.45), maxLateSec: 0.15 });
+    this.vibrate('lift');
+    this.scheduleFile(this.pickSelect(), { channel: 'card', ...humanise(0.45), maxLateSec: 0.15 });
   }
 
   /** The Qayd inspection opened. */
   public playCatchBoardOpen(): void {
     this.scheduleFile(SFX.qaydOpen, {
       channel: 'result',
-      volume: 0.52,
       maxDurationSec: 1.2,
     });
   }
@@ -653,7 +804,6 @@ class SoundEngine {
   public playQaydVerdict(valid: boolean): void {
     this.scheduleFile(valid ? SFX.qaydWin : SFX.qaydFail, {
       channel: 'result',
-      volume: 0.6,
     });
   }
 
@@ -662,7 +812,6 @@ class SoundEngine {
     this.scheduleFile(won ? SFX.roundWin : SFX.roundLose, {
       channel: 'result',
       delaySec,
-      volume: 0.6,
     });
   }
 
@@ -671,7 +820,6 @@ class SoundEngine {
     this.scheduleFile(won ? SFX.kabootWin : SFX.kabootLose, {
       channel: 'result',
       delaySec,
-      volume: 0.65,
     });
   }
 
@@ -679,7 +827,6 @@ class SoundEngine {
   public playMatchResult(won: boolean): void {
     this.scheduleFile(won ? SFX.matchWin : SFX.matchLose, {
       channel: 'result',
-      volume: 0.65,
     });
   }
 
@@ -687,46 +834,52 @@ class SoundEngine {
   public playRankChange(up: boolean): void {
     this.scheduleFile(up ? SFX.rankUp : SFX.rankDown, {
       channel: 'result',
-      volume: 0.8,
     });
   }
 
   /** New chat message. */
   public playChatPing(): void {
-    if (!this.tooSoon('chat', 250)) this.playSoft(SFX.chatPing, { channel: 'social', volume: 0.45 });
+    if (!this.tooSoon('chat', 250)) this.playSoft(SFX.chatPing, { channel: 'social' });
   }
 
   /** My own message appears. */
   public playMessagePop(): void {
-    if (!this.tooSoon('chat', 250)) this.playSoft(SFX.messagePop, { channel: 'social', volume: 0.4 });
+    if (!this.tooSoon('chat', 250)) this.playSoft(SFX.messagePop, { channel: 'social' });
   }
 
   /** An emote by its id. One that is not known here makes a small neutral sound. */
   public playEmote(id: string): void {
     if (this.tooSoon('emote', 350)) return;
     const kind = emoteOf(id)?.sound;
-    this.playSoft((kind && EMOTE_SOUND_URLS[kind]) ?? SFX.messagePop, { channel: 'social', ...humanise(0.5) });
+    this.stopSoft('emote'); // two tunes at once are only noise
+    this.playSoft((kind && EMOTE_SOUND_URLS[kind]) ?? SFX.messagePop, { channel: 'social', soft: 'emote', ...humanise(1) });
   }
 
   public playJoin(): void {
-    if (!this.tooSoon('people', 400)) this.playSoft(SFX.playerJoin, { channel: 'social', volume: 0.45 });
+    if (!this.tooSoon('people', 400)) this.playSoft(SFX.playerJoin, { channel: 'social' });
   }
 
   public playLeave(): void {
-    if (!this.tooSoon('people', 400)) this.playSoft(SFX.playerLeave, { channel: 'social', volume: 0.45 });
+    if (!this.tooSoon('people', 400)) this.playSoft(SFX.playerLeave, { channel: 'social' });
   }
 
-  /** Waits until the cards and voices are quiet. Lifting or playing a card before that calls it off. */
+  /** When the cards, the voices and the bigger melodies are over. */
+  private quietAt(): number {
+    const melodies = [...this.activeNodes.values()].filter((p) => p.weight > 1).map((p) => Math.min(p.heardUntil, p.endAt));
+    return Math.max(this.cardsUntil, this.voiceBusyUntil, ...melodies);
+  }
+
+  /** Waits until the cards, voices and melodies are quiet. Lifting or playing a card before that calls it off. */
   public playMyTurn(): void {
     if (!settings().turnAlert) return;
     clearTimeout(this.turnTimer);
     const now = this.ctx?.currentTime ?? 0;
-    const quietAt = Math.max(this.cardsUntil, this.voiceBusyUntil);
+    const quietAt = this.quietAt();
     const check = () => {
-      const again = Math.max(this.cardsUntil, this.voiceBusyUntil);
+      const again = this.quietAt();
       if (again > quietAt) return this.playMyTurn();
       this.vibrate('turn');
-      this.playSoft(SFX.myTurn, { volume: 0.3, soft: 'turn' });
+      this.playSoft(SFX.myTurn, { soft: 'turn' });
     };
     this.turnTimer = setTimeout(check, (Math.max(0, quietAt - now) + TURN_WAIT_SEC) * 1000) as unknown as number;
   }
@@ -760,39 +913,40 @@ class SoundEngine {
   public playTimeLow(): void {
     if (!settings().turnAlert || this.tooSoon('time', 4000)) return;
     this.vibrate('warning');
-    for (const delaySec of [0, 2, 4]) this.playSoft(SFX.timeLow, { delaySec, volume: 0.4, soft: 'time' });
+    for (const delaySec of [0, 2, 4]) this.playSoft(SFX.timeLow, { delaySec, soft: 'time' });
   }
 
   public playMatchFound(): void {
     if (this.tooSoon('found', 3000)) return;
     this.lastPlayed.set('chat', performance.now()); // no message sound on top
-    this.playSoft(SFX.matchFound, { channel: 'result', volume: 0.6 });
+    this.playSoft(SFX.matchFound, { channel: 'result' });
   }
 
   /** One more player for quick play. */
   public playSeatTaken(): void {
-    if (!this.tooSoon('seat', 80)) this.playSoft(SFX.seatTaken, { channel: 'result', volume: 0.45 });
+    if (!this.tooSoon('seat', 80)) this.playSoft(SFX.seatTaken, { channel: 'result' });
   }
 
-  /** Points counting up: each step a little higher, up to a fifth. */
-  public playCount(step: number): void {
-    if (this.tooSoon('count', 45)) return;
-    const rate = 1 + Math.min(0.5, Math.max(0, step) * 0.025);
-    this.playSoft(SFX.countTick, { channel: 'result', volume: 0.3, rate, maxLateSec: 0.1 });
+  /** Points counting: each step a little higher, or lower when points are lost, up to a fifth. The last one is a deeper knock. */
+  public playCount(step: number, steps: number, down = false): void {
+    if (step >= steps) return this.playSoft(SFX.countEnd, { channel: 'result', rate: down ? 0.84 : 1, maxLateSec: 0.1 });
+    if (this.tooSoon('count', 30)) return;
+    const semitones = Math.min(step, (7 * step) / steps);
+    this.playSoft(SFX.countTick, { channel: 'result', rate: 2 ** ((down ? -semitones : semitones) / 12), maxLateSec: 0.1 });
   }
 
   /** The rank appears. */
   public playReveal(): void {
-    if (!this.tooSoon('reveal', 1000)) this.playSoft(SFX.rankReveal, { channel: 'result', volume: 0.65 });
+    if (!this.tooSoon('reveal', 1000)) this.playSoft(SFX.rankReveal, { channel: 'result' });
   }
 
   /** A player's projects are laid open. */
   public playProject(): void {
-    if (!this.tooSoon('project', 600)) this.playSoft(SFX.project, { channel: 'result', volume: 0.45 });
+    if (!this.tooSoon('project', 600)) this.playSoft(SFX.project, { channel: 'result' });
   }
 
   public playBaloot(): void {
-    this.playSoft(SFX.baloot, { channel: 'result', volume: 0.5 });
+    this.playSoft(SFX.baloot, { channel: 'result' });
   }
 
   /** A short sample at the loudness set now. */
@@ -801,15 +955,15 @@ class SoundEngine {
     if (this.tooSoon('preview', kind === 'voice' ? 900 : 200)) return;
     const options = { maxLateSec: 3 };
     if (kind === 'voice') this.previewVoice(this.seatActors[0]);
-    else if (kind === 'button') this.scheduleFile(SFX.uiClick, { ...options, channel: 'button', volume: 0.32 });
-    else if (kind === 'social') this.scheduleFile(EMOTE_SOUND_URLS.friendly, { ...options, channel: 'social', volume: 0.5 });
-    else if (kind === 'effects') this.scheduleFile(CARD_PLAY_SOUND_URLS[0], { ...options, volume: 0.6 });
-    else this.scheduleFile(SFX.project, { ...options, channel: 'result', volume: 0.5 });
+    else if (kind === 'button') this.scheduleFile(SFX.uiClick, { ...options, channel: 'button' });
+    else if (kind === 'social') this.scheduleFile(EMOTE_SOUND_URLS.friendly, { ...options, channel: 'social' });
+    else if (kind === 'effects') this.scheduleFile(CARD_PLAY_SOUND_URLS[0], { ...options, channel: 'card', volume: 0.6 });
+    else this.scheduleFile(SFX.project, { ...options, channel: 'result' });
   }
 
-  public vibrate(kind: 'turn' | 'win' | 'warning'): void {
+  public vibrate(kind: keyof typeof SHAKES): void {
     if (!settings().vibration || typeof navigator === 'undefined') return;
-    navigator.vibrate?.({ turn: [25], win: [40, 60, 40, 60, 90], warning: [50, 80, 50] }[kind]);
+    navigator.vibrate?.(SHAKES[kind]);
   }
 }
 

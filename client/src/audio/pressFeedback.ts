@@ -17,11 +17,14 @@ const OWN_SOUND = '[data-testid="player-hand"] *, [data-testid="tap-to-take-area
 // A bid is only a choice while it waits for its turn, so it sounds like any button.
 const SWITCH = ':is([role="switch"], [role="tab"], [role="radio"], [aria-pressed], [aria-selected]):not([data-testid="bidding-controls"] *)';
 const testIds = (...ids: string[]) => ids.map((id) => `[data-testid="${id}"]`).join(', ');
-const CLOSE = `:has(.icon-x), [aria-expanded="true"], ${testIds('page-back', 'btn-leave-room', 'btn-sawa-cancel', 'qayd-close-btn')}`;
-const OPEN = `[aria-haspopup], [aria-expanded="false"], ${testIds(
+const CLOSE = `:has(.icon-x), [aria-expanded="true"], ${testIds(
+  'page-back', 'btn-leave-room', 'btn-sawa-cancel', 'qayd-close-btn',
+  'quick-leave', 'queue-leave', 'ranked-cancel', 'match-over-leave', 'my-games-back',
+)}`;
+const OPEN = `[aria-haspopup], [aria-expanded="false"], .online-row.lobby-switch, ${testIds(
   'lobby-me', 'lobby-signin', 'lobby-settings-btn',
   'lobby-ranked', 'lobby-leagues', 'tab-create', 'change-password-open', 'change-email-open', 'league-new', 'league-manage',
-  'room-change-rules', 'phone-chat-btn', 'topbar-score-btn', 'table-support', 'table-report-player',
+  'account-games', 'my-game', 'support-new', 'room-settings', 'room-change-rules', 'phone-chat-btn', 'topbar-score-btn', 'table-support', 'table-report-player',
 )}`;
 
 export function pressSoundOf(btn: Element): PressSound | null {

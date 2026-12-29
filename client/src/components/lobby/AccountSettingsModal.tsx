@@ -198,6 +198,7 @@ const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
                     data-testid="settings-reset-yes"
                     onClick={() => {
                       save(DEFAULTS);
+                      soundEngine.ambience.setLevel(0);
                       setResetting(false);
                     }}
                     className="btn-gold h-12 rounded-xl text-base font-bold cursor-pointer"

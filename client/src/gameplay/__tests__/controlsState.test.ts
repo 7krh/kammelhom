@@ -62,7 +62,7 @@ describe('Acceptance #13 & #14 & #19: Audio and Voice Actor Lock', () => {
     }
 
     const playVoiceSpy = vi.spyOn(soundEngine, 'playVoice').mockImplementation(() => {});
-    const playQahwaSpy = vi.spyOn(soundEngine, 'playQahwa').mockImplementation(() => {});
+    const playStampSpy = vi.spyOn(soundEngine, 'playStamp').mockImplementation(() => {});
     const playSawaSpy = vi.spyOn(soundEngine, 'playSawa').mockImplementation(() => {});
     const playVerdictSpy = vi.spyOn(soundEngine, 'playQaydVerdict').mockImplementation(() => {});
 
@@ -124,8 +124,8 @@ describe('Acceptance #13 & #14 & #19: Audio and Voice Actor Lock', () => {
       view
     );
     expect(playVoiceSpy).not.toHaveBeenCalled();
-    // The Qahwa sound fires only on Qahwa
-    expect(playQahwaSpy).toHaveBeenCalledTimes(1);
+    // Buys and doubles are heard with their stamp on the table (ContractStamp), not with the word
+    expect(playStampSpy).not.toHaveBeenCalled();
 
     triggerAcceptedVoiceForCallout(
       { id: 'c-sawa', seat: 1, text: 'سوا!', kind: 'sawa', createdAt: Date.now() },
@@ -140,7 +140,7 @@ describe('Acceptance #13 & #14 & #19: Audio and Voice Actor Lock', () => {
     expect(playVerdictSpy).toHaveBeenCalledWith(true);
 
     playVoiceSpy.mockRestore();
-    playQahwaSpy.mockRestore();
+    playStampSpy.mockRestore();
     playSawaSpy.mockRestore();
     playVerdictSpy.mockRestore();
   });

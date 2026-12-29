@@ -36,6 +36,7 @@ const PERSON = 'M12 3.2a3.7 3.7 0 1 1 0 7.4a3.7 3.7 0 1 1 0-7.4z';
 
 // Sound, talking and faces
 export const Volume2 = icon(<>{SPEAKER}<Strip w={2.4} d="M15.6 9a4.6 4.6 0 0 1 0 6" /><Strip w={2.4} tone d="M18.7 6a9 9 0 0 1 0 12" /></>);
+export const Flame = icon(<><Piece d="M12.6 2.2c.6 3.4 5.4 5.6 5.4 10.4a6 6 0 0 1-12 0c0-2.4 1.2-3.8 2.2-5.2.4 1.4 1 2 1.8 2.4 0-3 .8-5.6 2.6-7.6zM12 11.2l2.4 3.2-2.4 3.2-2.4-3.2z" /><Strip w={2.4} tone d="M4.4 21.2h15.2" /></>);
 export const VolumeX = icon(<>{SPEAKER}<Strip w={2.6} d="M16 9.4l5.2 5.2M21.2 9.4L16 14.6" /></>);
 export const MessageSquare = icon(<Piece d={`${BUBBLE}M7.6 7.9l2.5 2.5-2.5 2.5-2.5-2.5zM12 7.9l2.5 2.5-2.5 2.5-2.5-2.5zM16.4 7.9l2.5 2.5-2.5 2.5-2.5-2.5z`} />);
 export const MessageSquareQuote = icon(<Piece d={`${BUBBLE}M6.6 7.2h4.2v3.6L8.4 13.8H7l1-2.8H6.6zM13.2 7.2h4.2v3.6L15 13.8h-1.4l1-2.8h-1.4z`} />);
