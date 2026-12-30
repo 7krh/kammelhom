@@ -259,3 +259,77 @@ describe('إكة and hidden information', () => {
     expect(later.balootHolderSeat).toBe(3);
   });
 });
+
+describe('Doubling a second Hokm after its suit is named', () => {
+  /** Seat 1 buys a second Hokm over a spades floor card, nobody doubles, and hearts are named. */
+  const named = () => {
+    const state = makeState(0);
+    state.round!.floorCard = createCard('spades', 'J');
+    for (const s of [1, 2, 3, 0] as Seat[]) expect(placeBid(state, s, 'pass').ok).toBe(true);
+    expect(placeBid(state, 1, 'hokm2').ok).toBe(true);
+    for (const s of [2, 3, 0] as Seat[]) expect(placeBid(state, s, 'pass').ok).toBe(true);
+    expect(placeBid(state, 1, 'name_suit', 'hearts').ok).toBe(true);
+    return state;
+  };
+
+  it('asks both opponents, never the buyer or their partner', () => {
+    const state = named();
+    expect(state.phase).toBe('doubling');
+    expect(createClientView(state, 2).round!.trumpSuit).toBe('hearts');
+    expect(getAllowedBidActions(state, 2).actions).toEqual(['double', 'pass']);
+    expect(placeBid(state, 1, 'double').ok).toBe(false);
+    expect(placeBid(state, 3, 'double').ok).toBe(false);
+    expect(placeBid(state, 2, 'pass').ok).toBe(true);
+    expect(getAllowedBidActions(state, 0).actions).toEqual(['double', 'pass']);
+    expect(placeBid(state, 0, 'pass').ok).toBe(true);
+    expect(state.phase).toBe('playing');
+    expect(state.round!).toMatchObject({ mode: 'hokm', trumpSuit: 'hearts', buyerSeat: 1, doubleLevel: 1 });
+    expect(state.round!.hands[0]).toHaveLength(8);
+  });
+
+  it('goes up to قهوة like any Hokm and keeps the named suit', () => {
+    const state = named();
+    expect(placeBid(state, 2, 'pass').ok).toBe(true);
+    expect(placeBid(state, 0, 'double').ok).toBe(true);
+    expect(placeBid(state, 0, 'hokm_close').ok).toBe(true);
+    expect(getAllowedBidActions(state, 1)).toEqual({ actions: ['triple', 'pass'], suits: [] });
+    expect(placeBid(state, 1, 'triple').ok).toBe(true);
+    expect(placeBid(state, 0, 'four').ok).toBe(true);
+    expect(placeBid(state, 0, 'hokm_open').ok).toBe(true);
+    expect(placeBid(state, 1, 'qahwa').ok).toBe(true);
+    expect(state.phase).toBe('playing');
+    expect(state.round!).toMatchObject({ trumpSuit: 'hearts', buyerSeat: 1, doublerSeat: 0, doubleLevel: 'gahwa' });
+  });
+
+  it('stays closed at x2 when the buyer passes', () => {
+    const state = named();
+    expect(placeBid(state, 2, 'double').ok).toBe(true);
+    expect(placeBid(state, 2, 'hokm_close').ok).toBe(true);
+    expect(placeBid(state, 1, 'pass').ok).toBe(true);
+    expect(state.phase).toBe('playing');
+    expect(state.round!).toMatchObject({ trumpSuit: 'hearts', doubleLevel: 2, hokmOpenMode: 'closed' });
+  });
+
+  it('is not asked again when somebody doubled before the suit was named', () => {
+    const state = makeState(0);
+    state.round!.floorCard = createCard('spades', 'J');
+    for (const s of [1, 2, 3, 0] as Seat[]) placeBid(state, s, 'pass');
+    placeBid(state, 1, 'hokm2');
+    placeBid(state, 2, 'double');
+    placeBid(state, 2, 'hokm_open');
+    expect(placeBid(state, 1, 'name_suit', 'hearts').ok).toBe(true);
+    expect(state.phase).toBe('playing');
+  });
+
+  it('computer players answer it', () => {
+    const state = named();
+    let turns = 0;
+    while (state.phase === 'doubling') {
+      const d = chooseBotAction(state, state.round!.doubleTurnSeat!);
+      expect(d.kind).toBe('bid');
+      if (d.kind === 'bid') expect(placeBid(state, state.round!.doubleTurnSeat!, d.action, d.suit).ok).toBe(true);
+      expect(++turns).toBeLessThan(9);
+    }
+    expect(state.phase).toBe('playing');
+  });
+});

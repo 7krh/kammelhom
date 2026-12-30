@@ -42,7 +42,7 @@ export interface BiddingButtonItem {
 }
 
 export interface PlannedBidSelection {
-  biddingPhase: 'r1_fresh' | 'r2_fresh' | 'hokm_ask' | 'sun_double';
+  biddingPhase: 'r1_fresh' | 'r2_fresh' | 'hokm_ask' | 'hokm2_double' | 'sun_double';
   action: BidActionType;
   suit?: Suit;
 }
@@ -293,9 +293,9 @@ export function isPlannedBidStillValid(
 ): boolean {
   if (!planned || !match.round) return false;
   const round = match.round;
-  // Fresh R1/R2 allow any planned bid. A live Hokm question or a Sun double allows a planned Pass
+  // Fresh R1/R2 allow any planned bid. A live Hokm question or the question to double allows a planned Pass
   // only. Qablak, confirm, suit naming and the rest of the ladder are never answered in advance.
-  const passOnly = round.biddingPhase === 'hokm_ask' || round.biddingPhase === 'sun_double';
+  const passOnly = round.biddingPhase === 'hokm_ask' || round.biddingPhase === 'hokm2_double' || round.biddingPhase === 'sun_double';
   if (round.biddingPhase !== 'r1_fresh' && round.biddingPhase !== 'r2_fresh' && !passOnly) {
     return false;
   }
@@ -401,13 +401,13 @@ export function computeTableControlsState(
         };
       } else if (
         (round.biddingPhase === 'hokm_ask' && round.hokmAskQueue.includes(viewer)) ||
-        (round.biddingPhase === 'sun_double' &&
+        ((round.biddingPhase === 'sun_double' || round.biddingPhase === 'hokm2_double') &&
           round.buyerTeam !== null &&
           teamOf(viewer) !== round.buyerTeam &&
           !round.doublePassedSeats.includes(viewer))
       ) {
         // The viewer will be asked soon: only Pass may be chosen early.
-        const later: BidActionType = round.biddingPhase === 'sun_double' ? 'double' : 'sun';
+        const later: BidActionType = round.biddingPhase === 'hokm_ask' ? 'sun' : 'double';
         bidding = {
           ...bidding,
           visible: true,

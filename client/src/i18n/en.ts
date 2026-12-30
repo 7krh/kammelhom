@@ -509,7 +509,7 @@ export const EN: Record<string, string> = {
   'لا يمكن قلبها صن بعد تدبيل الحكم': "A doubled Hokm can't be turned to Sun",
   'اختر نوع الحكم الثاني من الألوان الثلاثة الأخرى': 'Choose one of the other three suits',
   'التدبيل للفريق الخصم فقط': 'Only the other team can double',
-  'يمكنك فقط اختيار دبل أو بس في الصن': 'In Sun, choose double or pass',
+  'يمكنك فقط اختيار دبل أو بس': 'Choose double or pass',
   'حالة مشترى غير معروفة': 'Unknown bidding state',
   'ليست مرحلة التدبيل': "It isn't time to double",
   'خيار مفتوح/مقفل غير صالح': 'Invalid open/closed choice',

@@ -397,6 +397,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
       (controls.bidding.biddingPhase === 'r1_fresh' ||
         controls.bidding.biddingPhase === 'r2_fresh' ||
         controls.bidding.biddingPhase === 'hokm_ask' ||
+        controls.bidding.biddingPhase === 'hokm2_double' ||
         controls.bidding.biddingPhase === 'sun_double')
     ) {
       const targetPhase = controls.bidding.biddingPhase;

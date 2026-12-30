@@ -593,6 +593,9 @@ export function chooseBotAction(state: MatchState, seat: Seat, mind?: BotMind, r
     if (bp === 'qahwa') {
       return { kind: 'bid', action: strength >= 48 ? 'qahwa' : 'pass' };
     }
+    if (bp === 'hokm2_double') {
+      return { kind: 'bid', action: strength >= 34 ? 'double' : 'pass' };
+    }
     if (bp === 'sun_double') {
       return { kind: 'bid', action: strength >= 33 ? 'double' : 'pass' };
     }

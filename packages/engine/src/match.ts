@@ -437,6 +437,7 @@ export function getAllowedBidActions(state: MatchState, seat: Seat): AllowedBidd
         round.doubleLevel === 1 ? ['name_suit', 'to_sun'] : ['name_suit'];
       return { actions, suits };
     }
+    case 'hokm2_double':
     case 'sun_double': {
       return { actions: ['double', 'pass'], suits: [] };
     }
@@ -508,6 +509,19 @@ function isSunDoubleAllowedForBuyer(state: MatchState, buyerSeat: Seat): boolean
   );
 }
 
+/** Both opponents of the buyer may double, one after the other. */
+function askForDouble(state: MatchState, phase: 'sun_double' | 'hokm2_double', buyerSeat: Seat): void {
+  const round = state.round!;
+  const firstDefender = nextSeat(buyerSeat);
+  state.phase = 'doubling';
+  round.biddingPhase = phase;
+  round.doublerSeat = null;
+  round.doubleTurnSeat = firstDefender;
+  round.turnSeat = firstDefender;
+  round.doublePassedSeats = [];
+  round.awaitingOpenClosedChoice = false;
+}
+
 /**
  * Settles a Sun/Ashkal buy after Qablak resolves, or directly (buyer ToSun). Sun double is a single ×2 (no triple/four/qahwa); otherwise it deals the
  * remaining cards and starts play immediately.
@@ -533,14 +547,7 @@ function settleSunOrAshkal(
   const sunDoublingAllowed = isSunDoubleAllowedForBuyer(state, buyerSeat);
 
   if (sunDoublingAllowed) {
-    state.phase = 'doubling';
-    round.biddingPhase = 'sun_double';
-    const firstDefender = nextSeat(buyerSeat);
-    round.doublerSeat = null;
-    round.doubleTurnSeat = firstDefender;
-    round.turnSeat = firstDefender;
-    round.doublePassedSeats = [];
-    round.awaitingOpenClosedChoice = false;
+    askForDouble(state, 'sun_double', buyerSeat);
   } else {
     dealRemainingCardsAndEnterPlay(state);
   }
@@ -620,6 +627,7 @@ function finishHokmDoublingLadder(state: MatchState): void {
  * - after Qahwa / after the ladder ends the buyer sees [3 suits] only.
  * Choosing a suit settles Hokm at the current double level/open mode and ends the ladder.
  * That is intentionally different from R1 Hokm, whose trump is fixed to the floor suit.
+ * Without a Double before, both opponents may still double now that they know the suit.
  */
 function settleHokm2Suit(
   state: MatchState,
@@ -649,7 +657,11 @@ function settleHokm2Suit(
     `${SUIT_NAMES_AR[chosenSuit]} ${SUIT_SYMBOLS[chosenSuit]}`,
     'bid'
   );
-  dealRemainingCardsAndEnterPlay(state);
+  if (round.doubleLevel === 1) {
+    askForDouble(state, 'hokm2_double', seat);
+  } else {
+    dealRemainingCardsAndEnterPlay(state);
+  }
   return { ok: true };
 }
 
@@ -658,6 +670,7 @@ function settleHokm2Suit(
  * Sub-states:
  *   r1_fresh -> hokm_ask -> hokm_confirm | double_open_choice -> triple -> four -> four_open_choice -> qahwa
  *   r2_fresh -> hokm_ask -> hokm2_suit   | double_open_choice -> ... -> hokm2_suit
+ *   hokm2_suit (nobody doubled) -> hokm2_double -> playing | double_open_choice -> triple -> ...
  *   non-buyer sun / ashkal -> qablak (earlier opponents) -> sun_double -> playing
  *   buyer to_sun -> sun_double -> playing (no Qablak window)
  */
@@ -1098,8 +1111,9 @@ export function placeBid(
     return { ok: false, error: 'اختر نوع الحكم الثاني من الألوان الثلاثة الأخرى' };
   }
 
-  // --- 12. SUN_DOUBLE (single ×2 double for defenders only under >=100/<100 condition) ---
-  if (bp === 'sun_double') {
+  // --- 12. SUN_DOUBLE (single ×2 double for defenders only under >=100/<100 condition)
+  //     and HOKM2_DOUBLE (after the suit of a Hokm2 is named: the whole ladder follows) ---
+  if (bp === 'sun_double' || bp === 'hokm2_double') {
     if (round.buyerTeam !== null && teamOf(seat) === round.buyerTeam) {
       return { ok: false, error: 'التدبيل للفريق الخصم فقط' };
     }
@@ -1108,6 +1122,13 @@ export function placeBid(
       round.doublerSeat = seat;
       round.bids.push({ seat, round: round.biddingRound, action: 'double' });
       addCallout(state, seat, 'دبل!', 'double');
+      if (bp === 'hokm2_double') {
+        round.doubleTurnSeat = seat;
+        round.turnSeat = seat;
+        round.awaitingOpenClosedChoice = true;
+        round.biddingPhase = 'double_open_choice';
+        return { ok: true };
+      }
       dealRemainingCardsAndEnterPlay(state);
       return { ok: true };
     }
@@ -1124,7 +1145,7 @@ export function placeBid(
       }
       return { ok: true };
     }
-    return { ok: false, error: 'يمكنك فقط اختيار دبل أو بس في الصن' };
+    return { ok: false, error: 'يمكنك فقط اختيار دبل أو بس' };
   }
 
   return { ok: false, error: 'حالة مشترى غير معروفة' };
@@ -1138,6 +1159,7 @@ const DOUBLE_COMPATIBLE_PHASES: ReadonlySet<BiddingPhase> = new Set([
   'four',
   'four_open_choice',
   'qahwa',
+  'hokm2_double',
   'sun_double',
 ]);
 

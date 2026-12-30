@@ -96,6 +96,7 @@ export type BiddingPhase =
   | 'four_open_choice'
   | 'qahwa'
   | 'hokm2_suit'
+  | 'hokm2_double' // the suit is named and nobody doubled before: the other team is asked once more
   | 'sun_double'
   | 'settled';
 
