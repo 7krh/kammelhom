@@ -356,7 +356,7 @@ export const GameTable: React.FC<GameTableProps> = ({
           onStart={onStartGame}
         />
       ) : (
-        <ReferenceStage topbarHeight={(stage) => getStageRegion(stage).topbarHeight} fire={roundKey}>
+        <ReferenceStage topbarHeight={(stage) => getStageRegion(stage).topbarHeight} fire={roundKey} myTurn={activeTurnSeat === viewer} turnEndsAt={activeTurnSeat === viewer ? meta.turnDeadlineAt : null}>
           {(stage) => {
             const region = getStageRegion(stage);
             const seatOffset = (x: number, y: number) => ({
@@ -417,6 +417,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                   className="absolute z-30 origin-top -translate-x-1/2"
                   style={{
                     scale: region.seatScale,
+                    ['--seat' as string]: region.seatScale,
                     left: `${region.playgroundCenterX}px`,
                     top: `${region.topSeatTop}px`,
                   }}
@@ -449,6 +450,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                   className="absolute z-30 -translate-x-1/2 -translate-y-1/2"
                   style={{
                     scale: region.seatScale,
+                    ['--seat' as string]: region.seatScale,
                     left: `${region.leftSeatLeft}px`,
                     top: `${region.sideSeatY}px`,
                   }}
@@ -481,6 +483,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                   className="absolute z-30 -translate-x-1/2 -translate-y-1/2"
                   style={{
                     scale: region.seatScale,
+                    ['--seat' as string]: region.seatScale,
                     left: `${region.rightSeatLeft}px`,
                     top: `${region.sideSeatY}px`,
                   }}
@@ -663,7 +666,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                 </Leaving>
 
                 <Leaving>
-                  {isAway && inMatch && (
+                  {isAway && inMatch && !stage.pip && (
                     <AfkModal onReturn={onReturnFromAfk} />
                   )}
                 </Leaving>
@@ -691,7 +694,10 @@ export const GameTable: React.FC<GameTableProps> = ({
                   )}
                 </Leaving>
                 </PipFit>
-                {stage.pip && activeTurnSeat === viewer && !meta.isSpectator && <PipEdge deadlineAt={meta.turnDeadlineAt} />}
+                {/* The next round also waits for me */}
+                {stage.pip && !meta.isSpectator && (activeTurnSeat === viewer || (isRoundOver && !showKaboot && match.phase === 'round_over')) && (
+                  <PipEdge deadlineAt={activeTurnSeat === viewer ? meta.turnDeadlineAt : null} />
+                )}
               </div>
             );
           }}

@@ -183,7 +183,7 @@ const LeaguePage: React.FC<LeaguesScreenProps & { id: string }> = ({ id, connect
 
               {league.status !== 'ended' && (
                 <div className="league-banner hidden lg:block" aria-hidden="true">
-                  <i style={{ backgroundImage: `url('/assets/look/league-${FLAGS[flagOf(id)]}.webp')` }} />
+                  <i style={{ backgroundImage: `url('assets/look/league-${FLAGS[flagOf(id)]}.webp')` }} />
                 </div>
               )}
 

@@ -55,7 +55,7 @@ export const QaydCatchTray: React.FC<QaydCatchTrayProps> = ({
   if (asking && buttons.openCardsEnabled) {
     return (
       <div dir={dir()} data-testid="qayd-catching-panel" className="w-full flex items-stretch gap-3 select-none">
-        <p role="alert" className="flex-[1.7_1_0] self-center text-[28px] leading-tight font-bold text-[#f8ebcf]">
+        <p role="alert" className="ps-5 flex-[1.7_1_0] self-center text-[28px] leading-tight font-bold text-[#f8ebcf]">
           {t('إذا كشفت وما طلع غش، الجولة لهم')}
         </p>
         <button type="button" data-testid="catch-btn-open-yes" onClick={() => onCatchAction(buildCatchPayload('open_cards'))} className="shelf-button btn-sand cursor-pointer">
@@ -658,7 +658,7 @@ const QaydWindow: React.FC<QaydInspectModalProps> = ({
                         </div>
                         <span
                           dir={dir()}
-                          className={`px-2.5 rounded-full font-bold truncate ${isPhone ? 'max-w-[176px] text-[29px]' : 'max-w-[134px] px-1.5! text-[24px]'} ${
+                          className={`px-2.5 rounded-full font-bold truncate ${isPhone ? 'max-w-[176px] text-[max(29px,var(--least))]' : 'max-w-[134px] px-1.5! text-[24px]'} ${
                             isOpponentPlay ? `text-[var(--night-700)] ${isAccuser && !canClick ? 'bg-[#a89878]' : 'bg-[#f8ebcf]'}` : 'bg-[var(--night-600)]'
                           }`}
                         >

@@ -120,7 +120,7 @@ const MEN = {
   'the-emperor': ['ghutra/down white brown round broad arched calm side full mixed 1 0', { agal: 'gold', bisht: 'maroon', nod: -1 }],
   'the-boss': ['shemagh/back/long white deep heavy broad raised calm side thick black -2 1', { bisht: 'camel', nod: -1 }],
   'card-lord': ['ghutra/long white fair slim straight arched narrow side moustache black 2 -1', { bisht: 'black', set: 1, nod: -1.5 }],
-  'the-ghost': ['ghutra/down white light oval high straight narrow calm none black -1 0', { veil: 1, iris: '#7c8b93', bg: '#74808c' }],
+  'the-ghost': ['ghutra/down white light oval high straight narrow calm stubble black -1 0', { iris: '#7c8b93', bg: '#74808c' }],
   'uncle-abu-salem': ['shemagh/down white tan wide round bushy old laugh full white 1 2', { agal: 'none', farwa: 'camel' }],
   'grandpa-hamoud': ['taqiyah grey light round broad bushy old smile long white -1 3', { glasses: 1 }],
 };

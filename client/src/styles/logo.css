@@ -71,10 +71,11 @@
 .splash[data-calm] :is(.splash-flap, .splash-sun) { animation: none; }
 .splash[data-calm] .logo::before { animation: none; }
 @media (prefers-reduced-motion: reduce) { .splash-flap, .splash-flap + .splash-flap, .splash-sun, .splash .logo::before { animation: none; } }
-.splash-mid { position: absolute; z-index: 2; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 0 24px 6dvh; text-align: center; font-weight: 700; }
-.splash .logo { height: clamp(150px, 30dvh, 270px); }
+/* The words hang under the logo, so it stands still when they or their letters come */
+.splash-mid { --logo: clamp(150px, 30dvh, 270px); --mid: 41dvh; position: absolute; z-index: 2; inset: 0; display: grid; justify-items: center; align-content: start; padding: calc(var(--mid) - var(--logo) / 2) 24px 0; text-align: center; font-weight: 700; }
+.splash .logo { height: var(--logo); }
 /* Words need calm leather behind them, not the band */
-.splash :is(.splash-about, .splash-note) { background: rgba(23, 13, 7, 0.9); border-radius: 18px; }
+.splash :is(.splash-about, .splash-note) { position: absolute; top: calc(var(--mid) + var(--logo) / 2 + 22px); margin-inline: 24px; background: rgba(23, 13, 7, 0.9); border-radius: 18px; }
 .splash-about { display: grid; gap: 10px; padding: 14px 20px; max-width: 34rem; font-size: 16px; line-height: 1.6; }
 .splash-about h1 { font-size: 24px; }
 .splash-about a { display: inline-block; padding: 10px 4px; text-decoration: underline; }
@@ -82,4 +83,4 @@
 .splash :is(.splash-about, .splash-note) { animation: splashLate 240ms 1.2s backwards; }
 .splash-note { padding: 7px 20px; font-size: 16px; }
 @keyframes splashLate { from { opacity: 0; } }
-@media (max-height: 500px) { .splash .logo { height: 120px; } .splash-mid { gap: 10px; } .splash-about { gap: 0; font-size: 14px; } }
+@media (max-height: 500px) { .splash-mid { --logo: 120px; --mid: 72px; } .splash-about { gap: 0; font-size: 14px; } }

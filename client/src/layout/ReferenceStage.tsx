@@ -1,5 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { CampLife } from './RoomLife';
+import { useCalm } from '../animations/useMotion';
+import { useLastSeconds } from '../components/table/CircularTimer';
 import { usePip } from '../discord/pip';
 import { LANDSCAPE_DOCK_SIDE, StageDimensions, computeStageMetrics, getStageRegion, handTop } from './stageAdapter';
 
@@ -15,7 +17,19 @@ interface ReferenceStageProps {
   topbarHeight: (stage: StageDimensions) => number;
   /** The fire wakes again when this changes. */
   fire?: React.Key;
+  /** It is my turn: the sun lights my place. */
+  myTurn?: boolean;
+  /** When my turn ends. */
+  turnEndsAt?: number | null;
 }
+
+/** The dock's leather goes on to the edges of the screen, past what the phone keeps for itself. */
+const DockPast: React.FC<{ mode: string; turn: boolean; endsAt: number | null; style: React.CSSProperties }> = ({ mode, turn, endsAt, style }) => (
+  <div className="dock-past pointer-events-none absolute" data-room={mode} data-turn={turn || undefined} data-hurry={useLastSeconds(endsAt) || undefined} style={style}>
+    <i />
+    <i />
+  </div>
+);
 
 /**
  * Renders the game into a fixed-size design canvas
@@ -29,7 +43,10 @@ export const ReferenceStage: React.FC<ReferenceStageProps> = ({
   backdropClassName = 'bg-[#36383a]',
   topbarHeight,
   fire,
+  myTurn = false,
+  turnEndsAt = null,
 }) => {
+  const calm = useCalm();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const pip = usePip();
   const [stage, setStage] = useState<StageDimensions>(() =>
@@ -96,6 +113,8 @@ export const ReferenceStage: React.FC<ReferenceStageProps> = ({
       <div
         className="room pointer-events-none absolute inset-0"
         data-room={kind}
+        data-turn={myTurn || undefined}
+        data-calm={calm || undefined}
         style={{
           backgroundSize: `${room.w * roomScale}px ${room.h * roomScale}px`,
           backgroundPosition: `${middle - (room.w / 2) * roomScale}px ${roomTop}px`,
@@ -116,10 +135,10 @@ export const ReferenceStage: React.FC<ReferenceStageProps> = ({
         style={{ height: stageTop + topbarHeight(stage) * stage.scale, '--above': `${stageTop}px` } as React.CSSProperties}
       />
 
-      {/* The dock's leather goes on to the edges of the screen, past what the phone keeps for itself */}
-      <div
-        className="dock-past pointer-events-none absolute"
-        data-room={stage.mode}
+      <DockPast
+        mode={stage.mode}
+        turn={myTurn}
+        endsAt={turnEndsAt}
         style={{
           left: middle - scaledWidth / 2,
           top: stageTop + scaledHeight,
@@ -130,10 +149,7 @@ export const ReferenceStage: React.FC<ReferenceStageProps> = ({
           '--dock-w': `${stage.mode === 'landscape' ? LANDSCAPE_DOCK_SIDE : region.bottomPanelWidth}px`,
           '--stage-w': `${region.canvasW}px`,
         } as React.CSSProperties}
-      >
-        <i />
-        <i />
-      </div>
+      />
 
       {/* Exact scaled-pixel bounding wrapper prevents browser focus-scroll shifting of the unscaled stage */}
       <div

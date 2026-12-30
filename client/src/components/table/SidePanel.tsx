@@ -61,7 +61,7 @@ const TopbarButton: React.FC<{
     className="btn-sand relative after:absolute after:-inset-x-2 after:-inset-y-5 -mt-1.5 h-[136px] w-[138px] land:h-[146px] land:w-[190px] rounded-2xl flex flex-col items-center justify-center cursor-pointer"
   >
     {children}
-    <span className="mt-1 land:mt-0 text-[max(31px,11px*var(--px))] land:text-[46px] font-bold leading-tight">{label}</span>
+    <span className="mt-1 land:mt-0 text-[max(31px,11px*var(--px)/var(--bar))] ltr:tracking-[-0.045em] land:text-[46px] font-bold leading-tight">{label}</span>
   </button>
 );
 
@@ -72,10 +72,10 @@ const isReplay = (roomId: string) => roomId.startsWith('REPLAY-');
 const contestName = (contest: Contest) => (contest.kind === 'ranked' ? t('تنافسي') : contest.name);
 
 /** A new value is branded into the leather: it glows and cools. What was there when the table opened just stands there. */
-const Branded: React.FC<{ value: string; className: string; children: React.ReactNode }> = ({ value, className, children }) => {
+const Branded: React.FC<{ value: string; className: string; code?: boolean; children: React.ReactNode }> = ({ value, className, code, children }) => {
   const first = useRef(value);
   return (
-    <span key={value} data-new={(value !== '' && value !== first.current) || undefined} className={`branded ${className}`}>
+    <span key={value} data-code={code || undefined} data-new={(value !== '' && value !== first.current) || undefined} className={`branded ${className}`}>
       {children}
     </span>
   );
@@ -112,6 +112,7 @@ export const TableTopbar: React.FC<TableTopbarProps> = ({
         : null)
     : null;
   const scale = height / TOPBAR_DESIGN_HEIGHT;
+  const longCode = match.roomId.length > 5 && !isReplay(match.roomId) && !isQuick(match.roomId);
 
   return (
     <header
@@ -166,10 +167,11 @@ export const TableTopbar: React.FC<TableTopbarProps> = ({
             <Branded
               value={activeMode && round ? [activeMode, activeSuit, round.ashkalUsed, round.hokm2Pending, round.doubleLevel].join() : ''}
               className="flex h-full w-full items-center justify-center gap-2.5"
+              code={longCode && !contest && !(activeMode && round)}
             >
               {contest && <Trophy aria-label={contestName(contest)} className="h-[1em] w-[1em] shrink-0 text-[#ffd56b]" />}
             {activeMode && round ? (
-              <span data-testid="topbar-contract-pill" className={`flex items-center text-[#ffd56b] ${round.doubleLevel === 1 ? 'gap-2' : 'gap-1'}`}>
+              <span data-testid="topbar-contract-pill" data-full={(activeMode === 'hokm' && Boolean(activeSuit) && round.doubleLevel !== 1) || (round.hokm2Pending && round.doubleLevel !== 1) || undefined} className={`flex items-center text-[#ffd56b] ${round.doubleLevel === 1 ? 'gap-2' : 'gap-1'}`}>
                 <span>
                   {round.ashkalUsed
                     ? t('أشكل')
@@ -206,7 +208,7 @@ export const TableTopbar: React.FC<TableTopbarProps> = ({
                 {contest ? (
                   <bdi className="max-w-[75%] truncate">{contestName(contest)}</bdi>
                 ) : (
-                  <span data-long={match.roomId.length > 5 || undefined}>
+                  <span data-long={longCode ? 'code' : match.roomId.length > 5 || undefined}>
                     {isReplay(match.roomId) ? t('إعادة الصكة') : isQuick(match.roomId) ? t('لعب سريع') : <>{t('جلسة')} <bdi>{match.roomId}</bdi></>}
                   </span>
                 )}
@@ -283,7 +285,7 @@ export const PhoneChatSheet: React.FC<PhoneChatSheetProps> = ({
       dir={dir()}
       data-testid="phone-chat-sheet"
       onClick={onClose}
-      className="animate-fade-in fixed inset-0 z-50 bg-black/60 flex justify-start"
+      className="drawer-over animate-fade-in fixed inset-0 z-50 bg-black/60 flex justify-start"
     >
       <div
         {...dialog}

@@ -38,7 +38,7 @@ export const ScoreboardModal: React.FC<ScoreboardModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label={t('إغلاق')}
-            className="btn-sand w-[84px] h-[76px] mb-1 rounded-2xl flex items-center justify-center cursor-pointer"
+            className="btn-sand relative after:absolute after:-inset-5 w-[84px] h-[76px] mb-1 rounded-2xl flex items-center justify-center cursor-pointer"
           >
             <X className="w-10 h-10" />
           </button>

@@ -144,6 +144,8 @@
     --discord-bar: max(var(--discord-safe-area-inset-top, 0px), 48px);
     background: var(--night-800);
   }
+  /* The little window has no such bar */
+  [data-discord-phone][data-pip] { --discord-bar: var(--discord-safe-area-inset-top, 0px); }
   /* Its bar covers the notch */
   [data-discord-phone] { --safe-t: 0px; }
   /* Everything inside is placed against this box instead of the window, also what is `fixed` */
@@ -152,7 +154,7 @@
     inset: var(--discord-bar) 0 0;
     contain: layout;
   }
-  [data-discord-phone] #root :is(.h-dvh, .h-screen) { height: calc(100dvh - var(--discord-bar)); }
+  [data-discord-phone] #root :is(.h-dvh, .h-screen):not(dialog) { height: calc(100dvh - var(--discord-bar)); }
   [data-discord-phone] #root .min-h-screen { min-height: 100%; }
   [data-discord-phone] #root dialog { height: 100dvh; padding-top: calc(var(--discord-bar) + 12px); }
 }
@@ -275,6 +277,11 @@ button:active .lobby-fan g { transform: rotate(calc(var(--turn) * 1.35)); }
    Between the menu and the table it is one camera. It goes down until the small rug lies on the large one, and back up the same way.
    A page of the menu is one step into the tent, whose dark lies between the two; the bar above it stays where it is.
    The words of two screens must not be readable at once: the change itself is only a few frames, while the camera is fast. */
+/* Only the two pictures use these. If the page inherited them, setting them would work out the style of everything on it */
+@property --zoom { syntax: '<number>'; inherits: false; initial-value: 1; }
+@property --zoom-x { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --zoom-y { syntax: '<length>'; inherits: false; initial-value: 0px; }
+::view-transition, ::view-transition-group(root), ::view-transition-image-pair(root), ::view-transition-old(root), ::view-transition-new(root) { --zoom: inherit; --zoom-x: inherit; --zoom-y: inherit; }
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; transform-origin: 0 0; }
 [data-going='page-in']::view-transition-old(root), [data-going='rug-in']::view-transition-old(root), [data-going='fade']::view-transition-old(root),
 [data-going='rug-out']::view-transition-new(root) { z-index: 1; }
@@ -416,6 +423,11 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
 @media (hover: hover) and (pointer: fine) {
   :is(.btn-sand, .btn-night, .btn-gold, .btn-go, .btn-red):hover:not(:disabled) { filter: brightness(1.05); }
 }
+/* Chosen with the keyboard */
+#root [data-testid='topbar-score-btn']:focus-visible { outline: 9px solid #fbbf24; outline-offset: 0; }
+/* Inside the card, for the next card covers its outside */
+#root [data-testid='player-hand'] button:focus-visible { outline: none; }
+#root [data-testid='player-hand'] button:focus-visible .card-face-front { outline: 10px solid #e08600; outline-offset: -13px; }
 :is(.btn-sand, .btn-night, .btn-gold, .btn-go, .btn-red):focus-visible {
   outline: 3px solid #fbbf24;
   outline-offset: 3px;
@@ -468,6 +480,9 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
   border-radius: 34px 34px 0 0;
   color: var(--night-ink);
 }
+.shelf-button { position: relative; }
+/* A finger gets 44 px */
+#root .shelf-button::after { content: ''; position: absolute; inset: -10px -4px; }
 .shelf-button {
   flex: 1 1 0;
   height: 100px;

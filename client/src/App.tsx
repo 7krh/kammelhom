@@ -1,6 +1,7 @@
 import React, { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { lazy } from './lazy';
 import { Screens } from './animations/Screens';
+import { campReady } from './layout/RoomLife';
 import { preloadCoreCardAssets, rugUrl } from './components/cards/cardAssets';
 import { DiscordIdentity, initDiscordIdentity, isDevInDiscord, realGameInDiscord } from './discord/sdk';
 import { useGameSocket } from './net/useGameSocket';
@@ -108,7 +109,7 @@ const Game: React.FC = () => {
   useEffect(() => setSettingsAt(null), [playing]);
   // The fire of the lost connection has to be here before the connection is gone
   useEffect(() => {
-    if (playing) new Image().src = '/assets/look/fire-note.webp';
+    if (playing) new Image().src = 'assets/look/fire-note.webp';
   }, [playing]);
   useEffect(() => {
     if (GameTable) return;
@@ -143,10 +144,13 @@ const Game: React.FC = () => {
   // Pictures wait until the menu works. The rug goes first: it is the biggest and covers the table.
   useEffect(() => {
     if (!game.connected) return;
-    const rug = new Image();
-    rug.fetchPriority = 'high';
-    rug.onload = rug.onerror = preloadCoreCardAssets;
-    rug.src = rugUrl();
+    // Nobody is at the table yet: first what they see now
+    void campReady().then(() => {
+      const rug = new Image();
+      rug.fetchPriority = 'high';
+      rug.onload = rug.onerror = preloadCoreCardAssets;
+      rug.src = rugUrl();
+    });
   }, [game.connected]);
 
   // Without a connection the fires of the camp go down and evening comes over the table (look.css)

@@ -65,7 +65,7 @@
 /* When there is more below in a list, its last line fades out and is not cut through its letters */
 @property --more { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @supports (animation-timeline: scroll()) {
-  [data-testid='ranked-screen'] > :last-child .lobby-scroll { -webkit-mask: linear-gradient(#000 calc(100% - var(--more)), transparent); mask: linear-gradient(#000 calc(100% - var(--more)), transparent); animation: rankMore linear both; animation-timeline: scroll(self); }
+  :where([data-testid='ranked-screen'], [data-testid^='league'], dialog .lobby-panel) .lobby-scroll:where(:not(.jalsa-ground)) { -webkit-mask: linear-gradient(#000 calc(100% - var(--more)), transparent); mask: linear-gradient(#000 calc(100% - var(--more)), transparent); animation: rankMore linear both; animation-timeline: scroll(self); }
 }
 @keyframes rankMore { 0%, 60% { --more: var(--fade, 26px); } 100% { --more: 0px; } }
 
@@ -90,6 +90,6 @@
 
 @media (min-width: 640px) { .rank-mat { --mat: 600px; } }
 /* On a low screen the frame stands 44px from the middle of the badge: the woven figure sinks into its shadow in the last 7px */
-@media (max-height: 500px) { .rank-mat { --mat: 380px; } .rank-strap::before { inset: 0 -4px; } .rank-on-mat::before { width: 176%; -webkit-mask: linear-gradient(var(--to-frame, 270deg), transparent calc(50% - 44px), #000 calc(50% - 37px)); mask: linear-gradient(var(--to-frame, 270deg), transparent calc(50% - 44px), #000 calc(50% - 37px)); } [dir='ltr'] .rank-on-mat { --to-frame: 90deg; } [data-testid='ranked-screen'] > :last-child .lobby-scroll { --fade: 13px; } }
+@media (max-height: 500px) { .rank-mat { --mat: 380px; } .rank-strap::before { inset: 0 -4px; } .rank-on-mat::before { width: 142%; -webkit-mask: linear-gradient(var(--to-frame, 270deg), transparent calc(50% - 44px), #000 calc(50% - 37px)); mask: linear-gradient(var(--to-frame, 270deg), transparent calc(50% - 44px), #000 calc(50% - 37px)); } [dir='ltr'] .rank-on-mat { --to-frame: 90deg; } [data-testid='ranked-screen'] > :last-child .lobby-scroll { --fade: 13px; } }
 /* Room for two English words on one line */
 @media (max-width: 639px) { [dir='ltr'] [data-testid='ranked-screen'] .lobby-tabs { grid-auto-columns: auto; } [dir='ltr'] [data-testid='ranked-screen'] .lobby-choice { padding-inline: 5px; } }

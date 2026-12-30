@@ -7,7 +7,7 @@ import {
   SUIT_SYMBOLS,
   Suit,
 } from '@kammelhom/engine';
-import { Smile } from '../Icons';
+import { Bot, Smile } from '../Icons';
 import { soundEngine } from '../../audio/sounds';
 import {
   BiddingButtonItem,
@@ -627,7 +627,8 @@ export const BottomDock: React.FC<BottomDockProps> = ({
             {(iAmBuyer || iAmTentativeHokm) && round && (
               <span
                 data-testid="my-contract-pill"
-                data-mark={myContractSuit && (round.mode === 'hokm' || iAmTentativeHokm) ? 'hokm' : 'sun'}
+                data-mark={round.mode === 'hokm' || (iAmTentativeHokm && myContractSuit) ? 'hokm' : 'sun'}
+                data-doubled={(iAmBuyer && Boolean(myContractSuit) && round.doubleLevel !== 1) || undefined}
                 data-long={iAmBuyer && round.mode === 'hokm' && round.doubleLevel === 'gahwa'}
                 className="mark relative mark-mine shrink-0 text-[27px] land:absolute land:right-4 land:top-4"
               >
@@ -663,7 +664,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
             <div className={wonTrick ? 'seat-nod' : ''}>
             <div
               className={[
-                'relative rounded-full border-5 border-[var(--line)] team-us overflow-hidden flex items-center justify-center transition-transform duration-200',
+                'seat-face relative rounded-full border-5 border-[var(--line)] team-us overflow-hidden flex items-center justify-center transition-transform duration-200',
                 isMyTurn ? 'scale-108' : '',
               ].join(' ')}
               style={{ width: avatarSize, height: avatarSize }}
@@ -683,6 +684,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
               )}
             </div>
             </div>
+            {isAway && <span className="pip-away" role="img" aria-label={t('الكمبيوتر يلعب عنك')}><Bot size={36} strokeWidth={2.6} /></span>}
             <Said said={mySaid} call={myCallout} place="me" />
           </div>
 
@@ -700,7 +702,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
             {!isSpectator && (
               <QuickEmote
                 onSend={onSendEmote}
-                className="btn-sand relative after:absolute after:-inset-x-4 after:-top-8 after:-bottom-3 ms-auto w-[108px] h-[64px] land:w-full land:h-full rounded-xl flex items-center justify-center cursor-pointer shrink-0"
+                className="btn-sand relative after:absolute after:-inset-x-4 after:-top-10 after:-bottom-3 ms-auto w-[108px] h-[64px] land:w-full land:h-full rounded-xl flex items-center justify-center cursor-pointer shrink-0"
               />
             )}
           </div>
@@ -734,7 +736,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
               <button
                 type="button"
                 onClick={onReturnFromAfk}
-                className="btn-go px-8 py-4 rounded-2xl font-bold text-[32px] cursor-pointer shrink-0"
+                className="btn-go relative after:absolute after:inset-x-0 after:-inset-y-2 px-8 py-4 rounded-2xl font-bold text-[32px] cursor-pointer shrink-0"
               >
                 {t('العودة للعب')}
               </button>
@@ -828,7 +830,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
               <Leaving>{showEmotes && (
                 <div
                   data-emotes
-                  style={{ marginBottom: isLandscape ? 28 : isPhone ? 154 : 98, fontSize: isPhone ? 43 : isLandscape ? 34 : 28 }}
+                  style={{ marginBottom: isLandscape ? 28 : isPhone ? 154 : 116, fontSize: isPhone ? 43 : isLandscape ? 34 : 28 }}
                   className="tray animate-pop-in absolute bottom-full end-0 land:right-0 land:left-auto w-[22.6em] land:w-[41em] z-50"
                 >
                   <EmotePicker
@@ -919,7 +921,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                 title={t('تعابير')}
               >
                 <Smile className="w-10 h-10" />
-                <span className={`${isPhone ? 'text-[max(24px,10.5px*var(--px))] rtl:text-[max(29px,11px*var(--px))]' : 'text-[24px] rtl:text-[29px]'} font-bold leading-[24px] mt-1`}>
+                <span className={`${isPhone ? 'text-[max(24px,11px*var(--px))] rtl:text-[max(29px,11px*var(--px))]' : 'text-[24px] rtl:text-[29px]'} font-bold leading-[24px] mt-1`}>
                   {t('تعابير')}
                 </span>
                 <EmoteRest />

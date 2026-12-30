@@ -123,7 +123,7 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
         <div key={who} className={`${isNew ? 'seat-new-face' : ''} ${wonTrick ? 'seat-nod' : ''}`}>
         <div
           className={[
-            'relative w-[126px] h-[126px] rounded-full border-4 border-[var(--line)] overflow-hidden flex items-center justify-center transition-transform duration-200',
+            'seat-face relative w-[126px] h-[126px] rounded-full border-4 border-[var(--line)] overflow-hidden flex items-center justify-center transition-transform duration-200',
             position === 'top' ? 'team-us' : 'team-them',
             isTurn ? 'scale-108' : '',
           ].join(' ')}
@@ -131,7 +131,7 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
           {player.avatarUrl ? (
             <img
               src={player.avatarUrl}
-              alt={player.name}
+              alt={nameOf(player)}
               className={`w-full h-full object-cover ${isAway ? 'opacity-40' : ''}`}
             />
           ) : (
@@ -159,13 +159,13 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
         data-place={position}
         className={`${isNew ? 'seat-new-plate' : ''} ${isAway ? 'seat-away' : ''} seat-plate seat-tag absolute bottom-0 left-0 z-10 h-[154px] w-full rounded-[22px] px-2 pb-2 flex flex-col items-center justify-end`}
       >
-        <span className="seat-kind opacity-85 flex items-center gap-1.5 text-[28px] leading-[30px] font-bold">
+        <span className="seat-kind opacity-85 flex items-center gap-1.5 text-[max(28px,11px*var(--px)/var(--seat,1))] leading-[30px] font-bold">
           <span role="img" aria-label={player.isBot ? t('كمبيوتر') : t('لاعب')}>
             {player.isBot ? <Bot size={28} strokeWidth={2.6} /> : <User size={28} strokeWidth={2.6} />}
           </span>
           {isAway ? t('غير متصل') : player.level && levelName(player.level)}
         </span>
-        <div dir="auto" className={`w-full ${nameOf(player).length > 10 ? 'text-[28px]' : nameOf(player).length > 9 ? 'text-[31px]' : 'text-[max(31px,11px*var(--px))]'} leading-[44px] font-bold truncate text-center`}>
+        <div dir="auto" className={`w-full ${nameOf(player).length > 10 ? 'text-[max(28px,11px*var(--px)/var(--seat,1))]' : 'text-[max(31px,11px*var(--px)/var(--seat,1))]'} leading-[44px] font-bold truncate text-center`}>
           {nameOf(player)}
         </div>
       </div>
@@ -177,10 +177,11 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
       {showContractPill && (
         <div
           data-testid="seat-contract-pill"
-          data-mark={displaySuit ? 'hokm' : 'sun'}
+          data-mark={displaySuit || mode === 'hokm' ? 'hokm' : 'sun'}
+          data-doubled={(isBuyer && Boolean(displaySuit) && doubleLevel !== 1) || undefined}
           data-long={isBuyer && mode === 'hokm' && doubleLevel === 'gahwa'}
           data-bought={Boolean(mode)}
-          className="mark relative z-[1] animate-tab-drop text-[29px]"
+          className={`mark relative z-[1] animate-tab-drop ${doubleLevel === 1 ? 'text-[max(29px,11px*var(--px)/var(--seat,1))]' : 'text-[29px]'}`}
         >
           <span>
             {isTentativeHokm && !mode
@@ -206,7 +207,7 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
         </div>
       )}
       {isDealer && (
-        <div data-mark="dealer" className="mark relative animate-tab-drop text-[29px]">
+        <div data-mark="dealer" className="mark relative animate-tab-drop text-[max(29px,11px*var(--px)/var(--seat,1))]">
           {t('الموزع')}
         </div>
       )}

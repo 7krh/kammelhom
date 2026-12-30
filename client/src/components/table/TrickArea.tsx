@@ -552,14 +552,16 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
           {trickReveal?.isLastTrick ? (
             <span
               dir={dir()}
-              className="say translate-y-[45px] pointer-events-none px-6 rounded-full text-[32px] leading-[50px] font-bold whitespace-nowrap"
+              style={{ fontSize: `max(32px, 11px * var(--px) / ${playgroundScale})` }}
+              className="say translate-y-[45px] pointer-events-none px-6 rounded-full leading-[1.56] font-bold whitespace-nowrap"
             >
               {iAlreadyTapped ? t('تم ✓ بانتظار البقية...') : t('اضغط للمّ الأكلة الأخيرة')}
             </span>
           ) : iWonTrick && trickReveal ? (
             <span
               dir={dir()}
-              className="say translate-y-[45px] pointer-events-none px-6 rounded-full text-[32px] leading-[50px] font-bold whitespace-nowrap"
+              style={{ fontSize: `max(32px, 11px * var(--px) / ${playgroundScale})` }}
+              className="say translate-y-[45px] pointer-events-none px-6 rounded-full leading-[1.56] font-bold whitespace-nowrap"
             >
               {t('اضغط للمّ الأكلة')}
             </span>

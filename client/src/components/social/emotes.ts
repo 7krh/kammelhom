@@ -63,7 +63,7 @@ export const recentFirst = (list: readonly Emote[], recent: readonly string[]): 
 
 export const lastEmote = (recent: readonly string[]): Emote => EMOTES.find((e) => e.id === recent[0]) ?? FACE_EMOTES[0];
 
-export const pictureOf = (emote: Emote): string => `/assets/emotes/${emote.picture}.svg`;
+export const pictureOf = (emote: Emote): string => `assets/emotes/${emote.picture}.svg`;
 
 /** The drawings themselves by their address: only a drawing inside the page can move its parts. */
 const drawings = new Map<string, string>();

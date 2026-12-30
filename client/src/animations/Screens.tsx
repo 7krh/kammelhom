@@ -24,10 +24,13 @@ const aim = (far: RugPlace, near: RugPlace) => {
   const cover = (from: number, to: number, end: number) => Math.max(to / Math.max(1, from), (end - to) / Math.max(1, end - from));
   const zoom = Math.min(base * 1.35, Math.max(base, cover(far.x, near.x, innerWidth), cover(far.y, near.y, innerHeight)));
   const pan = (from: number, to: number, end: number) => `${Math.min(0, Math.max(end * (1 - zoom), to - from * zoom))}px`;
+  // Read first, then write: reading the size of the window after a change makes the browser work out the whole page again
+  const x = pan(far.x, near.x, innerWidth);
+  const y = pan(far.y, near.y, innerHeight);
   const { style } = document.documentElement;
   style.setProperty('--zoom', `${zoom}`);
-  style.setProperty('--zoom-x', pan(far.x, near.x, innerWidth));
-  style.setProperty('--zoom-y', pan(far.y, near.y, innerHeight));
+  style.setProperty('--zoom-x', x);
+  style.setProperty('--zoom-y', y);
 };
 
 /** How near to the rug a screen is. */

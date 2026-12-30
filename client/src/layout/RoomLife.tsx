@@ -21,7 +21,7 @@ const Steam: React.FC<{ cups: number[][]; unit: '%' | 'px' }> = ({ cups, unit })
 
 /**
  * The camp around the table: the heat wanders through the coals, thin smoke rises, and the coffee steams once when a round starts. After
- * a minute and a half only a still glow is left; a new round wakes it. Its zero is the middle of the rug, in stage px.
+ * three quarters of a minute only a still glow is left; a new round wakes it. Its zero is the middle of the rug, in stage px.
  */
 export const CampLife: React.FC<{ room: keyof typeof CAMPS }> = ({ room }) => {
   const calm = useCalm();
@@ -53,9 +53,14 @@ const piece = ([left, top, width, height, size, x, y]: Piece): React.CSSProperti
 /** The camp is there before anything moves in it. A picture that does not come must not hide the rest. */
 const loaded = (name: string) => {
   const image = new Image();
+  image.fetchPriority = 'high';
   image.src = `assets/look/${name}.webp`;
   return image.decode().catch(() => undefined);
 };
+
+let camp: Promise<unknown> = Promise.resolve();
+/** The picture of the menu has come. At once where there is no menu. */
+export const campReady = () => camp;
 
 /** The cards are thrown once per visit; whoever comes back finds them lying there. */
 let thrown = false;
@@ -73,8 +78,9 @@ export const HomeScene: React.FC = () => {
     if (thrown) return;
     let gone = false;
     let timer = 0;
-    const view = [...scene.current!.querySelectorAll<HTMLElement>('[data-view]')].find((v) => v.offsetWidth)?.dataset.view ?? 'wide';
-    void Promise.all([loaded(`home-${view}`), loaded(`home-${view}-live`)]).then(() => {
+    const view = [...scene.current!.querySelectorAll<HTMLElement>('[data-view]')].find((v) => v.offsetWidth)?.dataset.view ?? 'strip';
+    camp = loaded(`home-${view}`);
+    void Promise.all([camp, loaded(`home-${view}-live`)]).then(() => {
       if (gone) return;
       thrown = true;
       setCards('throw');

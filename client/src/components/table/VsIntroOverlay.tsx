@@ -45,7 +45,7 @@ export const VsIntroOverlay: React.FC<VsIntroOverlayProps> = ({
         <div className="relative h-[128px] w-[128px] shrink-0">
           <CardBack className="absolute -top-1 -start-3 -rotate-12 rounded-lg" style={{ width: '84px', height: '124px' }} />
           <div
-            className={`absolute inset-0 flex items-center justify-center overflow-hidden rounded-full border-5 border-[var(--line)] ${side === 'us' ? 'team-us' : 'team-them'}`}
+            className={`seat-face absolute inset-0 flex items-center justify-center overflow-hidden rounded-full border-5 border-[var(--line)] ${side === 'us' ? 'team-us' : 'team-them'}`}
           >
             {p.avatarUrl ? (
               <img src={p.avatarUrl} alt="" className="h-full w-full object-cover" />

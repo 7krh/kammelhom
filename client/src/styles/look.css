@@ -4,10 +4,11 @@
 :root { --night-400: #6b4e38; --night-500: #4b3425; --night-600: #3a271b; --night-700: #2c1d14; --night-800: #211610; --night-900: #17100b; }
 #root {
   --cm: 9.6px;
-  --leather: url('/assets/look/t-leather.webp') 0 0 / calc(20 * var(--cm));
-  --linen: url('/assets/look/t-linen.webp') 0 0 / calc(20 * var(--cm));
-  --gold: url('/assets/look/t-gold.webp') 0 0 / calc(20 * var(--cm));
-  --goat: url('/assets/look/t-goat.webp') 0 0 / calc(20 * var(--cm));
+  /* The plain colour is there before the picture has come. It may only stand in the last layer */
+  --leather: #5c3a24 url('/assets/look/t-leather.webp') 0 0 / calc(20 * var(--cm));
+  --linen: #e7d3ac url('/assets/look/t-linen.webp') 0 0 / calc(20 * var(--cm));
+  --gold: #e5aa39 url('/assets/look/t-gold.webp') 0 0 / calc(20 * var(--cm));
+  --goat: #251c16 url('/assets/look/t-goat.webp') 0 0 / calc(20 * var(--cm));
   /* The low sun on a flat piece. Not aslant: on a wide low button that makes a dark end */
   --sun: linear-gradient(rgba(255, 244, 214, 0.2), rgba(255, 244, 214, 0) 45%, rgba(50, 20, 0, 0.12));
   /* Saddle leather in the shade, for what words stand on */
@@ -86,10 +87,10 @@
 .dock-past > i::before, .dock-past > i::after { content: ''; position: absolute; inset: 0; opacity: 0; }
 .dock-past > i::before { border: 0 solid; border-image: inherit; filter: sepia(0.45) saturate(1.5) brightness(2.1) hue-rotate(3deg); mask-image: linear-gradient(#000 26px, transparent 34px); transition: opacity var(--t-out) var(--ease-in); }
 .dock-past > i::after { inset: 0 0 auto; height: 26px; box-shadow: inset 0 4px 1px #ffc08a; background: linear-gradient(rgba(238, 66, 14, 0.66), rgba(206, 38, 8, 0.56) 45%, rgba(150, 20, 10, 0.2)); }
-.dock-past[data-room='landscape']:has(~ * .dock-turn) > i::before { opacity: 1; transition: opacity var(--t-move) var(--ease-out); }
+.dock-past[data-room='landscape'][data-turn] > i::before { opacity: 1; transition: opacity var(--t-move) var(--ease-out); }
 .dock-past[data-room='landscape'] > i::after { inset-inline: 0 30px; }
 .dock-past[data-room='landscape'] > i + i::after { inset-inline: 30px 0; }
-.dock-past[data-room='landscape']:has(~ * .dock-hurry) > i::after { animation: clockHeat 5s linear both; }
+.dock-past[data-room='landscape'][data-hurry] > i::after { animation: clockHeat 5s linear both; }
 /* My turn: the low sun reaches my place. It comes from the left along the sand behind my cards. It dodges, so shadows, pebbles and black wool stay dark and the ripples show more */
 #root .turn-sun {
   --from: 300px;
@@ -103,7 +104,7 @@
   opacity: 0;
   transition: opacity var(--t-out) var(--ease-in);
 }
-#root .room:has(~ * .dock-turn) .turn-sun { opacity: 1; transition: opacity var(--t-move) var(--ease-out); }
+#root .room[data-turn] .turn-sun { opacity: 1; transition: opacity var(--t-move) var(--ease-out); }
 /* And the light runs along the rail from the same side: the same picture, lit. The outer box slides in with a soft front and the inner one slides back, so the leather itself stays still */
 .rail-light, .rail-light > i { position: absolute; inset: 0; pointer-events: none; }
 .rail-light { z-index: -1; inset: -35px -230px 0 -30px; overflow: hidden; translate: -100%; opacity: 0; mask-image: linear-gradient(to left, transparent, #000 200px); transition: opacity var(--t-out) var(--ease-in), translate 0s var(--t-out); }
@@ -132,7 +133,7 @@
   height: 35px;
   border-radius: 18px;
 }
-#root .room:has(~ * [data-calm]) .turn-sun, #root .kammelhom-stage[data-calm] .dock-surface::before { transition: opacity 120ms; }
+#root .room[data-calm] .turn-sun, #root .kammelhom-stage[data-calm] .dock-surface::before { transition: opacity 120ms; }
 [data-calm] .dock-surface > .rail-light, [data-calm] .rail-light > i { translate: 0; transition: opacity 120ms; }
 #root [data-layout-mode='landscape'] .dock-hurry::after { z-index: auto; height: 26px; }
 /* The picture goes 30 past the side; there the heat meets the rail beyond it (.dock-past) */
@@ -177,7 +178,7 @@
 #root :is(.play-row, [data-testid='bidding-controls']) > .btn-sand { --pad: url('/assets/look/f-bid.webp'); --glow: 0.34; --mid: #9b8055; --under: #8d724a; }
 #root :is(.play-row, [data-testid='bidding-controls']) > .btn-gold { --pad: url('/assets/look/f-bid-gold.webp'); --glow: 0.2; --mid: #874f0c; --under: #784509; }
 #root [data-testid='bidding-controls'] > .btn-night:not(:disabled) { --stuff: linear-gradient(rgba(222, 146, 84, 0.23), rgba(222, 146, 84, 0.23)), var(--leather); --side: #3a2010; --pad: url('/assets/look/f-bid-dark.webp'); --glow: 0.17; --mid: #321b0e; --under: #2b170c; }
-#root .btn-red { --edge: transparent; --stuff: url('/assets/look/t-red.webp') 0 0 / calc(20 * var(--cm)); --pad: url('/assets/look/f-bid-red.webp'); --glow: 0.08; --mid: #400e0a; --under: #360b07; --side: #4a100b; --ink: #fdeccb; --carve: 0 2px 2px rgba(40, 0, 0, 0.75); }
+#root .btn-red { --edge: transparent; --stuff: #7d2319 url('/assets/look/t-red.webp') 0 0 / calc(20 * var(--cm)); --pad: url('/assets/look/f-bid-red.webp'); --glow: 0.08; --mid: #400e0a; --under: #360b07; --side: #4a100b; --ink: #fdeccb; --carve: 0 2px 2px rgba(40, 0, 0, 0.75); }
 /* قهوة is the end of the ladder: the darkest leather, and the word in the yellow of its stamp */
 #root [data-testid='bid-btn-qahwa']:not(:disabled) { isolation: isolate; --side: #2c0a06; --mid: #250805; --under: #1e0604; --ink: #ffd56b; }
 /* My turn: they come up out of the dark leather, and can be pressed from the first moment */
@@ -228,7 +229,7 @@
 #root span.seat-plate { border: 4px solid #6b4229; border-radius: 14px; box-shadow: inset 0 0 0 2px #4a2b1a, inset 0 0 0 3px #2a160b, inset 3px 4px 4px 2px rgba(40, 18, 4, 0.4), 0 5px 0 #24130a, 0 0 0 4px var(--line), 0 5px 0 4px var(--line), 14px 16px 14px rgba(20, 10, 2, 0.42); }
 #root .kammelhom-stage .seat-away { filter: saturate(0.4) brightness(0.8); }
 /* What lies in a window keeps its place: the rolled edge is drawn around it */
-#root .paper { border: 5px solid transparent; border-image: url('/assets/look/f-paper.webp') 161 / 60px / 17px round; background: var(--sun) padding-box, var(--linen) padding-box, #3a2216; border-radius: 19px; box-shadow: 0 7px 0 17px #2a170d, 0 0 0 21px var(--line), 0 7px 0 21px var(--line), 34px 37px 46px 10px rgba(10, 5, 0, 0.55); }
+#root .paper { border: 5px solid transparent; border-image: url('/assets/look/f-paper.webp') 161 / 60px / 17px round; background: var(--sun) padding-box, url('/assets/look/t-linen.webp') 0 0 / calc(20 * var(--cm)) padding-box, linear-gradient(#e7d3ac 0 0) padding-box, #3a2216; border-radius: 19px; box-shadow: 0 7px 0 17px #2a170d, 0 0 0 21px var(--line), 0 7px 0 21px var(--line), 34px 37px 46px 10px rgba(10, 5, 0, 0.55); }
 #root :is(.tray, .shelf) { border-color: transparent; border-image: url('/assets/look/f-panel.webp') 123 / 70px / 0 round; background: var(--hide) border-box; box-shadow: 0 0 0 5px var(--line), 19px 15px 26px rgba(20, 10, 2, 0.45); }
 #root .shelf { border-radius: 42px 42px 0 0; border-image-width: 70px 70px 0; }
 #root .tray { border-image-outset: 12px; border-radius: 30px; box-shadow: 0 0 0 17px var(--line), 19px 15px 26px 12px rgba(20, 10, 2, 0.45); }
@@ -349,7 +350,7 @@
 /* At the table it lies inside the picture's black line, so a face takes no more room */
 #root :is(.team-us, .team-them) > .face-ring { --ring: 100%; overflow: hidden; box-shadow: none; }
 #root :is(.team-us, .team-them) > .face-ring::after { inset: 0; background-image: url('/assets/look/seat-ring.webp'); }
-#root :is(.team-us, .team-them):has(> .face-ring) { box-shadow: 13px 10px 14px rgba(20, 10, 2, 0.42); }
+#root .seat-face { box-shadow: 13px 10px 14px rgba(20, 10, 2, 0.42); }
 
 /* The turn clock: a small dish of coals, the cord on its rim burns away and leaves its ash */
 #root .turn-clock { overflow: hidden; border-radius: 50%; background: #17110d url('/assets/look/clock.webp') center / 100%; animation: clockIn var(--t-out) var(--ease-out); }
@@ -369,13 +370,13 @@
 
 /* Marks: the buyer carries a small piece of the seal that was pressed (light wood, or dark wood with the suit on bone), the dealer a brass plate.
    The picture is longer than any word. Its left end is shown from the left and its right end from the right, and they melt together behind the word. */
-#root .mark { --pic: url('/assets/look/mark-sun-seat.webp'); --shade: linear-gradient(rgba(20, 8, 0, 0.6), transparent) 0 20px / 100% 16px no-repeat; isolation: isolate; display: flex; align-items: center; justify-content: center; gap: 4px; align-self: center; min-width: 100%; height: 56px; padding: 17px 20px 0; border-radius: 16px; box-shadow: 13px 14px 12px rgba(20, 10, 2, 0.42); color: #35190a; font-weight: 700; line-height: 39px; white-space: nowrap; text-shadow: 0 2px 1px rgba(255, 240, 205, 0.6); }
+#root .mark { --pic: url('/assets/look/mark-sun-seat.webp'); --shade: linear-gradient(rgba(20, 8, 0, 0.6), transparent) 0 20px / 100% 16px no-repeat; isolation: isolate; display: flex; align-items: center; justify-content: center; gap: 4px; align-self: center; min-width: 100%; height: 56px; padding: 17px 20px 0; border-radius: 16px; box-shadow: 13px 14px 12px rgba(20, 10, 2, 0.42); color: #1f0d04; font-weight: 700; line-height: 39px; white-space: nowrap; text-shadow: 0 2px 1px rgba(255, 240, 205, 0.6); }
 #root .mark::before, #root .mark::after { content: ''; position: absolute; z-index: -1; inset: -14px calc(50% - 12px) -5px 0; background: var(--shade), var(--pic) left top / 300px auto no-repeat; }
 #root .mark::after { left: calc(50% - 12px); right: 0; background: var(--shade), var(--pic) right top / 300px auto no-repeat; mask-image: linear-gradient(90deg, transparent, #000 24px); }
 #root .mark[data-mark='hokm'] { --pic: url('/assets/look/mark-hokm-seat.webp'); color: #fbeecb; text-shadow: 0 -2px 1px rgba(0, 0, 0, 0.7), 0 2px 1px rgba(214, 132, 74, 0.5); }
 #root .mark[data-mark='dealer'] { --pic: url('/assets/look/mark-dealer-seat.webp'); color: #1c0e04; text-shadow: 0 2px 1px rgba(255, 240, 180, 0.8); }
-#root .mark:not([data-long='true']):has(.mark-suit + .mark-double) { padding-inline: 26px; gap: 6px; }
-#root .mark:has(.mark-double) .mark-suit { width: 28px; height: 28px; font-size: 31px; line-height: 28px; letter-spacing: 0; }
+#root .mark[data-doubled]:not([data-long='true']) { padding-inline: 26px; gap: 6px; }
+#root .mark[data-doubled] .mark-suit { width: 28px; height: 28px; font-size: 31px; line-height: 28px; letter-spacing: 0; }
 /* The three together (حكم، suit, قهوة) are as wide as the name plate: plain wood without cuts, so nothing touches */
 #root .mark[data-long='true'] { --pic: url('/assets/look/mark-hokm-seat-long.webp'); width: 196px; margin-inline: -14px; padding-inline: 0; gap: 5px; font-size: 26px; letter-spacing: -0.6px; }
 #root .mark[data-long='true'] .mark-suit { width: 26px; height: 26px; font-size: 29px; line-height: 26px; }
@@ -383,6 +384,10 @@
 #root .mark-mine { --pic: url('/assets/look/mark-sun-dock.webp'); --shade: linear-gradient(transparent, transparent); min-width: 0; height: 49px; padding: 0 23px; border-radius: 12px; box-shadow: 9px 10px 9px rgba(10, 4, 0, 0.45); }
 #root .mark-mine::before, #root .mark-mine::after { top: -1px; bottom: -6px; }
 #root .mark-mine[data-mark='hokm'] { --pic: url('/assets/look/mark-hokm-dock.webp'); }
+/* Held sideways it stands between the clock and the end of the rail */
+#root [data-layout-mode='landscape'] .mark-mine:not([data-long='true']) { padding-inline: 12px; gap: 3px; font-size: 25px; }
+#root [data-layout-mode='landscape'] .mark-mine:not([data-mark='dealer']) { right: 9px; }
+#root [data-layout-mode='landscape'] .mark-mine .mark-suit { width: 26px; height: 26px; font-size: 29px; line-height: 26px; }
 #root .mark-mine[data-long='true'] { --pic: url('/assets/look/mark-hokm-dock-long.webp'); width: auto; margin: 0; padding: 0 12px; font-size: 27px; }
 #root .mark-mine[data-mark='dealer'] { --pic: url('/assets/look/mark-dealer-dock.webp'); padding: 0 16px; }
 #root .mark-suit { flex: none; width: 31px; height: 31px; border-radius: 50%; background: radial-gradient(circle at 36% 28%, #fffaea, #f1dfb6 62%, #cfae78); box-shadow: 0 0 0 2px #1a0d06, 1px 3px 3px 1px rgba(0, 0, 0, 0.5); font-size: 34px; line-height: 31px; text-align: center; text-shadow: none; }
@@ -478,6 +483,7 @@
 #root [data-layout-mode='phone'] .text-\[30px\]:not(.truncate) { font-size: max(30px, var(--least)); }
 #root [data-layout-mode='phone'] .text-\[32px\]:not(.truncate) { font-size: max(32px, var(--least)); }
 #root [data-layout-mode='phone'] .text-\[34px\]:not(.truncate) { font-size: max(34px, var(--least)); }
+#root [data-layout-mode='phone'] .qayd-step-n { font-size: max(26px, var(--least)); }
 #root [data-layout-mode='phone'] .winner-name { font-size: max(32px, var(--least)); }
 #root [data-layout-mode='phone'] .mark-suit { font-size: max(34px, var(--least)); }
 @media (max-width: 350px) { #root [data-layout-mode='phone'] :is(.mark-mine, span.seat-plate) { padding-inline: 10px; } }
@@ -503,19 +509,19 @@
 #root .score-suit { position: relative; flex: none; width: min(1.16em, 37px); height: min(1.16em, 37px); border-radius: 50%; background: url('/assets/look/suits.webp') var(--at, 0) 50% / 400% 100% content-box, radial-gradient(circle at 36% 28%, #fffaea, #f1dfb6 62%, #cfae78); padding: 0.13em; box-shadow: 0 0 0 2px #1a0d06, 1px 3px 3px 1px rgba(0, 0, 0, 0.5); color: transparent; font-size: inherit; line-height: 1; text-shadow: none; overflow: hidden; }
 #root [data-layout-mode='landscape'] .score-suit { width: 64px; height: 64px; margin-inline: 6px; }
 /* The longest (حكم، suit, ×4 مقفول) moves closer together where the words had to grow, so it stays between the ribbons */
-#root [data-testid='topbar-contract-pill']:has(.score-suit + span) { gap: 3px; word-spacing: calc((29px - 1em) * 0.42); }
-#root [data-testid='topbar-contract-pill']:has(.score-suit + span):lang(en) { letter-spacing: calc((29px - 1em) * 0.075); }
-#root [data-testid='topbar-contract-pill'] .score-suit:has(+ span) { width: 31px; height: 31px; }
-#root [data-layout-mode='landscape'] [data-testid='topbar-contract-pill']:has(.score-suit + span) { gap: 9px; font-size: 48px; letter-spacing: 0; word-spacing: 0; }
-#root [data-layout-mode='landscape'] [data-testid='topbar-contract-pill'] .score-suit:has(+ span) { width: 54px; height: 54px; margin: 0; }
+#root [data-testid='topbar-contract-pill'][data-full] { gap: 3px; word-spacing: calc((29px - 1em) * 0.42); }
+#root [data-testid='topbar-contract-pill'][data-full]:lang(en) { letter-spacing: calc((29px - 1em) * 0.075); }
+#root [data-testid='topbar-contract-pill'][data-full] .score-suit { width: 31px; height: 31px; }
+#root [data-layout-mode='landscape'] [data-testid='topbar-contract-pill'][data-full] { gap: 9px; font-size: 48px; letter-spacing: 0; word-spacing: 0; }
+#root [data-layout-mode='landscape'] [data-testid='topbar-contract-pill'][data-full] .score-suit { width: 54px; height: 54px; margin: 0; }
 #root [data-testid='topbar-contract-pill']:lang(ar) > :not(.score-suit) { position: relative; top: -0.08em; }
 /* The code of a جلسة stays on one line in the same way, or it would cover the score */
-#root .score-word .branded > span[data-long]:has(> bdi) { white-space: nowrap; word-spacing: calc((29px - 1em) * 0.42); }
-#root .score-word .branded > span[data-long]:lang(en):has(> bdi), #root .score-word .branded > span[data-long] > bdi { letter-spacing: calc((29px - 1em) * 0.14); }
-#root .score-word .branded:has(> span[data-long] > bdi) { gap: calc(10px + (29px - max(29px, 11px * var(--px) / var(--bar))) * 0.6); }
-#root .score-word .branded:has(> span[data-long] > bdi) > :first-child { flex: none; }
-#root [data-layout-mode='landscape'] .score-word .branded:has(> span[data-long] > bdi) { gap: 10px; font-size: 48px; }
-#root [data-layout-mode='landscape'] .score-word .branded > span[data-long]:has(> bdi), #root [data-layout-mode='landscape'] .score-word .branded > span[data-long] > bdi { letter-spacing: 0; word-spacing: 0; }
+#root .score-word .branded > span[data-long='code'] { white-space: nowrap; word-spacing: calc((29px - 1em) * 0.42); }
+#root .score-word .branded > span[data-long='code']:lang(en), #root .score-word .branded > span[data-long] > bdi { letter-spacing: calc((29px - 1em) * 0.14); }
+#root .score-word .branded[data-code] { gap: calc(10px + (29px - max(29px, 11px * var(--px) / var(--bar))) * 0.6); }
+#root .score-word .branded[data-code] > :first-child { flex: none; }
+#root [data-layout-mode='landscape'] .score-word .branded[data-code] { gap: 10px; font-size: 48px; }
+#root [data-layout-mode='landscape'] .score-word .branded > span[data-long='code'], #root [data-layout-mode='landscape'] .score-word .branded > span[data-long] > bdi { letter-spacing: 0; word-spacing: 0; }
 @keyframes brandCool { from { opacity: 1; } to { opacity: 0; } }
 #root [data-calm] .branded[data-new] { animation: calmIn 120ms; }
 #root [data-calm] .branded[data-new]::before { display: none; }
@@ -543,7 +549,7 @@
 #root .qayd-step[aria-current] { --stuff: var(--gold); color: #2c1e04; box-shadow: inset 0 3px 1px rgba(255, 240, 190, 0.6); }
 .qayd-step-words { flex: 1; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; align-content: center; gap: 0 10px; padding-inline-start: 14px; line-height: 1.12; }
 .qayd-step-n { grid-row: span 2; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; font-size: 26px; line-height: 1; background: rgba(0, 0, 0, 0.4); }
-.qayd-step-n:not(:has(~ .qayd-step-value)) { grid-row: auto; }
+.qayd-step-n:nth-last-child(2) { grid-row: auto; }
 .qayd-step:is([data-done], [aria-current]) .qayd-step-n { background: var(--night-700); color: #ffd56b; }
 .qayd-step-value { grid-column: 2; font-size: 29px; line-height: 1.12; }
 /* The pocket: a card stands in it, its foot behind the sewn edge */
@@ -589,8 +595,8 @@
 #root { --red: linear-gradient(#b0332b, #93251e), var(--gold); --stud: url('/assets/look/stud.webp'); }
 #root .round-end.round-won { background: radial-gradient(circle 1150px at 50% 50%, rgba(255, 186, 92, 0.34), rgba(214, 128, 44, 0.12) 55%, transparent 80%), rgba(8, 4, 0, 0.62); }
 #root .round-end .score-head { position: relative; z-index: 1; box-shadow: inset 0 3px 0 rgba(255, 214, 160, 0.16), 0 7px 10px -2px rgba(40, 20, 4, 0.42); text-shadow: 0 -2px 1px rgba(0, 0, 0, 0.6); }
-#root .round-end .divide-y-2 > * { border-color: rgba(112, 72, 28, 0.3); }
-#root .round-end .divide-y-2 > * + * { box-shadow: inset 0 2px 0 rgba(255, 252, 238, 0.55); }
+#root .round-end .score-row { border-color: rgba(112, 72, 28, 0.3); }
+#root .round-end .score-row:not(:first-child) { box-shadow: inset 0 2px 0 rgba(255, 252, 238, 0.55); }
 #root .round-end .score-points { background: linear-gradient(rgba(60, 32, 8, 0.2), rgba(60, 32, 8, 0.06) 40%); }
 #root .kammelhom-stage .round-end .score-won { position: relative; isolation: isolate; background: none; color: #2c1e04; text-shadow: 0 2px 0 rgba(255, 236, 170, 0.65); }
 /* Not raised like a button: a flat strap, held by a brass stud at each end */
@@ -752,35 +758,28 @@ button.room-seat:is(:active, [data-press]) > .seat-cushion > .seat-piece { scale
 @media (min-width: 640px) and (max-width: 799px) { #root .home-fan { height: 98px; margin-inline: -4px; } }
 @media (min-width: 640px) and (max-width: 719px) { #root .home-fan { height: 84px; margin-block: -12px; } #root .home-quick { padding-inline: 14px 10px; } #root .home-quick span span:first-child { font-size: 29px; } }
 @media (max-width: 639px) {
-  #root .home-scene { top: var(--safe-t); }
+  #root .home-scene { top: calc(var(--safe-t) - 26px); }
   #root .home-main { padding-top: 0; justify-content: flex-end; }
-  #root .home-logo { height: 212px; align-items: flex-start; padding-top: 0; }
-  #root .home-logo .logo { height: 128px; }
-  #root .home-panels { gap: 10px; }
+  #root .home-logo { height: 184px; align-items: flex-start; padding-top: 0; }
+  #root .home-logo .logo { height: 124px; }
   /* A narrower frame, so there is clear leather between its seam and the buttons */
-  #root .lobby-panel { border-width: 11px; border-image-width: 36px; border-radius: 22px; }
-  #root .home-play > div { padding: 11px; }
-  #root :is(.home-quick, .quick-wait) { height: 82px; }
-  #root .home-tables { --head: 44px; } #root .home-tables > h2 { min-height: 42px; }
-  #root .home-modes { grid-template-columns: repeat(4, 1fr); gap: 9px; }
-  #root .home-modes > button { height: 76px; padding: 0 2px; font-size: 13.5px; line-height: 1.25; }
+  #root .lobby-panel { border-width: 11px; border-image-width: 32px; border-radius: 22px; }
+  #root .home-play > div { padding: 8px; }
+  #root :is(.home-quick, .quick-wait) { height: 88px; }
+  #root .home-tables { --head: 38px; } #root .home-tables > h2 { min-height: 36px; }
 }
+/* Inside the thicker frame the buttons keep their old place and width */
+@media (min-width: 1024px) and (min-height: 600px) { #root .home-play > div { padding: 9px 9px 12px; } }
 /* A small Discord window: the logo beside nothing would push the ways to play out of sight */
 @media (min-width: 400px) and (max-width: 639px) and (max-height: 500px) {
   #root .home-logo { height: 92px; }
   #root .home-logo .logo { height: 84px; }
 }
-/* Short windows show only a strip above the panels, so they get their own picture */
+/* The panels cover the middle, so the fire, the coffee and the cards lie in a strip above them */
 @media (min-width: 640px) {
   #root .home-scene { height: 100%; mask-image: none; background-image: linear-gradient(rgba(14, 8, 3, 0.66), transparent 90px), url('/assets/look/home-strip.webp'); }
 }
-@media (min-width: 640px) and (max-width: 1023px) and (min-height: 900px) {
-  #root .home-scene { background-image: url('/assets/look/home-wide.webp'); background-position: 50% 0; }
-}
 #root [data-home] [data-testid='lobby-footer'] { background: var(--foot); border-top-color: var(--line); }
-@media (min-width: 1024px) and (min-height: 600px) {
-  #root .home-scene { height: 100%; mask-image: none; background-image: url('/assets/look/home-wide.webp'); background-position: center; }
-}
 /* A tablet has a camp of its own, so the panels cover nothing: standing up the fire is over them and the cards lie under them, lying down both are over them */
 @media (min-width: 640px) and (max-width: 1199px) and (min-height: 900px) and (orientation: portrait) {
   #root .home-scene { background-image: url('/assets/look/home-tall.webp'); background-position: 50% 0; }
@@ -789,18 +788,6 @@ button.room-seat:is(:active, [data-press]) > .seat-cushion > .seat-piece { scale
 @media (min-width: 1024px) and (max-width: 1199px) and (min-height: 600px) and (orientation: landscape) {
   #root .home-scene { background-image: linear-gradient(rgba(14, 8, 3, 0.66), transparent 90px), url('/assets/look/home-tablet.webp'); background-position: 50% 0; }
 }
-/* The way to play on the right, the open tables on the left, and between them the logo over the scene */
-@media (min-width: 1200px) and (min-height: 600px) {
-  #root .home-main { display: grid; grid-template: auto auto min(660px, 100dvh - 168px) / 412px 1fr 412px; grid-template-areas: '. . .' '. . .' 'play logo tables'; place-content: center stretch; align-items: center; gap: 0 24px; max-width: 1480px; }
-  #root [data-home]:dir(ltr) .home-main { grid-template-areas: '. . .' '. . .' 'tables logo play'; }
-  #root .home-main > .lobby-panel { grid-column: 1 / -1; margin-bottom: 18px; }
-  #root .home-panels { display: contents; }
-  #root .home-play { grid-area: play; }
-  #root .home-tables { grid-area: tables; height: auto; min-height: 0; max-height: 100%; }
-  #root .home-logo { grid-area: logo; align-self: start; padding-top: 4px; }
-  #root .home-logo .logo { height: clamp(170px, 27dvh, 250px); }
-}
-
 /* Open tables: every one is its own small rug on the same sand, seen from above */
 #root .jalsa-ground { background: linear-gradient(140deg, rgba(255, 206, 130, 0.34), transparent 46%, rgba(66, 34, 16, 0.3)), #cbab86 url('/assets/look/jalsa-sand.webp') center top / 360px local; border-radius: 0 0 10px 10px; color: #2a1c10; position: relative; scrollbar-color: #7a5a38 transparent; }
 /* The frame's shadow falls on everything that lies in it, also on what slides under its edge */
@@ -940,53 +927,51 @@ button.room-seat:is(:active, [data-press]) > .seat-cushion > .seat-piece { scale
   #root .quick-gone > .quick-cover { animation: quick-fade 120ms reverse both; }
 }
 @keyframes quick-fade { to { opacity: 0; visibility: hidden; } }
-/* Nobody plays yet: the place is ready, and the fire is on */
-.jalsa-none { flex: 1; display: flex; flex-direction: column; min-height: 0; font-size: 15px; font-weight: 700; line-height: 1.35; }
-.jalsa-camp { position: relative; flex: 1 1 208px; min-height: 0; background: url('/assets/look/jalsa-empty.webp') center / cover no-repeat; mask-image: linear-gradient(#000 88%, transparent); }
-.jalsa-camp::after { content: ''; position: absolute; inset: 0; background: url('/assets/look/jalsa-embers.webp') center / cover no-repeat; animation: jalsaEmbers 2600ms ease-in-out infinite alternate; }
+/* Nobody plays yet: the place is ready, and the fire is on. One picture of the camp lies under everything. It is 380 cm wide with the rug in its middle, so --s / 380 is one cm.
+   Here the whole جلسة lies over the words and their button */
+.jalsa-none { position: relative; flex: 1; container-type: size; min-height: 0; font-size: 15px; font-weight: 700; line-height: 1.35; }
+.jalsa-camp { --s: max(100cqw, (100cqh - 66px) * 3); --x: 50cqw; --y: calc(50cqh - 31px); position: absolute; inset: 0; background: url('/assets/look/jalsa-wide.webp') left calc(var(--x) - var(--s) / 2) top calc(var(--y) - var(--s) * 0.2632) / var(--s) auto no-repeat, #cbab86; }
+.jalsa-camp::after { content: ''; position: absolute; left: calc(var(--x) - var(--s) * 0.194); top: calc(var(--y) - var(--s) * 0.17); width: calc(var(--s) * 0.12); aspect-ratio: 1; background: radial-gradient(closest-side, rgba(255, 150, 50, 0.5), rgba(255, 110, 20, 0.2) 55%, transparent); mix-blend-mode: screen; animation: jalsaEmbers 2600ms ease-in-out 23 alternate both; }
 @keyframes jalsaEmbers { from { opacity: 0.12; } 45% { opacity: 0.6; } 60% { opacity: 0.42; } to { opacity: 0.95; } }
 @media (prefers-reduced-motion: reduce) { .jalsa-camp::after { animation: none; opacity: 0.35; } }
-.jalsa-none > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 12px 22px; }
-/* On a phone the picture is as wide as the panel and runs on under the words, so all four cushions are whole, and the button under it stays where it was at every width. The bush would grow through the words */
-@media (max-width: 639px) { .jalsa-camp { flex: none; aspect-ratio: 344 / 183; max-height: 199px; margin-bottom: calc(160px - min(53.2%, 199px)); background: url('/assets/look/jalsa-empty.webp') bottom / 100% auto no-repeat; mask: linear-gradient(#000 88%, transparent), radial-gradient(circle at 74.5% 91%, transparent 5%, #000 12%); mask-composite: intersect; } .jalsa-camp::after { background-size: 100% auto; background-position: bottom; } .jalsa-none > div { position: relative; padding: 0 12px 12px; } .jalsa-list { padding-top: 0; } .jalsa-about { padding-bottom: 3px; } .jalsa:only-child .jalsa-rug { width: 204px; } }
-/* Coffee on the sand where a last row has room for one more */
-@media (max-width: 639px), (min-width: 1200px) and (min-height: 600px) {
-  .jalsa-list:has(> :nth-child(odd):last-child:not(:only-child))::after { content: ''; align-self: start; aspect-ratio: 146 / 118; background: url('/assets/look/jalsa-coffee.webp') center / 100% 100%; }
-}
-@media (max-height: 500px) {
+.jalsa-none > div { position: absolute; inset: auto 0 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 12px 12px; }
+/* Low windows and phones: the rug first, the words and the button beside it */
+@media (max-height: 500px), (max-width: 639px) {
+  .jalsa-ground { container-type: inline-size; }
   .jalsa, .jalsa:only-child { display: grid; grid-template-columns: 132px 1fr auto; align-items: center; column-gap: 10px; padding: 0; }
   .jalsa-list { grid-template-columns: 1fr; gap: 2px; padding: 4px 10px 8px; }
   .jalsa:only-child { grid-template-columns: 190px 1fr auto; }
   .jalsa:only-child .jalsa-rug { grid-column: 1; justify-self: stretch; width: auto; }
   .jalsa-about, .jalsa:only-child .jalsa-about { grid-column: 2; padding: 0; }
   .jalsa-join, .jalsa:only-child .jalsa-join { width: auto; min-width: 92px; }
-  /* One picture of the camp lies under everything: the rug at the start, and the words on the open sand beside it.
-     It is 380 cm wide with the rug in its middle, so --s / 380 is one cm */
-  .jalsa-none { position: relative; container-type: size; min-height: 190px; }
-  .jalsa-camp { --s: 145cqw; --x: 28cqw; --y: 50cqh; position: absolute; inset: 0; mask-image: none; background: url('/assets/look/jalsa-wide.webp') left calc(var(--x) - var(--s) / 2) top calc(var(--y) - var(--s) * 0.2632) / var(--s) auto no-repeat; }
+  /* Nobody there: the rug at the start, and the words on the open sand beside it */
+  .jalsa-none { min-height: 190px; }
+  .jalsa-camp { --s: 145cqw; --x: 28cqw; --y: 50cqh; }
   .jalsa-camp:dir(rtl) { --x: 72cqw; }
-  .jalsa-camp::after { inset: calc(var(--y) - var(--s) * 0.17) auto auto calc(var(--x) - var(--s) * 0.194); width: calc(var(--s) * 0.12); aspect-ratio: 1; background: radial-gradient(closest-side, rgba(255, 150, 50, 0.5), rgba(255, 110, 20, 0.2) 55%, transparent); mix-blend-mode: screen; }
-  .jalsa-none > div { position: absolute; inset-block: 0; inset-inline-end: 0; width: 44.5cqw; flex-direction: column; justify-content: center; padding: 0 0 6px; text-align: center; }
-  .jalsa-none .btn-sand { padding-inline: 12px; }
-  @container (max-aspect-ratio: 3/2) or (max-width: 369px) {
-    .jalsa-camp, .jalsa-camp:dir(rtl) { --s: min(228cqw, (100cqh - 62px) * 2.95); --x: 50cqw; --y: calc(50cqh - 28px); mask-image: linear-gradient(#000 calc(100% - 62px), transparent calc(100% - 16px)); }
-    .jalsa-none > div { inset-block-start: auto; width: 100%; flex-direction: row; justify-content: space-between; gap: 8px; padding: 0 10px 10px; font-size: 14px; text-align: start; }
+  .jalsa-none > div { inset-block-start: 0; inset-inline-start: auto; width: 44.5cqw; flex-direction: column; justify-content: center; gap: 8px; padding: 0 0 6px; text-align: center; }
+  .jalsa-none .btn-sand { padding-inline: 9px; }
+  /* A narrow panel: the words above their button, both beside the rug */
+  @container (max-width: 369px) {
+    .jalsa, .jalsa:only-child { grid-template-columns: minmax(112px, 45%) minmax(0, 1fr); row-gap: 5px; }
+    .jalsa .jalsa-rug, .jalsa:only-child .jalsa-rug { grid-row: 1 / 3; }
+    .jalsa .jalsa-about { align-self: end; }
+    .jalsa .jalsa-join, .jalsa:only-child .jalsa-join { grid-column: 2; align-self: start; width: 100%; min-width: 0; padding-inline: 4px; }
+  }
+  @container (max-aspect-ratio: 3/2) or (max-width: 299px) {
+    .jalsa-camp, .jalsa-camp:dir(rtl) { --s: min(228cqw, (100cqh - 88px) * 2.95); --x: 50cqw; --y: calc(50cqh - 42px); }
+    .jalsa-none > div { inset-block-start: auto; width: 100%; gap: 5px; padding: 0 10px 9px; font-size: 14px; }
   }
 }
+@media (max-width: 639px) { .jalsa-none { flex: none; height: 160px; min-height: 0; font-size: 14px; } .jalsa-none .btn-sand { padding-inline: 6px; gap: 3px; font-size: 13px; } }
 /* A phone held sideways: the whole menu fits without scrolling, also on the lowest ones */
 @media (min-width: 640px) and (max-height: 500px) {
   #root [data-testid='waiting-room'] .lobby-panel { border-width: 10px; border-image-width: 33px; border-radius: 22px; }
+  #root :is([data-testid='ranked-screen'], .league-page) > .lobby-panel { border-width: 8px; border-image-width: 27px; border-radius: 20px; }
+  #root .league-page > .lobby-panel > .lobby-scroll { padding-block: 9px; gap: 9px; }
   #root [data-testid='waiting-room'] main { padding-block: 8px 10px; row-gap: 9px; }
   #root [data-testid='waiting-room'] .lobby-panel:has(.room-code) > div { padding: 6px 12px 0; gap: 7px; }
   #root [data-testid='waiting-room'] .lobby-panel:has(.room-code) > div > :last-child { padding-top: 0; }
   #root [data-testid='waiting-room'] main > .lobby-panel { padding: 6px 12px 10px; gap: 6px; }
-  .jalsa-ground { container-type: inline-size; }
-  @container (max-width: 369px) {
-    .jalsa, .jalsa:only-child { grid-template-columns: 150px minmax(0, 1fr); row-gap: 4px; }
-    .jalsa .jalsa-rug, .jalsa:only-child .jalsa-rug { grid-row: 1 / 3; }
-    .jalsa .jalsa-about { align-self: end; }
-    .jalsa .jalsa-join, .jalsa:only-child .jalsa-join { grid-column: 2; align-self: start; width: 100%; min-width: 0; }
-  }
 }
 @media (min-width: 640px) and (max-width: 799px) and (max-height: 500px) { #root .home-modes > button { padding-inline: 4px; gap: 6px; font-size: 14.5px; white-space: nowrap; } }
 /* Two buttons beside each other, each as wide as its words need */
@@ -1025,8 +1010,8 @@ button.room-seat:is(:active, [data-press]) > .seat-cushion > .seat-piece { scale
   83.34% { transform: translate(0, -83.3333%); }
   100% { transform: translate(-100%, -83.3333%); }
 }
-/* Nothing runs for ever: the coffee cools (at the table every cup breathes only once, 40 times in the menu), and a new round pours it again. */
-.steam { position: absolute; inset: 0; opacity: 0; --size: 8.5%; --breaths: 1; --wait: 2.4s; --film: url('/assets/look/steam.webp'); --loop: 3.2s; --loops: calc(var(--breaths) * 2.5 + 3); animation: coffee-cools 86s linear var(--wait); }
+/* Nothing runs for ever: the coffee cools (at the table every cup breathes only once, 7 times in the menu), and a new round pours it again. */
+.steam { position: absolute; inset: 0; opacity: 0; --size: 8.5%; --breaths: 1; --wait: 2.4s; --film: url('/assets/look/steam.webp'); --loop: 3.2s; --loops: calc(var(--breaths) * 2.5 + 3); animation: coffee-cools 40s linear var(--wait); }
 .steam > div { position: absolute; width: var(--size); aspect-ratio: 1 / 2; translate: -50% -97%; opacity: 0; transform-origin: 50% 97%; animation: steam-breathes 8s linear calc(var(--wait) + var(--at, 0s)) var(--breaths); }
 .steam > div:nth-child(2) { --at: 2.6s; --film-at: -1.3s; scale: -1 1; }
 .steam > div:nth-child(3) { --at: 5.3s; --film-at: -2.3s; }
@@ -1047,17 +1032,17 @@ button.room-seat:is(:active, [data-press]) > .seat-cushion > .seat-piece { scale
 /* Its light on the sand is still; only the coals breathe, very slowly. They end as they began and stay on */
 .fire-light { inset: -60%; opacity: 0.8; background: radial-gradient(closest-side, transparent 14%, rgba(255, 126, 26, 0.14) 32%, rgba(255, 124, 24, 0.27) 50%, rgba(255, 120, 24, 0.09) 76%, transparent); }
 .camp[data-room='phone'] .fire-light { inset: -40%; opacity: 0.68; }
-.fire-coals { left: 27%; top: 28%; width: 40%; height: 40%; opacity: 0.45; background: radial-gradient(closest-side, rgba(255, 176, 60, 0.6), rgba(255, 96, 10, 0.26) 45%, transparent); animation: coals-breathe 8s ease-in-out var(--wait) 11; }
+.fire-coals { left: 27%; top: 28%; width: 40%; height: 40%; opacity: 0.45; background: radial-gradient(closest-side, rgba(255, 176, 60, 0.6), rgba(255, 96, 10, 0.26) 45%, transparent); animation: coals-breathe 8s ease-in-out var(--wait) 5; }
 @keyframes coals-breathe { 0%, 100% { opacity: 0.45; } 40% { opacity: 0.9; } 65% { opacity: 0.6; } }
 /* At the table the coals themselves glow: three patches cut from the room's own picture, one after the other, so the heat wanders through them */
 .fire-embers { left: 50%; top: 50%; width: 192px; aspect-ratio: 1; translate: -50% -50%; --coals: url('/assets/look/coals-phone.webp'); }
 .camp[data-room='wide'] .fire-embers { --coals: url('/assets/look/coals-wide.webp'); }
-.fire-embers > i { position: absolute; inset: 0; opacity: 0.35; background: var(--coals) 0 0 / 300% auto no-repeat; animation: embers-breathe 8s ease-in-out calc(var(--wait) + var(--at, 0s)) 11; }
+.fire-embers > i { position: absolute; inset: 0; opacity: 0.35; background: var(--coals) 0 0 / 300% auto no-repeat; animation: embers-breathe 8s ease-in-out calc(var(--wait) + var(--at, 0s)) 5; }
 .fire-embers > i:nth-child(2) { background-position-x: 50%; --at: 2.7s; }
 .fire-embers > i:nth-child(3) { background-position-x: 100%; --at: 5.4s; }
 @keyframes embers-breathe { 0%, 100% { opacity: 0.35; } 38% { opacity: 0.95; } 70% { opacity: 0.2; } }
 /* Thin smoke with its own shadow on the sand (both are in the film) */
-.fire-smoke { left: 0; bottom: 50%; width: 100%; height: 200%; opacity: 0; --film: url('/assets/look/smoke.webp'); --loop: 4.2s; --loops: 22; --film-at: var(--wait); animation: smoke-lives 91s linear var(--wait); }
+.fire-smoke { left: 0; bottom: 50%; width: 100%; height: 200%; opacity: 0; --film: url('/assets/look/smoke.webp'); --loop: 4.2s; --loops: 10; --film-at: var(--wait); animation: smoke-lives 41s linear var(--wait); }
 @keyframes smoke-lives { 0%, 100% { opacity: 0; } 5%, 70% { opacity: 0.85; } }
 /* Reduced motion: only the light of the fire is left, and it is still */
 .camp[data-calm] * { animation: none; }
@@ -1071,35 +1056,26 @@ button.room-seat:is(:active, [data-press]) > .seat-cushion > .seat-piece { scale
 .home-life { position: absolute; left: 50%; top: 0; translate: -50% 0; width: max(100cqw, 100cqh * var(--ratio)); aspect-ratio: var(--ratio); }
 .home-life[data-view='phone'] { --ratio: calc(860 / 1100); --live: url('/assets/look/home-phone-live.webp'); }
 .home-life[data-view='strip'] { --ratio: calc(1800 / 1120); --live: url('/assets/look/home-strip-live.webp'); display: none; }
-.home-life[data-view='wide'] { --ratio: 1.6; --live: url('/assets/look/home-wide-live.webp'); display: none; }
 .home-life[data-view='tall'] { --ratio: 0.75; --live: url('/assets/look/home-tall-live.webp'); display: none; }
 .home-life[data-view='tablet'] { --ratio: calc(4 / 3); --live: url('/assets/look/home-tablet-live.webp'); display: none; }
 @media (min-width: 640px) {
   .home-life[data-view='phone'] { display: none; }
   .home-life[data-view='strip'] { display: block; }
 }
-@media (min-width: 640px) and (max-width: 1023px) and (min-height: 900px), (min-width: 1024px) and (min-height: 600px) {
-  .home-life[data-view='strip'] { display: none; }
-  .home-life[data-view='wide'] { display: block; }
-}
-@media (min-width: 1024px) and (min-height: 600px) {
-  .home-life[data-view='wide'] { top: 50%; translate: -50% -50%; }
-}
 @media (min-width: 640px) and (max-width: 1199px) and (min-height: 900px) and (orientation: portrait) {
-  .home-life[data-view='wide'] { display: none; }
+  .home-life[data-view='strip'] { display: none; }
   .home-life[data-view='tall'] { display: block; }
 }
 @media (min-width: 1024px) and (max-width: 1199px) and (min-height: 600px) and (orientation: landscape) {
-  .home-life[data-view='wide'] { display: none; }
+  .home-life[data-view='strip'] { display: none; }
   .home-life[data-view='tablet'] { display: block; }
 }
-.home-life > .steam { --size: 8%; --breaths: 40; --wait: 0.6s; animation-duration: 330s; }
+.home-life > .steam { --size: 8%; --breaths: 7; --wait: 0.6s; animation-duration: 60s; }
 .home-life > .steam i { opacity: 0.8; }
-.home-life[data-view='wide'] > .steam { --size: 6%; }
 :is(.home-glow, .home-card > i) { position: absolute; background-image: var(--live); background-repeat: no-repeat; }
-/* The flames: two seconds. After five minutes the fire stands still */
-.home-fire { position: absolute; --film: url('/assets/look/home-fire.webp'); --loop: 2s; --loops: 165; }
-.home-glow { opacity: 0.4; animation: home-flicker 3.1s ease-in-out 106; }
+/* The flames: two seconds. After a minute everything in the picture stands still, so a menu left open costs no battery */
+.home-fire { position: absolute; --film: url('/assets/look/home-fire.webp'); --loop: 2s; --loops: 30; }
+.home-glow { opacity: 0.4; animation: home-flicker 3.1s ease-in-out 19; }
 @keyframes home-flicker { 0%, 100% { opacity: 0.4; } 11% { opacity: 0.75; } 19% { opacity: 0.5; } 34% { opacity: 0.95; } 47% { opacity: 0.55; } 58% { opacity: 0.8; } 71% { opacity: 0.3; } 86% { opacity: 0.65; } }
 /* A card on the rug: it hits at 334 ms, skids the last bit and lies still at 444. Its shadow comes from the right, where the sun throws it, and meets it at the hit */
 .home-scene[data-cards='throw'] .home-card > i { animation: home-throw 444ms cubic-bezier(0.333, 0.467, 0.667, 0.8) var(--at) backwards; }
@@ -1117,7 +1093,7 @@ button.room-seat:is(:active, [data-press]) > .seat-cushion > .seat-piece { scale
 .home-scene[data-calm] { transform: none !important; transition: opacity 120ms !important; }
 
 /* Dust: nine specks sink slowly through the low sun, and only shine while they are in it */
-.dust i { position: absolute; left: var(--x); top: var(--y); width: var(--s, 5px); aspect-ratio: 1; border-radius: 50%; opacity: 0; background: radial-gradient(circle, #ffe9bd 25%, rgba(255, 214, 140, 0.35) 45%, transparent 70%); animation: dust-sink 14s linear var(--at) 24; }
+.dust i { position: absolute; left: var(--x); top: var(--y); width: var(--s, 5px); aspect-ratio: 1; border-radius: 50%; opacity: 0; background: radial-gradient(circle, #ffe9bd 25%, rgba(255, 214, 140, 0.35) 45%, transparent 70%); animation: dust-sink 14s linear var(--at) 4; }
 .dust i:nth-child(1) { --x: 16%; --y: 14%; --at: 0s; --dx: 46px; }
 .dust i:nth-child(2) { --x: 31%; --y: 8%; --at: -5s; --dx: 30px; --s: 6px; }
 .dust i:nth-child(3) { --x: 24%; --y: 33%; --at: -9s; --dx: 58px; }
