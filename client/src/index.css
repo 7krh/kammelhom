@@ -154,7 +154,7 @@
     inset: var(--discord-bar) 0 0;
     contain: layout;
   }
-  [data-discord-phone] #root :is(.h-dvh, .h-screen):not(dialog) { height: calc(100dvh - var(--discord-bar)); }
+  [data-discord-phone] #root .h-dvh:not(dialog), [data-discord-phone] #root .h-screen:not(dialog) { height: calc(100dvh - var(--discord-bar)); }
   [data-discord-phone] #root .min-h-screen { min-height: 100%; }
   [data-discord-phone] #root dialog { height: 100dvh; padding-top: calc(var(--discord-bar) + 12px); }
 }
@@ -245,7 +245,7 @@ button:active .lobby-fan g { transform: rotate(calc(var(--turn) * 1.35)); }
 .lobby-tabs .lobby-choice { border-color: transparent; }
 .lobby-tabs .lobby-choice[aria-pressed='false'] { background: transparent; }
 .lobby-quiet { color: var(--night-ink); }
-:is(.lobby-choice, .lobby-quiet, .lobby-switch, .lobby-on-sand, .online-row, .room-seat) {
+.lobby-choice, .lobby-quiet, .lobby-switch, .lobby-on-sand, .online-row, .room-seat {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
@@ -260,7 +260,7 @@ button:active .lobby-fan g { transform: rotate(calc(var(--turn) * 1.35)); }
 }
 .lobby-field::placeholder { color: #a8977d; }
 .lobby-field:focus, .lobby-field:focus-within { outline: 2px solid #f8ebcf; }
-:is(.lobby-choice, .lobby-quiet, .lobby-switch):focus-visible {
+.lobby-choice:focus-visible, .lobby-quiet:focus-visible, .lobby-switch:focus-visible {
   outline: 3px solid #fbbf24;
   outline-offset: 2px;
 }
@@ -333,12 +333,12 @@ select.lobby-field {
 select.lobby-field:dir(rtl) { background-position-x: left 14px; }
 .online-row { background: var(--night-500); }
 /* The player's own line: filled cream, with every small text on it dark */
-.online-row[data-me='true'], .online-row[data-me='true'] :is(span, td) { color: var(--night-700); }
+.online-row[data-me='true'], .online-row[data-me='true'] span, .online-row[data-me='true'] td { color: var(--night-700); }
 .online-row[data-me='true'] { background: #f8ebcf; }
 @media (hover: hover) { button.online-row:hover { background: var(--night-400); } }
 .online-table { border-collapse: separate; border-spacing: 0 6px; table-layout: fixed; }
 .online-table td { height: 48px; }
-.online-table :is(td, th) { padding: 0 2px; }
+.online-table td, .online-table th { padding: 0 2px; }
 .online-table td:first-child { border-start-start-radius: 12px; border-end-start-radius: 12px; }
 .online-table td:last-child { border-start-end-radius: 12px; border-end-end-radius: 12px; }
 /* Google's own neutral button: its colours are part of its rules */
@@ -390,7 +390,7 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
 .land-actions > button:first-of-type:nth-last-of-type(5) ~ button:nth-of-type(n + 3) { grid-column: span 2; }
 
 /* Kammelhom buttons: one flat colour, a black outline and a black base. Pressing sinks the button onto its base. */
-:is(.btn-sand, .btn-night, .btn-gold, .btn-go, .btn-red) {
+.btn-sand, .btn-night, .btn-gold, .btn-go, .btn-red {
   --depth: 7px;
   background: var(--face);
   border: 4px solid var(--edge);
@@ -403,37 +403,40 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
 }
 .btn-sand { --face: #f8ebcf; --edge: var(--line); --ink: var(--night-700); }
 .btn-night { --face: var(--night-600); --edge: var(--line); --ink: var(--night-ink); }
-:is(.btn-gold, .btn-go) { --face: #eab43c; --edge: var(--line); --ink: #2c1e04; }
+.btn-gold, .btn-go { --face: #eab43c; --edge: var(--line); --ink: #2c1e04; }
 
 .btn-night .suit-chip { color: inherit; }
 
 /* Page-sized buttons outside the scaled table (lobby, settings, chat). */
-:is(.btn-sand, .btn-night, .btn-gold, .btn-go, .btn-red):not(.kammelhom-stage *) {
+.btn-sand:not(.kammelhom-stage *), .btn-night:not(.kammelhom-stage *), .btn-gold:not(.kammelhom-stage *), .btn-go:not(.kammelhom-stage *), .btn-red:not(.kammelhom-stage *) {
   --depth: 3px;
   border-width: 2px;
 }
 .btn-round { border-radius: 9999px; }
 
-:is(.btn-sand, .btn-night, .btn-gold, .btn-go, .btn-red):active:not(:disabled) {
+.btn-sand:active:not(:disabled), .btn-night:active:not(:disabled), .btn-gold:active:not(:disabled), .btn-go:active:not(:disabled), .btn-red:active:not(:disabled) {
   transform: translateY(calc(var(--depth) - 1px));
   box-shadow: 0 1px 0 var(--edge);
   transition-duration: 45ms;
   transition-timing-function: ease-out;
 }
 @media (hover: hover) and (pointer: fine) {
-  :is(.btn-sand, .btn-night, .btn-gold, .btn-go, .btn-red):hover:not(:disabled) { filter: brightness(1.05); }
+  .btn-sand:hover:not(:disabled), .btn-night:hover:not(:disabled), .btn-gold:hover:not(:disabled), .btn-go:hover:not(:disabled), .btn-red:hover:not(:disabled) { filter: brightness(1.05); }
 }
 /* Chosen with the keyboard */
 #root [data-testid='topbar-score-btn']:focus-visible { outline: 9px solid #fbbf24; outline-offset: 0; }
 /* Inside the card, for the next card covers its outside */
 #root [data-testid='player-hand'] button:focus-visible { outline: none; }
-#root [data-testid='player-hand'] button:focus-visible .card-face-front { outline: 10px solid #e08600; outline-offset: -13px; }
-:is(.btn-sand, .btn-night, .btn-gold, .btn-go, .btn-red):focus-visible {
+#root [data-testid='player-hand'] button:focus-visible .card-face-front { outline: 8px solid #e08600; outline-offset: -8px; }
+#root .qayd-scene button:has(.card-face):focus-visible { outline: none; }
+#root .qayd-scene button:focus-visible .card-face-front { outline: 8px solid #fbbf24; outline-offset: 2px; }
+#root .qayd-step:focus-visible { outline: 6px solid #fbbf24; outline-offset: 2px; }
+.btn-sand:focus-visible, .btn-night:focus-visible, .btn-gold:focus-visible, .btn-go:focus-visible, .btn-red:focus-visible {
   outline: 3px solid #fbbf24;
   outline-offset: 3px;
 }
 /* Nothing to press: one plain dark face, whatever the button is otherwise */
-:is(.btn-sand, .btn-night, .btn-gold, .btn-go, .btn-red):disabled {
+.btn-sand:disabled, .btn-night:disabled, .btn-gold:disabled, .btn-go:disabled, .btn-red:disabled {
   --face: var(--night-700);
   --ink: #a39379;
   cursor: not-allowed;
@@ -689,7 +692,7 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
 .thrown-shade { border-radius: 8px; background: linear-gradient(rgba(217, 184, 142, 0) 10%, #d9b88e); mix-blend-mode: multiply; }
 /* Other players' cards leave with their back up and are open before they hit */
 .card-thrown [data-fly='shade'] { perspective: 900px; }
-.card-thrown :is(.animate-card-reveal-flip, .thrown-shadow, .thrown-shade) { animation: cardThrowFlip 334ms linear; }
+.card-thrown .animate-card-reveal-flip, .card-thrown .thrown-shadow, .card-thrown .thrown-shade { animation: cardThrowFlip 334ms linear; }
 /* Thrown out of a hand that is seen: its back is up until it leaves */
 .card-from-hand .animate-card-reveal-flip { animation-name: cardThrowFlip; animation-timing-function: linear; }
 @keyframes cardThrowFlip {
@@ -709,7 +712,7 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
 @keyframes drawerSlideOut { to { transform: translateX(var(--from, 100%)); } }
 [data-leaving] { pointer-events: none; }
 [data-leaving] > * { animation: fadeOut 150ms ease-in forwards; }
-[data-leaving] :is(.tray, .paper) { animation: sinkOut 150ms ease-in forwards; }
+[data-leaving] .tray, [data-leaving] .paper { animation: sinkOut 150ms ease-in forwards; }
 [data-leaving] .animate-shelf { animation: shelfDown 150ms ease-in forwards; }
 [data-leaving] .animate-drawer { animation: drawerSlideOut 150ms ease-in forwards; }
 

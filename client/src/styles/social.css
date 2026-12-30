@@ -2,7 +2,7 @@
 
 /* A piece of cloth or leather with the tail it speaks through. `--u` is one pixel of the table, and the tail points to the speaker:
    it is drawn once, for the lower left corner. ::before is its black line, ::after its stuff, which runs into the piece without a seam. */
-:is(.say, .said-words, .chat-line) {
+.say, .said-words, .chat-line {
   --u: 1px;
   --piece: var(--linen, #f8ebcf);
   --side: #a78c60;
@@ -27,8 +27,7 @@
   --sunny: rgba(255, 190, 120, 0.1);
 }
 .say-double { color: #ffd56b; }
-:is(.say-from, .said-words, .chat-tail)::before,
-:is(.say-from, .said-words, .chat-tail)::after {
+.say-from::before, .said-words::before, .chat-tail::before, .say-from::after, .said-words::after, .chat-tail::after {
   content: '';
   position: absolute;
   left: var(--at, calc(16 * var(--u)));
@@ -42,7 +41,7 @@
   scale: var(--flip, 1) 1;
   pointer-events: none;
 }
-:is(.say-from, .said-words, .chat-tail)::after {
+.say-from::after, .said-words::after, .chat-tail::after {
   background: linear-gradient(rgba(80, 40, 4, 0.16) 20%, rgba(40, 18, 2, 0.3)), var(--piece);
   mask-image: var(--tail);
   clip-path: none;
@@ -189,10 +188,10 @@
 .said .e-left { --out: 1; --much: 1; transform-origin: 36px 38px; }
 .said .e-right { --out: -1; --much: 1; transform-origin: 92px 38px; }
 .said .e-fold { --much: 0.22; transform-origin: inherit; }
-.said svg :is(.e-left, .e-right) { animation-delay: 0.19s; }
+.said svg .e-left, .said svg .e-right { animation-delay: 0.19s; }
 .said svg .e-fold { animation-delay: 0.23s; }
 .said svg { --blink: 0.2s; --when: 1.3s; --blinks: 1; }
-.said svg :is(.e-blink, .e-shut) { animation: eyesOpen var(--blink) linear var(--when) var(--blinks); transform-origin: 64px 73px; }
+.said svg .e-blink, .said svg .e-shut { animation: eyesOpen var(--blink) linear var(--when) var(--blinks); transform-origin: 64px 73px; }
 .said svg .e-shut { animation-name: eyesShut; }
 @keyframes eyesOpen { 25% { opacity: 1; transform: scaleY(0.4); } 26%, 70% { opacity: 0; transform: scaleY(0.4); } 71% { opacity: 1; transform: scaleY(0.5); } }
 @keyframes eyesShut { 25% { opacity: 0; } 26%, 70% { opacity: 1; } 71% { opacity: 0; } }
@@ -200,7 +199,7 @@
 /* Six laughs from the belly, each smaller; the head goes from side to side over them */
 .e-laugh .e-body { animation-name: laughBody; transform-origin: 64px 128px; }
 .e-laugh .e-head { animation-name: laughHead; }
-.e-laugh :is(.e-left, .e-right, .e-fold) { animation-name: laughCloth; }
+.e-laugh .e-left, .e-laugh .e-right, .e-laugh .e-fold { animation-name: laughCloth; }
 .e-laugh .e-face { animation-name: laughFace; }
 .e-laugh .e-jaw { animation-name: laughJaw; transform-origin: 64px 86px; }
 .e-laugh .e-tears { animation-name: laughTears; transform-origin: 64px 76px; }
@@ -214,7 +213,7 @@
 /* Ducks, jumps, hangs, and blinks twice because it cannot believe it */
 .e-wow .e-body { animation-name: wowBody; transform-origin: 64px 128px; }
 .e-wow .e-head { animation-name: wowHead; }
-.e-wow :is(.e-left, .e-right, .e-fold) { animation-name: wowCloth; }
+.e-wow .e-left, .e-wow .e-right, .e-wow .e-fold { animation-name: wowCloth; }
 .e-wow .e-brows { animation-name: wowBrows; }
 .e-wow .e-eyes { animation-name: wowEyes; }
 .e-wow .e-jaw { animation-name: wowJaw; transform-origin: 64px 88px; }
@@ -229,7 +228,7 @@
 /* A breath in, then the head sinks, a slow blink pushes the tear out */
 .e-sad .e-body { animation-name: sadBody; transform-origin: 64px 128px; }
 .e-sad .e-head { animation-name: sadHead; }
-.e-sad :is(.e-left, .e-right, .e-fold) { animation-name: sadCloth; }
+.e-sad .e-left, .e-sad .e-right, .e-sad .e-fold { animation-name: sadCloth; }
 .e-sad .e-brows { animation-name: sadBrows; }
 .e-sad .e-tears { animation-name: sadTear; animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.5); }
 .e-sad .e-jaw { animation-name: sadJaw; }
@@ -245,7 +244,7 @@
 .e-angry .e-body { animation-name: angryBody; transform-origin: 64px 128px; }
 .e-angry .e-head { animation-name: angryHead; }
 .e-angry .e-face { animation-name: angryFace; }
-.e-angry :is(.e-left, .e-right, .e-fold) { animation-name: angryCloth; }
+.e-angry .e-left, .e-angry .e-right, .e-angry .e-fold { animation-name: angryCloth; }
 .e-angry .e-brows { animation-name: angryBrows; }
 .e-angry .e-flush { animation-name: angryFlush; }
 @keyframes angryBody { 62% { transform: translateY(-2.5px) scaleY(1.04); } 74% { transform: translateY(1px) scaleY(0.97); } }
@@ -256,7 +255,7 @@
 @keyframes angryFlush { 0% { opacity: 0; } 40% { opacity: 1; } }
 
 .e-think .e-head { animation-name: thinkHead; }
-.e-think :is(.e-left, .e-right, .e-fold) { animation-name: thinkCloth; }
+.e-think .e-left, .e-think .e-right, .e-think .e-fold { animation-name: thinkCloth; }
 .e-think .e-eyes { animation-name: thinkEyes; }
 .e-think .e-brows { animation-name: thinkBrows; }
 .e-think .e-hand { animation-name: thinkHand; }
@@ -270,7 +269,7 @@
 /* Three real claps and two small ones; the hands give a little when they hit */
 .e-clap .e-left { animation-name: clapHand; transform-origin: 45px 112px; }
 .e-clap .e-right { animation-name: clapHand; transform-origin: 81px 112px; }
-.said .e-clap :is(.e-left, .e-right) { animation-delay: 0.12s; }
+.said .e-clap .e-left, .said .e-clap .e-right { animation-delay: 0.12s; }
 .e-clap .e-burst { animation-name: clapBurst; transform-origin: 64px 52px; }
 @keyframes clapHand { 9%, 27%, 45% { transform: rotate(calc(var(--out) * -20deg)); animation-timing-function: var(--ease-drop); } 17%, 35.5%, 54% { transform: rotate(calc(var(--out) * 3deg)) scale(1.03, 0.96); } 20%, 38.5%, 57% { transform: none; } 64%, 82% { transform: rotate(calc(var(--out) * -9deg)); animation-timing-function: var(--ease-drop); } 72%, 90% { transform: rotate(calc(var(--out) * 1deg)); } }
 @keyframes clapBurst { 0%, 16.5%, 30%, 35%, 48%, 53.5% { opacity: 0; transform: scale(0.35); } 20%, 38.5%, 57% { opacity: 1; transform: scale(1.12); } 26%, 44% { opacity: 0; transform: scale(1.25); } 66% { transform: none; } }
@@ -412,7 +411,7 @@
 .chat-none::before { content: ''; width: 208px; aspect-ratio: 146 / 118; background: url('/assets/look/jalsa-coffee.webp') center / contain no-repeat; mask: radial-gradient(closest-side, #000 60%, transparent); }
 @media (max-height: 500px) { .chat-none::before { width: 116px; } }
 
-:is(.say-from, .chat-new):is([data-calm] *) { animation-name: fadeIn; }
+.say-from:is([data-calm] *), .chat-new:is([data-calm] *) { animation-name: fadeIn; }
 [data-leaving] .say-from:is([data-calm] *) { animation-name: fadeOut; }
 @media (prefers-reduced-motion: reduce) {
   .say-from, .chat-new { animation-name: fadeIn; }

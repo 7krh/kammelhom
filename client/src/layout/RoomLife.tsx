@@ -72,7 +72,7 @@ let thrown = false;
 export const HomeScene: React.FC = () => {
   const calm = useCalm();
   const scene = useRef<HTMLDivElement>(null);
-  const [cards, setCards] = useState<'wait' | 'throw' | 'still'>(thrown ? 'still' : 'wait');
+  const [cards, setCards] = useState<'wait' | 'camp' | 'throw' | 'still'>(thrown ? 'still' : 'wait');
 
   useEffect(() => {
     if (thrown) return;
@@ -80,6 +80,7 @@ export const HomeScene: React.FC = () => {
     let timer = 0;
     const view = [...scene.current!.querySelectorAll<HTMLElement>('[data-view]')].find((v) => v.offsetWidth)?.dataset.view ?? 'strip';
     camp = loaded(`home-${view}`);
+    void camp.then(() => !gone && setCards((now) => (now === 'wait' ? 'camp' : now)));
     void Promise.all([camp, loaded(`home-${view}-live`)]).then(() => {
       if (gone) return;
       thrown = true;
@@ -93,6 +94,8 @@ export const HomeScene: React.FC = () => {
   }, []);
 
   return (
+    <>
+    {cards !== 'still' && <div className="home-first" aria-hidden="true" />}
     <div ref={scene} className="home-scene" aria-hidden="true" data-cards={cards} data-calm={calm || undefined}>
       {VIEWS.map((name) => {
         const { cards: lying, glow, fire, cups } = HOME_VIEWS[name];
@@ -113,5 +116,6 @@ export const HomeScene: React.FC = () => {
       })}
       {!calm && <div className="dust">{Array.from({ length: 9 }, (_, i) => <i key={i} />)}</div>}
     </div>
+    </>
   );
 };

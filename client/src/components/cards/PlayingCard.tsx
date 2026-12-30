@@ -151,27 +151,11 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
   );
 };
 
+/** One element with everything drawn on it (look.css): up to forty lie on the table, and each more is more work whenever cards are dealt. */
 export const CardBack: React.FC<{
   size?: 'xs' | 'sm' | 'md' | 'lg';
-  backImage?: string;
   className?: string;
   style?: React.CSSProperties;
-}> = ({ size = 'sm', backImage = DEFAULT_CARD_BACK, className = '', style }) => {
-  return (
-    <div
-      style={style}
-      className={[
-        'card-back overflow-hidden p-[3px]',
-        SIZE_CLASSES[size],
-        className,
-      ].join(' ')}
-    >
-      <img
-        src={backImage}
-        alt=""
-        draggable={false}
-        className="w-full h-full object-cover block"
-      />
-    </div>
-  );
-};
+}> = ({ size = 'sm', className = '', style }) => (
+  <div style={style} className={`card-back p-[3px] ${SIZE_CLASSES[size]} ${className}`} />
+);

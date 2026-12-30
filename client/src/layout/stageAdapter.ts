@@ -230,7 +230,7 @@ function pipRegion({ mode, designWidth: canvasW, designHeight: canvasH }: Pick<S
     bottomPanelLeft: 0,
     bottomPanelWidth: canvasW,
     handOverlap: handCardH - peek,
-    handWidth: phone ? canvasW : canvasW - 270,
+    handWidth: phone ? canvasW - 24 : canvasW - 270, // inside the yellow edge of my turn
     cardW: 205,
     cardH: 304,
     pileW: 58,

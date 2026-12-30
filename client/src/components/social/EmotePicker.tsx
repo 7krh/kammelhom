@@ -28,7 +28,7 @@ export const EmotePicker: React.FC<{ onSend: (id: string) => void }> = ({ onSend
             disabled={resting}
             onClick={() => sendEmote(e.id, onSend)}
           >
-            <img src={pictureOf(e)} alt="" draggable={false} />
+            <img src={pictureOf(e)} alt="" fetchPriority="low" draggable={false} />
           </button>
         ))}
       </div>

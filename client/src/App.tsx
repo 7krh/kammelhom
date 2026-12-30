@@ -2,7 +2,7 @@ import React, { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'r
 import { lazy } from './lazy';
 import { Screens } from './animations/Screens';
 import { campReady } from './layout/RoomLife';
-import { preloadCoreCardAssets, rugUrl } from './components/cards/cardAssets';
+import { preloadCoreCardAssets, preloadSeats, rugUrl } from './components/cards/cardAssets';
 import { DiscordIdentity, initDiscordIdentity, isDevInDiscord, realGameInDiscord } from './discord/sdk';
 import { useGameSocket } from './net/useGameSocket';
 import type { SettingsSection } from './components/lobby/AccountSettingsModal';
@@ -110,6 +110,10 @@ const Game: React.FC = () => {
   // The fire of the lost connection has to be here before the connection is gone
   useEffect(() => {
     if (playing) new Image().src = 'assets/look/fire-note.webp';
+  }, [playing]);
+  // Asked for before the table is drawn, or the browser takes everything on it in the order of the page
+  useLayoutEffect(() => {
+    if (liveRef.current.match) preloadSeats(Object.values(liveRef.current.match.players).map((p) => p.avatarUrl));
   }, [playing]);
   useEffect(() => {
     if (GameTable) return;

@@ -159,13 +159,14 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
         data-place={position}
         className={`${isNew ? 'seat-new-plate' : ''} ${isAway ? 'seat-away' : ''} seat-plate seat-tag absolute bottom-0 left-0 z-10 h-[154px] w-full rounded-[22px] px-2 pb-2 flex flex-col items-center justify-end`}
       >
-        <span className="seat-kind opacity-85 flex items-center gap-1.5 text-[max(28px,11px*var(--px)/var(--seat,1))] leading-[30px] font-bold">
+        <span className="seat-kind relative bottom-[0.12em] opacity-85 flex items-center gap-1.5 text-[max(28px,11px*var(--px)/var(--seat,1))] leading-[30px] font-bold">
           <span role="img" aria-label={player.isBot ? t('كمبيوتر') : t('لاعب')}>
             {player.isBot ? <Bot size={28} strokeWidth={2.6} /> : <User size={28} strokeWidth={2.6} />}
           </span>
           {isAway ? t('غير متصل') : player.level && levelName(player.level)}
         </span>
-        <div dir="auto" className={`w-full ${nameOf(player).length > 10 ? 'text-[max(28px,11px*var(--px)/var(--seat,1))]' : 'text-[max(31px,11px*var(--px)/var(--seat,1))]'} leading-[44px] font-bold truncate text-center`}>
+        {/* The padding shows what hangs below the line, the dots of ي; the line itself stays as high as it was */}
+        <div dir="auto" className={`relative bottom-[0.2em] -mx-1.5 -my-3 w-[calc(100%+12px)] shrink-0 py-3 ${nameOf(player).length > 10 ? 'font-semibold text-[max(28px,11px*var(--px)/var(--seat,1))]' : 'font-bold text-[max(31px,11px*var(--px)/var(--seat,1))]'} ${/^[\x20-\x7e]{11,}$/.test(nameOf(player)) ? 'tracking-[-0.045em]' : ''} leading-[44px] truncate text-center`}>
           {nameOf(player)}
         </div>
       </div>
@@ -181,7 +182,7 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
           data-doubled={(isBuyer && Boolean(displaySuit) && doubleLevel !== 1) || undefined}
           data-long={isBuyer && mode === 'hokm' && doubleLevel === 'gahwa'}
           data-bought={Boolean(mode)}
-          className={`mark relative z-[1] animate-tab-drop ${doubleLevel === 1 ? 'text-[max(29px,11px*var(--px)/var(--seat,1))]' : 'text-[29px]'}`}
+          className={`mark relative z-[1] animate-tab-drop text-[max(29px,11px*var(--px)/var(--seat,1))]`}
         >
           <span>
             {isTentativeHokm && !mode
@@ -200,7 +201,7 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
             </span>
           )}
           {isBuyer && doubleLevel !== 1 && (
-            <span className="mark-double text-[26px]">
+            <span className="mark-double">
               {doubleLevel === 'gahwa' ? t('قهوة') : `×${doubleLevel}`}
             </span>
           )}
@@ -224,6 +225,7 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
       <Leaving>{callout && (
         <div
           key={callout.id}
+          data-says={position}
           className={`absolute z-40 w-max top-[84px] ${position === 'left' ? 'left-[calc(50%+58px)]' : 'right-[calc(50%+58px)]'}`}
         >
           <SayBubble

@@ -31,7 +31,7 @@ const Cord: React.FC<{ percent: number; className?: string }> = ({ percent, clas
 
 /** The first matches of a season decide the rank: one diamond each. */
 const Placements: React.FC<{ me: RankedMe }> = ({ me }) => (
-  <div className="flex flex-col items-center gap-3 text-center" data-testid="ranked-placements">
+  <div className="flex flex-col items-center gap-3 short:gap-1.5 text-center" data-testid="ranked-placements">
     <div className="flex gap-3.5" role="img" aria-label={t('{0} من {1}', me.games, me.games + me.placementsLeft)}>
       {Array.from({ length: me.games + me.placementsLeft }, (_, i) => (
         <span
@@ -41,8 +41,8 @@ const Placements: React.FC<{ me: RankedMe }> = ({ me }) => (
         />
       ))}
     </div>
-    <p className="mt-1 text-lg font-bold">{t('باقي {0} في التنافسي وتطلع رتبتك', count(me.placementsLeft, 'match'))}</p>
-    <p className="text-sm font-semibold text-[#d9c7a4]">{t('رتبتك على حسب لعبك ونتايجك. الصكة اللي تطلع منها تنحسب خسارة.')}</p>
+    <p className="mt-1 short:mt-0 text-lg short:text-base short:leading-snug font-bold">{t('باقي {0} في التنافسي وتطلع رتبتك', count(me.placementsLeft, 'match'))}</p>
+    <p className="text-sm short:text-xs font-semibold text-[#d9c7a4]">{t('رتبتك على حسب لعبك ونتايجك. الصكة اللي تطلع منها تنحسب خسارة.')}</p>
   </div>
 );
 
@@ -333,7 +333,7 @@ const RankedScreen: React.FC<RankedScreenProps> = ({
 
               <div className="flex-1 shrink-0 flex flex-col short:flex-row items-center short:items-start justify-center gap-3">
                 <div className="rank-on-mat">
-                  <RankBadge rank={data.me?.rank ?? null} className="w-28 h-28 lg:w-36 lg:h-36 short:w-16 short:h-16" />
+                  <RankBadge rank={data.me?.rank ?? null} className="w-28 h-28 lg:w-36 lg:h-36 short:w-14 short:h-14 short:ms-2" />
                 </div>
                 {!data.me ? (
                   <p className="text-base font-semibold text-center">{t('العب واجمع نقاط، وارتفع من رتبة لرتبة')}</p>

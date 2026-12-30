@@ -53,6 +53,17 @@ export const picturesReady = new Promise<void>((done) => (picturesDone = done));
 /** The badge with ضد or VS before a match. */
 export const versusUrl = (): string => `assets/look/versus-${dir() === 'rtl' ? 'ar' : 'en'}.webp`;
 
+/** Somebody sits down while pictures still load: who plays, the backs of their cards and their faces go before the rug and what the menu asked for. */
+export function preloadSeats(faces: (string | undefined)[]): void {
+  const plates = ['them', 'us'].map((side) => `assets/look/vs-plate-${side}.webp`);
+  for (const url of [DEFAULT_CARD_BACK, ...faces, ...plates, versusUrl()]) {
+    if (!url) continue;
+    const img = new Image();
+    img.fetchPriority = 'high';
+    img.src = url;
+  }
+}
+
 /**
  * Called once the rug is there. Preloads the original card back and the pictures of the table once for smooth first-frame playback.
  */

@@ -304,7 +304,7 @@
 @keyframes kabootTurn { from { transform: rotate(0deg) rotateX(0deg); } to { transform: rotate(var(--turn)) rotateX(calc(var(--turn) * 2)); } }
 
 /* Against us: it sinks onto the band, then one side gives way */
-.kaboot[data-won='false'] :is(.kaboot-word, .kaboot-shadow) { transform: translateY(10px) rotate(-4deg); transform-origin: 78% 40%; animation: kabootSink 1000ms backwards; }
+.kaboot[data-won='false'] .kaboot-word, .kaboot[data-won='false'] .kaboot-shadow { transform: translateY(10px) rotate(-4deg); transform-origin: 78% 40%; animation: kabootSink 1000ms backwards; }
 @keyframes kabootSink {
   0% { opacity: 0; transform: translateY(-120px); animation-timing-function: ease-in; }
   40% { opacity: 1; transform: none; animation-timing-function: cubic-bezier(0.5, 0, 0.6, 1); }
@@ -427,12 +427,12 @@
 @keyframes winLight { from { opacity: 0.25; } }
 
 /* Paper: thrown from above the window, two from each side, never over the words, turned a little too far, flat on the brass with its shade */
-:is(.win-clubs, .win-hearts, .win-spades, .win-diamonds) { --at: calc(var(--sound) + 440ms); animation: aceThrown 310ms linear var(--at) backwards; }
-:is(.win-clubs-on, .win-hearts-on, .win-spades-on, .win-diamonds-on) { --at: calc(var(--sound) + 440ms); animation: aceShade 310ms linear var(--at) backwards; }
+.win-clubs, .win-hearts, .win-spades, .win-diamonds { --at: calc(var(--sound) + 440ms); animation: aceThrown 310ms linear var(--at) backwards; }
+.win-clubs-on, .win-hearts-on, .win-spades-on, .win-diamonds-on { --at: calc(var(--sound) + 440ms); animation: aceShade 310ms linear var(--at) backwards; }
 .win-scene { --x: -120px; --turn: -1; }
-:is(.win-hearts, .win-hearts-on) { --x: -190px; --at: calc(var(--sound) + 760ms); }
-:is(.win-spades, .win-spades-on) { --x: 190px; --turn: 1; --at: calc(var(--sound) + 920ms); }
-:is(.win-diamonds, .win-diamonds-on) { --x: 120px; --turn: 1; --at: calc(var(--sound) + 1000ms); }
+.win-hearts, .win-hearts-on { --x: -190px; --at: calc(var(--sound) + 760ms); }
+.win-spades, .win-spades-on { --x: 190px; --turn: 1; --at: calc(var(--sound) + 920ms); }
+.win-diamonds, .win-diamonds-on { --x: 120px; --turn: 1; --at: calc(var(--sound) + 1000ms); }
 @keyframes aceThrown {
   0% { opacity: 0; transform: translate(var(--x), -290px) rotate(calc(var(--turn) * 50deg)) scale(1.3); animation-timing-function: cubic-bezier(0.25, 0.4, 0.7, 0.9); }
   12% { opacity: 1; }
@@ -472,7 +472,7 @@
 /* Lost: nothing falls hard. The last card is put down with the falling notes, and the empty cup tips over on the last one (0.94 s) */
 .match-lost { animation: matchLost 520ms ease-out backwards, matchSolid 180ms ease-out; }
 @keyframes matchLost { from { transform: translateY(-40px); } }
-:is(.lose-card3, .lose-card3-on) { animation: cardPutDown 300ms var(--ease-out) calc(var(--sound) + 660ms) backwards; }
+.lose-card3, .lose-card3-on { animation: cardPutDown 300ms var(--ease-out) calc(var(--sound) + 660ms) backwards; }
 @keyframes cardPutDown { from { opacity: 0; transform: translate(26px, -34px) rotate(9deg) scale(1.08); } }
 .lose-cup { transform-origin: 38% 88%; animation: cupTips 640ms linear calc(var(--sound) + 640ms) backwards; }
 @keyframes cupTips {
@@ -505,9 +505,9 @@
 .rank-turn[data-way='down'] { --rise: -14%; --high: 1.14; }
 .rank-turn[data-way='first'] { --rise: -34%; --high: 1.9; }
 .rank-turn[data-way='first']:not([data-large]) { --rise: -19%; --high: 1.42; }
-.rank-turn > :is(i, span), .rank-fly > :is(span, div) { position: absolute; inset: 0; pointer-events: none; }
+.rank-turn > i, .rank-turn > span, .rank-fly > span, .rank-fly > div { position: absolute; inset: 0; pointer-events: none; }
 /* Behind the words and numbers beside it */
-.rank-turn > :is(s, i) { z-index: -1; }
+.rank-turn > s, .rank-turn > i { z-index: -1; }
 .rank-fly { position: absolute; inset: 0; animation: rankToss var(--flight) var(--late) backwards, rankLand 240ms var(--hit); }
 @keyframes rankToss {
   0% { transform: none; animation-timing-function: var(--ease-settle); }
@@ -614,18 +614,11 @@
 /* Calm, or skipped with a tap: the same end without the way there */
 [data-calm] .dallah > * { animation: none; }
 [data-calm] .dallah-pot { transform: none; }
-[data-calm] :is(.burst, .double-dust, .dallah-stream, .seal-dent, .seal-tuft, .vs-dust, .points-falling, .kaboot-dust, .kaboot-glint, .kaboot-roll, .kaboot-scrap) { display: none; }
-[data-skip] :not([data-keep], [data-keep] *),
-[data-calm] :is(.animate-pop-in, .animate-shelf, .animate-btn-in, .animate-tab-drop, .seat-nod, .seat-new-plate, .seat-new-face, .seat-plate, .timer-beat, .vs-plate, .vs-name, .vs-badge, .vs-team, .score-row, .verdict, .match-over *, .rank-name, .rank-arrow-up, .rank-arrow-down, .dallah-pot, .dallah-stream, [data-live='true'] > button),
-:is([data-calm], [data-skip]) .score-total:is([data-adds], [data-won])::before,
-:is([data-calm], [data-skip]) .score-total[data-won]::after,
-[data-calm] .score-total > .tabular-nums,
-:is([data-calm], [data-skip]) .match-won .grid > .team-us::after,
-[data-calm] :is(.vs-plate, .vs-word, .vs-intro)::before,
-[data-calm] [data-leaving] :is(.vs-team, .vs-word) { animation: none; }
+[data-calm] .burst, [data-calm] .double-dust, [data-calm] .dallah-stream, [data-calm] .seal-dent, [data-calm] .seal-tuft, [data-calm] .vs-dust, [data-calm] .points-falling, [data-calm] .kaboot-dust, [data-calm] .kaboot-glint, [data-calm] .kaboot-roll, [data-calm] .kaboot-scrap { display: none; }
+[data-skip] :not([data-keep], [data-keep] *), [data-calm] :is(.animate-pop-in, .animate-shelf, .animate-btn-in, .animate-tab-drop, .seat-nod, .seat-new-plate, .seat-new-face, .seat-plate, .timer-beat, .vs-plate, .vs-name, .vs-badge, .vs-team, .score-row, .verdict, .match-over *, .rank-name, .rank-arrow-up, .rank-arrow-down, .dallah-pot, .dallah-stream, [data-live='true'] > button), :is([data-calm], [data-skip]) .score-total:is([data-adds], [data-won])::before, :is([data-calm], [data-skip]) .score-total[data-won]::after, [data-calm] .score-total > .tabular-nums, :is([data-calm], [data-skip]) .match-won .grid > .team-us::after, [data-calm] .vs-plate::before, [data-calm] .vs-word::before, [data-calm] .vs-intro::before, [data-calm] [data-leaving] .vs-team, [data-calm] [data-leaving] .vs-word { animation: none; }
 [data-calm] .vs-intro { animation: calmIn 120ms; }
 [data-calm] [data-leaving] > .vs-intro { animation: fadeOut var(--t-release) linear forwards; }
-[data-calm] :is(.rank-calm, .rank-name) { animation: calmIn 120ms; }
+[data-calm] .rank-calm, [data-calm] .rank-name { animation: calmIn 120ms; }
 [data-calm] .kaboot :is(.kaboot-band, .kaboot-band *, .kaboot-word, .kaboot-shadow) { animation: none !important; }
 /* The scores come up while it fades, so the bright table never flashes in between */
 [data-leaving] > .kaboot { animation-duration: 150ms !important; }
@@ -635,16 +628,15 @@
 [data-calm] .dock-hurry::after { animation: none; }
 [data-calm] .qayd-scene > .tray { animation: qaydLight 120ms; }
 [data-leaving] .qayd-scene > .tray { animation: sinkOut 150ms ease-in forwards; }
-[data-calm] :is(.qayd-mark, .qayd-lit),
-[data-calm] [data-answer='wrong'] .qayd-shade::after { animation: none; }
+[data-calm] .qayd-mark, [data-calm] .qayd-lit, [data-calm] [data-answer='wrong'] .qayd-shade::after { animation: none; }
 [data-calm] [data-answer='right'] .qayd-shade::after { animation: qaydLight 180ms ease-out; }
-[data-calm] [data-answer] :is(.qayd-mark, .qayd-seal) { animation: qaydLight 120ms var(--hit) backwards; }
+[data-calm] [data-answer] .qayd-mark, [data-calm] [data-answer] .qayd-seal { animation: qaydLight 120ms var(--hit) backwards; }
 [data-calm] .qayd-seal::before, [data-calm] .qayd-seal::after { animation: none; }
 [data-calm] .qayd-answer::before, [data-calm] .qayd-answer::after { animation: qaydCover 120ms ease-out var(--hit) backwards; }
 [data-calm] .hand-fan { transition: none; }
 
 /* The cup of a league, the first time its winner is seen. --hit is the big chord: the brass lands on its stand, then the lid */
-.league-cup[data-stage='wait'] :is(.cup-stand-on, .cup-cup, .cup-lid, .cup-winner) { opacity: 0; }
+.league-cup[data-stage='wait'] .cup-stand-on, .league-cup[data-stage='wait'] .cup-cup, .league-cup[data-stage='wait'] .cup-lid, .league-cup[data-stage='wait'] .cup-winner { opacity: 0; }
 .league-cup[data-stage='live'] { z-index: 2; }
 /* It falls from in front of the page, so the leather must not cut it */
 .lobby-scroll:has(> .league-cup) { overflow-x: hidden; }
@@ -681,5 +673,5 @@ main:has(> * > [data-head][data-stage='live']) { overflow-x: clip; }
 .cup-ring { animation: winRing 520ms var(--ease-out) var(--hit); }
 [data-stage='live'] .cup-winner { animation: cupName var(--t-move) var(--ease-out) calc(var(--hit) + 200ms) backwards; }
 @keyframes cupName { from { opacity: 0; transform: translateY(14px); } }
-.league-cup[data-calm] :is(.cup-scene, .cup-scene::before) { animation: none; }
-.league-cup[data-calm][data-stage='live'] :is(.cup-stand-on, .cup-cup, .cup-lid, .cup-winner) { animation: cupFade 120ms var(--hit) backwards; }
+.league-cup[data-calm] .cup-scene, .league-cup[data-calm] .cup-scene::before { animation: none; }
+.league-cup[data-calm][data-stage='live'] .cup-stand-on, .league-cup[data-calm][data-stage='live'] .cup-cup, .league-cup[data-calm][data-stage='live'] .cup-lid, .league-cup[data-calm][data-stage='live'] .cup-winner { animation: cupFade 120ms var(--hit) backwards; }

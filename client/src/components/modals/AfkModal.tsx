@@ -28,7 +28,7 @@ export const AfkModal: React.FC<AfkModalProps> = ({ onReturn }) => {
         <button
           type="button"
           onClick={onReturn}
-          className="btn-go mx-auto px-14 py-5 rounded-3xl font-bold text-[36px] cursor-pointer"
+          className="btn-go mx-auto min-h-[calc(44px*var(--px))] px-14 py-5 rounded-3xl font-bold text-[36px] cursor-pointer"
         >
           {t('العودة للعب')}
         </button>

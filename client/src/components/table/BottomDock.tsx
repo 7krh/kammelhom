@@ -552,10 +552,11 @@ export const BottomDock: React.FC<BottomDockProps> = ({
         <div
           dir={dir()}
           data-testid="sawa-confirm-panel"
-          style={shelfPlace}
+          // The clock stands higher than the dock: the last line stays above it
+          style={isLandscape ? shelfPlace : { ...shelfPlace, paddingBottom: isPhone ? 116 : 84 }}
           className="shelf animate-shelf flex-col! gap-3 select-none"
         >
-          <p className="text-[30px] leading-snug font-bold text-center">
+          <p className="px-6 text-[30px] leading-snug font-bold text-center">
             {t('اضغط تأكيد السوا لإتمام السوا بالأوراق الحالية. بإمكانك التراجع بالضغط على إلغاء.')}
           </p>
           <div className="flex items-center justify-center gap-3">

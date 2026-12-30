@@ -87,7 +87,10 @@ export const VsIntroOverlay: React.FC<VsIntroOverlayProps> = ({
       {team('us', usSeats)}
       <div className="vs-word relative z-20 flex h-[300px] w-[300px] shrink-0 items-center justify-center land:h-[190px]">
         <span className="vs-dust" />
-        <img src={versusUrl()} alt={t('ضد')} draggable={false} className="vs-badge" />
+        <div className="vs-badge">
+          {t('ضد')}
+          <img src={versusUrl()} alt="" fetchPriority="high" draggable={false} />
+        </div>
       </div>
       {team('them', themSeats)}
     </div>

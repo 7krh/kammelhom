@@ -62,6 +62,8 @@
 /* Beside the partner's face, not over the card in front of it */
 [data-pip-stage][data-layout-mode='landscape'] .seat-tag[data-place='top'] ~ .seat-marks { top: 194px; left: -134px; right: auto; width: 168px; }
 [data-pip-stage] .seat-shadow-plate { display: none; }
+/* What the partner says: under the score, which would cover it */
+[data-pip-stage][data-layout-mode='landscape'] [data-says='top'] { top: 188px; right: calc(50% + 46px); }
 
 /* Standing up the window is narrow: smaller words, so what the partner bought stays in sight */
 [data-pip-stage][data-layout-mode='phone'] .say-from:is([data-from='left'], [data-from='right']) { scale: 0.7; }
@@ -83,6 +85,14 @@
 #root [data-pip-stage] .dock-me .mark { position: relative; inset: auto; }
 /* Room for one: what was bought matters more than who dealt */
 #root [data-pip-stage] .mark[data-mark='dealer'] { display: none; }
+
+/* قيد: only what is happening and how it ended, in words that can be read here. The cards and the buttons are for the large window */
+[data-pip-stage] .qayd-scene > .tray > :nth-child(n + 2), [data-pip-stage] .qayd-scene .qayd-step, [data-pip-stage] [data-testid='tap-to-take-area'] > span { display: none; }
+#root [data-pip-stage] :is(.qayd-answer > :first-child, .qayd-say) { font-size: 92px; }
+#root [data-pip-stage] .qayd-answer > :last-child { font-size: 58px; line-height: 1.35; }
+#root [data-pip-stage][data-layout-mode='phone'] :is(.qayd-answer > :first-child, .qayd-say) { font-size: 120px; }
+#root [data-pip-stage][data-layout-mode='phone'] .qayd-answer > :last-child { font-size: 78px; }
+#root [data-pip-stage] .qayd-scene > .tray > :first-child { display: block; padding-block: 40px; border-bottom: 0; }
 
 .pip-fit { position: absolute; left: 0; top: 0; z-index: 50; transform-origin: 0 0; pointer-events: none; }
 

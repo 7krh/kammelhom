@@ -63,7 +63,7 @@
 #root .seat-shadow-face { left: 20px; top: 97px; width: 156px; height: 156px; border-radius: 50%; translate: 40px 31px; }
 #root .seat-shadow-plate { inset: 184px 0 0; border-radius: 27px; translate: 27px 21px; }
 /* A card on the rug has its own shadow element, so it draws only its edge */
-#root :is([data-testid^='played-card'], [data-testid='floor-card'], [data-thrown-card]) { --shade: 0; }
+#root [data-testid^='played-card'], #root [data-testid='floor-card'], #root [data-thrown-card] { --shade: 0; }
 
 /* Bars */
 #root .topbar-surface { background: url('/assets/look/bar.webp') center bottom / auto calc(100% - var(--above, 0px)) repeat-x, linear-gradient(rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.2) var(--above, 0px)), var(--goat); border-bottom: 0; box-shadow: 0 2px 0 var(--line), 0 10px 18px rgba(20, 10, 2, 0.42); }
@@ -143,7 +143,7 @@
 #root .kammelhom-stage .dock-hurry::after { box-shadow: inset 0 4px 1px #ffc08a; background: linear-gradient(rgba(238, 66, 14, 0.66), rgba(206, 38, 8, 0.56) 45%, rgba(150, 20, 10, 0.2)); }
 
 /* Buttons: warm yellow padded leather is the main one, thick felt the normal one, a dark leather strap the quiet one */
-#root :is(.btn-sand, .btn-night, .btn-gold, .btn-go, .btn-red) {
+#root .btn-sand, #root .btn-night, #root .btn-gold, #root .btn-go, #root .btn-red {
   --out: 4px;
 
   border-color: transparent;
@@ -155,14 +155,14 @@
   text-shadow: var(--carve);
 }
 #root .btn-sand { --stuff: var(--linen); --frame: url('/assets/look/f-sand.webp'); --side: #a78c60; --carve: 0 1px 0 rgba(255, 252, 240, 0.7); }
-#root :is(.btn-gold, .btn-go) { --stuff: var(--gold); --frame: url('/assets/look/f-gold-edge.webp'); --side: #96590f; --carve: 0 1px 0 rgba(255, 236, 170, 0.6); --depth: 10px; }
+#root .btn-gold, #root .btn-go { --stuff: var(--gold); --frame: url('/assets/look/f-gold-edge.webp'); --side: #96590f; --carve: 0 1px 0 rgba(255, 236, 170, 0.6); --depth: 10px; }
 /* Only a large main button is padded, with a pressed line inside its edge. On the others the line would run into the words */
 #root .btn-go:is(.home-quick, .h-14, .h-16, .kammelhom-stage *):not(:disabled) { border-image: url('/assets/look/f-gold.webp') 70 / calc(2.5 * var(--cm)) / 0 repeat; }
 #root .btn-night { --stuff: var(--leather); --frame: url('/assets/look/f-night.webp'); --side: #2a170d; --ink: #f6e9cd; --carve: 0 2px 2px rgba(0, 0, 0, 0.7); }
-#root :is(.btn-sand, .btn-night, .btn-gold, .btn-go, .btn-red):not(.kammelhom-stage *) { --out: 2px; }
-#root :is(.btn-gold, .btn-go, .btn-red):not(.kammelhom-stage *) { --depth: 5px; }
+#root .btn-sand:not(.kammelhom-stage *), #root .btn-night:not(.kammelhom-stage *), #root .btn-gold:not(.kammelhom-stage *), #root .btn-go:not(.kammelhom-stage *), #root .btn-red:not(.kammelhom-stage *) { --out: 2px; }
+#root .btn-gold:not(.kammelhom-stage *), #root .btn-go:not(.kammelhom-stage *), #root .btn-red:not(.kammelhom-stage *) { --depth: 5px; }
 /* Nothing to press: it lies pressed into the leather, and can still be read */
-#root :is(.btn-sand, .btn-night, .btn-gold, .btn-go, .btn-red):disabled { --stuff: linear-gradient(rgba(20, 11, 6, 0.62), rgba(20, 11, 6, 0.5)), var(--leather); --frame: url('/assets/look/f-off.webp'); --ink: #bfad8c; --carve: 0 2px 1px rgba(0, 0, 0, 0.6); background: var(--stuff); box-shadow: 0 0 0 calc(var(--out) / 2) rgba(20, 13, 8, 0.8), 0 calc(var(--out) / 2 + 1px) 0 calc(var(--out) / 2) rgba(255, 214, 160, 0.16); }
+#root .btn-sand:disabled, #root .btn-night:disabled, #root .btn-gold:disabled, #root .btn-go:disabled, #root .btn-red:disabled { --stuff: linear-gradient(rgba(20, 11, 6, 0.62), rgba(20, 11, 6, 0.5)), var(--leather); --frame: url('/assets/look/f-off.webp'); --ink: #bfad8c; --carve: 0 2px 1px rgba(0, 0, 0, 0.6); background: var(--stuff); box-shadow: 0 0 0 calc(var(--out) / 2) rgba(20, 13, 8, 0.8), 0 calc(var(--out) / 2 + 1px) 0 calc(var(--out) / 2) rgba(255, 214, 160, 0.16); }
 /* The buying buttons and the row of the table are stuffed with wool: a rolled edge, a fold, and a face that rises to the middle.
    Felt buys, brown leather passes, red leather doubles, and a choice made early is yellow */
 #root :is(.play-row, [data-testid='bidding-controls']) > button:not(:disabled, [data-emotes]) {
@@ -230,7 +230,7 @@
 #root .kammelhom-stage .seat-away { filter: saturate(0.4) brightness(0.8); }
 /* What lies in a window keeps its place: the rolled edge is drawn around it */
 #root .paper { border: 5px solid transparent; border-image: url('/assets/look/f-paper.webp') 161 / 60px / 17px round; background: var(--sun) padding-box, url('/assets/look/t-linen.webp') 0 0 / calc(20 * var(--cm)) padding-box, linear-gradient(#e7d3ac 0 0) padding-box, #3a2216; border-radius: 19px; box-shadow: 0 7px 0 17px #2a170d, 0 0 0 21px var(--line), 0 7px 0 21px var(--line), 34px 37px 46px 10px rgba(10, 5, 0, 0.55); }
-#root :is(.tray, .shelf) { border-color: transparent; border-image: url('/assets/look/f-panel.webp') 123 / 70px / 0 round; background: var(--hide) border-box; box-shadow: 0 0 0 5px var(--line), 19px 15px 26px rgba(20, 10, 2, 0.45); }
+#root .tray, #root .shelf { border-color: transparent; border-image: url('/assets/look/f-panel.webp') 123 / 70px / 0 round; background: var(--hide) border-box; box-shadow: 0 0 0 5px var(--line), 19px 15px 26px rgba(20, 10, 2, 0.45); }
 #root .shelf { border-radius: 42px 42px 0 0; border-image-width: 70px 70px 0; }
 #root .tray { border-image-outset: 12px; border-radius: 30px; box-shadow: 0 0 0 17px var(--line), 19px 15px 26px 12px rgba(20, 10, 2, 0.45); }
 
@@ -293,14 +293,15 @@
 
 /* Who plays who: linen plates in a rolled edge of their team's leather with a woven ribbon, and between them the saddler's badge.
    One picture each at its true size. The shadow is its own piece, so it can close when the plate lands */
-#root .vs-plate { border-radius: 27px; color: #2a1c10; background: url('/assets/look/vs-plate-them.webp') center / 470px auto no-repeat; box-shadow: 0 7px 0 #20120b, 0 0 0 5px var(--line), 0 7px 0 5px var(--line); }
+#root .vs-plate { border-radius: 27px; color: #2a1c10; background: #cdb48e url('/assets/look/vs-plate-them.webp') center / 470px auto no-repeat; box-shadow: 0 7px 0 #20120b, 0 0 0 5px var(--line), 0 7px 0 5px var(--line); }
 #root .vs-plate-us { background-image: url('/assets/look/vs-plate-us.webp'); box-shadow: 0 7px 0 #96590f, 0 0 0 5px var(--line), 0 7px 0 5px var(--line); }
 #root .vs-plate::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 27px; box-shadow: 19px 22px 20px 3px rgba(12, 5, 0, 0.62); }
-#root .vs-badge { position: relative; width: 300px; max-width: none; border-radius: 50%; box-shadow: 0 10px 0 #20120b, 0 0 0 5px var(--line), 0 10px 0 5px var(--line); }
+#root .vs-badge { position: relative; display: grid; place-items: center; background: #4a2c1a; color: #e4ad45; font-size: 120px; font-weight: 700; line-height: 1; width: 300px; aspect-ratio: 1; max-width: none; border-radius: 50%; box-shadow: 0 10px 0 #20120b, 0 0 0 5px var(--line), 0 10px 0 5px var(--line); }
+#root .vs-badge img { position: absolute; inset: 0; width: 100%; height: 100%; }
 #root .vs-word::before { content: ''; position: absolute; width: 352px; aspect-ratio: 1; translate: 26px 30px; background: radial-gradient(closest-side, rgba(12, 5, 0, 0.62) 78%, rgba(12, 5, 0, 0.3) 89%, transparent); }
 /* The camp goes dark and warm, and a little light stays in the middle */
 #root .vs-intro::before { content: ''; position: absolute; inset: 0; background: radial-gradient(1000px 760px at center, rgba(28, 12, 2, 0.5) 30%, rgba(16, 7, 1, 0.76)); }
-#root [data-layout-mode='landscape'] .vs-badge { width: 226px; }
+#root [data-layout-mode='landscape'] .vs-badge { width: 226px; font-size: 90px; }
 #root [data-layout-mode='landscape'] .vs-word::before { width: 278px; }
 /* Sideways there is less room: the badge lies on our plates, and their label lies on the badge */
 #root [data-layout-mode='landscape'] .vs-team-them { z-index: 30; }
@@ -361,8 +362,8 @@
 #root .turn-clock .clock-cord { background: url('/assets/look/clock-cord.webp') center / 100%; }
 #root .turn-clock .clock-ember { background: url('/assets/look/clock-ember.webp') center / 100%; }
 #root .clock-spark::before { content: ''; position: absolute; left: 50%; top: 6.5%; width: 27%; height: 27%; translate: -50% -50%; border-radius: 50%; background: radial-gradient(20% 27% at 50% 50%, #fffbe6 34%, #ffd45e 62%, rgba(255, 136, 28, 0.9) 84%, transparent), radial-gradient(closest-side, rgba(255, 112, 20, 0.8) 26%, rgba(226, 50, 8, 0.3) 60%, transparent); }
-#root .turn-clock :is(.clock-spark, .clock-ember) { transition: opacity var(--t-out) var(--ease-in); }
-#root .turn-clock[data-out] :is(.clock-spark, .clock-ember) { opacity: 0; }
+#root .turn-clock .clock-spark, #root .turn-clock .clock-ember { transition: opacity var(--t-out) var(--ease-in); }
+#root .turn-clock[data-out] .clock-spark, #root .turn-clock[data-out] .clock-ember { opacity: 0; }
 #root .turn-clock[data-last] .clock-hot { opacity: 0.85; transition: opacity 120ms; }
 #root .turn-clock[data-last] .clock-spark::before { scale: 1.35; }
 #root .turn-clock span { position: absolute; inset: 0; display: grid; place-items: center; color: #fff6df; font-size: 0.44em; font-weight: 800; line-height: 1; text-shadow: 0 0 0.09em #120a06, 0 0 0.09em #120a06, 0 0.05em 0.12em #120a06, 0 0 0.3em rgba(18, 10, 6, 0.9); }
@@ -375,10 +376,12 @@
 #root .mark::after { left: calc(50% - 12px); right: 0; background: var(--shade), var(--pic) right top / 300px auto no-repeat; mask-image: linear-gradient(90deg, transparent, #000 24px); }
 #root .mark[data-mark='hokm'] { --pic: url('/assets/look/mark-hokm-seat.webp'); color: #fbeecb; text-shadow: 0 -2px 1px rgba(0, 0, 0, 0.7), 0 2px 1px rgba(214, 132, 74, 0.5); }
 #root .mark[data-mark='dealer'] { --pic: url('/assets/look/mark-dealer-seat.webp'); color: #1c0e04; text-shadow: 0 2px 1px rgba(255, 240, 180, 0.8); }
-#root .mark[data-doubled]:not([data-long='true']) { padding-inline: 26px; gap: 6px; }
+#root .mark[data-doubled]:not([data-long='true']) { padding-inline: 21px; gap: 5px; }
 #root .mark[data-doubled] .mark-suit { width: 28px; height: 28px; font-size: 31px; line-height: 28px; letter-spacing: 0; }
 /* The three together (حكم، suit, قهوة) are as wide as the name plate: plain wood without cuts, so nothing touches */
 #root .mark[data-long='true'] { --pic: url('/assets/look/mark-hokm-seat-long.webp'); width: 196px; margin-inline: -14px; padding-inline: 0; gap: 5px; font-size: 26px; letter-spacing: -0.6px; }
+#root .seat-marks .mark[data-long='true'] { font-size: max(26px, 11px * var(--px) / var(--seat, 1)); }
+#root .seat-marks .mark[data-long='true']:lang(en) { gap: 3px; letter-spacing: -1.6px; }
 #root .mark[data-long='true'] .mark-suit { width: 26px; height: 26px; font-size: 29px; line-height: 26px; }
 #root .mark + .mark:not(.mark-mine) { margin-top: -13px; }
 #root .mark-mine { --pic: url('/assets/look/mark-sun-dock.webp'); --shade: linear-gradient(transparent, transparent); min-width: 0; height: 49px; padding: 0 23px; border-radius: 12px; box-shadow: 9px 10px 9px rgba(10, 4, 0, 0.45); }
@@ -388,6 +391,9 @@
 #root [data-layout-mode='landscape'] .mark-mine:not([data-long='true']) { padding-inline: 12px; gap: 3px; font-size: 25px; }
 #root [data-layout-mode='landscape'] .mark-mine:not([data-mark='dealer']) { right: 9px; }
 #root [data-layout-mode='landscape'] .mark-mine .mark-suit { width: 26px; height: 26px; font-size: 29px; line-height: 26px; }
+/* The teeth at its ends stay clear of the word. Doubled, only the suit and how much have room beside the clock, or beside my name when I also dealt; the whole of it stands in the bar above */
+#root [data-layout-mode='landscape'] .mark-mine:is([data-mark='sun'], [data-doubled]):not([data-long='true']) { padding-inline: 19px; }
+#root :is([data-layout-mode='landscape'] .mark-mine[data-doubled], .mark-mine[data-mark='dealer'] ~ .mark-mine[data-doubled]) > :first-child { display: none; }
 #root .mark-mine[data-long='true'] { --pic: url('/assets/look/mark-hokm-dock-long.webp'); width: auto; margin: 0; padding: 0 12px; font-size: 27px; }
 #root .mark-mine[data-mark='dealer'] { --pic: url('/assets/look/mark-dealer-dock.webp'); padding: 0 16px; }
 #root .mark-suit { flex: none; width: 31px; height: 31px; border-radius: 50%; background: radial-gradient(circle at 36% 28%, #fffaea, #f1dfb6 62%, #cfae78); box-shadow: 0 0 0 2px #1a0d06, 1px 3px 3px 1px rgba(0, 0, 0, 0.5); font-size: 34px; line-height: 31px; text-align: center; text-shadow: none; }
@@ -407,11 +413,12 @@
 /* Cards: thick warm paper with a pressed grain. `lampOn` turns the sun's light with the card, so every edge and shadow falls right and down. */
 #root { --lx: 0.79; --ly: 0.62; --lie: 0deg; --thick: 1px; --shade: 1; }
 #root .card-thin { --thick: 0.45px; }
-#root :is(.card-face, .card-back) {
+#root .card-face, #root .card-back {
   --ex: calc(var(--lx) * var(--thick));
   --ey: calc(var(--ly) * var(--thick));
   --out: max(1px, var(--thick) * 2);
   box-shadow:
+    var(--bent, 0 0 transparent),
     /* its cut side: the upper sheet in the light, the dark glue, the lower sheet; then the black line around all of it */
     calc(var(--ex) * 1.9) calc(var(--ey) * 1.9) 0 #f3e4c3,
     calc(var(--ex) * 2.8) calc(var(--ey) * 2.8) 0 #8f6a3c,
@@ -444,18 +451,19 @@
     inset calc(var(--ex) * -1.6) calc(var(--ey) * -1.6) 0 rgba(140, 92, 34, 0.2);
 }
 /* The back lies in the same sun: paper right up to the print, light upper left, shade lower right, an edge bent by the press */
-#root :is(.card-face-back, .card-back) { background: #f8ebcf; }
-#root .card-back:not(.absolute) { position: relative; }
-#root :is(.card-face-back, .card-back)::after {
+#root .card-face-back { background: #f8ebcf; }
+/* Its red is there before its picture */
+#root .card-face-back > img { background: #97302a; }
+#root .card-face-back::after {
   content: '';
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: linear-gradient(calc(128deg - var(--lie)), rgba(255, 224, 170, 0.17), rgba(255, 224, 170, 0) 46%, rgba(38, 10, 4, 0) 54%, rgba(38, 10, 4, 0.32));
-  box-shadow:
-    inset calc(var(--ex) * 2) calc(var(--ey) * 2) 0 #fffaf0,
-    inset calc(var(--ex) * -4) calc(var(--ey) * -4) calc(var(--thick) * 4) rgba(110, 66, 20, 0.36);
 }
+#root .card-back, #root .card-face-back::after { --light: linear-gradient(calc(128deg - var(--lie)), rgba(255, 224, 170, 0.17), rgba(255, 224, 170, 0) 46%, rgba(38, 10, 4, 0) 54%, rgba(38, 10, 4, 0.32)); --bent: inset calc(var(--ex) * 2) calc(var(--ey) * 2) 0 #fffaf0, inset calc(var(--ex) * -4) calc(var(--ey) * -4) calc(var(--thick) * 4) rgba(110, 66, 20, 0.36); }
+#root .card-face-back::after { background: var(--light); box-shadow: var(--bent); }
+#root .card-back { background: var(--light), url('/assets/cards/kammelhom-back.webp') center / cover content-box, linear-gradient(#97302a, #97302a) content-box, #f8ebcf; }
+#root .card-back:not(.absolute) { position: relative; }
 /* A card held up is further from the ones behind it */
 #root .hand-tilt::before { content: ''; position: absolute; inset: 0; border-radius: 10px; box-shadow: 21px 17px 26px 4px rgba(22, 11, 16, 0.6); opacity: 0; translate: -17px -14px; transition: opacity var(--t-move) var(--ease-out), translate var(--t-move) var(--ease-out); }
 #root :is([data-lifted], [data-sorting], .card-dragging) .hand-tilt::before { opacity: 1; translate: none; }
@@ -467,10 +475,10 @@
 /* The score: one piece of saddlery at its own shape. A stuffed yellow pad for us, a felt one for them, tent cloth with a woven ribbon for the contract.
    Its picture lies inside the black line and has a sister for the other reading direction, so the sun stays upper left */
 #root [data-testid='topbar-score-btn'] { position: relative; z-index: 0; overflow: visible; border-color: transparent; border-radius: 20px; background: none; box-shadow: 0 0 0 14px var(--line), 0 5px 0 14px var(--line), 15px 17px 18px 10px rgba(20, 10, 2, 0.45); }
-#root [data-testid='topbar-score-btn']::before { content: ''; position: absolute; z-index: -1; inset: -14px; border-radius: 30px; background: var(--line) url('/assets/look/score-phone-en.webp') center / 100% auto no-repeat; }
-#root [data-testid='topbar-score-btn'][dir='rtl']::before { background-image: url('/assets/look/score-phone-ar.webp'); }
-#root [data-layout-mode='landscape'] [data-testid='topbar-score-btn']::before { background-image: url('/assets/look/score-wide-en.webp'); }
-#root [data-layout-mode='landscape'] [data-testid='topbar-score-btn'][dir='rtl']::before { background-image: url('/assets/look/score-wide-ar.webp'); }
+#root [data-testid='topbar-score-btn']::before { content: ''; position: absolute; z-index: -1; inset: -14px; border-radius: 30px; --pads: #e4ad45 50%, #ecd9b4 50%; --pads-at: 50% 20% / 90% 56%; background: url('/assets/look/score-phone-en.webp') center / 100% auto no-repeat, linear-gradient(90deg, var(--pads)) var(--pads-at) no-repeat, var(--line); }
+#root [data-testid='topbar-score-btn'][dir='rtl']::before { background-image: url('/assets/look/score-phone-ar.webp'), linear-gradient(90deg, var(--pads)); --pads: #ecd9b4 50%, #e4ad45 50%; }
+#root [data-layout-mode='landscape'] [data-testid='topbar-score-btn']::before { background-image: url('/assets/look/score-wide-en.webp'), linear-gradient(90deg, var(--pads)); --pads-at: 3% 50% / 55% 84%; }
+#root [data-layout-mode='landscape'] [data-testid='topbar-score-btn'][dir='rtl']::before { background-image: url('/assets/look/score-wide-ar.webp'), linear-gradient(90deg, var(--pads)); --pads-at: 97% 50% / 55% 84%; --pads: #ecd9b4 50%, #e4ad45 50%; }
 #root [data-testid='topbar-score-btn'] > div { border-color: transparent; background: none; }
 #root [data-testid='topbar-score-btn'] > div:first-child > div { border-color: transparent; }
 /* Never under 11 real pixels: --px is one of them in table units, --bar the size of the bar */
@@ -509,15 +517,15 @@
 #root .score-suit { position: relative; flex: none; width: min(1.16em, 37px); height: min(1.16em, 37px); border-radius: 50%; background: url('/assets/look/suits.webp') var(--at, 0) 50% / 400% 100% content-box, radial-gradient(circle at 36% 28%, #fffaea, #f1dfb6 62%, #cfae78); padding: 0.13em; box-shadow: 0 0 0 2px #1a0d06, 1px 3px 3px 1px rgba(0, 0, 0, 0.5); color: transparent; font-size: inherit; line-height: 1; text-shadow: none; overflow: hidden; }
 #root [data-layout-mode='landscape'] .score-suit { width: 64px; height: 64px; margin-inline: 6px; }
 /* The longest (حكم، suit, ×4 مقفول) moves closer together where the words had to grow, so it stays between the ribbons */
-#root [data-testid='topbar-contract-pill'][data-full] { gap: 3px; word-spacing: calc((29px - 1em) * 0.42); }
-#root [data-testid='topbar-contract-pill'][data-full]:lang(en) { letter-spacing: calc((29px - 1em) * 0.075); }
+#root [data-testid='topbar-contract-pill'][data-full] { gap: 5px; word-spacing: calc((29px - 1em) * 0.12); }
+#root [data-testid='topbar-contract-pill'][data-full]:lang(en) { letter-spacing: calc((29px - 1em) * 0.15); }
 #root [data-testid='topbar-contract-pill'][data-full] .score-suit { width: 31px; height: 31px; }
 #root [data-layout-mode='landscape'] [data-testid='topbar-contract-pill'][data-full] { gap: 9px; font-size: 48px; letter-spacing: 0; word-spacing: 0; }
 #root [data-layout-mode='landscape'] [data-testid='topbar-contract-pill'][data-full] .score-suit { width: 54px; height: 54px; margin: 0; }
 #root [data-testid='topbar-contract-pill']:lang(ar) > :not(.score-suit) { position: relative; top: -0.08em; }
 /* The code of a جلسة stays on one line in the same way, or it would cover the score */
-#root .score-word .branded > span[data-long='code'] { white-space: nowrap; word-spacing: calc((29px - 1em) * 0.42); }
-#root .score-word .branded > span[data-long='code']:lang(en), #root .score-word .branded > span[data-long] > bdi { letter-spacing: calc((29px - 1em) * 0.14); }
+#root .score-word .branded > span[data-long='code'] { white-space: nowrap; word-spacing: calc((29px - 1em) * 0.12); }
+#root .score-word .branded > span[data-long='code']:lang(en), #root .score-word .branded > span[data-long] > bdi { letter-spacing: calc((29px - 1em) * 0.19); }
 #root .score-word .branded[data-code] { gap: calc(10px + (29px - max(29px, 11px * var(--px) / var(--bar))) * 0.6); }
 #root .score-word .branded[data-code] > :first-child { flex: none; }
 #root [data-layout-mode='landscape'] .score-word .branded[data-code] { gap: 10px; font-size: 48px; }
@@ -537,14 +545,14 @@
 #root .sheet-round[data-won='them'] > :first-child { color: #654e33; }
 #root .kammelhom-stage :is(.team-us, .score-won, .verdict[data-good='true'], [class*='bg-[#eab43c]']) { background: var(--gold); }
 /* Little labels, boards and strips are cut from the same stuffs */
-#root .kammelhom-stage :is([class*='bg-[#fff4da]'], [class*='bg-[#ead7b0]'], [class*='bg-[#e3d0a6]']) { background: var(--linen); }
-#root .kammelhom-stage :is([class*='bg-[var(--night-600)]'], [class*='bg-[var(--night-700)]'], [class*='bg-[var(--night-500)]'], [class*='bg-[var(--night-400)]']) { background: linear-gradient(rgba(23, 13, 7, 0.36), rgba(23, 13, 7, 0.46)), var(--leather); }
+#root .kammelhom-stage [class*='bg-[#fff4da]'], #root .kammelhom-stage [class*='bg-[#ead7b0]'], #root .kammelhom-stage [class*='bg-[#e3d0a6]'] { background: var(--linen); }
+#root .kammelhom-stage [class*='bg-[var(--night-600)]'], #root .kammelhom-stage [class*='bg-[var(--night-700)]'], #root .kammelhom-stage [class*='bg-[var(--night-500)]'], #root .kammelhom-stage [class*='bg-[var(--night-400)]'] { background: linear-gradient(rgba(23, 13, 7, 0.36), rgba(23, 13, 7, 0.46)), var(--leather); }
 #root :is(.kammelhom-stage :is(.tray, .paper), .animate-drawer) [class*='bg-[var(--night-800)]'] { background: var(--goat); }
 #root .animate-drawer { background: var(--hide); }
 
 /* قيد, picking: three pieces to fill. The yellow one is open now, and grows into the words that say what to press. */
 #root .qayd-step { position: relative; display: flex; align-items: stretch; min-width: 0; height: 106px; border: 4px solid var(--line); border-radius: 18px; font-size: 25px; font-weight: 700; text-align: start; color: #c4b08d; --stuff: linear-gradient(rgba(20, 11, 6, 0.42), rgba(20, 11, 6, 0.42)), var(--leather); background: var(--stuff); box-shadow: inset 0 7px 9px rgba(8, 4, 1, 0.6), 0 2px 0 rgba(255, 214, 160, 0.14); }
-#root [data-layout-mode='phone'] .qayd-step { font-size: 29px; }
+#root [data-layout-mode='phone'] .qayd-step { height: max(106px, 44px * var(--px)); font-size: 29px; }
 #root .qayd-step[data-done] { --stuff: var(--linen); color: var(--night-700); box-shadow: inset 0 3px 1px rgba(255, 252, 240, 0.8), inset 0 -6px 8px rgba(90, 60, 20, 0.24), 5px 6px 8px rgba(12, 6, 2, 0.4); }
 #root .qayd-step[aria-current] { --stuff: var(--gold); color: #2c1e04; box-shadow: inset 0 3px 1px rgba(255, 240, 190, 0.6); }
 .qayd-step-words { flex: 1; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; align-content: center; gap: 0 10px; padding-inline-start: 14px; line-height: 1.12; }
@@ -629,11 +637,12 @@
 #root [data-layout-mode='landscape'] .match-end { padding-block: 20px; }
 /* A finger gets 44 px, the button looks as it did */
 #root .match-end > button { position: relative; }
+#root [data-layout-mode='phone'] .match-end > button { min-height: calc(44px * var(--px)); }
 #root .match-end > button::after { content: ''; position: absolute; inset: -18px 0 -6px; }
 #root .match-end > button:last-child::after { inset: -12px 0 -30px; }
 #root .prize { position: relative; height: 160px; margin-bottom: 16px; }
 #root .match-lost .prize { height: 144px; margin-bottom: 24px; }
-#root :is(.win-scene, .lose-scene) { position: absolute; left: 50%; }
+#root .win-scene, #root .lose-scene { position: absolute; left: 50%; }
 #root .win-scene { bottom: -12px; width: 530px; aspect-ratio: 5 / 4; margin-left: -265px; }
 #root .lose-scene { bottom: -58px; width: 490px; aspect-ratio: 20 / 11; margin-left: -244px; }
 #root [data-layout-mode='landscape'] .win-scene { bottom: -14px; width: 262px; margin-left: -131px; }
@@ -700,7 +709,7 @@
 .seat-mat, .seat-cushion { position: absolute; z-index: -2; inset: -8px -4px; pointer-events: none; --piece: url('/assets/look/seat-mat.webp'); }
 .seat-cushion { inset: -7px; --piece: url('/assets/look/seat-cream.webp'); }
 .seat-cushion[data-kind='bot'] { --piece: url('/assets/look/seat-hide.webp'); }
-:is(.seat-mat, .seat-cushion)::before { content: ''; position: absolute; inset: 5px; border-radius: 16px; background: #160b10; filter: blur(5px); opacity: 0.55; translate: 9px 10px; }
+.seat-mat::before, .seat-cushion::before { content: ''; position: absolute; inset: 5px; border-radius: 16px; background: #160b10; filter: blur(5px); opacity: 0.55; translate: 9px 10px; }
 .seat-mat::before { inset: 3px 12px; border-radius: 3px; filter: blur(3px); translate: 4px 5px; }
 .room-seat:not([data-kind='open']) > .seat-mat { scale: 0.88; transition: scale 0s 200ms; }
 .seat-piece { position: absolute; inset: 0; }
@@ -765,7 +774,7 @@ button.room-seat:is(:active, [data-press]) > .seat-cushion > .seat-piece { scale
   /* A narrower frame, so there is clear leather between its seam and the buttons */
   #root .lobby-panel { border-width: 11px; border-image-width: 32px; border-radius: 22px; }
   #root .home-play > div { padding: 8px; }
-  #root :is(.home-quick, .quick-wait) { height: 88px; }
+  #root .home-quick, #root .quick-wait { height: 88px; }
   #root .home-tables { --head: 38px; } #root .home-tables > h2 { min-height: 36px; }
 }
 /* Inside the thicker frame the buttons keep their old place and width */
@@ -876,6 +885,11 @@ button.room-seat:is(:active, [data-press]) > .seat-cushion > .seat-piece { scale
 .jalsa:only-child .jalsa-about > :first-child { font-size: 16px; }
 .jalsa:only-child .jalsa-join { width: auto; min-width: 124px; }
 @media (max-width: 1199px) { .jalsa:only-child .jalsa-rug { width: 280px; } }
+/* Never so tall that the name and the button below it are out of sight */
+@media (min-width: 640px) and (min-height: 501px) {
+  .jalsa-ground { container-type: size; }
+  .jalsa:only-child .jalsa-rug { max-width: min(100%, (100cqh - 74px) * 146 / 118); }
+}
 /* Looking for players: a small جلسة on the sand, in the place of the button. The rug is as high as its box */
 .quick-wait { position: relative; overflow: hidden; border: 2px solid var(--line); border-radius: 16px; }
 .quick-wait, .quick-bar { background: linear-gradient(90deg, transparent 40%, rgba(120, 70, 30, 0.2)), #cbab86 url('/assets/look/jalsa-sand.webp') center / 360px; color: #2a1c10; }
@@ -962,11 +976,20 @@ button.room-seat:is(:active, [data-press]) > .seat-cushion > .seat-piece { scale
     .jalsa-none > div { inset-block-start: auto; width: 100%; gap: 5px; padding: 0 10px 9px; font-size: 14px; }
   }
 }
-@media (max-width: 639px) { .jalsa-none { flex: none; height: 160px; min-height: 0; font-size: 14px; } .jalsa-none .btn-sand { padding-inline: 6px; gap: 3px; font-size: 13px; } }
+/* Low enough that the help below stays on the first screen of a phone */
+@media (max-width: 639px) {
+  .jalsa-none { flex: none; height: 88px; min-height: 0; font-size: 14px; }
+  .jalsa-none .btn-sand { padding-inline: 10px; font-size: 13px; }
+  .jalsa-camp, .jalsa-camp:dir(rtl) { --s: 262px; --x: 70px; --y: 50cqh; mask-image: linear-gradient(to right, #000 145px, transparent 198px); }
+  .jalsa-camp:dir(rtl) { --x: calc(100cqw - 70px); mask-image: linear-gradient(to left, #000 145px, transparent 198px); }
+  .jalsa-none > div { width: calc(100cqw - 150px); gap: 3px; padding: 0 0 2px; }
+  #root .home-main { padding-bottom: 8px; }
+  #root [data-home] [data-testid='lobby-footer'] > div { padding-top: 6px; }
+}
 /* A phone held sideways: the whole menu fits without scrolling, also on the lowest ones */
 @media (min-width: 640px) and (max-height: 500px) {
   #root [data-testid='waiting-room'] .lobby-panel { border-width: 10px; border-image-width: 33px; border-radius: 22px; }
-  #root :is([data-testid='ranked-screen'], .league-page) > .lobby-panel { border-width: 8px; border-image-width: 27px; border-radius: 20px; }
+  #root :is([data-testid='ranked-screen'], [data-testid='leagues-screen'], .league-page) > .lobby-panel { border-width: 8px; border-image-width: 27px; border-radius: 20px; }
   #root .league-page > .lobby-panel > .lobby-scroll { padding-block: 9px; gap: 9px; }
   #root [data-testid='waiting-room'] main { padding-block: 8px 10px; row-gap: 9px; }
   #root [data-testid='waiting-room'] .lobby-panel:has(.room-code) > div { padding: 6px 12px 0; gap: 7px; }
@@ -975,8 +998,8 @@ button.room-seat:is(:active, [data-press]) > .seat-cushion > .seat-piece { scale
 }
 @media (min-width: 640px) and (max-width: 799px) and (max-height: 500px) { #root .home-modes > button { padding-inline: 4px; gap: 6px; font-size: 14.5px; white-space: nowrap; } }
 /* Two buttons beside each other, each as wide as its words need */
-@media (min-width: 640px) and (max-width: 1023px) { #root [data-testid='waiting-room'] :is([data-testid='room-fill-bots'], .room-go) { flex: 1 1 auto; padding-inline: 6px; gap: 5px; font-size: 14px; } #root .room-go svg { width: 17px; height: 17px; } }
-@media (min-width: 640px) and (max-width: 799px) { #root [data-testid='waiting-room'] :is([data-testid='room-fill-bots'], .room-go) { padding-inline: 4px; font-size: 13px; } }
+@media (min-width: 640px) and (max-width: 1023px) { #root [data-testid='waiting-room'] [data-testid='room-fill-bots'], #root [data-testid='waiting-room'] .room-go { flex: 1 1 auto; padding-inline: 6px; gap: 5px; font-size: 14px; } #root .room-go svg { width: 17px; height: 17px; } }
+@media (min-width: 640px) and (max-width: 799px) { #root [data-testid='waiting-room'] [data-testid='room-fill-bots'], #root [data-testid='waiting-room'] .room-go { padding-inline: 4px; font-size: 13px; } }
 @media (min-width: 640px) and (max-height: 385px) {
   #root .home-main { padding-block: 6px 9px; }
   #root .home-panels > .lobby-panel { border-width: 10px; border-image-width: 33px; }
@@ -1049,8 +1072,17 @@ button.room-seat:is(:active, [data-press]) > .seat-cushion > .seat-piece { scale
 
 /* The camp behind the menu (layout/RoomLife.tsx). It comes up as one picture, once it is loaded. */
 #root .home-scene { container-type: size; overflow: hidden; }
+/* Until the camp has come over a slow line: its own colours, soft, a few hundred bytes of it */
+#root .home-first { position: absolute; z-index: -2; inset: 0 0 auto; height: 499px; background: url('data:image/webp;base64,UklGRrQAAABXRUJQVlA4IKgAAAAQBQCdASoSABcAPt1iqE+opSOiKAqpEBuJZACdMzQ8eBTjP5kdpdfoe9vKPxRVAvoAAP7kam0tD0mUbFXVsjleCPC4J76RLoius5cXkMK1IwWtJYnr5uu/ubLSBOyDOB3XPU7ML9RVaUIoIdVlTLCWgbkyyZfIeUsKPFVnNI86DVaJfRPMlCoHofh+xsy9Lf6LR3wUgSDdu5C9E6ojex0Qmxp8dF8AAAA=') center top / cover no-repeat; pointer-events: none; mask-image: linear-gradient(#000 82%, transparent); }
+@media (max-width: 639px) { #root .home-first { top: calc(var(--safe-t) - 26px); } }
+@media (min-width: 640px) { #root .home-first { height: 100%; mask-image: none; background-image: url('data:image/webp;base64,UklGRoIAAABXRUJQVlA4IHYAAADQAwCdASocABEAPt1eqU4opSOmMBgIARAbiUAYUAHSf9d8TwJyrwAA9AvOLFRqEib+gshd7tbHknmuDz4/72ljBw3FUFIdfw7c3InL522i0vlOaeR417c02bWxqX9lAjIBCAOePrD5UbTDD/W0Pgu6eDCYAAAA'); } }
+@media (min-width: 640px) and (max-width: 1199px) and (min-height: 900px) and (orientation: portrait) { #root .home-first { background-image: url('data:image/webp;base64,UklGRpoAAABXRUJQVlA4II4AAAAwBACdASoSABgAPt1iqU+opSOiKAqpEBuJQBOgAiNoVQDn65ZN/lhauLAA/qodu+5iKFF8htRxCkSLysp/T5hXx7hlLVJS8u/XIuwuSAF2Yac5BeBJW2gTKsz9RumAVVE+vI0MY+1//Cd1A/xc+V1eOZT+WIZg6PeF6mNzjoe7KYu7bQG6r2raCx6fAAAA'); background-position: 50% 0; } }
+@media (min-width: 1024px) and (max-width: 1199px) and (min-height: 600px) and (orientation: landscape) { #root .home-first { background-image: url('data:image/webp;base64,UklGRogAAABXRUJQVlA4IHwAAACwBACdASoaABQAPt1iq08opaQiKAqpEBuJYwDE2A5G4WGxspzD4lNxmciFQd4AAOFNxsLhrDn5MTvOokkbxr/80O+KuAnpWqnwgRfh25uROX1Zu1rNx8czFLxkOQ2NRAlUvSd335NP2Bh1/BmZ43ail7C44ppC2d2igAAA'); background-position: 50% 0; } }
 .home-scene[data-cards='wait'] { opacity: 0; transform: scale(1.03); }
-.home-scene[data-cards='throw'] { transition: opacity var(--t-scene) var(--ease-out), transform var(--t-scene) var(--ease-out); }
+.home-scene[data-cards='camp'] .home-card { visibility: hidden; }
+/* What moves in the camp loads after the camp */
+.home-scene:is([data-cards='wait'], [data-cards='camp']) .film > i { background-image: none; }
+.home-scene:is([data-cards='camp'], [data-cards='throw']) { transition: opacity var(--t-scene) var(--ease-out), transform var(--t-scene) var(--ease-out); }
 .home-scene .dust { opacity: 0.5; }
 /* Each view is as large as its picture, which covers the scene; only one is shown, and only its files are loaded */
 .home-life { position: absolute; left: 50%; top: 0; translate: -50% 0; width: max(100cqw, 100cqh * var(--ratio)); aspect-ratio: var(--ratio); }

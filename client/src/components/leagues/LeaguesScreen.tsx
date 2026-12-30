@@ -355,8 +355,8 @@ const LeaguesScreen: React.FC<LeaguesScreenProps> = (props) => {
     <main className={PAGE} data-testid="leagues-screen">
       <section className={COLUMN}>
         <PageTitle title={t('الدوريات')} onBack={onBack} />
-        <div className="flex-1 min-h-0 lobby-scroll p-4 lg:p-5 flex flex-col gap-5">
-          <p className="text-base font-semibold leading-relaxed">
+        <div className="flex-1 min-h-0 lobby-scroll p-4 lg:p-5 short:py-2.5 flex flex-col gap-5 short:gap-2.5">
+          <p className="text-base short:text-sm font-semibold leading-relaxed">
             {t('سوّ دوري خاص لك ولأصحابك: موسم بمدته ونقاطه وترتيبه، وما يأثر على رتبتك.')}
           </p>
           <div className="league-podium hidden lg:block w-full my-auto" aria-hidden="true" />
@@ -367,7 +367,7 @@ const LeaguesScreen: React.FC<LeaguesScreenProps> = (props) => {
                 data-testid="league-new"
                 disabled={!data}
                 onClick={() => setCreating(true)}
-                className="btn-go h-16 shrink-0 rounded-2xl text-xl font-bold flex items-center justify-center gap-2.5 cursor-pointer"
+                className="btn-go h-16 short:h-14 shrink-0 rounded-2xl text-xl font-bold flex items-center justify-center gap-2.5 cursor-pointer"
               >
                 <Plus className="w-6 h-6" />
                 {t('دوري جديد')}

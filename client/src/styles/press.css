@@ -47,14 +47,14 @@
 #root :where(.btn-sand, .btn-night, .btn-gold, .btn-go, .btn-red):disabled { transition: none; }
 
 /* The thick ones go down until their whole side is gone: only the black line and a thin shadow are left around them */
-#root :is(.btn-sand, .btn-night, .btn-gold, .btn-go, .btn-red) { --down: var(--depth); --rim: var(--out); --sunk: inset calc(0.35 * var(--cm)) calc(0.6 * var(--cm)) calc(0.7 * var(--cm)) rgba(var(--shade), 0.5), inset -1px -2px 1px rgba(var(--lit), 0.4); }
-#root :is(.btn-sand, .btn-night, .btn-gold, .btn-go, .btn-red):is(:active, [data-press]):not(:disabled) {
+#root .btn-sand, #root .btn-night, #root .btn-gold, #root .btn-go, #root .btn-red { --down: var(--depth); --rim: var(--out); --sunk: inset calc(0.35 * var(--cm)) calc(0.6 * var(--cm)) calc(0.7 * var(--cm)) rgba(var(--shade), 0.5), inset -1px -2px 1px rgba(var(--lit), 0.4); }
+#root .btn-sand:is(:active, [data-press]):not(:disabled), #root .btn-night:is(:active, [data-press]):not(:disabled), #root .btn-gold:is(:active, [data-press]):not(:disabled), #root .btn-go:is(:active, [data-press]):not(:disabled), #root .btn-red:is(:active, [data-press]):not(:disabled) {
   box-shadow: 0 calc(var(--depth) - var(--down)) 0 var(--side), 0 0 0 var(--out) var(--line), 0 calc(var(--depth) - var(--down)) 0 var(--out) var(--line), 2px 2px 3px rgba(20, 10, 2, 0.35);
 }
 /* What each stuff turns into in the shade and in the sun. Without a line here it is brown leather */
 #root :is(.btn-sand, .btn-google, button.room-seat[data-kind='person'], .rp-round[aria-current='true'], .lobby-choice[aria-pressed='true'], .lobby-choice[data-selected='true'], .rug-choice[aria-pressed='true'], .online-row[data-me='true']):not(.btn-wine) { --shade: 104, 68, 28; --lit: 255, 250, 230; --deep: 0.42; }
-#root :is(.btn-gold, .btn-go) { --shade: 132, 66, 2; --lit: 255, 232, 138; --deep: 0.5; }
-#root :is(.btn-red, .btn-wine) { --shade: 34, 3, 2; --lit: 196, 84, 60; }
+#root .btn-gold, #root .btn-go { --shade: 132, 66, 2; --lit: 255, 232, 138; --deep: 0.5; }
+#root .btn-red, #root .btn-wine { --shade: 34, 3, 2; --lit: 196, 84, 60; }
 
 /* A long row in a list sinks as a whole: a hollow in the middle of nothing would only be a stain */
 #root .lobby-switch { --rim: 0px; --dent: 0px; --bed: rgba(16, 7, 2, 0.3); --sunk: inset 2px 3px 5px rgba(10, 4, 0, 0.5), 0 1px 0 rgba(255, 214, 160, 0.14); }

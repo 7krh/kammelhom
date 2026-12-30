@@ -19,6 +19,7 @@ export const PlayingCardFace = React.memo(function PlayingCardFace({ card }: { c
         <img
           src={getCourtArtUrl(card)}
           alt=""
+          fetchPriority="high"
           decoding="sync"
           draggable={false}
           className="card-drawing absolute left-[16.5%] top-[13.34%] h-[73.31%] w-[67%] max-w-none select-none"

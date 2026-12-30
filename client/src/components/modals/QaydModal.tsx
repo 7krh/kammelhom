@@ -173,7 +173,7 @@ const PickedMark: React.FC<{ proof?: boolean }> = ({ proof = false }) => (
   <span
     data-picked
     aria-hidden="true"
-    className="qayd-mark pointer-events-none absolute -inset-1 z-50 flex items-end rounded-[12px] border-6 border-[var(--line)]"
+    className="qayd-mark scroll-my-4 pointer-events-none absolute -inset-1 z-50 flex items-end rounded-[12px] border-6 border-[var(--line)]"
   >
     <span
       dir={dir()}
@@ -360,7 +360,10 @@ const QaydWindow: React.FC<QaydInspectModalProps> = ({
 
   // The marked card may be in a late trick, below the fold.
   useEffect(() => {
-    if (isVerdict) dialog.ref.current?.querySelector('[data-picked]')?.scrollIntoView({ block: 'center' });
+    if (!isVerdict) return;
+    const marks = [...(dialog.ref.current?.querySelectorAll('[data-picked]') ?? [])];
+    // First the proof, if there is one, then the wrong card: both are seen where there is room for both
+    for (const mark of marks.reverse()) mark.scrollIntoView({ block: marks.length > 1 ? 'nearest' : 'center' });
   }, [isVerdict, dialog.ref]);
 
   // Bring what the next step is about into view: the wrong card, then the hand that may hold the proof.
@@ -536,7 +539,7 @@ const QaydWindow: React.FC<QaydInspectModalProps> = ({
         ) : (
           <div className="shrink-0 px-6 py-4 land:py-2 bg-[var(--night-800)] border-b-4 border-[var(--line)] flex flex-col gap-2 land:grid land:grid-cols-2 land:items-center land:gap-5">
             {isAccuser && (
-              <div className={`grid gap-3 ${isHokm ? 'grid-cols-3' : 'grid-cols-2'}`}>
+              <div className={`grid gap-3 ${isHokm ? 'grid-cols-3 land:grid-cols-[1.45fr_1fr_1fr]' : 'grid-cols-2'}`}>
                 <QaydStep
                   n={1}
                   label={t('الورقة الغلط')}
@@ -692,7 +695,7 @@ const QaydWindow: React.FC<QaydInspectModalProps> = ({
                     className="qayd-well rounded-2xl border-4 border-[var(--line)] bg-[var(--night-800)] overflow-hidden"
                   >
                     <div className={`px-4 py-1 flex items-center justify-between ${isOffenderHand ? 'team-us qayd-row-now' : 'qayd-row-name bg-[var(--night-500)]'}`}>
-                      <span className="text-[28px] font-bold truncate">
+                      <span className="text-[max(28px,var(--least,0px))] font-bold truncate">
                         {nameOf(p)}
                       </span>
                       <SeatCompassDots relPos={rel} />
