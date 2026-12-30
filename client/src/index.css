@@ -625,8 +625,6 @@ select.lobby-field:dir(rtl) { background-position-x: left 14px; }
 [data-calm] .pack-put-down { animation: packFade 120ms linear backwards; }
 @keyframes packFade { from { opacity: 0; } }
 .pack-layer { animation: packLayer 1ms linear forwards; }
-/* The face with the huge number comes through as the card gets small */
-.hand-face-goes { animation: packLayer 90ms linear forwards; }
 @keyframes packLayer { to { opacity: 0; } }
 /* The bought card turns face down on its way to the buyer */
 .held-face { animation: heldFace 110ms var(--ease-in) forwards; }

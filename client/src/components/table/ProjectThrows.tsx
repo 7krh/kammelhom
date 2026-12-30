@@ -80,7 +80,7 @@ const ProjectCard: React.FC<{
         <div className="thrown-shadow absolute" style={{ ...box, translate: away(7.8), '--far': away(11.4) } as React.CSSProperties} />
       </div>
       <div className="card-dealt absolute" style={box}>
-        <PlayingCard card={card} small flipOnEnter={turnsUp} faceDown={leaving && turnsUp} style={{ width, height, borderRadius: 8, ...lampOn(rot) }} />
+        <PlayingCard card={card} flipOnEnter={turnsUp} faceDown={leaving && turnsUp} style={{ width, height, borderRadius: 8, ...lampOn(rot) }} />
       </div>
       <div ref={shadeRef} className="thrown-shade absolute opacity-0" style={box} />
     </div>

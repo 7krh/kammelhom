@@ -148,12 +148,6 @@ const numberAt = (rank: Rank, suit: Suit, x: number, y: number, scale: number) =
 /** The rank and suit in the corner, big enough to read when 8 cards are fanned on a phone. */
 const cornerIndex = (rank: Rank, suit: Suit) => numberAt(rank, suit, 8.5, 10, 0.96) + suitAt(suit, 19.5, 63, 1.12);
 
-/** For cards smaller than a fingertip: a huge number and suit on the left, one sign or the picture on the right. */
-const smallFace = (rank: Rank, suit: Suit) =>
-  numberAt(rank, suit, 11, 14, rank === '10' ? 1.95 : 2.05) +
-  suitAt(suit, 35, 122, 2.15) +
-  (rank === 'J' || rank === 'Q' || rank === 'K' ? '' : suitAt(suit, 129, 196, 5));
-
 function middle(rank: Rank, suit: Suit): string {
   if (rank === 'J' || rank === 'Q' || rank === 'K') return ''; // a picture of its own, see getCourtArtUrl
   if (rank === 'A') return ace(suit);
@@ -177,12 +171,12 @@ export function cardTipUrl({ rank, suit }: Pick<Card, 'rank' | 'suit'>): string 
  * The drawn face as a picture (200x296, the 78:116 of every card). As shapes in the page, one card is up to
  * 40 elements, and a window with all 32 cards took a slow phone a third of a second to open.
  */
-export function cardFaceUrl({ rank, suit }: Pick<Card, 'rank' | 'suit'>, small = false): string {
-  const key = `${rank}-${suit}${small ? '-small' : ''}`;
+export function cardFaceUrl({ rank, suit }: Pick<Card, 'rank' | 'suit'>): string {
+  const key = `${rank}-${suit}`;
   let url = made.get(key);
   if (!url) {
     const corner = cornerIndex(rank, suit);
-    const drawing = small ? smallFace(rank, suit) : `${corner}<g transform="rotate(180 100 148)">${corner}</g>${middle(rank, suit)}`;
+    const drawing = `${corner}<g transform="rotate(180 100 148)">${corner}</g>${middle(rank, suit)}`;
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="296" viewBox="0 0 200 296" direction="ltr">${drawing}</svg>`;
     made.set(key, (url = `data:image/svg+xml,${encodeURIComponent(svg)}`));
   }

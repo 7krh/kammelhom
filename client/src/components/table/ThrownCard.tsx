@@ -159,13 +159,7 @@ export const ThrownCard: React.FC<ThrownCardProps> = ({
           className={`card-dealt absolute ${fromRot === undefined ? '' : 'card-from-hand'}`}
           style={{ ...box, rotate: `${rot}deg`, '--deal-delay': `${delayMs + (fromRot === undefined ? 60 : 0)}ms` } as React.CSSProperties}
         >
-          <PlayingCard card={card} small flipOnEnter={turnsUp} faceDown={pickedUp && (turnsUp || Boolean(pile))} style={{ width, height, borderRadius: 8, ...lampOn(rot) }} />
-          {/* The viewer's own leaves with the face it had in the hand */}
-          {!turnsUp && fromRot !== undefined && (
-            <div className="hand-face-goes absolute inset-0 z-10" style={{ animationDelay: `${delayMs}ms` }}>
-              <PlayingCard card={card} style={{ width, height, borderRadius: 8, ...lampOn(rot) }} />
-            </div>
-          )}
+          <PlayingCard card={card} flipOnEnter={turnsUp} faceDown={pickedUp && (turnsUp || Boolean(pile))} style={{ width, height, borderRadius: 8, ...lampOn(rot) }} />
           {/* Until it goes: a back in a 3D layer is drawn soft */}
           {turnsUp && fromRot !== undefined && (
             <CardBack

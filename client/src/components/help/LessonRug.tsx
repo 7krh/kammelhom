@@ -67,7 +67,7 @@ const LessonCard: React.FC<{ piece: CardPiece }> = ({ piece }) => {
       </div>
       <div ref={card}>
         <div className={`absolute ${turnsUp ? 'lesson-turns' : ''}`} style={box}>
-          <PlayingCard card={piece.card ?? undefined} faceDown={!piece.card} small flipOnEnter={turnsUp} dimmed={piece.card ? false : undefined} style={{ width: CARD_W, height: CARD_H, borderRadius: 8 }} />
+          <PlayingCard card={piece.card ?? undefined} faceDown={!piece.card} flipOnEnter={turnsUp} dimmed={piece.card ? false : undefined} style={{ width: CARD_W, height: CARD_H, borderRadius: 8 }} />
         </div>
         <div ref={shade} className="thrown-shade absolute opacity-0" style={box} />
       </div>

@@ -225,7 +225,7 @@ const PocketCard: React.FC<{ card: Card }> = ({ card }) => {
   }, [card.id]);
   return (
     <span ref={ref} className="qayd-pocket-card">
-      <PlayingCardFace card={card} small />
+      <PlayingCardFace card={card} />
     </span>
   );
 };
@@ -728,7 +728,6 @@ const QaydWindow: React.FC<QaydInspectModalProps> = ({
                                       : undefined
                                   }
                                   style={handCardSize}
-                                  small
                                   className="hover:!translate-y-0"
                                 />
                               ) : (

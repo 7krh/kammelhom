@@ -31,8 +31,6 @@ export interface PlayingCardProps {
   flipOnEnter?: boolean;
   /** Exact 78:116 aspect-preserving size presets */
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'trick' | 'hand';
-  /** The face with the huge number, for cards under about 55 px on the screen */
-  small?: boolean;
   selectable?: boolean;
   /** Given for cards in the hand: whether this one lies in the shade because it may not be played. */
   dimmed?: boolean;
@@ -64,7 +62,6 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
   faceDown = false,
   flipOnEnter = false,
   size = 'hand',
-  small = size === 'xs' || size === 'sm',
   selectable = false,
   dimmed,
   selected = false,
@@ -128,7 +125,7 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
               className="w-full h-full object-contain block"
             />
           ) : card ? (
-            <PlayingCardFace card={card} small={small} />
+            <PlayingCardFace card={card} />
           ) : (
             <img
               src={backImage}
