@@ -61,7 +61,7 @@ export function noteProgress({ state, progress }: RoomContext): void {
 function waitsForPerson(rooms: RoomManager, ctx: RoomContext): boolean {
   const { phase, round, settings } = ctx.state;
   if (!isRanked(ctx) && (phase === 'round_over' || phase === 'qayd_verdict')) return true;
-  if (settings.turnTimeoutSec !== 0 || phase === 'sawa_pending' || phase === 'qayd_review' || ctx.trickReveal) return false;
+  if (settings.turnTimeoutSec !== 0 || phase === 'kasho' || phase === 'sawa_pending' || phase === 'qayd_review' || ctx.trickReveal) return false;
   const seat = phase === 'doubling' ? (round?.doubleTurnSeat ?? round?.turnSeat) : round?.turnSeat;
   return seat !== undefined && rooms.turns.getConnectedHumanSeats(ctx).includes(seat as Seat);
 }

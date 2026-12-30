@@ -5,6 +5,7 @@ import {
   claimSawa,
   createMatchState,
   declareProjects,
+  finishKasho,
   mindOf,
   openQayd,
   performDeckCut,
@@ -45,6 +46,7 @@ const SEATS: Seat[] = [0, 1, 2, 3];
 function step(state: MatchState, rng: () => number): void {
   const choose = (seat: Seat) => chooseBotAction(buildBotView(state, seat), seat, mindOf(state.players[seat]), rng);
   if (state.phase === 'round_over' || state.phase === 'qayd_verdict') return void proceedAfterRound(state, rng);
+  if (state.phase === 'kasho') return void finishKasho(state, rng);
   const round = state.round!;
   if (state.phase === 'sawa_pending') {
     const caller = round.pendingSawa!.seat;

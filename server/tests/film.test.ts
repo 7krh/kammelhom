@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import {
-  acceptPendingSawa, chooseBotAction, claimSawa, createMatchState, declareProjects, performDeckCut, placeBid, playCard, proceedAfterRound,
+  acceptPendingSawa, chooseBotAction, claimSawa, createMatchState, declareProjects, finishKasho, performDeckCut, placeBid, playCard, proceedAfterRound,
   startMatch, statesOf, submitWrongEkkaQayd, type MatchState, type Seat,
 } from '@kammelhom/engine';
 import { finishedFilm, record, unpack } from '../src/games/film.js';
@@ -8,6 +8,7 @@ import { createTable, loadTable, saveTable } from '../src/rooms/table.js';
 
 /** One move of whoever is asked. */
 function move(state: MatchState): void {
+  if (state.phase === 'kasho') return void finishKasho(state);
   if (state.phase === 'sawa_pending') return void acceptPendingSawa(state);
   if (state.phase === 'round_over' || state.phase === 'qayd_verdict') return void proceedAfterRound(state);
   const round = state.round!;

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import {
-  acceptPendingSawa, chooseBotAction, claimSawa, createMatchState, declareProjects, packCards, performDeckCut, placeBid, playCard,
+  acceptPendingSawa, chooseBotAction, claimSawa, createMatchState, declareProjects, finishKasho, packCards, performDeckCut, placeBid, playCard,
   proceedAfterRound, replayOf, startMatch, submitWrongEkkaQayd, unpackCards, type MatchState, type ReplayRound, type Seat,
 } from '../src/index.js';
 
@@ -11,6 +11,7 @@ function play(look: (state: MatchState) => void): MatchState {
   startMatch(state);
   for (let i = 0; state.phase !== 'match_over' && i < 5000; i++) {
     look(state);
+    if (state.phase === 'kasho') { finishKasho(state); continue; }
     if (state.phase === 'sawa_pending') { acceptPendingSawa(state); continue; }
     if (state.phase === 'round_over' || state.phase === 'qayd_verdict') { proceedAfterRound(state); continue; }
     const round = state.round!;

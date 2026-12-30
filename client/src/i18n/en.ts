@@ -483,6 +483,8 @@ export const EN: Record<string, string> = {
   'ليست مرحلة المشترى': "It isn't time to bid",
   'ليس دورك في المشترى': "It isn't your turn to bid",
   'الكاشو متاح فقط إذا كانت أوراقك الخمس كلها 7 و8 و9': 'Kasho needs all five cards to be 7, 8 or 9',
+  'معك كاشو والخصم شرا: الورق يتوزع من جديد': 'You hold Kasho and the opponents bought: new cards are dealt',
+  'يمكنك فقط اختيار كاشو أو بس': 'You can only call Kasho or pass',
   'خيار غير متاح في الجولة الأولى': "That isn't available in the first round",
   'أشكل متاح للموزع أو اللاعب على يسار الموزع فقط': 'Only the dealer or the player on their left can call Ashkal',
   'استخدم حكم ثاني أو صن أو ولا في الجولة الثانية': 'In the second round: Second Hokm, Sun or pass',

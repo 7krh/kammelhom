@@ -14,7 +14,7 @@ export interface Reel {
 
 const LONGEST_MS = 3000;
 const RESULT_MS = 4500;
-const MARKED: readonly Callout['kind'][] = ['double', 'project', 'baloot', 'sawa', 'qayd', 'kaboot'];
+const MARKED: readonly Callout['kind'][] = ['double', 'project', 'baloot', 'sawa', 'kasho', 'qayd', 'kaboot'];
 /** Longer than this is worth telling. */
 export const THOUGHT_MS = 5000;
 

@@ -87,6 +87,7 @@ function makeMockMatch(overrides?: {
       biddingRound: 1,
       r1FreshCount: 4,
       r2FreshCount: 0,
+      kashoSeat: null,
       hokmBidderSeat: 0,
       hokmAskQueue: [],
       hokm2Pending: false,

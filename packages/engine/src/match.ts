@@ -195,6 +195,7 @@ export function startRound(
     r1FreshCount: 0,
     r2FreshCount: 0,
     bids: [],
+    kashoSeat: null,
     hokmBidderSeat: null,
     hokmAskQueue: [],
     hokm2Pending: false,
@@ -313,17 +314,72 @@ export function canBidAshkal(state: MatchState, seat: Seat): boolean {
   return seat === round.dealerSeat || seat === prevSeat(round.dealerSeat);
 }
 
-/** كاشو: before anyone has bought, a player on their first turn holding only 7/8/9 may call a redeal. */
+const spokeInFirst = (round: RoundState, seat: Seat) => round.bids.some((b) => b.seat === seat && b.round === 1);
+
+const hasKashoHand = (round: RoundState, seat: Seat) =>
+  round.hands[seat].length === 5 && round.hands[seat].every((c) => c.rank === '7' || c.rank === '8' || c.rank === '9');
+
+/** كاشو: a player on their first turn holding only 7/8/9 may call a redeal, also when someone has bought already. */
 export function canCallKasho(state: MatchState, seat: Seat): boolean {
   const round = state.round;
   return Boolean(
     round &&
       state.phase === 'bidding_r1' &&
-      round.biddingPhase === 'r1_fresh' &&
+      round.biddingRound === 1 &&
+      (round.biddingPhase === 'r1_fresh' || round.biddingPhase === 'hokm_ask' || round.biddingPhase === 'kasho_ask') &&
       round.turnSeat === seat &&
-      round.hands[seat].length === 5 &&
-      round.hands[seat].every((c) => c.rank === '7' || c.rank === '8' || c.rank === '9')
+      !spokeInFirst(round, seat) &&
+      hasKashoHand(round, seat)
   );
+}
+
+/** Who holds the purchase while others may still speak; over a double it is still whoever bought the Hokm. */
+const buyerSoFar = (round: RoundState): Seat | null => round.hokmBidderSeat ?? round.kashoAsk?.by ?? null;
+
+/** Against an opponent's purchase the كاشو calls itself. Before any purchase, or over a partner's, it is a choice. */
+export function isKashoForced(state: MatchState, seat: Seat): boolean {
+  if (!canCallKasho(state, seat)) return false;
+  const buyer = buyerSoFar(state.round!);
+  return buyer !== null && teamOf(buyer) !== teamOf(seat);
+}
+
+function callKasho(state: MatchState, seat: Seat): { ok: boolean; error?: string } {
+  if (!canCallKasho(state, seat)) {
+    return { ok: false, error: 'الكاشو متاح فقط إذا كانت أوراقك الخمس كلها 7 و8 و9' };
+  }
+  const round = state.round!;
+  round.bids.push({ seat, round: 1, action: 'kasho' });
+  round.kashoAsk = null;
+  round.kashoSeat = seat;
+  state.phase = 'kasho';
+  addCallout(state, seat, 'كاشو!', 'kasho');
+  return { ok: true };
+}
+
+/** A purchase ends the bidding: whoever had no turn yet and holds a كاشو is asked first. */
+function askForKasho(state: MatchState, by: Seat, action: 'sun' | 'ashkal' | 'double'): boolean {
+  const round = state.round!;
+  round.kashoAsk = { by, action };
+  const buyer = buyerSoFar(round)!;
+  const holders =
+    round.biddingRound === 1
+      ? [1, 2, 3].map((n) => ((by + n) % 4) as Seat).filter((s) => !spokeInFirst(round, s) && hasKashoHand(round, s))
+      : [];
+  // An opponent of the buyer ends the deal anyway, so the partner need not be asked
+  const seat = holders.find((s) => teamOf(s) !== teamOf(buyer)) ?? holders[0];
+  if (seat === undefined) round.kashoAsk = null;
+  if (seat === undefined) return false;
+  round.biddingPhase = 'kasho_ask';
+  state.phase = 'bidding_r1';
+  round.turnSeat = seat;
+  return true;
+}
+
+/** Everyone saw the cards of whoever called كاشو: the same dealer deals again, and the scores stay. */
+export function finishKasho(state: MatchState, rng: () => number = secureRandom): { ok: boolean } {
+  if (state.phase !== 'kasho' || !state.round) return { ok: false };
+  startRound(state, state.round.dealerSeat, rng);
+  return { ok: true };
 }
 
 /** Bid priority: 0 = dealer's right (speaks first) ... 3 = dealer (speaks last). */
@@ -363,6 +419,7 @@ export function getAllowedBidActions(state: MatchState, seat: Seat): AllowedBidd
   if (seat !== activeSeat) {
     return { actions: [], suits: [] };
   }
+  if (isKashoForced(state, seat)) return { actions: ['kasho'], suits: [] };
 
   switch (round.biddingPhase) {
     case 'r1_fresh': {
@@ -380,6 +437,7 @@ export function getAllowedBidActions(state: MatchState, seat: Seat): AllowedBidd
       // Button table: once a Hokm/Hokm2 bid is live, the response button is
       // always Pass (بس) — Wala (ولا) is only the fresh Round-2 "I don't want to buy" option.
       const actions: BidActionType[] = ['pass', 'sun'];
+      if (canCallKasho(state, seat)) actions.push('kasho');
       // An Ashkal-eligible seat can call Ashkal
       // while a Hokm/Hokm2 bid is live, same as Sun but with the floor card going to their partner.
       if (canBidAshkal(state, seat)) {
@@ -390,6 +448,9 @@ export function getAllowedBidActions(state: MatchState, seat: Seat): AllowedBidd
         actions.push('double');
       }
       return { actions, suits: [] };
+    }
+    case 'kasho_ask': {
+      return { actions: ['pass', 'kasho'], suits: [] };
     }
     case 'hokm_confirm': {
       return { actions: ['confirm_hokm', 'to_sun'], suits: [] };
@@ -573,6 +634,7 @@ function enterSunOrAshkalWithQablak(
   round.hokm2Pending = false;
   round.tentativeHokmSeat = null;
   round.tentativeHokmSuit = null;
+  if (askForKasho(state, callerSeat, ashkalUsed ? 'ashkal' : 'sun')) return;
 
   const [eligibleSeat, ...queue] = earlierOpponents(round.dealerSeat, callerSeat).filter(
     (s) => !declinedSeats.includes(s)
@@ -594,6 +656,26 @@ function enterSunOrAshkalWithQablak(
   state.phase = round.biddingRound === 1 ? 'bidding_r1' : 'bidding_r2';
   round.turnSeat = eligibleSeat;
   round.doubleTurnSeat = null;
+}
+
+/** Double settles Hokm at once, and the doubler chooses open or closed. */
+function enterHokmDouble(state: MatchState, seat: Seat): void {
+  const round = state.round!;
+  const hokmBidder = round.hokmBidderSeat!;
+  if (askForKasho(state, seat, 'double')) return;
+  round.mode = 'hokm';
+  round.buyerSeat = hokmBidder;
+  round.buyerTeam = teamOf(hokmBidder);
+  round.trumpSuit = round.hokm2Pending ? null : (round.floorCard?.suit ?? null);
+  round.ashkalUsed = false;
+  round.hokmAskQueue = [];
+  round.doublerSeat = seat;
+  round.doubleLevel = 2;
+  round.doubleTurnSeat = seat;
+  round.turnSeat = seat;
+  round.awaitingOpenClosedChoice = true;
+  round.biddingPhase = 'double_open_choice';
+  state.phase = 'doubling';
 }
 
 /**
@@ -671,6 +753,7 @@ function settleHokm2Suit(
  *   r1_fresh -> hokm_ask -> hokm_confirm | double_open_choice -> triple -> four -> four_open_choice -> qahwa
  *   r2_fresh -> hokm_ask -> hokm2_suit   | double_open_choice -> ... -> hokm2_suit
  *   hokm2_suit (nobody doubled) -> hokm2_double -> playing | double_open_choice -> triple -> ...
+ *   first sun / ashkal / double -> kasho_ask (only whoever had no turn yet and holds a كاشو) -> as below
  *   non-buyer sun / ashkal -> qablak (earlier opponents) -> sun_double -> playing
  *   buyer to_sun -> sun_double -> playing (no Qablak window)
  */
@@ -699,18 +782,17 @@ export function placeBid(
     return { ok: false, error: 'ليس دورك في المشترى' };
   }
 
+  if (isKashoForced(state, seat) && action !== 'kasho') {
+    return { ok: false, error: 'معك كاشو والخصم شرا: الورق يتوزع من جديد' };
+  }
+
   const bp = round.biddingPhase;
 
   // --- 1. R1_FRESH (`أول`) ---
   if (bp === 'r1_fresh') {
     const norm = action === 'wala' ? 'pass' : action;
     if (norm === 'kasho') {
-      if (!canCallKasho(state, seat)) {
-        return { ok: false, error: 'الكاشو متاح فقط إذا كانت أوراقك الخمس كلها 7 و8 و9' };
-      }
-      addCallout(state, seat, 'كاشو!', 'bid');
-      startRound(state, round.dealerSeat, rng); // same dealer deals again, scores unchanged
-      return { ok: true };
+      return callKasho(state, seat);
     }
     if (norm !== 'sun' && norm !== 'hokm' && norm !== 'pass' && norm !== 'ashkal') {
       return { ok: false, error: 'خيار غير متاح في الجولة الأولى' };
@@ -818,6 +900,8 @@ export function placeBid(
     const norm = action === 'pass' || action === 'wala' ? passAction : action;
     const hokmBidder = round.hokmBidderSeat!;
 
+    if (norm === 'kasho') return callKasho(state, seat);
+
     if (norm === 'ashkal') {
       if (!canBidAshkal(state, seat)) {
         return { ok: false, error: 'أشكل متاح للموزع أو اللاعب على يسار الموزع فقط' };
@@ -842,19 +926,7 @@ export function placeBid(
       }
       // Double settles Hokm immediately (no buyer confirm turn) and enters open/closed choice for doubler
       round.bids.push({ seat, round: round.biddingRound, action: 'double' });
-      round.mode = 'hokm';
-      round.buyerSeat = hokmBidder;
-      round.buyerTeam = teamOf(hokmBidder);
-      round.trumpSuit = round.hokm2Pending ? null : (round.floorCard?.suit ?? null);
-      round.ashkalUsed = false;
-      round.hokmAskQueue = [];
-      round.doublerSeat = seat;
-      round.doubleLevel = 2;
-      round.doubleTurnSeat = seat;
-      round.turnSeat = seat;
-      round.awaitingOpenClosedChoice = true;
-      round.biddingPhase = 'double_open_choice';
-      state.phase = 'doubling';
+      enterHokmDouble(state, seat);
       addCallout(state, seat, 'دبل!', 'double');
       return { ok: true };
     }
@@ -881,6 +953,20 @@ export function placeBid(
     }
 
     return { ok: false, error: 'يمكنك فقط اختيار صن أو دبل (للخصم) أو بس/ولا' };
+  }
+
+  // --- KASHO_ASK (someone bought, and this player had no turn yet) ---
+  if (bp === 'kasho_ask') {
+    if (action === 'kasho') return callKasho(state, seat);
+    if ((action !== 'pass' && action !== 'wala') || !round.kashoAsk) {
+      return { ok: false, error: 'يمكنك فقط اختيار كاشو أو بس' };
+    }
+    round.bids.push({ seat, round: 1, action: 'pass' });
+    addCallout(state, seat, 'بس', 'bid');
+    const { by, action: bought } = round.kashoAsk;
+    if (bought === 'double') enterHokmDouble(state, by);
+    else enterSunOrAshkalWithQablak(state, by, bought === 'ashkal');
+    return { ok: true };
   }
 
   // --- 4. HOKM_BUYER_CONFIRM (R1 only, exclusive to hokmBidderSeat, required even if dealer) ---
@@ -1735,7 +1821,7 @@ function publicPlayer(p: SeatPlayer): SeatPlayer {
  * - Never leaks other players' hidden hands during normal play
  * - Never leaks unannounced projects (no project hints)
  * - Never leaks server violation ledger
- * - Reveals all 4 hands only in `sawa_pending`, `qayd_review`, `qayd_verdict`, `round_over`, `match_over`
+ * - Reveals the caller's hand in `kasho`, and all 4 hands only in `sawa_pending`, `qayd_review`, `qayd_verdict`, `round_over`, `match_over`
  */
 export function createClientView(state: MatchState, viewerSeat: Seat): ClientMatchView {
   let roundView: ClientRoundView | null = null;
@@ -1753,6 +1839,8 @@ export function createClientView(state: MatchState, viewerSeat: Seat): ClientMat
       for (const s of [0, 1, 2, 3] as Seat[]) {
         revealedHands[s] = [...r.hands[s]];
       }
+    } else if (state.phase === 'kasho' && r.kashoSeat !== null) {
+      revealedHands[r.kashoSeat] = [...r.hands[r.kashoSeat]];
     }
 
     let legalCardIds: string[] = [];
@@ -1811,7 +1899,8 @@ export function createClientView(state: MatchState, viewerSeat: Seat): ClientMat
       s === viewerSeat || r.placedProjectSeats.includes(s) ? r.declaredProjects[s] : [];
     const balootPublic = r.balootHolderSeat === viewerSeat || r.balootDeclaredCount >= 2;
 
-    const allowedBidding = getAllowedBidActions(state, viewerSeat);
+    // A كاشو that calls itself is no question to the player
+    const allowedBidding = isKashoForced(state, viewerSeat) ? { actions: [], suits: [] } : getAllowedBidActions(state, viewerSeat);
 
     // Every field is listed on purpose: a new one stays on the server until someone adds it here.
     roundView = {
@@ -1825,6 +1914,7 @@ export function createClientView(state: MatchState, viewerSeat: Seat): ClientMat
       r2FreshCount: r.r2FreshCount,
       turnSeat: r.turnSeat,
       bids: r.bids,
+      kashoSeat: r.kashoSeat,
       hokmBidderSeat: r.hokmBidderSeat,
       hokmAskQueue: r.hokmAskQueue,
       hokm2Pending: r.hokm2Pending,

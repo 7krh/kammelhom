@@ -18,12 +18,14 @@ const SEAT_GAP_MS = 60;
 const HAND_LEAVES_MS = 25;
 const CARD_RATIO = 304 / 205;
 
+/** Cards thrown open on the rug: a Sawa, or the hand of whoever called كاشو. */
 export interface SawaShow {
   key: string;
   caller: Seat;
   hands: Partial<Record<Seat, Card[]>>;
-  /** The cards go to the caller's partner; the scores come right after. */
+  /** The cards go to the caller's partner, and the scores come right after. After كاشو they go to the dealer. */
   gathering: boolean;
+  to: Seat;
 }
 
 const isOver = (match: ClientMatchView) => match.phase === 'round_over' || match.phase === 'match_over';
@@ -37,14 +39,19 @@ export function useSawaShow(match: ClientMatchView): SawaShow | null {
 
   const pending: SawaShow | null =
     match.phase === 'sawa_pending' && round?.pendingSawa
-      ? { key, caller: round.pendingSawa.seat, hands: round.revealedHands, gathering: false }
-      : null;
+      ? { key, caller: round.pendingSawa.seat, hands: round.revealedHands, gathering: false, to: partnerOf(round.pendingSawa.seat) }
+      : match.phase === 'kasho' && round && round.kashoSeat !== null
+        ? { key, caller: round.kashoSeat, hands: round.revealedHands, gathering: false, to: round.dealerSeat }
+        : null;
   const lastPending = useRef<SawaShow | null>(null);
   if (pending) lastPending.current = pending;
 
-  /** What the end of the round leaves on the rug; `ending` as it is if this is not the end. */
+  /** What the end of the round, or a كاشو, leaves on the rug; `ending` as it is if nothing ended. */
   const endOf = (): SawaShow | null => {
-    if (!isOver(match)) return null;
+    if (!isOver(match)) {
+      if (was.phase === 'kasho' && match.phase !== 'kasho' && lastPending.current) return { ...lastPending.current, gathering: true };
+      return isOver(was) ? null : ending;
+    }
     if (isOver(was) || !round || was.round?.dealNumber !== round.dealNumber) return ending;
     if (was.phase === 'sawa_pending' && lastPending.current) return { ...lastPending.current, gathering: true };
     // Limited mode: the tricks that appeared together are the hand that was thrown
@@ -52,7 +59,7 @@ export function useSawaShow(match: ClientMatchView): SawaShow | null {
     if (was.phase !== 'playing' || swept.length === 0) return ending;
     const caller = swept[0].winnerSeat;
     const cards = swept.map((trick) => trick.plays.find((p) => p.seat === caller)!.card).reverse();
-    return { key, caller, hands: { [caller]: cards }, gathering: false };
+    return { key, caller, hands: { [caller]: cards }, gathering: false, to: partnerOf(caller) };
   };
   // In the same render, so the piles never count these cards before they are there
   let shown = ending;
@@ -121,7 +128,7 @@ export const SawaThrow: React.FC<SawaThrowProps> = ({ show, onPile, viewerSeat, 
   const [ownHand] = useState(() => (show.caller === viewerSeat ? callerCards.map((card) => handCardPose(card.id)) : []));
   const gap = Math.min(CARD_GAP_MS, (SNAP_MS - THROW_HIT_MS) / Math.max(1, callerCards.length - 1));
   const firstLeaves = SNAP_MS - THROW_HIT_MS - (callerCards.length - 1) * gap;
-  const home = getRelativePosition(partnerOf(show.caller));
+  const home = getRelativePosition(show.to);
 
   /** The nth card of every hand makes up the nth trick, lying as the pile will show it. */
   const placeOnPile = (n: number, after: number): PilePlace => {

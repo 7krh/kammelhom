@@ -10,7 +10,7 @@ import {
   getCardPowerInSuit,
 } from './deck.js';
 import { bestCard, contractValue } from './botSearch.js';
-import { canBidAshkal, canCallKasho } from './match.js';
+import { canBidAshkal, canCallKasho, isKashoForced } from './match.js';
 import { detectProjects } from './projects.js';
 import { canClaimSawa } from './sawa.js';
 import { getCurrentTrickWinner, getLegalCards } from './tricks.js';
@@ -75,7 +75,7 @@ const WORTH_IT = { first: 1, second: 0, last: -3, overHokm: 0 };
 function bidAhead(state: MatchState, seat: Seat, worlds: number, lean: number, rng: () => number): BotDecision | null {
   const round = state.round!;
   const floor = round.floorCard;
-  if (!floor || canCallKasho(state, seat)) return null;
+  if (!floor) return null;
   const value = (mode: GameMode, suit: Suit | null = null) => contractValue(round, seat, seat, mode, suit, worlds, rng);
   const ashkal = () => contractValue(round, seat, partnerOf(seat), 'sun', null, worlds, rng, partnerOf(seat));
   const bestOther = () =>
@@ -412,6 +412,11 @@ export function chooseBotAction(state: MatchState, seat: Seat, mind?: BotMind, r
     const handWithFloor = round.floorCard ? [...hand5, round.floorCard] : [...hand5];
     const bp = round.biddingPhase;
 
+    // Not against a partner who bought: their purchase is worth more than new cards
+    const last = round.kashoAsk?.by ?? round.hokmBidderSeat;
+    if (isKashoForced(state, seat) || (canCallKasho(state, seat) && (last === null || teamOf(last) !== teamOf(seat)))) return { kind: 'bid', action: 'kasho' };
+    if (bp === 'kasho_ask') return { kind: 'bid', action: 'pass' };
+
     if (skill.bidWorlds > 0) {
       const ahead = bidAhead(state, seat, skill.bidWorlds, lean, rng);
       if (ahead) return ahead;
@@ -419,7 +424,6 @@ export function chooseBotAction(state: MatchState, seat: Seat, mind?: BotMind, r
 
     // 2a. R1_FRESH (`أول`)
     if (bp === 'r1_fresh') {
-      if (canCallKasho(state, seat)) return { kind: 'bid', action: 'kasho' };
       const sunScore = sunHand(handWithFloor);
       const hokmScore = round.floorCard
         ? hokmHand(handWithFloor, round.floorCard.suit)

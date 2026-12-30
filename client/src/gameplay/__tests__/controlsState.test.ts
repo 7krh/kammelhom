@@ -599,6 +599,28 @@ describe('Acceptance #17 & #18: Predetermination Safety, Sawa >4 Non-Emit, and A
     ).toBe(false);
   });
 
+  it('shows nothing to press while a كاشو calls itself, and both choices over a partner', () => {
+    const start = () => {
+      const state = createMatchState('kasho', makeHumanSeatPlayers(), { enableDeckCut: false });
+      startMatch(state, makeRng(901));
+      for (const seat of [2, 3] as const) {
+        state.round!.hands[seat] = [createCard('spades', '7'), createCard('spades', '8'), createCard('hearts', '9'), createCard('clubs', '7'), createCard('clubs', '8')];
+      }
+      return state;
+    };
+    for (const buy of ['sun', 'hokm'] as const) {
+      const state = start();
+      placeBid(state, 1, buy);
+      const mine = computeTableControlsState(createClientView(state, 2), { biddingPredetermination: true }).bidding;
+      expect([mine.visible, mine.isLiveTurn, mine.isPreSelectionMode]).toEqual([false, false, false]);
+    }
+    const state = start();
+    state.round!.hands[2] = [createCard('spades', 'A'), ...state.round!.hands[2].slice(1)];
+    placeBid(state, 1, 'sun');
+    const mate = computeTableControlsState(createClientView(state, 3), {}).bidding;
+    expect(mate.buttons.map((b) => [b.action, b.enabled])).toEqual([['pass', true], ['kasho', true]]);
+  });
+
   it('only Pass can be chosen early on a live Hokm or Sun double, and the bid row never empties', () => {
     const state = createMatchState('early-pass', makeHumanSeatPlayers(), { enableDeckCut: false });
     startMatch(state, makeRng(901));

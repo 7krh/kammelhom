@@ -305,6 +305,8 @@ export function isPlannedBidStillValid(
   }
   const allowed = round.allowedBidding;
   if (!allowed || allowed.actions.length === 0) return false;
+  // Chosen before the كاشو button could be seen: let them choose again
+  if (allowed.actions.includes('kasho')) return false;
   if (!allowed.actions.includes(planned.action)) return false;
   if (planned.action === 'name_suit') {
     return Boolean(planned.suit && allowed.suits.includes(planned.suit));
@@ -400,7 +402,7 @@ export function computeTableControlsState(
           buttons: buildBiddingButtons(preActions, [], 'r2_fresh'),
         };
       } else if (
-        (round.biddingPhase === 'hokm_ask' && round.hokmAskQueue.includes(viewer)) ||
+        (round.biddingPhase === 'hokm_ask' && round.turnSeat !== viewer && round.hokmAskQueue.includes(viewer)) ||
         ((round.biddingPhase === 'sun_double' || round.biddingPhase === 'hokm2_double') &&
           round.buyerTeam !== null &&
           teamOf(viewer) !== round.buyerTeam &&

@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   CHARACTERS, chooseBotAction, createMatchState, faceOf, findExposedViolationForBot, getLegalCards, performDeckCut, pickCharacter,
-  placeBid, playCard, declareProjects, claimSawa, acceptPendingSawa, proceedAfterRound, startMatch, submitWrongEkkaQayd,
+  placeBid, playCard, declareProjects, claimSawa, acceptPendingSawa, finishKasho, proceedAfterRound, startMatch, submitWrongEkkaQayd,
   type BotLevel, type Card, type MatchState, type Seat,
 } from '../src/index.js';
 
@@ -60,6 +60,7 @@ describe('levels of the computer players', () => {
         startMatch(state);
         for (let i = 0; state.phase !== 'match_over'; i++) {
           expect(i).toBeLessThan(5000);
+          if (state.phase === 'kasho') { finishKasho(state); continue; }
           if (state.phase === 'sawa_pending') { acceptPendingSawa(state); continue; }
           if (state.phase === 'round_over' || state.phase === 'qayd_verdict') { proceedAfterRound(state); continue; }
           const round = state.round!;

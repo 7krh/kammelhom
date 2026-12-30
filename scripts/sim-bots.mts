@@ -1,6 +1,6 @@
 // Lets the levels of the computer players meet in full matches: npm run sim:bots [matches] [seed] [pair, like 5-4]
 import {
-  acceptPendingSawa, challengePendingSawa, chooseBotAction, claimSawa, createMatchState, declareProjects, getAllowedBidActions,
+  acceptPendingSawa, challengePendingSawa, chooseBotAction, claimSawa, createMatchState, declareProjects, finishKasho, getAllowedBidActions,
   openQayd, performDeckCut, placeBid, playCard, proceedAfterRound, startMatch, submitQaydClaim, submitWrongEkkaQayd,
   type BotMind, type MatchState, type Seat,
 } from '../packages/engine/src/index.js';
@@ -23,6 +23,7 @@ const seen = { rounds: 0, made: 0, sawa: 0, wrongSawa: 0 };
 
 function step(state: MatchState, minds: (BotMind | undefined)[], rng: () => number): void {
   if (state.phase === 'round_over') return void proceedAfterRound(state, rng);
+  if (state.phase === 'kasho') return void finishKasho(state, rng);
   const round = state.round!;
   if (state.phase === 'sawa_pending') {
     const caller = round.pendingSawa!.seat;
