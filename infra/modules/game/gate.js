@@ -61,7 +61,7 @@ function handler(event) {
     if (fromDiscord) return request;
   }
   // Our own short link for adding the game to Discord, also in server/src/app.ts
-  if (request.uri === '/discord' && '${discord_id}') return redirect('https://discord.com/oauth2/authorize?client_id=${discord_id}');
+  if (request.uri === '/discord' && '${discord_id}') return redirect('https://discord.com/oauth2/authorize?client_id=${discord_id}&scope=applications.commands');
   // Only the API knows who may see this page
   if (request.uri === '/admin') request.uri = '/api/admin/page';
   if (request.uri.indexOf('/api/') === 0) {
