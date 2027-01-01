@@ -71,3 +71,10 @@ it('sends strangers on dev to sign in, and back to where they were', () => {
   expect(ask('/nothing', { cookies })).toBe('404 lost');
   expect(ask('/activity-K/', { query: 'frame_id=1' })).toBe('/');
 });
+
+it('leads to the Discord page that adds the game', () => {
+  const to = '302 https://discord.com/oauth2/authorize?client_id=42';
+  expect(gate({ discord_id: '42' })('/discord')).toBe(to);
+  expect(gate({ discord_id: '42' })('/discord', { html: false })).toBe(to);
+  expect(gate({ discord_id: '' })('/discord')).toBe('404 lost');
+});

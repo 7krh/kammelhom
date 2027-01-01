@@ -60,6 +60,8 @@ function handler(event) {
     // CloudFront chose the game server by the address before the change, and it answers everything
     if (fromDiscord) return request;
   }
+  // Our own short link for adding the game to Discord, also in server/src/app.ts
+  if (request.uri === '/discord' && '${discord_id}') return redirect('https://discord.com/oauth2/authorize?client_id=${discord_id}');
   // Only the API knows who may see this page
   if (request.uri === '/admin') request.uri = '/api/admin/page';
   if (request.uri.indexOf('/api/') === 0) {

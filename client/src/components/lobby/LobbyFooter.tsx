@@ -49,7 +49,7 @@ export const LobbyFooter: React.FC<LobbyFooterProps> = ({ app, unread, onSupport
         </p>
         {app && <nav aria-label={t('روابط')} className="lg:order-3 flex flex-wrap items-center justify-center text-sm font-bold">
           {app.discordClientId && (
-            <a href={`https://discord.com/oauth2/authorize?client_id=${app.discordClientId}`} {...out}>
+            <a href="/discord" {...out}>
               <DiscordMark />
               Discord
             </a>

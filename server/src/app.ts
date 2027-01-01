@@ -135,6 +135,8 @@ export function createKammelhomServer(options?: {
       res.type('html').send(page);
     };
     app.get('/index.html', sendPage);
+    // On AWS, infra/modules/game/gate.js answers this
+    if (config.discordClientId) app.get('/discord', (_req, res) => res.redirect(`https://discord.com/oauth2/authorize?client_id=${config.discordClientId}`));
     const pages = readPages(clientDistPath);
     app.get('/admin', findSession(sessions), adminPage(pages, door));
     // Odd spellings reach the files too

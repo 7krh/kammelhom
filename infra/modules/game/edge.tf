@@ -23,10 +23,11 @@ locals {
   ], var.developers_only ? [{ path = "/activity-*", to = "game", reads = false }] : [])
 
   gate = {
-    awake    = var.awake
-    closed   = local.closed
-    host     = var.domain == "" ? "" : local.hosts[0]
-    api_host = local.api_host
+    awake      = var.awake
+    closed     = local.closed
+    host       = var.domain == "" ? "" : local.hosts[0]
+    api_host   = local.api_host
+    discord_id = lookup(var.settings, "DISCORD_CLIENT_ID", "")
     # The pages of a release and this list come from the same commit
     files     = jsonencode([for file in fileset(local.public, "*") : file if file != "404.html"])
     not_found = file("${local.public}/404.html")
