@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { ArrowRight, LoaderCircle, TriangleAlert } from '../Icons';
+import { ArrowRight, Layers, LoaderCircle, TriangleAlert } from '../Icons';
 import type { Answer, Failure } from '../../online/api';
 import { explain } from '../../online/text';
 import { t } from '../../i18n';
+import { useSettings } from '../../settings';
 import { LobbyDialog } from './LobbyParts';
 
 /** The page beside the menu's header: same two columns as the menu itself. */
@@ -43,16 +44,26 @@ export const Loading: React.FC = () => (
   </div>
 );
 
+/** Over the words of an empty list: the fire of the camp, or one sign on a round piece. Both are as high. */
+const Sign: React.FC<{ out?: boolean }> = ({ out }) => {
+  const Icon = out ? TriangleAlert : Layers;
+  return useSettings().look === 'clean' ? (
+    <span className={`list-sign ${out ? '' : 'my-1'}`} aria-hidden="true"><Icon className="w-8 h-8" /></span>
+  ) : (
+    <img src={`assets/look/fire-${out ? 'out' : 'on'}.webp`} alt="" draggable={false} className={`h-20 ${out ? '-my-2' : '-my-1'}`} />
+  );
+};
+
 export const Empty: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div className="flex-1 min-h-40 flex flex-col items-center justify-center gap-3 p-4 text-center text-sm lg:text-base font-semibold text-[#d9c7a4]">
-    <img src="assets/look/fire-on.webp" alt="" draggable={false} className="h-20 -my-1" />
+    <Sign />
     {children}
   </div>
 );
 
 export const Failed: React.FC<{ error: Failure; onRetry: () => void }> = ({ error, onRetry }) => (
   <div role="alert" className="flex-1 min-h-40 flex flex-col items-center justify-center gap-4 p-4 text-center text-sm lg:text-base font-semibold">
-    <img src="assets/look/fire-out.webp" alt="" draggable={false} className="h-20 -my-2" />
+    <Sign out />
     {explain(error)}
     <button type="button" onClick={onRetry} className="btn-sand h-11 px-5 rounded-xl text-sm font-bold cursor-pointer">
       {t('حاول مرة ثانية')}

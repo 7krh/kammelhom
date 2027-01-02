@@ -7,6 +7,7 @@ import { useLiveResting } from '../../net/resting';
 import { latinDigits, t } from '../../i18n';
 import type { LobbyPage } from './LobbyScreen';
 import { Logo } from '../Logo';
+import { useArt } from './LobbyParts';
 import { OpenTables } from './OpenTables';
 
 const QuickWaiting = lazy(() => import('./QuickPlay').then((m) => ({ default: m.QuickWaiting })));
@@ -60,6 +61,7 @@ export const HomePage: React.FC<HomePageProps> = ({
 }) => {
   const [code, setCode] = useState('');
   const resting = useLiveResting();
+  const art = useArt();
   const quickLook = `${activeRoomId ? 'btn-sand' : 'btn-go'} home-quick h-24 short:h-20 ps-5 pe-3 rounded-2xl flex items-center justify-between`;
   const quickFace = (
     <>
@@ -67,7 +69,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         <span className="block text-3xl lg:text-4xl leading-tight font-bold">{t('لعب سريع')}</span>
         <span className="block text-base leading-snug font-semibold">{t(resting ? 'اللعب المباشر متوقف شوي ويرجع قريب' : 'أونلاين')}</span>
       </span>
-      {resting ? null : connected ? <img src="assets/look/fan.webp" alt="" draggable={false} className="home-fan" /> : <LoaderCircle className="w-8 h-8 mx-8 animate-spin motion-reduce:animate-none" />}
+      {resting ? null : connected ? <img src={`${art}/fan.webp`} alt="" draggable={false} className="home-fan" /> : <LoaderCircle className="w-8 h-8 mx-8 animate-spin motion-reduce:animate-none" />}
     </>
   );
 

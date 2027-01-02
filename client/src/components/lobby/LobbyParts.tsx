@@ -2,6 +2,10 @@ import React, { useLayoutEffect, useRef } from 'react';
 import type { MatchSettings } from '@kammelhom/engine';
 import { TriangleAlert, X } from '../Icons';
 import { dir, t } from '../../i18n';
+import { useSettings } from '../../settings';
+
+/** Where the small pictures of the menu lie: both looks have the same ones. */
+export const useArt = () => (useSettings().look === 'camp' ? 'assets/look' : 'assets/clean');
 
 export const Avatar: React.FC<{ name: string; url?: string; className?: string }> = ({
   name,

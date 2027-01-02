@@ -1,0 +1,186 @@
+/* The clean look at the table while a game runs. The times, places and sizes are the ones of look.css and motion.css; only the stuff is another.
+   One recipe for every piece: a smooth face, one black line, a light upper edge, a black base under it and a soft shadow */
+:root[data-look='clean'] #root {
+  --red: var(--grain), linear-gradient(#b5362d, #8f241c);
+  --stud: linear-gradient(transparent, transparent);
+  --diamond: linear-gradient(135deg, #fbd880, #e2a52f);
+}
+
+/* Buttons: under a finger the whole piece goes down on its base and gets a little darker */
+:root[data-look='clean'] #root :is(.btn-sand, .btn-night, .btn-gold, .btn-go, .btn-red, .btn-wine) { --dent: 0px; --carve: none; --sunk: inset 0 3px 5px rgba(0, 0, 0, 0.3); }
+:root[data-look='clean'] #root :is(.btn-sand, .btn-night, .btn-gold, .btn-go, .btn-red, .btn-wine):is(:active, [data-press]):not(:disabled) { box-shadow: 0 0 0 var(--out) var(--line), 0 calc(var(--depth) - var(--down)) 0 var(--out) var(--line), 0 2px 4px var(--out) rgba(40, 22, 4, 0.25); }
+:root[data-look='clean'] #root .play-row > [aria-pressed='true']:not(:disabled, :active, [data-press]) { box-shadow: inset 0 3px 5px rgba(70, 40, 6, 0.28), 0 0 0 var(--out) var(--line), 0 calc(var(--depth) - var(--held, 7px)) 0 var(--out) var(--line); }
+:root[data-look='clean'] #root [data-testid='bidding-controls'] > .btn-night:not(:disabled) { --stuff: var(--grain), linear-gradient(#6d5846, #4a3b2e); }
+:root[data-look='clean'] #root [data-testid='bid-btn-qahwa']:not(:disabled) { --stuff: var(--grain), linear-gradient(#5e1a13, #3d0e0a); }
+:root[data-look='clean'] #root [data-testid='bid-btn-qahwa']:not(:active, [data-press])::before { background: none; }
+:root[data-look='clean'] #root [data-testid='bidding-controls'] > :not(:disabled) > .suit-chip { width: auto; height: auto; background: none; color: #17110d; }
+:root[data-look='clean'] #root [data-testid='bidding-controls'] > :not(:disabled) > .suit-chip:is([data-suit='hearts'], [data-suit='diamonds']) { color: #c01f1f; }
+
+/* My turn: an even light behind my cards */
+:root[data-look='clean'] #root .turn-sun { background: rgba(255, 226, 150, 0.5); mask-image: radial-gradient(50% 50%, #000 25%, rgba(0, 0, 0, 0.45) 60%, transparent); }
+
+/* The contract in the bar */
+:root[data-look='clean'] #root .score-suit { display: grid; place-items: center; padding: 0; background: #fff6df; box-shadow: 0 0 0 2px var(--line); color: #17110d; font-size: 1.05em; }
+:root[data-look='clean'] #root .score-suit:is([data-suit='hearts'], [data-suit='diamonds']) { color: #c01f1f; }
+:root[data-look='clean'] #root [data-testid='topbar-score-btn'] > div { text-shadow: none; }
+:root[data-look='clean'] #root .branded[data-new]::before { background: radial-gradient(closest-side, rgba(255, 214, 120, 0.6), transparent); }
+:root[data-look='clean'] #root .score-num[data-new]::before { background: rgba(255, 250, 230, 0.55); box-shadow: none; }
+:root[data-look='clean'] #root .sheet-head { box-shadow: none; }
+:root[data-look='clean'] #root .sheet-head > div:not(:nth-child(2)) { box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.5), 0 0 0 4px var(--line); text-shadow: none; }
+:root[data-look='clean'] #root .sheet-round + .sheet-round { box-shadow: inset 0 2px 0 rgba(110, 72, 30, 0.28); }
+
+/* The turn clock: a dark disc, and a yellow ring that runs out. In the last seconds the disc turns red and the ring cream */
+:root[data-look='clean'] #root .turn-clock { --ring: #f2bc48; background: radial-gradient(closest-side, #2b2018 73%, #17100b 74%); box-shadow: inset 0 0 0 0.045em var(--line); }
+:root[data-look='clean'] #root .turn-clock .clock-hot { background: radial-gradient(closest-side, #b5362d 73%, #6b1712 74%); }
+:root[data-look='clean'] #root .turn-clock .clock-cord { background: var(--ring); mask: radial-gradient(closest-side, transparent 76%, #000 77.5% 91%, transparent 92.5%); }
+:root[data-look='clean'] #root .turn-clock .clock-ember, :root[data-look='clean'] #root .turn-clock[data-out] .clock-cord { display: none; }
+/* The right half takes the seam, or the used up left one leaves a hairline there */
+:root[data-look='clean'] #root .turn-clock .clock-right { clip-path: inset(0 0 0 calc(50% - 0.9px)); }
+:root[data-look='clean'] #root .turn-clock > .clock-left { clip-path: inset(0 calc(50% + 0.9px) 0 0); }
+:root[data-look='clean'] #root .clock-spark::before { top: 7.9%; width: 9%; height: 9%; background: #fff6df; box-shadow: 0 0 0.05em 0.02em rgba(255, 230, 160, 0.7); }
+:root[data-look='clean'] #root .turn-clock[data-last] { --ring: #fff1d2; }
+:root[data-look='clean'] #root .turn-clock span { text-shadow: none; }
+/* and the strip on the dock turns red with it */
+:root[data-look='clean'] #root .kammelhom-stage .dock-hurry::after { inset: 0; height: auto; border-radius: inherit; background: none; box-shadow: inset 0 9px 0 #cf4438, inset 0 13px 0 var(--line); }
+:root[data-look='clean'] #root .dock-past > i::after { background: none; box-shadow: none; }
+:root[data-look='clean'] #root .dock-past[data-room='landscape'] > i::after { inset: 0; height: auto; box-shadow: inset 0 9px 0 #cf4438, inset 0 13px 0 var(--line); }
+
+/* A buy: a cream label for صن and أشكل, a dark one with its suit for حكم. A double: dark, heavier with every step, and قهوة is the yellow one */
+:root[data-look='clean'] #root .seal, :root[data-look='clean'] #root .double-plate {
+  --edge: rgba(255, 255, 255, 0.85);
+  --inner: rgba(58, 42, 26, 0.3);
+  --deep: 9px;
+  border: 0;
+  border-image: none;
+  border-radius: 30px;
+  background: var(--grain), linear-gradient(#fff8e6, #ecd8ae);
+  box-shadow: inset 0 4px 0 var(--edge), 0 0 0 6px var(--line), 0 var(--deep) 0 6px var(--line);
+  color: #2b2119;
+  text-shadow: none;
+}
+:root[data-look='clean'] #root .seal::before, :root[data-look='clean'] #root .double-plate::before { content: ''; position: absolute; inset: 10px; border: 3px solid var(--inner); border-radius: 21px; }
+:root[data-look='clean'] #root .double-plate > [data-word]:lang(ar) { translate: 0 -9px; }
+:root[data-look='clean'] #root .seal { translate: -50% calc(-50% - 4px); height: 180px; margin-top: 0; }
+:root[data-look='clean'] #root .seal[data-seal='hokm'], :root[data-look='clean'] #root .double-plate { --edge: rgba(255, 226, 180, 0.28); --inner: rgba(248, 222, 170, 0.28); background: var(--grain), linear-gradient(#54432f, #2b2018); color: #fff1d2; }
+:root[data-look='clean'] #root .seal-suit { width: 112px; height: 112px; margin-block: -12px; border-radius: 50%; background: linear-gradient(#fffdf5, #f3e3c1); box-shadow: 0 0 0 5px var(--line); font-size: 88px; text-shadow: none; }
+:root[data-look='clean'] #root .seal-dent { background: rgba(20, 8, 4, 0.4); box-shadow: 0 0 16px 12px rgba(20, 8, 4, 0.36); }
+:root[data-look='clean'] #root .seal-dent::after, :root[data-look='clean'] #root .double-dust { display: none; }
+/* What jumps off the rug: small diamonds of its own colours */
+:root[data-look='clean'] #root .seal-tuft::before { --yarn: #b5362d; top: -12px; width: 24px; height: 24px; rotate: 45deg; border: 3px solid var(--line); border-radius: 4px; background: var(--yarn); }
+:root[data-look='clean'] #root .seal-tuft[data-yarn='cream']::before { --yarn: #fff1d2; }
+:root[data-look='clean'] #root .seal-tuft[data-yarn='dark']::before { --yarn: #5f4d3c; }
+:root[data-look='clean'] #root .seal-tuft[data-yarn='gold']::before { --yarn: #eab43c; }
+:root[data-look='clean'] #root .double-plate { color: #ffd56b; }
+:root[data-look='clean'] #root .double-plate > [data-word]::after, :root[data-look='clean'] #root .double-plate::after { display: none; }
+:root[data-look='clean'] #root .double-plate[data-level='3'] { --deep: 13px; --inner: #e0a838; }
+:root[data-look='clean'] #root .double-plate[data-level='4'] { --deep: 17px; --inner: #f0bd4c; background: var(--red); }
+:root[data-look='clean'] #root .double-plate[data-level='gahwa'] { --deep: 18px; --edge: rgba(255, 246, 206, 0.8); --inner: rgba(70, 38, 4, 0.55); border-radius: 36px; background: var(--gold); color: #2c1e04; }
+:root[data-look='clean'] #root .double-plate[data-level='gahwa']::before { inset: 14px; border-width: 4px; border-radius: 24px; }
+:root[data-look='clean'] #root .dallah-plain { width: 300px; height: 207px; overflow: visible; }
+
+/* Who plays who */
+:root[data-look='clean'] #root .vs-intro::before { background: rgba(23, 15, 9, 0.66); }
+:root[data-look='clean'] #root .vs-plate { background: var(--linen); box-shadow: inset 0 4px 0 rgba(255, 255, 255, 0.85), 0 0 0 5px var(--line), 0 7px 0 5px var(--line); }
+:root[data-look='clean'] #root .vs-plate::before { box-shadow: 0 16px 26px 6px rgba(12, 6, 0, 0.5); }
+:root[data-look='clean'] #root .vs-name { border: 5px solid var(--line); border-image: none; box-shadow: 0 5px 0 var(--line), 0 10px 14px rgba(12, 6, 0, 0.4); }
+:root[data-look='clean'] #root .vs-name.team-us { background: var(--gold); }
+:root[data-look='clean'] #root .vs-badge { background: var(--grain), radial-gradient(circle at 50% 20%, #a8342a, #7c1f17); color: #ffe3a0; width: 256px; font-size: 122px; box-shadow: inset 0 5px 0 rgba(255, 220, 190, 0.35), inset 0 0 0 12px rgba(20, 6, 2, 0.22), inset 0 0 0 15px rgba(255, 226, 170, 0.5), 0 0 0 6px var(--line), 0 10px 0 6px var(--line); }
+:root[data-look='clean'] #root .vs-badge:lang(ar) { padding-bottom: 30px; }
+:root[data-look='clean'] #root .vs-word::before { width: 326px; translate: 0 18px; background: radial-gradient(closest-side, rgba(12, 5, 0, 0.6) 76%, transparent); }
+:root[data-look='clean'] #root .vs-dust { background: radial-gradient(closest-side, transparent 60%, rgba(255, 236, 190, 0.5) 70%, transparent 84%); }
+:root[data-look='clean'] #root [data-layout-mode='landscape'] .vs-badge { width: 180px; font-size: 84px; }
+:root[data-look='clean'] #root [data-layout-mode='landscape'] .vs-word::before { width: 236px; }
+
+/* كبوت: a smooth band with a row of diamonds along each side, and the word in the game's own letters */
+:root[data-look='clean'] #root .kaboot {
+  --tone: #a02c25; --tone-deep: #7c1f17; --trim: #eab43c;
+  --row: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='46'%3E%3Cpath d='M36 3 58 23 36 43 14 23Z' fill='%23fff1d2'/%3E%3Cpath d='M36 13 47 23 36 33 25 23Z' fill='%23a02c25'/%3E%3Cpath d='M0 15 8 23 0 31ZM72 15 64 23 72 31Z' fill='%23eab43c'/%3E%3C/svg%3E");
+  --band: linear-gradient(var(--line) 8px, rgba(255, 220, 190, 0.35) 8px 12px, transparent 12px 74px, var(--trim) 74px 79px, transparent 79px calc(100% - 79px), var(--trim) calc(100% - 79px) calc(100% - 74px), transparent calc(100% - 74px) calc(100% - 8px), var(--line) calc(100% - 8px)), var(--row) 0 20px / 72px 46px repeat-x, var(--row) 0 calc(100% - 20px) / 72px 46px repeat-x, var(--grain), linear-gradient(var(--tone), var(--tone-deep));
+}
+:root[data-look='clean'] #root .kaboot[data-won='false'] {
+  --tone: #4b3d31; --tone-deep: #2f251c; --trim: #7d6a55;
+  --row: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='46'%3E%3Cpath d='M36 3 58 23 36 43 14 23Z' fill='%23978570'/%3E%3Cpath d='M36 13 47 23 36 33 25 23Z' fill='%23453729'/%3E%3Cpath d='M0 15 8 23 0 31ZM72 15 64 23 72 31Z' fill='%237d6a55'/%3E%3C/svg%3E");
+}
+:root[data-look='clean'] #root .kaboot-cloth { background: var(--band); }
+:root[data-look='clean'] #root .kaboot-band { box-shadow: 0 14px 30px rgba(10, 4, 0, 0.4); }
+:root[data-look='clean'] #root .kaboot-half { box-shadow: none; }
+:root[data-look='clean'] #root .kaboot-roll { width: 128px; border: solid var(--line); border-width: 8px 6px; background: linear-gradient(90deg, rgba(0, 0, 0, 0.45), rgba(255, 226, 190, 0.32) 34%, transparent 60%, rgba(0, 0, 0, 0.5)), var(--tone); }
+:root[data-look='clean'] #root .kaboot-word .shout { display: block; font-size: 216px; line-height: 383px; white-space: nowrap; color: #ffd56b; font-weight: 700; paint-order: stroke fill; -webkit-text-stroke: 18px var(--line); text-shadow: 0 11px 0 var(--line), 0 20px 22px rgba(0, 0, 0, 0.45); }
+:root[data-look='clean'] #root .kaboot[data-won='false'] .shout { color: #e6dcc8; }
+:root[data-look='clean'] #root .kaboot-dust { background: radial-gradient(closest-side, transparent 50%, rgba(255, 236, 190, 0.45) 66%, transparent 84%); }
+:root[data-look='clean'] #root :is(.kaboot-scrap, .win-bits i) { rotate: 45deg; border: max(3px, calc(var(--size) * 0.07)) solid var(--line); border-radius: 12%; background: var(--diamond); }
+:root[data-look='clean'] #root .kaboot-scrap { width: calc(var(--size) * 0.62); margin: calc(var(--size) * -0.31); }
+:root[data-look='clean'] #root .win-bits i { width: calc(var(--size) * 0.66); height: calc(var(--size) * 0.66); margin: calc(var(--size) * -0.33); }
+:root[data-look='clean'] #root :is(.kaboot-scrap, .win-bits i):nth-child(3n) { background: linear-gradient(135deg, #cf5145, #982720); }
+:root[data-look='clean'] #root :is(.kaboot-scrap, .win-bits i):nth-child(3n + 1) { background: linear-gradient(135deg, #fffaec, #ecd8ae); }
+
+/* قيد: a round mark gives the answer, and plain ribbons lie on the cards it is about */
+:root[data-look='clean'] #root .qayd-scene::before { background: rgba(18, 11, 6, 0.74); }
+:root[data-look='clean'] #root .qayd-answer { text-shadow: none; box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.5); }
+:root[data-look='clean'] #root .qayd-seal::before { inset: -4px; translate: none; border-radius: 50%; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 56'%3E%3Ccircle cx='28' cy='28' r='25' fill='%23a8342a' stroke='%23140d08' stroke-width='5'/%3E%3Cpath d='M10 24a19 19 0 0 1 36 0' fill='none' stroke='%23fff' stroke-opacity='.3' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='m17 29 8 8 15-17' fill='none' stroke='%23fff6df' stroke-width='6.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; }
+:root[data-look='clean'] #root [data-answer='wrong'] .qayd-seal::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 56'%3E%3Ccircle cx='28' cy='28' r='25' fill='%235f4d3c' stroke='%23140d08' stroke-width='5'/%3E%3Cpath d='M10 24a19 19 0 0 1 36 0' fill='none' stroke='%23fff' stroke-opacity='.22' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='m19 19 18 18m0-18L19 37' fill='none' stroke='%23fff6df' stroke-width='6.5' stroke-linecap='round'/%3E%3C/svg%3E"); }
+:root[data-look='clean'] #root .qayd-seal::after { inset: -4px; translate: none; background: radial-gradient(closest-side, rgba(50, 26, 2, 0.5) 80%, transparent); }
+:root[data-look='clean'] #root .kammelhom-stage .qayd-tag { border-radius: 9px; box-shadow: inset 0 3px 0 rgba(255, 246, 214, 0.45), 0 5px 8px rgba(12, 6, 2, 0.4); text-shadow: none; }
+:root[data-look='clean'] #root .kammelhom-stage .qayd-tag:not(.team-us) { background: var(--red); }
+:root[data-look='clean'] #root .kammelhom-stage [data-answer='wrong'] .qayd-tag { background: var(--linen); }
+:root[data-look='clean'] #root [data-answer='right'] .qayd-lit::before { box-shadow: 0 0 0 5px #f2bc48, 0 0 26px 8px rgba(255, 214, 120, 0.4); }
+:root[data-look='clean'] #root .qayd-shade::after { background: rgba(28, 18, 10, 0.5); }
+:root[data-look='clean'] #root .qayd-mark { box-shadow: 0 6px 10px rgba(12, 6, 2, 0.4); }
+:root[data-look='clean'] #root .qayd-well::before { background: rgba(255, 232, 190, 0.09); }
+:root[data-look='clean'] #root .qayd-row-name { box-shadow: inset 0 2px 0 rgba(240, 206, 148, 0.14); }
+:root[data-look='clean'] #root .qayd-step { --stuff: linear-gradient(#2a1f17, #231912); color: #cbb793; box-shadow: none; }
+:root[data-look='clean'] #root .qayd-step[data-done] { --stuff: var(--linen); color: var(--night-700); box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.8), 0 4px 7px rgba(12, 6, 2, 0.35); }
+:root[data-look='clean'] #root .qayd-step[aria-current] { --stuff: var(--gold); color: #2c1e04; box-shadow: inset 0 3px 0 rgba(255, 246, 206, 0.7); }
+:root[data-look='clean'] #root .qayd-say[data-now] { box-shadow: 0 5px 8px rgba(12, 6, 2, 0.35); }
+:root[data-look='clean'] #root .qayd-pocket::before { background: rgba(30, 16, 4, 0.16); box-shadow: inset 0 0 0 3px rgba(30, 16, 4, 0.34); }
+:root[data-look='clean'] #root .qayd-pocket::after { display: none; }
+:root[data-look='clean'] #root :is(.qayd-pocket-card, .qayd-flight) { box-shadow: 0 0 0 3px var(--line), 0 5px 8px rgba(20, 10, 2, 0.35); }
+
+/* The end of a round */
+:root[data-look='clean'] #root .round-end.round-won { background: radial-gradient(circle 1150px at 50% 50%, rgba(255, 220, 150, 0.16), transparent 75%), rgba(18, 11, 6, 0.66); }
+:root[data-look='clean'] #root .round-end .score-head { box-shadow: inset 0 3px 0 rgba(240, 206, 148, 0.2); text-shadow: none; }
+:root[data-look='clean'] #root .round-end .score-row:not(:first-child) { box-shadow: none; }
+:root[data-look='clean'] #root .round-end .score-points { background: rgba(120, 84, 34, 0.12); }
+:root[data-look='clean'] #root .kammelhom-stage .round-end .score-won { text-shadow: none; }
+:root[data-look='clean'] #root .round-end .score-won::before { inset: 0; border-image: none; border-radius: 0; background: var(--gold); box-shadow: inset 0 4px 0 rgba(255, 246, 206, 0.7), 0 0 0 5px var(--line); }
+:root[data-look='clean'] #root .round-end .score-theirs::before { background: var(--red); background-blend-mode: normal; box-shadow: inset 0 4px 0 rgba(255, 214, 190, 0.3), 0 0 0 5px var(--line); }
+:root[data-look='clean'] #root .round-end .score-totals { box-shadow: none; text-shadow: none; }
+:root[data-look='clean'] #root .round-end .score-total::before { background: radial-gradient(closest-side, rgba(255, 214, 120, 0.3), transparent); }
+:root[data-look='clean'] #root .round-end .score-total[data-won]::after { background: radial-gradient(closest-side, rgba(255, 226, 150, 0.6), transparent); }
+:root[data-look='clean'] #root .points-falling i { width: 24px; height: 24px; margin: -12px; rotate: 45deg; border: 3px solid var(--line); border-radius: 4px; background: var(--diamond); }
+:root[data-look='clean'] #root .kammelhom-stage .round-end .verdict { border: 0; border-image: none; background-blend-mode: normal; box-shadow: inset 0 3px 0 rgba(255, 214, 190, 0.35), 0 0 0 4px var(--line), 0 5px 0 4px var(--line); text-shadow: none; }
+:root[data-look='clean'] #root .kammelhom-stage .round-end .verdict[data-good='true'] { background: var(--gold); box-shadow: inset 0 3px 0 rgba(255, 246, 206, 0.75), 0 0 0 4px var(--line), 0 5px 0 4px var(--line); }
+
+/* The end of a match: four aces, and a medal on them. Lost: three cards put down */
+:root[data-look='clean'] #root .match-over:has(> .match-won) { background: rgba(18, 11, 6, 0.66); }
+:root[data-look='clean'] #root .match-end > .btn-go { --depth: 7px; }
+:root[data-look='clean'] #root .win-light { background: radial-gradient(circle 900px at 50% 36%, rgba(255, 226, 150, 0.42), transparent 72%); }
+:root[data-look='clean'] #root .match-end .grid > div { box-shadow: inset 0 4px 0 rgba(255, 255, 255, 0.6); }
+:root[data-look='clean'] #root .win-scene { container-type: inline-size; }
+:root[data-look='clean'] #root .win-scene > .win-ring { left: 12%; top: 22%; width: 76%; aspect-ratio: 1; background: radial-gradient(closest-side, rgba(255, 240, 190, 0.9) 55%, rgba(255, 220, 140, 0.45) 74%, transparent); }
+:root[data-look='clean'] #root .win-scene .plain-ace { inset: auto; left: calc(50% - 10.5cqw + var(--dx)); top: calc(30cqw + var(--dy)); width: 21cqw; rotate: var(--lie); filter: none; border-radius: 1.8cqw; background: linear-gradient(135deg, #fffefa, #f6eeda); box-shadow: 0 0 0 max(1px, 0.5cqw) var(--line), 0 1.4cqw 2.4cqw rgba(40, 22, 4, 0.34); }
+:root[data-look='clean'] #root .plain-ace.win-clubs { --dx: -20cqw; --dy: 3cqw; --lie: -24deg; }
+:root[data-look='clean'] #root .plain-ace.win-hearts { --dx: -6.5cqw; --dy: -4cqw; --lie: -8deg; }
+:root[data-look='clean'] #root .plain-ace.win-spades { --dx: 6.5cqw; --dy: -4cqw; --lie: 8deg; }
+:root[data-look='clean'] #root .plain-ace.win-diamonds { --dx: 20cqw; --dy: 3cqw; --lie: 24deg; }
+:root[data-look='clean'] #root .plain-medal { position: absolute; left: 35.5cqw; top: 45cqw; width: 29cqw; aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; background: var(--gold); box-shadow: inset 0 0.8cqw 0 rgba(255, 246, 206, 0.8), inset 0 0 0 1.7cqw rgba(140, 88, 10, 0.16), 0 0 0 1cqw var(--line), 0 1.6cqw 0 1cqw var(--line), 0 3cqw 4cqw rgba(40, 22, 4, 0.35); color: #2c1e04; }
+:root[data-look='clean'] #root .plain-medal svg { width: 62%; height: 62%; }
+:root[data-look='clean'] #root .winner-face { box-shadow: none; }
+:root[data-look='clean'] #root .lose-scene { bottom: 0; width: 300px; margin-left: -150px; aspect-ratio: auto; height: 144px; }
+:root[data-look='clean'] #root .lose-scene > .plain-back { position: absolute; left: 105px; top: 0; aspect-ratio: auto; width: 90px; height: 134px; rotate: -15deg; translate: -50px 8px; background-size: cover, cover, auto, auto; }
+:root[data-look='clean'] #root .lose-scene > .lose-card2 { rotate: -1deg; translate: 0 0; }
+:root[data-look='clean'] #root .lose-scene > .lose-card3 { rotate: 14deg; translate: 50px 8px; }
+
+/* A new rank */
+:root[data-look='clean'] #root .rank-turn > .rank-puff { background: radial-gradient(closest-side, transparent 45%, rgba(150, 110, 60, 0.35) 62%, transparent 80%); filter: none; }
+
+/* What players say, and the chat */
+:root[data-look='clean'] #root :is(.say, .said-words, .chat-line) { --sunny: transparent; background: var(--piece) border-box; box-shadow: inset 0 calc(3 * var(--u)) 0 var(--shine, rgba(255, 255, 255, 0.85)), 0 0 0 calc(4 * var(--u)) var(--line), 0 calc(4 * var(--u)) 0 calc(4 * var(--u)) var(--line), 0 calc(11 * var(--u)) calc(14 * var(--u)) rgba(40, 22, 4, 0.34); }
+:root[data-look='clean'] #root :is(.say-double, .said-words, .chat-group[data-mine='false'] .chat-line) { --piece: var(--leather); --shine: rgba(255, 226, 180, 0.22); }
+:root[data-look='clean'] #root :is(.say-from, .said-words, .chat-tail)::after { background: #eedbb3; }
+:root[data-look='clean'] #root :is(.say-double, .said-words, .chat-group[data-mine='false'] .chat-tail)::after { background: #2f241b; }
+:root[data-look='clean'] #root .chat-ground { background: radial-gradient(ellipse at 50% 30%, rgba(255, 246, 222, 0.4), transparent 60%), var(--cloth) center top / 300px; box-shadow: inset 0 6px 8px -5px rgba(45, 28, 10, 0.4); }
+:root[data-look='clean'] #root .chat-none::before { width: 132px; aspect-ratio: 132 / 104; margin-bottom: 14px; mask: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 132 104'%3E%3Cg stroke='%23140d08' stroke-width='4' stroke-linejoin='round'%3E%3Cpath d='M18 6h62a12 12 0 0 1 12 12v26a12 12 0 0 1-12 12H40L24 72V56h-6A12 12 0 0 1 6 44V18A12 12 0 0 1 18 6Z' fill='%23fff6df'/%3E%3Cpath d='M62 38h52a12 12 0 0 1 12 12v24a12 12 0 0 1-12 12h-6v14L92 86H62a12 12 0 0 1-12-12V50a12 12 0 0 1 12-12Z' fill='%23eab43c'/%3E%3C/g%3E%3Cg fill='%23140d08'%3E%3Ccircle cx='72' cy='62' r='4.5'/%3E%3Ccircle cx='88' cy='62' r='4.5'/%3E%3Ccircle cx='104' cy='62' r='4.5'/%3E%3C/g%3E%3C/svg%3E"); }
+
+/* A card turned over in the air, and the light around a card that is held up */
+:root[data-look='clean'] #root .floor-front { background: linear-gradient(135deg, #fffefa, #f9f3e4); }

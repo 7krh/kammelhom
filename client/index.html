@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-look="clean">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
@@ -48,12 +48,27 @@
       ]
     </script>
     <link rel="preload" as="image" href="/assets/look/logo.webp" type="image/webp" />
-    <link rel="preload" as="image" href="/assets/look/flap-band.webp" type="image/webp" />
-    <link rel="preload" as="image" href="/assets/look/flap-folds.webp" type="image/webp" />
-    <link rel="preload" as="image" href="/assets/look/t-goat.webp" type="image/webp" />
+    <!-- The player's look, before anything is drawn (settings.ts) -->
+    <script>
+      (function () {
+        var look = 'clean';
+        try {
+          if (JSON.parse(localStorage.getItem('kammelhom.settings') || '{}').look === 'camp') look = 'camp';
+        } catch (e) {}
+        document.documentElement.dataset.look = look;
+        (look === 'camp' ? ['look/flap-band', 'look/flap-folds', 'look/t-goat'] : ['clean/ground']).forEach(function (name) {
+          var link = document.createElement('link');
+          link.rel = 'preload';
+          link.as = 'image';
+          link.type = 'image/webp';
+          link.href = 'assets/' + name + '.webp';
+          document.head.append(link);
+        });
+      })();
+    </script>
   </head>
   <body class="bg-[var(--night-800)] text-white antialiased selection:bg-amber-500/30">
-    <!-- The closed tent while the game loads (styles/logo.css, splash.ts). The words are for slow phones and search engines -->
+    <!-- The closed tent while the game loads, or the plain cloth of the clean look (styles/logo.css, clean/menu.css, splash.ts). The words are for slow phones and search engines -->
     <div id="splash" class="splash" dir="rtl">
       <i class="splash-flap"></i><i class="splash-flap"></i>
       <div class="splash-sun"></div>

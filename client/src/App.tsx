@@ -19,6 +19,7 @@ import type { GameTable as GameTableType } from './components/table/GameTable';
 import { turnSeatOf } from './gameplay/turn';
 import { dir, t, useLang } from './i18n';
 import { setApiToken, useMe } from './online/api';
+import { settings } from './settings';
 import { openSplash } from './splash';
 
 const AccountSettingsModal = lazy(() => import('./components/lobby/AccountSettingsModal'));
@@ -109,7 +110,7 @@ const Game: React.FC = () => {
   useEffect(() => setSettingsAt(null), [playing]);
   // The fire of the lost connection has to be here before the connection is gone
   useEffect(() => {
-    if (playing) new Image().src = 'assets/look/fire-note.webp';
+    if (playing && settings().look === 'camp') new Image().src = 'assets/look/fire-note.webp';
   }, [playing]);
   // Asked for before the table is drawn, or the browser takes everything on it in the order of the page
   useLayoutEffect(() => {

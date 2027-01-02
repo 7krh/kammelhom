@@ -3,7 +3,7 @@ import { Bot, Clock, Eye, Lock, Plus, User } from '../Icons';
 import { useLiveResting } from '../../net/resting';
 import type { PublicRoomSummary } from '../../net/useGameSocket';
 import { t } from '../../i18n';
-import { Avatar, useGlide } from './LobbyParts';
+import { Avatar, useArt, useGlide } from './LobbyParts';
 
 export const canSit = (room: PublicRoomSummary) => room.phase === 'waiting' && room.openSeats > 0;
 
@@ -97,6 +97,7 @@ const Place: React.FC<{ who?: 'guest' | 'computer'; host?: React.ReactNode; styl
 /** The table from above: its rug and four places. We know the host's face, and of the others only that they sit there. */
 const Rug: React.FC<{ room: PublicRoomSummary; opening: boolean }> = ({ room, opening }) => {
   const look = lookOf(room.roomId);
+  const art = useArt();
   const cards = room.phase === 'waiting' ? 'pack' : 'thrown';
   // Rolled out once, or simply there; who comes later sits down at once. Counted from the first frame drawn.
   const [laid, setLaid] = useState(false);
@@ -112,7 +113,7 @@ const Rug: React.FC<{ room: PublicRoomSummary; opening: boolean }> = ({ room, op
     <div className="jalsa-rug" data-rug={RUGS[look % 4]} data-rolls={laid ? 'done' : opening ? 'out' : undefined} role="img" aria-label={`${room.playerCount}/4`}>
       <span className="jalsa-cloth"><span /></span>
       <span className="jalsa-roll" />
-      <img key={cards} src={`assets/look/jalsa-${cards}.webp`} alt="" draggable={false} className="jalsa-cards" />
+      <img key={cards} src={`${art}/jalsa-${cards}.webp`} alt="" draggable={false} className="jalsa-cards" />
       {[0, 1, 2, 3].map((i) => (
         <Place
           key={i}

@@ -70,14 +70,24 @@ export function loadLook(patch: Partial<TablePreferences>): Promise<unknown> {
 
 /** Somebody sits down while pictures still load: who plays, the backs of their cards and their faces go before the rug and what the menu asked for. */
 export function preloadSeats(faces: (string | undefined)[]): void {
-  const plates = ['them', 'us'].map((side) => `assets/look/vs-plate-${side}.webp`);
-  for (const url of [cardBackUrl(), ...faces, ...plates, versusUrl()]) {
+  const plates = settings().look === 'clean' ? [] : [...['them', 'us'].map((side) => `assets/look/vs-plate-${side}.webp`), versusUrl()];
+  for (const url of [cardBackUrl(), ...faces, ...plates]) {
     if (!url) continue;
     const img = new Image();
     img.fetchPriority = 'high';
     img.src = url;
   }
 }
+
+/** What only the camp look shows at the table. */
+const campUrls = (): string[] => [
+  'assets/look/paper.webp',
+  'assets/look/vs-plate-us.webp',
+  'assets/look/vs-plate-them.webp',
+  versusUrl(),
+  ...['clock', 'clock-cord', 'clock-hot', 'clock-ember', 'f-bid', 'f-bid-dark', 'f-bid-gold', 'suits'].map((n) => `assets/look/${n}.webp`),
+  ...['sun', 'hokm', 'dealer'].flatMap((mark) => [`assets/look/mark-${mark}-seat.webp`, `assets/look/mark-${mark}-dock.webp`]),
+];
 
 /**
  * Called once the rug is there. Preloads the original card back and the pictures of the table once for smooth first-frame playback.
@@ -90,12 +100,7 @@ export function preloadCoreCardAssets(): void {
   const coreUrls = [
     cardBackUrl(),
     rugUrl(),
-    'assets/look/paper.webp',
-    'assets/look/vs-plate-us.webp',
-    'assets/look/vs-plate-them.webp',
-    versusUrl(),
-    ...['clock', 'clock-cord', 'clock-hot', 'clock-ember', 'f-bid', 'f-bid-dark', 'f-bid-gold', 'suits'].map((n) => `assets/look/${n}.webp`),
-    ...['sun', 'hokm', 'dealer'].flatMap((mark) => [`assets/look/mark-${mark}-seat.webp`, `assets/look/mark-${mark}-dock.webp`]),
+    ...(settings().look === 'clean' ? [] : campUrls()),
     ...courts(),
     ...[...BALOOT_VALID_SUITS].flatMap((suit) => [...BALOOT_VALID_RANKS].map((rank) => cardFaceUrl({ rank, suit }))),
   ];

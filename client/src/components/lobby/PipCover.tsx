@@ -3,7 +3,7 @@ import type { ClientMatchView, QuickStatus, Seat } from '@kammelhom/engine';
 import { Bot, Plus } from '../Icons';
 import { Logo } from '../Logo';
 import { nameOf } from '../../i18n';
-import { Avatar } from './LobbyParts';
+import { Avatar, useArt } from './LobbyParts';
 
 /** Across from me, left, right, and me at the bottom: the places of a جلسة from above. */
 const PLACES = [2, 3, 1, 0];
@@ -18,6 +18,7 @@ interface PipCoverProps {
 
 /** The menu in Discord's little window: the camp with the logo, or the جلسة that is filling up. */
 export const PipCover: React.FC<PipCoverProps> = ({ room, quick, name, avatarUrl }) => {
+  const art = useArt();
   if (!room && !quick) {
     return (
       <div className="pip-cover pip-camp" aria-hidden="true">
@@ -39,7 +40,7 @@ export const PipCover: React.FC<PipCoverProps> = ({ room, quick, name, avatarUrl
       <div className="jalsa-rug" data-rug="red" data-rolls="done">
         <span className="jalsa-cloth"><span /></span>
         <span className="jalsa-roll" />
-        <img src="assets/look/jalsa-pack.webp" alt="" className="jalsa-cards" />
+        <img src={`${art}/jalsa-pack.webp`} alt="" className="jalsa-cards" />
         {PLACES.map((place) => {
           const who = face(place);
           return (

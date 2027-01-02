@@ -5,6 +5,7 @@ import { VS_INTRO_MS } from '../../animations/cardMotion';
 import { CardBack } from '../cards/PlayingCard';
 import { versusUrl } from '../cards/cardAssets';
 import { dir, levelName, nameOf, t } from '../../i18n';
+import { useSettings } from '../../settings';
 
 /** It leaves as long as every window does (modals/Leaving), and is gone when the first card flies */
 const LEAVE_MS = 150;
@@ -21,6 +22,7 @@ export const VsIntroOverlay: React.FC<VsIntroOverlayProps> = ({
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
 
+  const { look } = useSettings();
   const viewer = match.viewerSeat;
   const myTeam = teamOf(viewer);
 
@@ -89,7 +91,7 @@ export const VsIntroOverlay: React.FC<VsIntroOverlayProps> = ({
         <span className="vs-dust" />
         <div className="vs-badge">
           {t('ضد')}
-          <img src={versusUrl()} alt="" fetchPriority="high" draggable={false} />
+          {look === 'camp' && <img src={versusUrl()} alt="" fetchPriority="high" draggable={false} />}
         </div>
       </div>
       {team('them', themSeats)}

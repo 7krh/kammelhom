@@ -4,6 +4,7 @@ import { Tufts } from '../../animations/Tufts';
 import { isCalm } from '../../animations/useMotion';
 import { StageRegion } from '../../layout/stageAdapter';
 import { dir, t } from '../../i18n';
+import { settings, useSettings } from '../../settings';
 import { TablePosition, seatPoint } from './ThrownCard';
 
 export type DoubleLevel = 2 | 3 | 4 | 'gahwa';
@@ -22,12 +23,34 @@ const PICTURES = ['x3-nails', 'x4-corners', 'dallah', 'finjan-empty', 'finjan', 
 /** Fetched before anybody doubles, so the first plate does not land without its brass. */
 export function usePlatePictures(): void {
   useEffect(() => {
+    if (settings().look === 'clean') return;
     for (const name of [...PICTURES, dir() === 'rtl' ? 'qahwa-ar' : 'qahwa-en']) new Image().src = `assets/look/${name}.webp`;
   }, []);
 }
 
+/** The same pot and cup, drawn plain for the clean look. */
+const PlainDallah: React.FC = () => (
+  <svg viewBox="0 0 275 190" className="dallah-plain" aria-hidden="true">
+    <path className="dallah-stream" d="M219 94v66" fill="none" stroke="#5a3413" strokeWidth="8" strokeLinecap="round" />
+    <g stroke="var(--line)" strokeWidth="6" strokeLinejoin="round">
+      <g className="dallah-pot">
+        <path d="M66 86C12 66 10 148 62 152" fill="none" strokeWidth="21" strokeLinecap="round" />
+        <path d="M66 86C12 66 10 148 62 152" fill="none" stroke="#5f4d3c" strokeWidth="9" strokeLinecap="round" />
+        <path d="M128 112c34-4 40-34 84-44l-14-15c-42 8-52 28-80 36z" fill="#5f4d3c" />
+        <path d="M70 92c-28 20-34 68-10 88h84c24-20 18-68-10-88z" fill="#47392d" />
+        <path d="M74 92l9-31h38l9 31z" fill="#f2bc48" />
+        <path d="M78 61q24-36 48 0z" fill="#47392d" />
+        <circle cx="102" cy="32" r="9" fill="#f2bc48" />
+        <path d="M102 112l20 23-20 23-20-23z" fill="#fff6df" strokeWidth="5" />
+      </g>
+      <path d="M192 142h56l-9 40h-38z" fill="#fff6df" />
+      <path className="dallah-full" d="M199 149h42l-2 8h-38z" fill="#5a3413" stroke="none" />
+    </g>
+  </svg>
+);
+
 /** The pot pours one cup, and it steams. */
-const Dallah: React.FC = () => (
+const Dallah: React.FC = () => useSettings().look === 'clean' ? <PlainDallah /> : (
   <div className="dallah" aria-hidden="true">
     <i className="dallah-stream" />
     <img src="assets/look/finjan-empty.webp" alt="" className="dallah-cup" />

@@ -1,0 +1,103 @@
+/* The clean look of the menu, the room before a match and the loading screen. Places and sizes are those of look.css */
+
+/* ---- Home ---- */
+:root[data-look='clean'] #root [data-home] [data-testid='lobby-footer'] { background: var(--grain), linear-gradient(#35291f, #251b14); border-top: 2px solid var(--line); box-shadow: inset 0 2px 0 rgba(234, 200, 140, 0.16); }
+:root[data-look='clean'] #root .home-fan { filter: none; }
+:root[data-look='clean'] #root .lobby-panel > [class*='border-b-2'] { background: rgba(255, 225, 180, 0.05); border-bottom-color: var(--line); box-shadow: 0 1px 0 rgba(255, 225, 180, 0.08); }
+:root[data-look='clean'] #root .lobby-panel .border-t-2 { box-shadow: inset 0 1px 0 rgba(255, 225, 180, 0.08); }
+:root[data-look='clean'] #root .lobby-field { background-color: var(--night-900); border-color: var(--line); box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 225, 180, 0.1); }
+:root[data-look='clean'] #root .lobby-tabs { background: var(--night-900); box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 225, 180, 0.1); }
+
+/* Open tables: a dark panel, and every table its own small rug on it */
+:root[data-look='clean'] #root .home-tables { background: linear-gradient(var(--line) 2px, rgba(10, 5, 2, 0.34) 2px) -20px calc(var(--head, 50px) - 2px) / calc(100% + 40px) 200% no-repeat, var(--hide) border-box; }
+:root[data-look='clean'] #root .jalsa-ground { background: none; border-color: transparent; color: #f8ebcf; scrollbar-color: var(--night-400) transparent; }
+:root[data-look='clean'] .home-tables::after { content: none; }
+:root[data-look='clean'] .jalsa-count { background: var(--gold); box-shadow: 0 0 0 1.5px var(--line); }
+:root[data-look='clean'] .jalsa { --tile: rgba(255, 225, 180, 0.07); background: var(--tile); box-shadow: 0 0 0 5px var(--tile); border-radius: 12px; }
+:root[data-look='clean'] .jalsa:only-child { background: none; box-shadow: none; }
+:root[data-look='clean'] .jalsa-rug { --rug: url('/assets/clean/jalsa-red.webp'); }
+:root[data-look='clean'] .jalsa-rug[data-rug='blue'] { --rug: url('/assets/clean/jalsa-blue.webp'); }
+:root[data-look='clean'] .jalsa-rug[data-rug='green'] { --rug: url('/assets/clean/jalsa-green.webp'); }
+:root[data-look='clean'] .jalsa-rug[data-rug='black'] { --rug: url('/assets/clean/jalsa-black.webp'); }
+:root[data-look='clean'] .jalsa-roll { background-image: url('/assets/clean/jalsa-rolls.webp'); }
+:root[data-look='clean'] .jalsa-cloth { left: 50%; top: 50%; width: 70%; }
+@media (max-height: 500px), (max-width: 639px) { :root[data-look='clean'] .jalsa { background: none; box-shadow: none; border-radius: 0; } :root[data-look='clean'] .jalsa + .jalsa { box-shadow: 0 -1.5px 0 rgba(255, 225, 180, 0.14); } }
+/* A place is a plain disc: yellow or a face for the host, cream for a person, brown for a computer, and a dashed ring while it is free */
+:root[data-look='clean'] .jalsa-place::before, :root[data-look='clean'] .jalsa-place:is([data-taken], [data-leaves])::after, :root[data-look='clean'] .jalsa-place > :not(.jalsa-free)::after { content: none; background: none; }
+:root[data-look='clean'] .jalsa-place > :not(.jalsa-free) { box-shadow: 0 0 0 calc(0.7cqw + 1px) var(--line), 0 1.6cqw 2.4cqw 1px rgba(0, 0, 0, 0.45); }
+:root[data-look='clean'] .jalsa-guest { background: radial-gradient(circle at 36% 26%, #fffdf4, #f6e7c6 55%, #e4cd9f); color: var(--night-700); }
+:root[data-look='clean'] .jalsa-guest[data-computer] { background: radial-gradient(circle at 36% 26%, #7a6350, #4d3d30 50%, #33271d); color: #f8ebcf; }
+:root[data-look='clean'] .jalsa-free { color: #f8ebcf; filter: none; border: 1.5px dashed #c9b48c; background: #33271d; }
+:root[data-look='clean'] .jalsa-free::before { inset: -3px; background: none; box-shadow: 0 0 0 2px #eab43c; }
+
+/* Nobody plays yet: the same rug with four free places */
+:root[data-look='clean'] .jalsa-camp { --w: min(70cqw, (100cqh - 74px) * 1.237); background: none; mask-image: none !important; }
+:root[data-look='clean'] .jalsa-camp::after { left: var(--x); top: var(--y); width: var(--w); aspect-ratio: 146 / 118; translate: -50% -50%; mix-blend-mode: normal; animation: none; opacity: 1 !important;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 146 118' fill='%2333271d' stroke='%23c9b48c' stroke-width='1.5' stroke-dasharray='4 3.07'%3E%3Ccircle cx='73' cy='20' r='13.5'/%3E%3Ccircle cx='73' cy='98' r='13.5'/%3E%3Ccircle cx='23.5' cy='59' r='13.5'/%3E%3Ccircle cx='122.5' cy='59' r='13.5'/%3E%3C/svg%3E") center / 100% no-repeat, url('/assets/clean/jalsa-pack.webp') center / 30% no-repeat, url('/assets/clean/jalsa-red.webp') center / 70% no-repeat; }
+
+@media (max-width: 639px) { :root[data-look='clean'] .jalsa-camp { --w: 104px; } }
+
+/* ---- Quick play: the button is pulled off, and under it the rug fills up ---- */
+:root[data-look='clean'] .quick-wait, :root[data-look='clean'] .quick-bar { background: var(--grain), linear-gradient(#221811, #1a120c); color: #f8ebcf; }
+:root[data-look='clean'] .quick-wait::after { box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.5); }
+:root[data-look='clean'] .quick-bar { box-shadow: none; }
+:root[data-look='clean'] #root :is(.quick-wait, .quick-bar) .tabular-nums { color: #f5c95c; }
+:root[data-look='clean'] .quick-rug { background: url('/assets/clean/jalsa-red.webp') 50% 50% / 78% auto no-repeat; }
+:root[data-look='clean'] .quick-seat > * { box-shadow: 0 0 0 1.5px var(--line), 0 2px 3px 1px rgba(0, 0, 0, 0.45); }
+:root[data-look='clean'] .quick-seat > *::after { content: none; background: none; }
+:root[data-look='clean'] .quick-seat:empty { border: 1.5px dashed #c9b48c; border-radius: 50%; background: #33271d; }
+:root[data-look='clean'] .quick-seat[data-next]::before { left: -1.5px; top: -1.5px; width: calc(100% + 3px); height: calc(100% + 3px); border-radius: 50%; clip-path: none; background: rgba(234, 180, 60, 0.4); box-shadow: 0 0 0 2px #eab43c; }
+:root[data-look='clean'] .quick-bar .quick-rug::before { content: none; background: none; }
+
+/* ---- Small windows ---- */
+:root[data-look='clean'] #root :is(.lobby-choice[aria-pressed='false'], .lobby-choice[data-selected='false']) { background: var(--grain), linear-gradient(#47392d, #392c22); box-shadow: inset 0 1px 0 rgba(255, 225, 180, 0.16), 0 2px 0 var(--line); }
+:root[data-look='clean'] #root :is(.lobby-tabs, .settings-nav) .lobby-choice[aria-pressed='false'] { background: none; box-shadow: none; }
+:root[data-look='clean'] #root .lobby-choice:is([aria-pressed='true'], [data-selected='true']) { background: var(--linen); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 2px 0 var(--line); }
+:root[data-look='clean'] #root .lobby-panel [class*='bg-[#e3ac36]'] { background: var(--gold); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5); }
+
+/* ---- The room before a match ---- */
+/* A place is one smooth card: cream for a person, brown for a computer, and a dashed line on the cloth while it is free */
+:root[data-look='clean'] #root .room-seat[data-kind='open'] { color: #3b2d21; }
+:root[data-look='clean'] .seat-mat, :root[data-look='clean'] .seat-cushion { inset: -5px 0; }
+:root[data-look='clean'] .seat-mat::before, :root[data-look='clean'] .seat-piece::before, :root[data-look='clean'] .seat-piece::after { content: none; background: none; }
+:root[data-look='clean'] .seat-mat > .seat-piece { border: 2px dashed #6b5233; border-radius: 16px; background: rgba(255, 248, 230, 0.5); }
+:root[data-look='clean'] .room-seat:not([data-kind='open']) > .seat-mat { scale: none; visibility: hidden; transition: visibility 0s 200ms; }
+:root[data-look='clean'] .seat-cushion::before { inset: 2px 0 -6px; filter: blur(7px); background: #3a2208; opacity: 0.4; translate: 0 6px; }
+:root[data-look='clean'] .seat-cushion > .seat-piece { border: 2px solid var(--line); border-radius: 16px; background: var(--linen); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.75), 0 4px 0 var(--line); }
+:root[data-look='clean'] .seat-cushion[data-kind='bot'] > .seat-piece { background: var(--leather); box-shadow: inset 0 2px 0 rgba(255, 225, 180, 0.18), 0 4px 0 var(--line); }
+:root[data-look='clean'] #root .room-seat[data-kind='bot'] .room-seat-icon { background: var(--night-900); }
+:root[data-look='clean'] .room-face > * { box-shadow: none; }
+:root[data-look='clean'] .seat-dust { background: radial-gradient(closest-side, transparent 60%, rgba(255, 250, 235, 0.85) 76%, transparent); }
+:root[data-look='clean'] #root .room-code { text-shadow: none; }
+
+/* On a phone this panel lies in a box that scrolls: its shadow stays under it, or the box cuts it off in a line */
+@media (max-width: 639px) { :root[data-look='clean'] #root [data-testid='waiting-room'] main > div > .lobby-panel { box-shadow: 0 0 0 2px var(--line), 0 5px 0 2px var(--line), 0 16px 14px -10px rgba(64, 42, 16, 0.42); } }
+
+@media (max-height: 500px) { :root[data-look='clean'] .seat-mat, :root[data-look='clean'] .seat-cushion { inset: 0; } }
+
+/* ---- Waiting, lost and broken ---- */
+/* Words on the cloth itself are dark */
+:root[data-look='clean'] #root .kammelhom-lobby-bg > :is(.lobby-wait, p) { color: #3b2d21; text-shadow: none; }
+:root[data-look='clean'] #root .camp-night > p:last-child { background: none; }
+:root[data-look='clean'] #root .room::before { background: #b3a186; }
+/* The signal: weak and searching while the connection is gone, and full again when it is back */
+:root[data-look='clean'] .lost-fire { --arcs: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44' fill='none' stroke='%23000' stroke-width='3.6' stroke-linecap='round'%3E%3Cpath d='M10 20.5a17 17 0 0 1 24 0M15.3 26a9.5 9.5 0 0 1 13.4 0'/%3E%3Ccircle cx='22' cy='32.4' r='1.4' fill='%23000'/%3E%3C/svg%3E") center / contain no-repeat; }
+:root[data-look='clean'] .lost-fire > i, :root[data-look='clean'] .lost-fire::before { background: #2b2119; mask: var(--arcs); }
+:root[data-look='clean'] .lost-fire > i:first-child { opacity: 0.25; }
+
+/* ---- Loading: the cloth of the menu lies over the page; its two halves are pulled aside ---- */
+:root[data-look='clean'] .splash { background: #dcc9a6; color: #2b2119; }
+:root[data-look='clean'] .splash-flap, :root[data-look='clean'] .splash-flap + .splash-flap { inset: 0 50% 0 0; animation: none; }
+/* One piece while it waits; the edges show once it opens */
+:root[data-look='clean'] .splash[aria-hidden] .splash-flap { box-shadow: 0 0 22px rgba(74, 44, 14, 0.45); }
+:root[data-look='clean'] .splash-flap + .splash-flap { inset: 0 0 0 50%; }
+:root[data-look='clean'] .splash-flap::before, :root[data-look='clean'] .splash-flap + .splash-flap::before { inset: 0; scale: none; background: #dcc9a6 url('/assets/clean/ground.webp') right -192px top / 384px; box-shadow: none; }
+:root[data-look='clean'] .splash-flap + .splash-flap::before { background-position: left -192px top; }
+:root[data-look='clean'] .splash-flap::after { content: none; background: none; }
+:root[data-look='clean'] .splash-sun { background: radial-gradient(ellipse at 50% 41%, rgba(255, 246, 222, 0.6), rgba(255, 240, 210, 0) 50%, rgba(74, 44, 14, 0.36) 110%); }
+:root[data-look='clean'] .splash .logo::before { background: radial-gradient(closest-side, rgba(74, 44, 14, 0.34) 30%, rgba(74, 44, 14, 0.14) 68%, transparent); }
+:root[data-look='clean'] .splash :is(.splash-about, .splash-note) { background: #f8ebcf; border: 2px solid #140d08; box-shadow: 0 3px 0 #140d08, 0 12px 20px rgba(64, 42, 16, 0.25); }
+
+/* ---- Discord's little window ---- */
+:root[data-look='clean'] .pip-cover { background: radial-gradient(ellipse at 50% 42%, rgba(255, 246, 222, 0.42), rgba(255, 240, 210, 0) 52%, rgba(74, 44, 14, 0.36) 115%), #dcc9a6 url('/assets/clean/ground.webp') center / 384px; }
+:root[data-look='clean'] .pip-jalsa .jalsa-free { color: #3b2d21; background: #f1e2c0; border: 2px dashed #6b5233; }

@@ -5,7 +5,7 @@ import type { PublicRoomSummary } from '../../net/useGameSocket';
 import { soundEngine } from '../../audio/sounds';
 import { clock, useNow } from '../../online/text';
 import { t } from '../../i18n';
-import { Avatar, LobbyDialog } from './LobbyParts';
+import { Avatar, LobbyDialog, useArt } from './LobbyParts';
 
 /** What is true right now. Bots are never counted as people. */
 const found = (searching: number) => {
@@ -21,29 +21,32 @@ const Seats: React.FC<{ people: number; seats: number; name: string; avatarUrl?:
   seats,
   name,
   avatarUrl,
-}) => (
-  <div className="quick-rug" data-full={seats === 4 || undefined} aria-hidden="true">
-    <img src="assets/look/jalsa-pack.webp" alt="" draggable={false} className="quick-pack" />
-    {[0, 1, 2, 3].map((i) => (
-      <React.Fragment key={i}>
-        {seats === 4 && <img src="assets/look/jalsa-pack.webp" alt="" draggable={false} className="quick-pack quick-card" />}
-        {i < seats ? (
-          <span key={i < people ? 'person' : 'computer'} className="quick-seat">
-            {i === 0 ? (
-              <span><Avatar name={name} url={avatarUrl} className="w-full h-full" /></span>
-            ) : i < people ? (
-              <span className="jalsa-guest"><User /></span>
-            ) : (
-              <span className="jalsa-guest" data-computer><Bot /></span>
-            )}
-          </span>
-        ) : (
-          <span className="quick-seat" data-next={i === seats || undefined} />
-        )}
-      </React.Fragment>
-    ))}
-  </div>
-);
+}) => {
+  const art = useArt();
+  return (
+    <div className="quick-rug" data-full={seats === 4 || undefined} aria-hidden="true">
+      <img src={`${art}/jalsa-pack.webp`} alt="" draggable={false} className="quick-pack" />
+      {[0, 1, 2, 3].map((i) => (
+        <React.Fragment key={i}>
+          {seats === 4 && <img src={`${art}/jalsa-pack.webp`} alt="" draggable={false} className="quick-pack quick-card" />}
+          {i < seats ? (
+            <span key={i < people ? 'person' : 'computer'} className="quick-seat">
+              {i === 0 ? (
+                <span><Avatar name={name} url={avatarUrl} className="w-full h-full" /></span>
+              ) : i < people ? (
+                <span className="jalsa-guest"><User /></span>
+              ) : (
+                <span className="jalsa-guest" data-computer><Bot /></span>
+              )}
+            </span>
+          ) : (
+            <span className="quick-seat" data-next={i === seats || undefined} />
+          )}
+        </React.Fragment>
+      ))}
+    </div>
+  );
+};
 
 /** The search is over and the button stands there again: it is pulled back over a picture of the small جلسة. */
 function coverAgain(box: HTMLElement) {

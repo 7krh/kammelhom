@@ -2,7 +2,7 @@ import React from 'react';
 import type { QueueStatus, RankedResult } from '@kammelhom/engine';
 import { clock, count, useNow } from '../../online/text';
 import { t } from '../../i18n';
-import { LobbyDialog } from '../lobby/LobbyParts';
+import { LobbyDialog, useArt } from '../lobby/LobbyParts';
 import { RankedOutcome } from './RankedOutcome';
 
 /** Under the menu's header while searching. */
@@ -12,11 +12,12 @@ export const QueueBar: React.FC<{ status: QueueStatus; connected: boolean; onLea
   onLeave,
 }) => {
   const now = useNow();
+  const art = useArt();
   return (
     <div data-testid="queue-bar" className="quick-bar shrink-0 lobby-in">
       <div className="w-full max-w-6xl mx-auto px-3 sm:px-5 lg:px-8 py-2 flex items-center gap-3">
         <div className="quick-rug" aria-hidden="true">
-          <img src="assets/look/jalsa-pack.webp" alt="" draggable={false} className="quick-pack" />
+          <img src={`${art}/jalsa-pack.webp`} alt="" draggable={false} className="quick-pack" />
         </div>
         <div className="flex-1 min-w-0 leading-tight sm:flex sm:items-center sm:gap-4" role="status">
           <div className="text-sm sm:text-base font-bold">{connected ? t('نبحث لك عن صكة') : t('جاري الاتصال...')}</div>

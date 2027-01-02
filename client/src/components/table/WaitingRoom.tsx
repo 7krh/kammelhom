@@ -19,7 +19,7 @@ import { useCalm } from '../../animations/useMotion';
 import { Rug } from './Rug';
 import { roomUrl } from '../cards/cardAssets';
 import { dir, levelName, nameOf, t } from '../../i18n';
-import { Avatar, LobbyDialog, RuleOptions } from '../lobby/LobbyParts';
+import { Avatar, LobbyDialog, RuleOptions, useArt } from '../lobby/LobbyParts';
 import { Spinner } from '../lobby/OnlineParts';
 import { Said } from '../social/Said';
 import type { Said as SaidNow, SaidBySeat } from '../social/useSocial';
@@ -166,6 +166,7 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
 }) => {
   const [open, setOpen] = useState<Seat | 'rules' | null>(null);
   const calm = useCalm();
+  const art = useArt();
   useEffect(() => {
     new Image().src = roomUrl();
   }, []);
@@ -267,9 +268,9 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
             aria-label={t('المقاعد')}
             className="sm:row-span-2 relative flex-1 min-h-80 sm:min-h-0 sm:h-[min(600px,calc(100dvh-9rem-var(--safe-t)-var(--safe-b)))] short:sm:h-[calc(100dvh-5.25rem-var(--safe-t))] grid grid-cols-3 grid-rows-3 gap-2 place-items-center"
           >
-            <RoomCamp calm={calm} />
+            {art === 'assets/look' && <RoomCamp calm={calm} />}
             <Rug className="absolute left-1/2 top-1/2 -translate-1/2 h-[38%] aspect-7/6 max-w-[28%]" />
-            <img src="assets/look/jalsa-pack.webp" alt="" draggable={false} className="pointer-events-none absolute left-1/2 top-1/2 -translate-1/2 w-[27%] max-w-40" />
+            <img src={`${art}/jalsa-pack.webp`} alt="" draggable={false} className="pointer-events-none absolute left-1/2 top-1/2 -translate-1/2 w-[27%] max-w-40" />
             {seats.map((seat, place) => (
               <SeatCard
                 key={seat}
