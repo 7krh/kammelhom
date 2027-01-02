@@ -17,6 +17,11 @@ export interface TablePreferences {
   motion: 'full' | 'calm';
   /** Taps it takes to play a card. */
   cardTaps: 1 | 2;
+  /** What everything is made of: smooth cloth and wood, or the camp in the desert. Only the player sees their own choices. */
+  look: 'clean' | 'camp';
+  /** Who stands on J, Q and K, and the aces. */
+  cardFaces: 'classic' | 'camp';
+  cardBack: 'black' | 'red';
   rug: 'red' | 'green' | 'blue' | 'black';
 }
 
@@ -32,12 +37,18 @@ export const DEFAULT_TABLE_PREFERENCES: TablePreferences = {
   showChat: true,
   motion: 'full',
   cardTaps: 2,
+  look: 'clean',
+  cardFaces: 'classic',
+  cardBack: 'black',
   rug: 'red',
 };
 
-const CHOICES: { [K in 'motion' | 'cardTaps' | 'rug']: readonly TablePreferences[K][] } = {
+const CHOICES: { [K in 'motion' | 'cardTaps' | 'look' | 'cardFaces' | 'cardBack' | 'rug']: readonly TablePreferences[K][] } = {
   motion: ['full', 'calm'],
   cardTaps: [1, 2],
+  look: ['clean', 'camp'],
+  cardFaces: ['classic', 'camp'],
+  cardBack: ['black', 'red'],
   rug: ['red', 'green', 'blue', 'black'],
 };
 

@@ -1,4 +1,5 @@
 import type { Card, Rank, Suit } from '@kammelhom/engine';
+import { settings } from '../../settings';
 
 /** Each symbol is centred in [-12..12]. tools/art/suit_font.py makes the letters ♠ ♥ ♦ ♣ from the same drawings. */
 const SUITS: Record<Suit, { color: string; shape: string }> = {
@@ -148,9 +149,14 @@ const numberAt = (rank: Rank, suit: Suit, x: number, y: number, scale: number) =
 /** The rank and suit in the corner, big enough to read when 8 cards are fanned on a phone. */
 const cornerIndex = (rank: Rank, suit: Suit) => numberAt(rank, suit, 8.5, 10, 0.96) + suitAt(suit, 19.5, 63, 1.12);
 
+/** The classic aces: one large plain sign, and a medallion on the ace of spades. */
+const ACE_OF_SPADES = `<g transform="translate(100, 148)"><path d="M0,-54C-8.5,-38-45,-9-45,15C-45,31-32,41-18,41C-9.5,41-4,37-1.5,31C-2,42-7,49-17.5,55H17.5C7,49 2,42 1.5,31C4,37 9.5,41 18,41C32,41 45,31 45,15C45,-9 8.5,-38 0,-54Z" fill="#14171d" stroke="#14171d" stroke-width="5" stroke-linejoin="round"/><path d="M0,-28L21,5L0,28L-21,5Z" fill="none" stroke="#fbf3e0" stroke-width="2.4"/><path d="M0,-16L12.5,5L0,19L-12.5,5Z" fill="#e3ac36"/><path d="M0,-7L5.8,5L0,11.5L-5.8,5Z" fill="#14171d"/></g>`;
+
+const classic = () => settings().cardFaces === 'classic';
+
 function middle(rank: Rank, suit: Suit): string {
   if (rank === 'J' || rank === 'Q' || rank === 'K') return ''; // a picture of its own, see getCourtArtUrl
-  if (rank === 'A') return ace(suit);
+  if (rank === 'A') return !classic() ? ace(suit) : suit === 'spades' ? ACE_OF_SPADES : suitAt(suit, 100, 148, 3.9);
   return PIP_LAYOUTS[rank].map((pip) => suitAt(suit, pip.x, pip.y, 1.64, pip.inverted)).join('');
 }
 
@@ -172,7 +178,7 @@ export function cardTipUrl({ rank, suit }: Pick<Card, 'rank' | 'suit'>): string 
  * 40 elements, and a window with all 32 cards took a slow phone a third of a second to open.
  */
 export function cardFaceUrl({ rank, suit }: Pick<Card, 'rank' | 'suit'>): string {
-  const key = `${rank}-${suit}`;
+  const key = rank === 'A' ? `${rank}-${suit}-${settings().cardFaces}` : `${rank}-${suit}`;
   let url = made.get(key);
   if (!url) {
     const corner = cornerIndex(rank, suit);

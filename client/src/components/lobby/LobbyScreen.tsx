@@ -5,6 +5,7 @@ import type { JoinAnswer, JoinParams, PublicRoomSummary, UserAccount } from '../
 import { dir, t } from '../../i18n';
 import { Logo } from '../Logo';
 import { HomeScene } from '../../layout/RoomLife';
+import { useSettings } from '../../settings';
 import { HomePage } from './HomePage';
 import { LobbyHeader } from './LobbyHeader';
 import { LobbyFooter, type SiteApp } from './LobbyFooter';
@@ -108,6 +109,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   onJoinRoom,
   onBeginner,
 }) => {
+  const { look } = useSettings();
   const [signingIn, setSigningIn] = useState(false);
   /** What a new player pressed, until they said whether they know the game. */
   const [asking, setAsking] = useState<{ play: () => void } | null>(null);
@@ -194,7 +196,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       data-home={page === 'home' || undefined}
       className="kammelhom-lobby-bg safe-page h-dvh w-screen overflow-y-auto flex flex-col"
     >
-      {page === 'home' && <HomeScene />}
+      {page === 'home' && look === 'camp' && <HomeScene />}
       <LobbyHeader
         name={displayName}
         avatarUrl={avatarUrl}
@@ -233,7 +235,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             onJoinCode={(code) => void joinTable(code)}
             onJoinListed={joinListed}
           />
-          <LobbyFooter app={siteApp} unread={unread} onSupport={onSupport} onHowTo={() => onLearning(true)} />
+          <LobbyFooter app={siteApp} unread={unread} onSupport={onSupport} onLooks={() => onSettings('look')} onHowTo={() => onLearning(true)} />
         </>
       ) : (
         <Suspense

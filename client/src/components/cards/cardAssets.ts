@@ -1,4 +1,4 @@
-import type { Card, Rank, Suit } from '@kammelhom/engine';
+import type { Card, Rank, Suit, TablePreferences } from '@kammelhom/engine';
 import { settings } from '../../settings';
 import { cardFaceUrl } from './cardFace';
 import { dir } from '../../i18n';
@@ -6,20 +6,20 @@ import { computeStageMetrics, getStageRegion, selectLayoutMode } from '../../lay
 
 export const CARD_ASPECT_RATIO = 78 / 116;
 
-export const DEFAULT_CARD_BACK = 'assets/cards/kammelhom-back.webp';
+/** The back this player has chosen. styles/clean.css has the same two for `.card-back`. */
+export const cardBackUrl = ({ cardBack } = settings()): string => `assets/cards/kammelhom-back${cardBack === 'black' ? '-black' : ''}.webp`;
 
 /** The rug this player has chosen, in the shape it gets on this screen (look.css). */
-export const rugUrl = (): string => {
-  const { rug } = settings();
+export const rugUrl = ({ rug, look } = settings()): string => {
   const { rugWidth, rugHeight } = getStageRegion(computeStageMetrics(window.innerWidth, window.innerHeight));
   const long = rugWidth / rugHeight;
   const shape = long < 1.1 && rug === 'red' ? 'rug' : 'wide';
-  return `assets/look/${shape}-${rug}.webp`;
+  return `assets/${look === 'clean' ? 'clean' : 'look'}/${shape}-${rug}.webp`;
 };
 
 /** The sand and everything around the rug, the largest picture of the table. The waiting room loads it ahead. */
-export const roomUrl = (): string =>
-  `assets/look/room-${selectLayoutMode(window.innerWidth, window.innerHeight) === 'phone' ? 'phone' : 'wide'}.webp`;
+export const roomUrl = ({ look } = settings()): string =>
+  look === 'clean' ? 'assets/clean/ground.webp' : `assets/look/room-${selectLayoutMode(window.innerWidth, window.innerHeight) === 'phone' ? 'phone' : 'wide'}.webp`;
 
 export const BALOOT_VALID_RANKS: ReadonlySet<Rank> = new Set([
   '7',
@@ -39,9 +39,9 @@ export const BALOOT_VALID_SUITS: ReadonlySet<Suit> = new Set([
   'spades',
 ]);
 
-/** The J/Q/K figures, our own drawing. */
-export function getCourtArtUrl(card: Pick<Card, 'rank' | 'suit'>): string {
-  return `assets/cards/courts/${card.rank}-${card.suit}.webp`;
+/** The J/Q/K figures: the classic ones, or our own drawing. */
+export function getCourtArtUrl(card: Pick<Card, 'rank' | 'suit'>, { cardFaces } = settings()): string {
+  return `assets/cards/${cardFaces === 'classic' ? 'classic' : 'courts'}/${card.rank}-${card.suit}.webp`;
 }
 
 let rugDone: () => void;
@@ -53,10 +53,25 @@ export const picturesReady = new Promise<void>((done) => (picturesDone = done));
 /** The badge with ضد or VS before a match. */
 export const versusUrl = (): string => `assets/look/versus-${dir() === 'rtl' ? 'ar' : 'en'}.webp`;
 
+const load = (url: string) =>
+  new Promise<unknown>((done) => {
+    const img = new Image();
+    img.onload = img.onerror = done;
+    img.src = url;
+  });
+
+const courts = (from = settings()) => [...BALOOT_VALID_SUITS].flatMap((suit) => (['J', 'Q', 'K'] as Rank[]).map((rank) => getCourtArtUrl({ rank, suit }, from)));
+
+/** The pictures of another look come before the change, so no card and no rug is ever blank. */
+export function loadLook(patch: Partial<TablePreferences>): Promise<unknown> {
+  const next = { ...settings(), ...patch };
+  return Promise.all([rugUrl(next), roomUrl(next), cardBackUrl(next), ...(patch.cardFaces ? courts(next) : [])].map(load));
+}
+
 /** Somebody sits down while pictures still load: who plays, the backs of their cards and their faces go before the rug and what the menu asked for. */
 export function preloadSeats(faces: (string | undefined)[]): void {
   const plates = ['them', 'us'].map((side) => `assets/look/vs-plate-${side}.webp`);
-  for (const url of [DEFAULT_CARD_BACK, ...faces, ...plates, versusUrl()]) {
+  for (const url of [cardBackUrl(), ...faces, ...plates, versusUrl()]) {
     if (!url) continue;
     const img = new Image();
     img.fetchPriority = 'high';
@@ -73,7 +88,7 @@ export function preloadCoreCardAssets(): void {
   preloaded = true;
   rugDone();
   const coreUrls = [
-    DEFAULT_CARD_BACK,
+    cardBackUrl(),
     rugUrl(),
     'assets/look/paper.webp',
     'assets/look/vs-plate-us.webp',
@@ -81,18 +96,8 @@ export function preloadCoreCardAssets(): void {
     versusUrl(),
     ...['clock', 'clock-cord', 'clock-hot', 'clock-ember', 'f-bid', 'f-bid-dark', 'f-bid-gold', 'suits'].map((n) => `assets/look/${n}.webp`),
     ...['sun', 'hokm', 'dealer'].flatMap((mark) => [`assets/look/mark-${mark}-seat.webp`, `assets/look/mark-${mark}-dock.webp`]),
-    ...[...BALOOT_VALID_SUITS].flatMap((suit) =>
-      (['J', 'Q', 'K'] as Rank[]).map((rank) => getCourtArtUrl({ rank, suit }))
-    ),
+    ...courts(),
     ...[...BALOOT_VALID_SUITS].flatMap((suit) => [...BALOOT_VALID_RANKS].map((rank) => cardFaceUrl({ rank, suit }))),
   ];
-  const loaded = coreUrls.map(
-    (url) =>
-      new Promise<unknown>((done) => {
-        const img = new Image();
-        img.onload = img.onerror = done;
-        img.src = url;
-      })
-  );
-  void Promise.all(loaded).then(picturesDone);
+  void Promise.all(coreUrls.map(load)).then(picturesDone);
 }

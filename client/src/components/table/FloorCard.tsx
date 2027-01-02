@@ -2,7 +2,7 @@ import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Card } from '@kammelhom/engine';
 import { FLOOR_STRIPS, floorFrames, isStill } from '../../animations/cardMotion';
 import { isCalm } from '../../animations/useMotion';
-import { DEFAULT_CARD_BACK } from '../cards/cardAssets';
+import { cardBackUrl } from '../cards/cardAssets';
 import { PlayingCard, cutOf } from '../cards/PlayingCard';
 import { PlayingCardFace } from '../cards/PlayingCardFace';
 
@@ -56,7 +56,7 @@ export const FloorCard: React.FC<FloorCardProps> = ({ card, width, height }) => 
         <div data-floor="rest">
           <PlayingCard card={card} style={{ width, height }} />
         </div>
-        {air === 'flat' && <img data-floor="air" src={DEFAULT_CARD_BACK} alt="" className="floor-back absolute inset-0 h-full w-full opacity-0" />}
+        {air === 'flat' && <img data-floor="air" src={cardBackUrl()} alt="" className="floor-back absolute inset-0 h-full w-full opacity-0" />}
         {air === 'paper' && (
           <div data-floor="air" aria-hidden className="floor-air absolute inset-0 opacity-0 pointer-events-none" dir="ltr">
             {STRIPS.map((i) => {
@@ -86,7 +86,7 @@ export const FloorCard: React.FC<FloorCardProps> = ({ card, width, height }) => 
                   {/* Turned round the middle of the card, so it covers its front exactly */}
                   <div className="absolute inset-0 floor-turned" style={{ transform: 'rotateY(180deg)' }}>
                     <div className="floor-side" style={back.box}>
-                      <img src={DEFAULT_CARD_BACK} alt="" draggable={false} className="floor-back absolute max-w-none" style={back.whole} />
+                      <img src={cardBackUrl()} alt="" draggable={false} className="floor-back absolute max-w-none" style={back.whole} />
                     </div>
                   </div>
                 </div>

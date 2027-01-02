@@ -14,6 +14,15 @@ function stored(): Partial<TablePreferences> {
 
 let current: TablePreferences = { ...DEFAULT_TABLE_PREFERENCES, ...stored() };
 
+/** styles/clean.css goes by these. */
+function dress(): void {
+  if (typeof document === 'undefined') return;
+  const { dataset } = document.documentElement;
+  dataset.look = current.look;
+  dataset.cardBack = current.cardBack;
+}
+dress();
+
 /** What the player has set, for code outside React. */
 export const settings = (): TablePreferences => current;
 
@@ -25,6 +34,7 @@ export function applySettings(patch: object): void {
   } catch {
     // Private windows may refuse; the account still knows
   }
+  dress();
   for (const tell of watchers) tell();
 }
 

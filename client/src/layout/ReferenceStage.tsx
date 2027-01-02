@@ -3,6 +3,7 @@ import { CampLife } from './RoomLife';
 import { useCalm } from '../animations/useMotion';
 import { useLastSeconds } from '../components/table/CircularTimer';
 import { usePip } from '../discord/pip';
+import { useSettings } from '../settings';
 import { LANDSCAPE_DOCK_SIDE, StageDimensions, computeStageMetrics, getStageRegion, handTop } from './stageAdapter';
 
 /** The rendered sand with the seats, the fire and the coffee on it: 34 stage px are 7 real cm. Its rug mark (0, 0) lies under the middle of the rug. */
@@ -57,6 +58,7 @@ export const ReferenceStage: React.FC<ReferenceStageProps> = ({
     )
   );
   /** What the notch and the phone's own bars take on each side. */
+  const { look } = useSettings();
   const [bars, setBars] = useState({ top: 0, left: 0, right: 0 });
 
   // Before it is painted: a replay puts up a new table with every jump, and its panel leaves less room than the window
@@ -127,7 +129,7 @@ export const ReferenceStage: React.FC<ReferenceStageProps> = ({
       </div>
       {/* Over the light, so the light itself stays one still picture */}
       <div className="pointer-events-none absolute" style={{ left: middle, top: rugMiddle, scale: roomScale, transformOrigin: '0 0' }}>
-        <CampLife key={`${kind} ${fire}`} room={kind} />
+        {look === 'camp' && <CampLife key={`${kind} ${fire}`} room={kind} />}
       </div>
 
       <div

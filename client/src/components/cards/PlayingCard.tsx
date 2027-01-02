@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Card, SUIT_NAMES_AR } from '@kammelhom/engine';
-import { DEFAULT_CARD_BACK } from './cardAssets';
+import { cardBackUrl } from './cardAssets';
 import { PlayingCardFace } from './PlayingCardFace';
 import { t } from '../../i18n';
 import { SUN, isStill } from '../../animations/cardMotion';
@@ -58,7 +58,7 @@ const SIZE_CLASSES: Record<NonNullable<PlayingCardProps['size']>, string> = {
 export const PlayingCard: React.FC<PlayingCardProps> = ({
   card,
   frontImage,
-  backImage = DEFAULT_CARD_BACK,
+  backImage = cardBackUrl(),
   faceDown = false,
   flipOnEnter = false,
   size = 'hand',

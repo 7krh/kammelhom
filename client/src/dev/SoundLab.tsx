@@ -14,6 +14,7 @@ import '../index.css';
 import '../styles/look.css';
 import '../styles/press.css';
 import '../styles/pip.css';
+import '../styles/clean.css';
 import './soundLab.css';
 
 /**

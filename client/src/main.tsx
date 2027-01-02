@@ -10,6 +10,7 @@ import './styles/look.css';
 import './styles/press.css';
 import './styles/logo.css';
 import './styles/pip.css';
+import './styles/clean.css';
 
 installPressFeedback();
 markDiscordPhone();

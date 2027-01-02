@@ -1,0 +1,85 @@
+/* The clean look, the one a new player sees: smooth cloth, plain dark wood and paper, one thin black line around each piece.
+   look.css makes every piece out of four stuffs and a frame. Here the stuffs are other ones and the frames are gone,
+   so nothing moves and both looks behave the same. Only what this look shows is ever downloaded. */
+:root[data-look='clean'] { --night-400: #5f4d3c; --night-500: #47392d; --night-600: #392c22; --night-700: #2b2119; --night-800: #201812; --night-900: #17110c; }
+:root[data-look='clean'] #root {
+  --grain: url('/assets/clean/grain.webp') 0 0 / 128px;
+  --cloth: #dcc9a6 url('/assets/clean/ground.webp');
+  --leather: var(--grain), linear-gradient(#47392d, #2f241b);
+  --linen: var(--grain), linear-gradient(#fffaec, #f0ddb6);
+  --gold: var(--grain), linear-gradient(#f9d06a, #e2a52f);
+  --goat: linear-gradient(#43352a, #2c2119);
+  --hide: var(--grain), linear-gradient(#392c22, #251b14);
+  --sun: linear-gradient(transparent, transparent);
+  --room-far: #dcc9a6;
+  --home-far: #dcc9a6;
+}
+
+/* The ground: one cloth with diamonds woven into it, lit from the middle */
+:root[data-look='clean'] #root .room { background: radial-gradient(ellipse at 50% 42%, rgba(255, 246, 222, 0.42), rgba(255, 240, 210, 0) 52%, rgba(74, 44, 14, 0.36) 115%), var(--cloth) center / 384px !important; }
+:root[data-look='clean'] #root .kammelhom-lobby-bg.kammelhom-lobby-bg { background: radial-gradient(ellipse at 50% 30%, rgba(255, 246, 222, 0.45), rgba(255, 240, 210, 0) 50%, rgba(74, 44, 14, 0.36) 110%), var(--cloth) center top / 384px; }
+:root[data-look='clean'] #root .sun-light, :root[data-look='clean'] #root .room::after { display: none; }
+:root[data-look='clean'] #root .turn-sun { mix-blend-mode: normal; background: rgba(255, 214, 120, 0.55); }
+
+/* The rug is the same wool, without the sand around it */
+:root[data-look='clean'] #root .rug[data-rug='red'] { --tall: url('/assets/clean/rug-red.webp'); --wide: url('/assets/clean/wide-red.webp'); }
+:root[data-look='clean'] #root .rug[data-rug='blue'] { --wide: url('/assets/clean/wide-blue.webp'); }
+:root[data-look='clean'] #root .rug[data-rug='green'] { --wide: url('/assets/clean/wide-green.webp'); }
+:root[data-look='clean'] #root .rug[data-rug='black'] { --wide: url('/assets/clean/wide-black.webp'); }
+
+/* Bars */
+:root[data-look='clean'] #root .topbar-surface { background: linear-gradient(rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.2) var(--above, 0px), transparent 0), var(--grain), linear-gradient(#43352a, #2c2119); border-bottom: 3px solid var(--line); box-shadow: inset 0 -2px 0 rgba(234, 200, 140, 0.28), 0 5px 14px rgba(45, 28, 10, 0.38); }
+:root[data-look='clean'] #root .kammelhom-stage .dock-surface { border-image: none; border-top: 5px solid var(--line); border-radius: 44px 44px 0 0; background: var(--grain), linear-gradient(#45372b, #2b2018 62%); box-shadow: inset 0 3px 0 rgba(240, 206, 148, 0.3), 0 -8px 26px rgba(45, 28, 10, 0.32); }
+:root[data-look='clean'] #root .kammelhom-stage .dock-surface.dock-turn { box-shadow: inset 0 9px 0 #eab43c, inset 0 13px 0 var(--line), 0 -8px 26px rgba(45, 28, 10, 0.32); }
+:root[data-look='clean'] #root [data-layout-mode='landscape'] .dock-surface { border-radius: 0 28px 0 0; }
+:root[data-look='clean'] #root [data-layout-mode='landscape'] .dock-surface.right-0 { border-radius: 28px 0 0 0; }
+:root[data-look='clean'] #root .rail-light, :root[data-look='clean'] #root .dock-past > i::before, :root[data-look='clean'] #root [data-layout-mode='landscape'] .dock-surface::before { display: none; }
+:root[data-look='clean'] #root .dock-past > i { border-image: none; background: #2b2018; scale: none; }
+
+/* Buttons: one smooth piece with a light upper edge, on a black base */
+:root[data-look='clean'] #root :is(.btn-sand, .btn-night, .btn-gold, .btn-go, .btn-red, .btn-wine):not(:disabled) { border-image: none; border-color: transparent; box-shadow: inset 0 2px 0 var(--shine, rgba(255, 255, 255, 0.5)), 0 0 0 var(--out) var(--line), 0 var(--depth) 0 var(--out) var(--line), 0 calc(var(--depth) + 6px) 10px rgba(40, 22, 4, 0.3); }
+:root[data-look='clean'] #root :is(.btn-night, .btn-red, .btn-wine) { --shine: rgba(255, 225, 180, 0.18); }
+:root[data-look='clean'] #root :is(.btn-red, .btn-wine) { --stuff: var(--grain), linear-gradient(#a8342a, #7c1f17); }
+:root[data-look='clean'] #root .btn-wine { --stuff: var(--grain), linear-gradient(#7c2a22, #571812); }
+:root[data-look='clean'] #root :is(.btn-sand, .btn-night, .btn-gold, .btn-go, .btn-red, .btn-wine):disabled { border-image: none; --stuff: linear-gradient(#2a1f17, #221811); background: var(--stuff); box-shadow: 0 0 0 calc(var(--out) / 2) var(--line), 0 5px 0 calc(var(--out) / 2) var(--line); --ink: #a8977d; }
+:root[data-look='clean'] #root .play-row { background: none; }
+:root[data-look='clean'] #root .btn-round { background: var(--linen); }
+
+/* Name plates, boards and windows */
+:root[data-look='clean'] #root .seat-tag { border-color: var(--line); background: var(--linen) border-box; box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.8), inset 0 -5px 0 rgba(150, 108, 50, 0.22), 0 9px 16px rgba(50, 28, 6, 0.34); border-radius: 22px; }
+:root[data-look='clean'] #root .seat-tag::before { display: none; }
+:root[data-look='clean'] #root .seat-plate::after { background: var(--gold); inset: 0; border-radius: 18px; }
+:root[data-look='clean'] #root span.seat-plate { border-color: var(--line); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.7); }
+:root[data-look='clean'] #root span.seat-plate::after { box-shadow: none; }
+:root[data-look='clean'] #root .face-ring { box-shadow: none; }
+:root[data-look='clean'] #root .face-ring::after { background: none !important; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 var(--rim, 4px) var(--line), inset 0 0 0 calc(var(--rim, 4px) + 4px) var(--rim-in, rgba(255, 240, 195, 0.5)); filter: none; }
+:root[data-look='clean'] #root .team-them > .face-ring::after { --rim-in: rgba(240, 210, 160, 0.22); }
+:root[data-look='clean'] #root .me-face .face-ring::after { --rim: 1.5px; }
+:root[data-look='clean'] #root .seat-face { box-shadow: 0 6px 12px rgba(50, 28, 6, 0.38); }
+:root[data-look='clean'] #root .team-us { background: radial-gradient(circle at 36% 26%, #ffdf8c, #eab43c 46%, #c98b1e); }
+:root[data-look='clean'] #root .kammelhom-stage .team-them { background: radial-gradient(circle at 36% 26%, #6c5644, #41332a 46%, #271c14); }
+:root[data-look='clean'] #root .seat-shadow { display: none; }
+:root[data-look='clean'] #root .paper { border: 5px solid var(--line); border-image: none; background: var(--grain), linear-gradient(#fff8e6, #f3e3c1); border-radius: 30px; box-shadow: 0 8px 0 var(--line), 0 26px 50px rgba(20, 10, 0, 0.5); }
+:root[data-look='clean'] #root :is(.tray, .shelf) { border: 5px solid var(--line); border-image: none; background: var(--hide) border-box; box-shadow: inset 0 3px 0 rgba(240, 206, 148, 0.2), 0 12px 24px rgba(30, 16, 2, 0.4); }
+:root[data-look='clean'] #root .lobby-panel { border-color: transparent; border-image: none; background: var(--hide) border-box; box-shadow: 0 0 0 2px var(--line), 0 5px 0 2px var(--line), 0 18px 34px rgba(64, 42, 16, 0.42); }
+:root[data-look='clean'] #root [data-home] .topbar-surface { background: var(--grain), linear-gradient(#43352a, #2c2119); box-shadow: inset 0 -2px 0 rgba(234, 200, 140, 0.28), 0 5px 14px rgba(45, 28, 10, 0.38); }
+
+/* The score: two smooth halves, and the contract on black under them */
+:root[data-look='clean'] #root [data-testid='topbar-score-btn'] { box-shadow: 0 0 0 4px var(--line), 0 5px 0 4px var(--line), 0 10px 14px rgba(30, 16, 2, 0.35); }
+:root[data-look='clean'] #root [data-testid='topbar-score-btn']::before { inset: 0; border-radius: 20px; background: linear-gradient(90deg, var(--pads)) var(--pads-at) no-repeat, #1d1510 !important; --pads-at: 50% 0 / 100% 62%; }
+:root[data-look='clean'] #root [data-layout-mode='landscape'] [data-testid='topbar-score-btn']::before { --pads-at: 0 50% / 56% 100%; }
+:root[data-look='clean'] #root [data-layout-mode='landscape'] [data-testid='topbar-score-btn'][dir='rtl']::before { --pads-at: 100% 50% / 56% 100%; }
+
+/* Cards: smooth paper, one thin line and a soft shadow */
+:root[data-look='clean'] #root :is(.card-face, .card-back) { --out: max(1px, var(--thick) * 2); box-shadow: var(--bent, 0 0 transparent), 0 0 0 var(--out) var(--line), calc(var(--ex) * 3) calc(var(--ey) * 6) calc(var(--thick) * 8) rgba(44, 18, 2, calc(0.42 * var(--shade))); }
+:root[data-look='clean'] #root .card-face-front { background: linear-gradient(135deg, #fffefa, #f9f3e4); }
+:root[data-look='clean'] #root .card-face-front::before { background: none; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.9), inset 0 -3px 6px rgba(120, 88, 40, 0.12); }
+/* The back the player chose, in either look */
+:root[data-card-back='black'] #root .card-back { background: var(--light), url('/assets/cards/kammelhom-back-black.webp') center / cover content-box, linear-gradient(#2a1d16, #2a1d16) content-box, #f8ebcf; }
+:root[data-card-back='black'] #root .card-face-back > img { background: #2a1d16; }
+
+/* Marks beside a name: a plain paper or dark tag */
+:root[data-look='clean'] #root .mark { --tag: linear-gradient(#fff6df, #ecd8ae); background: var(--tag); color: var(--night-700); text-shadow: none; box-shadow: 0 0 0 4px var(--line), 0 7px 12px rgba(40, 22, 4, 0.32); }
+:root[data-look='clean'] #root .mark::before, :root[data-look='clean'] #root .mark::after { display: none; }
+:root[data-look='clean'] #root .mark[data-mark='hokm'] { --tag: linear-gradient(#4b3c2f, #2b2018); color: #fbeecb; }
+:root[data-look='clean'] #root .mark[data-mark='dealer'] { --tag: linear-gradient(#5f4d3c, #3a2d22); color: #f3e3c1; }

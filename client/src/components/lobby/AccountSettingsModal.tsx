@@ -20,7 +20,7 @@ const AccountPanel = lazy(() => import('../account/AccountPanel'));
 const SECTIONS = [
   ['sound', 'الصوت', Volume2],
   ['play', 'اللعب', Spade],
-  ['look', 'الشكل', Palette],
+  ['look', 'المظهر', Palette],
   ['account', 'الحساب', CircleUserRound],
   ['support', 'الدعم', LifeBuoy],
 ] as const;
