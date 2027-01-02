@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import type { TablePreferences } from '@kammelhom/engine';
 import { useSettings } from '../../settings';
 import { loadLook } from '../cards/cardAssets';
@@ -22,19 +22,23 @@ const LOOKS: { [K in Exclude<keyof Looks, 'rug'>]: { title: string; width: numbe
   cardBack: { title: 'ظهر الورق', width: 340, height: 220, choices: [['black', 'أسود'], ['red', 'أحمر']] },
 };
 
+/** What was chosen while its pictures are on the way, also after the window was closed. */
+let waiting: Partial<Looks> = {};
+/** Somebody put everything back: a choice still on its way must not come after that. */
+export const forgetPicks = () => void (waiting = {});
+
 export const LookSettings: React.FC<Pick<SectionProps, 'onSave'>> = ({ onSave }) => {
   const now = useSettings();
   const { motion } = now;
   /** Chosen, but its pictures are still on the way. */
   const [coming, setComing] = useState<Partial<Looks>>({});
-  const last = useRef<Partial<Looks>>({});
   const { rug } = { ...now, ...coming };
   const pick = async (patch: Partial<Looks>) => {
-    const all = (last.current = { ...last.current, ...patch });
+    const all = (waiting = { ...waiting, ...patch });
     setComing(all);
     await loadLook(all);
-    if (last.current !== all) return; // another one was chosen since
-    last.current = {};
+    if (waiting !== all) return setComing(waiting); // another one was chosen since, or everything was put back
+    waiting = {};
     setComing({});
     onSave(all);
   };

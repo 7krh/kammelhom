@@ -65,7 +65,7 @@ const courts = (from = settings()) => [...BALOOT_VALID_SUITS].flatMap((suit) => 
 /** The pictures of another look come before the change, so no card and no rug is ever blank. */
 export function loadLook(patch: Partial<TablePreferences>): Promise<unknown> {
   const next = { ...settings(), ...patch };
-  return Promise.all([rugUrl(next), roomUrl(next), cardBackUrl(next), ...(patch.cardFaces ? courts(next) : [])].map(load));
+  return Promise.all([rugUrl(next), roomUrl(next), cardBackUrl(next), ...(patch.cardFaces ? courts(next) : []), ...(patch.look === 'camp' ? campUrls() : [])].map(load));
 }
 
 /** Somebody sits down while pictures still load: who plays, the backs of their cards and their faces go before the rug and what the menu asked for. */

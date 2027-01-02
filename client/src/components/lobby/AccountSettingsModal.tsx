@@ -7,7 +7,7 @@ import { soundEngine } from '../../audio/sounds';
 import { useSettings } from '../../settings';
 import { UserAccount, UserPreferences } from '../../net/useGameSocket';
 import { t } from '../../i18n';
-import { LookSettings } from '../settings/LookSettings';
+import { LookSettings, forgetPicks } from '../settings/LookSettings';
 import { PlaySettings } from '../settings/PlaySettings';
 import { SoundSettings } from '../settings/SoundSettings';
 import { SupportSettings } from '../settings/SupportSettings';
@@ -216,6 +216,7 @@ const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
                     type="button"
                     data-testid="settings-reset-yes"
                     onClick={() => {
+                      forgetPicks();
                       save(DEFAULTS);
                       soundEngine.ambience.setLevel(0);
                       setResetting(false);

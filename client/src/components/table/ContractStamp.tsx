@@ -5,6 +5,7 @@ import { isCalm } from '../../animations/useMotion';
 import { soundEngine } from '../../audio/sounds';
 import { StageRegion } from '../../layout/stageAdapter';
 import { DoubleLevel, DoubleStamp, usePlatePictures } from './DoubleStamp';
+import { useSettings } from '../../settings';
 import { Seal, SealLook, sealPictures } from './Seal';
 import { TablePosition, seatPoint } from './ThrownCard';
 
@@ -56,9 +57,10 @@ const sealOf = ({ word, suit }: Stamp): SealLook => (suit ? 'hokm' : word === 'Ø
 
 /** Fetched before anybody buys, so the first seal does not land empty. */
 function useSealPictures(): void {
+  const { look } = useSettings();
   useEffect(() => {
     for (const src of sealPictures()) new Image().src = src;
-  }, []);
+  }, [look]);
 }
 
 /** How much further the long seals throw the yarn sideways. */

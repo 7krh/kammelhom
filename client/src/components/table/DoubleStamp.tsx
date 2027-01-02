@@ -4,7 +4,7 @@ import { Tufts } from '../../animations/Tufts';
 import { isCalm } from '../../animations/useMotion';
 import { StageRegion } from '../../layout/stageAdapter';
 import { dir, t } from '../../i18n';
-import { settings, useSettings } from '../../settings';
+import { useSettings } from '../../settings';
 import { TablePosition, seatPoint } from './ThrownCard';
 
 export type DoubleLevel = 2 | 3 | 4 | 'gahwa';
@@ -22,10 +22,11 @@ const HIT = 0.2;
 const PICTURES = ['x3-nails', 'x4-corners', 'dallah', 'finjan-empty', 'finjan', 'dust'];
 /** Fetched before anybody doubles, so the first plate does not land without its brass. */
 export function usePlatePictures(): void {
+  const { look } = useSettings();
   useEffect(() => {
-    if (settings().look === 'clean') return;
+    if (look === 'clean') return;
     for (const name of [...PICTURES, dir() === 'rtl' ? 'qahwa-ar' : 'qahwa-en']) new Image().src = `assets/look/${name}.webp`;
-  }, []);
+  }, [look]);
 }
 
 /** The same pot and cup, drawn plain for the clean look. */
